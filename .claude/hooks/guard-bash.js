@@ -16,8 +16,8 @@ process.stdin.on('end', () => {
     [/\bpkill\b[^|;&]*\s(-[a-zA-Z]*f|--full\b)/, 'Geen `pkill -f`/`--full`: dat killt in de cloud-sandbox de eigen shell. Stop de testserver met `kill $(lsof -ti tcp:3200)`.'],
     // --force, --force-with-lease, -f (ook gecombineerd, bv. -uf) en +<ref>-refspecs.
     [new RegExp(push + String.raw`\s(--force\b|-[a-zA-Z]*f\b|\+\S)`), 'Geen force-push (`--force`, `-f`, `--force-with-lease` of `+<ref>`): push gewoon en los conflicten op.'],
-    // master als doel: `origin master`, `HEAD:master`, `refs/heads/master`.
-    [new RegExp(push + String.raw`[\s:/]master(?=[\s|;&]|$)`), 'Niet direct naar `master` pushen: dat is de productiebranch waar Supervisor van bijwerkt. Werk via een PR.'],
+    // Een gewone push naar master mag (zie Branchmodel in CLAUDE.md); alleen
+    // force-push is geblokkeerd.
   ];
   for (const [re, msg] of rules) {
     if (re.test(cmd)) {
