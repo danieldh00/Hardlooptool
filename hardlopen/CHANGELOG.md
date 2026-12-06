@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.4
+
+- **Nieuw schema: 5 km sneller (Souplessemethode).** 8 weken, 3 trainingen
+  per week, naar de methode van Klaas Lok uit *Het duurloopmisverstand*: geen
+  lange langzame duurlopen, maar korte intervallen (~200, ~400 en ~800 m)
+  snel maar ontspannen, met een herstel dat even lang duurt als het interval
+  (eerst even wandelen, dan dribbelen). Om de week een wisselduurloop met
+  korte versnellingen; in week 8 een 5 km testloop.
+- Het startscherm van een training toont nu de uitleg en techniektips.
+- Schematrainingen staan in de lijst met een korte samenvatting.
+
 ## 0.1.3
 
 - **Klaar voor Intel/AMD (amd64) én Raspberry Pi (arm64).** De add-on wordt

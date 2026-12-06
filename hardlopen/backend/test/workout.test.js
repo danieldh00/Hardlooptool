@@ -74,3 +74,22 @@ test('schema "Van 0 naar 5 km": 20 geldige trainingen met unieke ids', () => {
   // Week 5, training 2: 12 min lopen / 2 min wandelen × 3
   assert.equal(W.durationByKind(program.trainings[9]).run, 36 * 60);
 });
+
+test('schema "5 km sneller (Souplessemethode)": 8 weken × 3 geldige trainingen', () => {
+  const program = W.PROGRAMS.find((p) => p.id === 'souplesse5k');
+  assert.equal(program.trainings.length, 24);
+  const all = W.PROGRAMS.flatMap((p) => p.trainings).map((t) => t.presetId);
+  assert.equal(new Set(all).size, all.length, 'presetIds uniek over alle schema\'s');
+  for (const t of program.trainings) {
+    assert.doesNotThrow(() => W.sanitizeTraining(t), t.name);
+    assert.match(`preset-${t.presetId}`, /^[A-Za-z0-9_-]{6,64}$/);
+    assert.ok(W.totalDuration(t) <= 90 * 60, `${t.name} blijft onder 1,5 uur`);
+    // Herstel na elk interval duurt even lang als het interval (Souplesse-kern).
+    for (const item of t.items.filter((i) => i.type === 'repeat' && i.steps[0].kind === 'fast' && i.steps[0].duration >= 60)) {
+      const [fast, ...rest] = item.steps;
+      assert.equal(rest.reduce((sum, s) => sum + s.duration, 0), fast.duration, t.name);
+    }
+  }
+  // Week 1, training 1: 10 min inlopen, 8 × (1 min snel + 1 min herstel), 5 min uitlopen
+  assert.equal(W.totalDuration(program.trainings[0]), 600 + 8 * 120 + 300);
+});

@@ -255,12 +255,105 @@
     };
   }
 
+  // "5 km sneller" volgens de Souplessemethode van Klaas Lok (boek "Het
+  // duurloopmisverstand"): geen lange langzame duurlopen, maar extensieve
+  // intervallen over ~200, ~400 en ~800/1000 m, snel maar ontspannen (op
+  // souplesse, onder de anaerobe drempel), met een herstel dat even lang duurt
+  // als het interval: ~20 s wandelen, dan dribbelen. De derde training wisselt tussen ~800 m-intervallen (Lok
+  // adviseert 800 i.p.v. 1000 m bij een lagere snelheid) en een wisselduurloop
+  // (rustige duurloop met korte versnellingen).
+  //
+  // De app werkt met tijd, dus de afstanden zijn omgezet naar duur voor een
+  // loper rond 35 min op de 5 km: 200 m ≈ 1 min, 400 m ≈ 2 min, 800 m ≈ 4 min.
+  const SP_FAST = 'Snel & ontspannen';
+
+  function souplesseRecovery(sec) {
+    // Herstel = intervalduur. Lok: ~20 s wandelen aan het begin (en eventueel
+    // aan het eind), daartussen dribbelen. Bij de korte 200 m-herstelpauze is
+    // dat één stap, anders krijg je elke minuut drie wissels met piepjes.
+    if (sec <= 60) return [step('easy', sec, 'Herstel: eerst wandelen, dan dribbelen')];
+    return [step('walk', 20, 'Wandelen'), step('easy', sec - 20, 'Dribbelen')];
+  }
+
+  function souplesseIntervals(times, sec, meters) {
+    return {
+      items: [
+        step('warmup', min(10), 'Rustig inlopen'),
+        repeat(times, [step('fast', sec, `${SP_FAST} (~${meters} m)`), ...souplesseRecovery(sec)]),
+        step('cooldown', min(5), 'Rustig uitlopen'),
+      ],
+      title: `${times} × ${meters} m`,
+      summary: `${times} × ~${meters} m snel & ontspannen, ${sec / 60} min herstel`,
+      notes: `${times} × ~${meters} m (${sec / 60} min) snel maar ontspannen, ${meters === 200 ? 'rond je 3 km-tempo' : meters === 400 ? 'tussen je 5 en 10 km-tempo' : 'rond je 10 km-tempo of iets rustiger'}. Herstel even lang: eerst ~20 s wandelen, dan dribbelen. Ontspannen schouders, losse armen, soepele pas.`,
+    };
+  }
+
+  function souplesseWisselduurloop(minutes) {
+    const blocks = Math.round((minutes - 15) / 5);
+    return {
+      items: [
+        step('warmup', min(10), 'Rustig inlopen'),
+        repeat(blocks, [step('easy', 280, 'Rustig lopen'), step('fast', 20, 'Versnelling (geen sprint)')]),
+        step('cooldown', min(5), 'Rustig uitlopen'),
+      ],
+      title: `Wisselduurloop ${minutes} min`,
+      summary: `${minutes} min rustig met elke 5 min een versnelling`,
+      notes: `Rustige duurloop met elke 5 minuten een korte versnelling van 20 s (geen sprint, ontspannen blijven). Vervangt de lange langzame duurloop.`,
+    };
+  }
+
+  const SP_WEEKS = [
+    // [200 m-herhalingen, 400 m-herhalingen, derde training]
+    [8, 6, ['wissel', 30]],
+    [10, 7, ['800', 4]],
+    [10, 8, ['wissel', 35]],
+    [12, 8, ['800', 5]],
+    [12, 9, ['wissel', 40]],
+    [14, 10, ['800', 6]],
+    [15, 10, ['wissel', 40]],
+    [10, 6, ['test']],
+  ];
+
+  function souplesseTraining(week, session, built) {
+    return {
+      presetId: `sp5k-w${week}-t${session}`,
+      week,
+      session,
+      name: `Week ${week} – Training ${session}: ${built.title}`,
+      summary: built.summary,
+      notes: built.notes,
+      items: built.items,
+    };
+  }
+
+  const SOUPLESSE_TRAININGS = SP_WEEKS.flatMap(([n200, n400, third], w) => {
+    const week = w + 1;
+    let last;
+    if (third[0] === 'wissel') last = souplesseWisselduurloop(third[1]);
+    else if (third[0] === '800') last = souplesseIntervals(third[1], 240, 800);
+    else {
+      last = {
+        items: [step('warmup', min(10), 'Rustig inlopen'), step('run', min(40), '5 km testloop'), step('cooldown', min(5), 'Rustig uitlopen')],
+        title: '5 km testloop',
+        summary: '5 km zo snel als ontspannen lukt',
+        notes: 'Loop 5 km zo snel als je ontspannen kunt volhouden en vergelijk je tijd met vóór het schema. Het blok duurt 40 minuten; ben je eerder bij 5 km, tik dan op ⏭.',
+      };
+    }
+    return [souplesseIntervals(n200, 60, 200), souplesseIntervals(n400, 120, 400), last].map((built, t) => souplesseTraining(week, t + 1, built));
+  });
+
   const PROGRAMS = [
     {
       id: 'c25k',
       name: 'Van 0 naar 5 km',
       description: '10 weken, 2 trainingen per week: van 1 minuut lopen naar 5 km rustig. Elke training begint met 5 minuten stevig wandelen en eindigt met 5 minuten rustig wandelen.',
       trainings: C25K_WEEKS.flatMap((sessions, w) => sessions.map((spec, t) => c25kTraining(w + 1, t + 1, spec))),
+    },
+    {
+      id: 'souplesse5k',
+      name: '5 km sneller (Souplessemethode)',
+      description: '8 weken, 3 trainingen per week, naar de Souplessemethode van Klaas Lok (Het duurloopmisverstand): korte intervallen snel maar ontspannen met even lang herstel, in plaats van lange langzame duurlopen. Duur van de intervallen is afgestemd op ongeveer 35 minuten op de 5 km; kopieer en pas aan (✎) als je sneller of langzamer bent. Houd minstens één rustdag tussen de trainingen.',
+      trainings: SOUPLESSE_TRAININGS,
     },
   ];
 

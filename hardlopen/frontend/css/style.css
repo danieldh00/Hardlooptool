@@ -196,3 +196,4 @@ body.running { padding-bottom: env(safe-area-inset-bottom); }
 .program-row .program-info { flex: 1; }
 .program-row.done .program-info { opacity: .6; }
 .program-check { width: 22px; text-align: center; flex: none; }
+.prestart-notes { text-align: left; color: var(--muted); background: var(--panel); border-radius: 12px; padding: 12px; margin: 14px 0 0; }

@@ -172,7 +172,7 @@
             <div class="program-next">
               <div>
                 <strong>Volgende: ${esc(next.name)}</strong>
-                <span class="muted small">${esc(next.notes)} · ${formatDuration(totalDuration(next))}</span>
+                <span class="muted small">${esc(next.summary || next.notes)} · ${formatDuration(totalDuration(next))}</span>
               </div>
               <a class="btn primary" href="#/run/${encodeURIComponent(`preset:${next.presetId}`)}">▶ Start</a>
             </div>` : '<p><strong>🎉 Schema afgerond!</strong></p>'}
@@ -185,7 +185,7 @@
                   <span class="program-check">${isDone(t) ? '✅' : '○'}</span>
                   <div class="program-info">
                     <strong>Training ${t.session}</strong>
-                    <span class="muted small">${esc(t.notes)} · ${formatDuration(totalDuration(t))}</span>
+                    <span class="muted small">${esc(t.summary || t.notes)} · ${formatDuration(totalDuration(t))}</span>
                   </div>
                   <button class="icon" data-copy="${esc(t.presetId)}" aria-label="Kopiëren en aanpassen" title="Kopiëren en aanpassen">✎</button>
                   <a class="btn small" href="#/run/${encodeURIComponent(`preset:${t.presetId}`)}">▶</a>
@@ -428,6 +428,7 @@
           <p class="big-total">${formatDuration(totalDuration(training))}</p>
           ${strip(flatten(training))}
           <div class="chips">${summary(training)}</div>
+          ${training.notes ? `<p class="prestart-notes">${esc(training.notes)}</p>` : ''}
           <button class="btn primary huge" data-act="go">▶ Start</button>
           <p class="muted small">Tip: zet het volume omhoog. ${settings.audioMode === 'background'
             ? 'De piepjes gaan door met het scherm uit; muziek van een andere app wordt op iPhone daarbij gepauzeerd.'

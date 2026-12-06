@@ -70,7 +70,8 @@ hardlopen/backend/test/          node --test (Node 22): workout, runner, server 
 hardlopen/frontend/js/
   workout.js     gedeeld model (ook door de backend ge-require'd): soorten,
                  validatie, flatten, tijdnotatie, voorbeeldschema's (PRESETS)
-                 en meerweekse schema's (PROGRAMS, bv. c25k = 0 naar 5 km)
+                 en meerweekse schema's (PROGRAMS: c25k = 0 naar 5 km,
+                 souplesse5k = 5 km sneller volgens Klaas Lok)
   storage.js     localStorage (`hl:`-prefix), dirty-vlag per record
   api.js         fetch-wrapper + sync()
   audio.js       Web Audio-piepjes (vooraf ingepland), stille keep-alive,
@@ -106,6 +107,17 @@ hardlopen/frontend/js/
   en `completed: true` bij afronden. Het schema telt die. **Hernoem daarom
   nooit een bestaande `presetId`** (bv. `c25k-w3-t1`), anders verdwijnt de
   voortgang van de gebruiker.
+- Schematrainingen hebben naast `notes` (volledige uitleg, op het
+  startscherm) een korte `summary` voor de lijst in de schemakaart.
+- **souplesse5k** (`sp5k-w<week>-t<n>`) volgt de Souplessemethode uit *Het
+  duurloopmisverstand* (Klaas Lok): extensieve intervallen ~200/400/800 m
+  snel maar ontspannen, herstel even lang als het interval (eerst ~20 s
+  wandelen, dan dribbelen), wisselduurloop i.p.v. lange duurloop, max ~1,5 u.
+  Het boek zelf was niet in te zien; de opbouw is gebaseerd op beschrijvingen
+  van de methode (tempo's: 200 m ≈ 3 km-tempo, 400 m ≈ 5–10 km-tempo,
+  800/1000 m ≈ 10 km-tempo of iets rustiger). Afstanden zijn omgezet naar
+  tijd voor een loper van ~35 min op 5 km. Herstel van 1 min is bewust één
+  stap: meer korte stappen geeft elke minuut een piep- en spraakconcert.
 
 ## Lokaal draaien en testen
 

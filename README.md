@@ -12,6 +12,8 @@ leiden door piepjes, een stem en trillingen — zonder stopwatch.
 - **Trainingen bouwen** met stappen (Warming-up, Hardlopen, Snel, Rustig
   dribbelen, Wandelen, Rust, Cooling-down) en herhaalblokken
   (bv. 8 × [1 min hardlopen, 1:30 wandelen]); gekleurde tijdlijn en totaaltijd.
+- **Meerweekse schema's** met voortgang: *Van 0 naar 5 km* (10 weken) en
+  *5 km sneller* volgens de Souplessemethode van Klaas Lok (8 weken).
 - **Voorbeeldschema's**: Start to Run week 1 en 4, intervallen, piramide,
   tempoloop — kopiëren en aanpassen.
 - **Loopscherm**: grote aftelklok in de kleur van de stap, "straks: …",
