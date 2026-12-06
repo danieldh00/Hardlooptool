@@ -284,7 +284,7 @@
       return;
     }
     const draft = existing
-      ? JSON.parse(JSON.stringify({ id: existing.id, name: existing.name, notes: existing.notes || '', items: existing.items, plannedDates: existing.plannedDates || [], fromPreset: existing.fromPreset }))
+      ? JSON.parse(JSON.stringify({ id: existing.id, name: existing.name, notes: existing.notes || '', items: existing.items, plannedDates: upcoming(existing), fromPreset: existing.fromPreset }))
       : { name: '', notes: '', plannedDates: [], items: [blankStep('warmup', 300), { type: 'repeat', times: 5, steps: [blankStep('run', 60), blankStep('walk', 90)] }, blankStep('cooldown', 300)] };
 
     const kindOptions = (selected) =>
@@ -460,7 +460,9 @@
       e.preventDefault();
       let clean;
       try {
-        clean = sanitizeTraining(draft);
+        // Verlopen dagen weglaten, anders loopt de planning vol (max. 60).
+        const today = isoDay();
+        clean = sanitizeTraining({ ...draft, plannedDates: draft.plannedDates.filter((d) => d >= today) });
       } catch (err) {
         return toast(err.message);
       }
@@ -517,7 +519,10 @@
         Cues.unlock(settings);
         const steps = flatten(training);
         if (settings.leadIn > 0) steps.unshift({ kind: 'ready', label: READY.label, duration: settings.leadIn });
-        Store.saveActiveRun(Runner.create({ steps, trainingId: training.id, name: training.name }));
+        // Een geplande kopie van een voorbeeld/schema telt in de geschiedenis
+        // als het voorbeeld zelf, zodat de schemavoortgang meetelt.
+        const trainingId = training.fromPreset ? presetTrainingId(training.fromPreset) : training.id;
+        Store.saveActiveRun(Runner.create({ steps, trainingId, name: training.name }));
         navigate('#/run/active');
       };
       return;
