@@ -55,8 +55,21 @@ curl -fsSL https://raw.githubusercontent.com/danieldh00/Hardlooptool/master/scri
 Docker (officiële apt-repo) als dat ontbreekt, haalt de repo op naar
 `/opt/hardlopen`, maakt `.env` aan met een willekeurig databasewachtwoord,
 vraagt de toegangscode (Enter = genereren), bouwt en start de containers,
-biedt de data-import uit de add-on aan (stap 2A) en zet een dagelijkse
-`pg_dump` in cron. Opnieuw draaien = bijwerken; een bestaande `.env` blijft
+biedt de data-import uit de add-on aan (stap 2A), zet een dagelijkse
+`pg_dump` in cron en maakt de twee admin-API-tokens voor het dashboard aan
+(`ADMIN_TOKEN_READ`/`ADMIN_TOKEN_WRITE`, ook in een bestaande `.env` als ze
+ontbreken). Aan het eind toont het de basis-URL (`…/api/admin/v1`) en de
+tokens; `ADMIN_API=uit` slaat dit over.
+
+Vanaf de Proxmox-host kan het ook in één keer via SSH (`-t` voor de vragen
+en het sudo-wachtwoord):
+
+```sh
+ssh -t <gebruiker>@apps01 "curl -fsSL https://raw.githubusercontent.com/danieldh00/Hardlooptool/master/scripts/install-standalone.sh | sudo bash"
+```
+
+`qm guest exec` is hiervoor minder geschikt: geen terminal voor de vragen en
+een time-out die korter is dan de eerste build. Opnieuw draaien = bijwerken; een bestaande `.env` blijft
 staan. Zonder vragen, bv.:
 
 ```sh
