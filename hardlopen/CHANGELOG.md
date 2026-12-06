@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.5
+
+- Beveiligingsupdate: onderliggende webserver-onderdelen bijgewerkt
+  (body-parser 1.20.9, qs 6.16.2) tegen een recent gemeld
+  denial-of-service-lek.
+
 ## 0.1.4
 
 - **Nieuw schema: 5 km sneller (Souplessemethode).** 8 weken, 3 trainingen
