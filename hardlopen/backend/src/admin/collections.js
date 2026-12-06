@@ -1,6 +1,6 @@
 const crypto = require('crypto');
 const Workout = require('../../../frontend/js/workout');
-const { httpError, changedAtOf } = require('../store');
+const { httpError, changedAtOf, ID_RE } = require('../store');
 
 // Register van de collecties in de admin-API. Eén bron van waarheid:
 // /meta, openapi.json, validatie van de invoer en de routes worden hier
@@ -97,6 +97,9 @@ function checkType(field, value) {
     case 'reference':
       if (typeof value !== 'string') throw badField(field, 'moet tekst zijn');
       if (field.maxLength && value.length > field.maxLength) throw badField(field, `mag maximaal ${field.maxLength} tekens zijn`);
+      // Zelfde regel als de opslag (store.js); anders zou een ongeldige
+      // verwijzing daar stil null worden terwijl de API 200 geeft.
+      if (field.type === 'reference' && !ID_RE.test(value)) throw badField(field, 'is geen geldig id');
       break;
     case 'boolean':
       if (typeof value !== 'boolean') throw badField(field, 'moet true of false zijn');

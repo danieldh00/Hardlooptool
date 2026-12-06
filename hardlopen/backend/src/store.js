@@ -277,4 +277,5 @@ module.exports = {
   STORE_COLLECTIONS,
   MAX_TRAININGS,
   MAX_HISTORY,
+  ID_RE,
 };

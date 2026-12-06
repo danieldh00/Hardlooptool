@@ -62,13 +62,22 @@ function createAdminRouter({ store, readToken, writeToken, auditFile, appVersion
     res.setHeader('X-Request-Id', req.requestId);
     res.setHeader('Cache-Control', 'no-store');
 
+    req.admin = tokens.authenticate(req.headers.authorization);
+    if (!req.admin) {
+      return failLimiter(req, res, () => sendError(res, 401, 'unauthorized'));
+    }
+
+    // Auditregel pas na geslaagde authenticatie, en niet bij 429: anders kan
+    // iedereen zonder token met een stroom verzoeken het auditbestand laten
+    // roteren en zo de echte regels wegdrukken.
     if (WRITE_METHODS.has(req.method)) {
       const [collection, id] = req.path.split('/').filter(Boolean);
       res.on('finish', () => {
+        if (res.statusCode === 429) return;
         audit.write({
           ts: Date.now(),
           requestId: req.requestId,
-          scope: req.admin?.scope || null,
+          scope: req.admin.scope,
           method: req.method,
           collection: collection && ID_RE.test(collection) ? collection : null,
           id: res.locals.auditId || (id && ID_RE.test(id) ? id : null),
@@ -77,16 +86,18 @@ function createAdminRouter({ store, readToken, writeToken, auditFile, appVersion
       });
     }
 
-    req.admin = tokens.authenticate(req.headers.authorization);
-    if (!req.admin) {
-      return failLimiter(req, res, () => sendError(res, 401, 'unauthorized'));
-    }
     if (WRITE_METHODS.has(req.method)) {
       if (!req.admin.scopes.includes('write')) return sendError(res, 403, 'forbidden');
       return writeLimiter(req, res, next);
     }
     return readLimiter(req, res, next);
   });
+
+  // JSON pas na de authenticatie parsen (de app-brede parser slaat
+  // /api/admin/v1 over): zo krijgt een verzoek zonder geldig token altijd
+  // 401/404, ook met kapotte JSON, en lopen parsefouten via de foutafhandeling
+  // en auditregel hieronder.
+  router.use(express.json({ limit: '1mb' }));
 
   const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 

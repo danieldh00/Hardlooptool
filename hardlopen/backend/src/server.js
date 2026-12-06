@@ -70,7 +70,11 @@ function createApp({
   const app = express();
 
   app.disable('x-powered-by');
-  app.use(express.json({ limit: '1mb' }));
+  // De admin-API parset zelf, ná de tokencontrole (zie admin/index.js).
+  // Hoofdletterongevoelig, net als de routering van Express zelf.
+  const jsonParser = express.json({ limit: '1mb' });
+  const ADMIN_PATH_RE = /^\/api\/admin\/v1(\/|$)/i;
+  app.use((req, res, next) => (ADMIN_PATH_RE.test(req.path) ? next() : jsonParser(req, res, next)));
   app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'same-origin');

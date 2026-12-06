@@ -199,10 +199,13 @@ Veldtypes: `text`, `textarea`, `number`, `integer`, `boolean`, `datetime`
 
 ### Auditlog
 
-Elke schrijfactie (ook geweigerde) komt als één JSON-regel in
+Elke schrijfactie met een geldig token (ook geweigerde, bv. 403 of 412) komt
+als één JSON-regel in
 `/data/admin-audit.jsonl` (`ts`, `requestId`, `scope`, `method`,
 `collection`, `id`, `status`) — zonder inhoud en zonder token. Bij 5 MB wordt
 het bestand `admin-audit.jsonl.1` (één oud bestand). Daarnaast staat er een
 korte regel in de add-on-log. Standalone (alleen-lezen container) gaat de
 regel alleen naar de log (`docker compose logs app`), tenzij
 `ADMIN_AUDIT_FILE` naar een gekoppeld volume wijst.
+Verzoeken zonder geldig token (401) en verzoeken boven de rate limit (429)
+worden niet gelogd, zodat zo'n stroom de echte regels niet kan wegroteren.

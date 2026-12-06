@@ -209,6 +209,15 @@ test('admin: history aanmaken, wijzigen en type-controle', () =>
     assert.equal((await ok.json()).elapsed, 1700);
     const missing = await api('/history', { method: 'POST', body: { name: 'Zonder tijd' } });
     assert.equal(missing.status, 400);
+    // Een trainingId die de opslag niet accepteert geeft 400, niet stil null.
+    for (const trainingId of ['kort', 'met spatie 123', 'preset-c25k/w1']) {
+      const badRef = await api(`/history/${h.id}`, { method: 'PUT', body: { trainingId }, headers: { 'If-Match': String((await (await api(`/history/${h.id}`)).json()).version) } });
+      assert.equal(badRef.status, 400, trainingId);
+      assert.match((await badRef.json()).message, /trainingId/);
+    }
+    const noRef = await api('/history', { method: 'POST', body: { startedAt: Date.now() - 1000, elapsed: 10, planned: 10, trainingId: null } });
+    assert.equal(noRef.status, 201);
+    assert.equal((await noRef.json()).trainingId, null);
   }));
 
 test('admin: programs is alleen-lezen en telt afgeronde schematrainingen', () =>
@@ -347,13 +356,13 @@ test('admin: auditregel per schrijfactie, zonder inhoud of token', () =>
     const file = path.join(dataDir, 'admin-audit.jsonl');
     const raw = fs.readFileSync(file, 'utf8');
     const lines = raw.trim().split('\n').map((l) => JSON.parse(l));
-    assert.deepEqual(lines.map((l) => l.status), [201, 403, 401, 412]);
+    // Zonder geldig token (401) geen auditregel.
+    assert.deepEqual(lines.map((l) => l.status), [201, 403, 412]);
     assert.deepEqual(Object.keys(lines[0]).sort(), ['collection', 'id', 'method', 'requestId', 'scope', 'status', 'ts']);
     assert.equal(lines[0].requestId, 'req-1');
     assert.equal(lines[0].id, t.id);
     assert.equal(lines[0].scope, 'write');
     assert.equal(lines[1].scope, 'read');
-    assert.equal(lines[2].scope, null);
     assert.ok(!raw.includes('Geheime naam'));
     assert.ok(!raw.includes(READ) && !raw.includes(WRITE) && !raw.includes('f'.repeat(40)));
     assert.equal(fs.statSync(file).mode & 0o777, 0o600);
@@ -384,3 +393,32 @@ test('store: upsert en remove houden de limieten en atomisch wegschrijven aan', 
   assert.equal(createStore(dir).snapshot !== undefined, true);
   assert.equal((await createStore(dir).get('trainings', 'abcdef123')).deleted, true);
 });
+
+test('admin: kapotte JSON zonder geldig token geeft 401, met token 400', () =>
+  withServer({}, async ({ api, base }) => {
+    const raw = (p, headers) => fetch(`${base}${p}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: '{kapot' });
+    const anon = await raw('/api/admin/v1/trainings', {});
+    assert.equal(anon.status, 401);
+    assert.deepEqual(await anon.json(), { error: 'unauthorized' });
+    assert.equal((await raw('/API/Admin/V1/trainings', {})).status, 401);
+    const authed = await raw('/api/admin/v1/trainings', { Authorization: `Bearer ${WRITE}` });
+    assert.equal(authed.status, 400);
+    assert.equal((await authed.json()).error, 'invalid_json');
+    // De rest van de app parset nog steeds zelf.
+    assert.equal((await raw('/api/auth/login', {})).status, 400);
+  }));
+
+test('admin: kapotte JSON met uitgeschakelde API geeft 404', () =>
+  withServer({ adminTokenRead: '', adminTokenWrite: '' }, async ({ base }) => {
+    const res = await fetch(`${base}/api/admin/v1/trainings`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{kapot' });
+    assert.equal(res.status, 404);
+  }));
+
+test('admin: 401 en 429 komen niet in het auditbestand', () =>
+  withServer({ adminLimits: { write: 1, fail: 2 } }, async ({ api, dataDir }) => {
+    assert.equal((await api('/trainings', { method: 'POST', body: { name: 'A', items: steps } })).status, 201);
+    assert.equal((await api('/trainings', { method: 'POST', body: { name: 'B', items: steps } })).status, 429);
+    for (let i = 0; i < 4; i++) await api('/trainings', { token: 'f'.repeat(40), method: 'POST', body: { name: 'x', items: steps } });
+    const lines = fs.readFileSync(path.join(dataDir, 'admin-audit.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    assert.deepEqual(lines.map((l) => l.status), [201]);
+  }));
