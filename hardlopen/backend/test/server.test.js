@@ -152,3 +152,13 @@ test('frontend en service worker worden geserveerd', async () => {
     await srv.close();
   }
 });
+
+test('ingress telt alleen als add-on (trustIngress) én vanaf het Supervisor-IP', () => {
+  const { createAuth } = require('../src/auth');
+  const req = (ip) => ({ headers: { 'x-ingress-path': '/api/hassio_ingress/abc' }, socket: { remoteAddress: ip } });
+  const addon = createAuth({ secret: 'x'.repeat(64), getAccessCode: () => 'geheim', trustIngress: true });
+  const standalone = createAuth({ secret: 'x'.repeat(64), getAccessCode: () => 'geheim' });
+  assert.equal(addon.isAuthenticated(req('::ffff:172.30.32.2')), true);
+  assert.equal(addon.isAuthenticated(req('172.30.33.5')), false);
+  assert.equal(standalone.isAuthenticated(req('172.30.32.2')), false);
+});

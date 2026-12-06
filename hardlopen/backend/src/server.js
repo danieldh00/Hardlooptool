@@ -5,6 +5,7 @@ const express = require('express');
 
 const { createAuth, remoteIp } = require('./auth');
 const { createStore } = require('./store');
+const { createPgStore } = require('./pgStore');
 const { createRateLimiter } = require('./rateLimit');
 const { loadOptions, loadOrCreateSecret } = require('./options');
 
@@ -32,9 +33,12 @@ function computeAppVersion() {
   return hash.digest('hex').slice(0, 12);
 }
 
-function createApp({ dataDir, accessCode, secret }) {
-  const store = createStore(dataDir);
-  const auth = createAuth({ secret, getAccessCode: () => accessCode });
+// Express 4 vangt geen afgewezen promises op; zo komen fouten uit de
+// (async) opslag toch bij de foutafhandeling onderaan.
+const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+
+function createApp({ dataDir, store = createStore(dataDir), accessCode, secret, trustIngress = false }) {
+  const auth = createAuth({ secret, getAccessCode: () => accessCode, trustIngress });
   const appVersion = computeAppVersion();
   const app = express();
 
@@ -59,7 +63,7 @@ function createApp({ dataDir, accessCode, secret }) {
 
   app.post('/api/auth/login', loginLimiter, (req, res) => {
     if (!accessCode) {
-      return res.status(409).json({ error: 'not_configured', message: 'Stel eerst een toegangscode in via de add-on-configuratie in Home Assistant.' });
+      return res.status(409).json({ error: 'not_configured', message: 'Er is nog geen toegangscode ingesteld (add-on-configuratie in Home Assistant of ACCESS_CODE op de server).' });
     }
     if (!auth.checkCode(String(req.body?.code ?? ''))) {
       return res.status(401).json({ error: 'wrong_code', message: 'Onjuiste toegangscode.' });
@@ -73,17 +77,21 @@ function createApp({ dataDir, accessCode, secret }) {
     res.json({ ok: true });
   });
 
-  app.get('/api/sync', auth.requireAccess, apiLimiter, (req, res) => {
+  app.get('/api/sync', auth.requireAccess, apiLimiter, wrap(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.json(store.snapshot());
-  });
+    res.json(await store.snapshot());
+  }));
 
-  app.post('/api/sync', auth.requireAccess, apiLimiter, (req, res) => {
+  app.post('/api/sync', auth.requireAccess, apiLimiter, wrap(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.json(store.sync(req.body || {}));
-  });
+    res.json(await store.sync(req.body || {}));
+  }));
 
-  app.get('/api/health', (req, res) => res.json({ ok: true, version: appVersion }));
+  // 503 als de database weg is, zodat de Docker-healthcheck het ziet.
+  app.get('/api/health', wrap(async (req, res) => {
+    const ok = await store.health();
+    res.status(ok ? 200 : 503).json({ ok, version: appVersion, storage: store.kind });
+  }));
 
   app.use('/api', (req, res) => res.status(404).json({ error: 'not_found' }));
 
@@ -112,17 +120,51 @@ function createApp({ dataDir, accessCode, secret }) {
   return app;
 }
 
-if (require.main === module) {
+const isTrue = (v) => /^(1|true|yes|on)$/i.test(String(v || '').trim());
+
+async function main() {
   const dataDir = process.env.DATA_DIR || path.join(__dirname, '..', '..', '..', 'data');
-  fs.mkdirSync(dataDir, { recursive: true });
+  const trustIngress = isTrue(process.env.HA_INGRESS);
   const { accessCode } = loadOptions(dataDir);
-  const secret = loadOrCreateSecret(dataDir);
   const port = Number(process.env.PORT) || 3200;
+
+  let store;
+  let secret;
+  if (process.env.DATABASE_URL) {
+    store = await createPgStore(process.env.DATABASE_URL);
+    secret = process.env.SESSION_SECRET || (await store.loadOrCreateSecret());
+  } else {
+    fs.mkdirSync(dataDir, { recursive: true });
+    store = createStore(dataDir);
+    secret = loadOrCreateSecret(dataDir);
+  }
+
   if (!accessCode) {
+    if (!trustIngress) {
+      // Standalone is de code de enige toegang: zonder code is de app onbruikbaar.
+      console.error('Geen toegangscode ingesteld: zet ACCESS_CODE (of ACCESS_CODE_FILE).');
+      process.exit(1);
+    }
     console.warn('Geen toegangscode ingesteld: de app werkt alleen via het Home Assistant-zijpaneel (ingress) tot je access_code invult.');
   }
-  createApp({ dataDir, accessCode, secret }).listen(port, () => {
-    console.log(`Hardlopen luistert op poort ${port}`);
+
+  const server = createApp({ dataDir, store, accessCode, secret, trustIngress }).listen(port, () => {
+    console.log(`Hardlopen luistert op poort ${port} (opslag: ${store.kind}, ingress: ${trustIngress ? 'aan' : 'uit'})`);
+  });
+
+  // Netjes afsluiten bij `docker stop`: lopende verzoeken afmaken, pool sluiten.
+  const shutdown = () => {
+    server.close(() => store.close().finally(() => process.exit(0)));
+    setTimeout(() => process.exit(0), 5000).unref();
+  };
+  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', shutdown);
+}
+
+if (require.main === module) {
+  main().catch((err) => {
+    console.error(`Starten mislukt: ${err.message}`);
+    process.exit(1);
   });
 }
 

@@ -14,7 +14,16 @@ function loadOptions(dataDir) {
   } catch (err) {
     if (err.code !== 'ENOENT') console.warn(`Kon ${optionsPath} niet lezen: ${err.message}`);
   }
-  const accessCode = String(options.access_code || process.env.ACCESS_CODE || '').trim();
+  let fromFile = '';
+  // ACCESS_CODE_FILE: voor Docker secrets, zodat de code niet in `docker inspect` staat.
+  if (process.env.ACCESS_CODE_FILE) {
+    try {
+      fromFile = fs.readFileSync(process.env.ACCESS_CODE_FILE, 'utf8');
+    } catch (err) {
+      console.warn(`Kon ACCESS_CODE_FILE niet lezen: ${err.message}`);
+    }
+  }
+  const accessCode = String(options.access_code || process.env.ACCESS_CODE || fromFile || '').trim();
   return { accessCode };
 }
 

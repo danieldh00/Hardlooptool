@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.6
+
+- **Ook los van Home Assistant te draaien**, met de data in PostgreSQL
+  (`docker-compose.yml` in de repo, handleiding in
+  `docs/standalone-apps01.md`). Inclusief importscript om de bestaande data
+  uit de add-on over te zetten.
+- Het HA-zijpaneel zonder code werkt alleen nog binnen de add-on; standalone
+  is de toegangscode altijd nodig.
+- Toegangscode kan ook uit een bestand komen (`ACCESS_CODE_FILE`).
+- Teksten in de app noemen niet meer alleen Home Assistant.
+
 ## 0.1.5
 
 - Beveiligingsupdate: onderliggende webserver-onderdelen bijgewerkt

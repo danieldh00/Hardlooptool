@@ -37,13 +37,25 @@ leiden door piepjes, een stem en trillingen — zonder stopwatch.
 Zie [`hardlopen/DOCS.md`](hardlopen/DOCS.md) voor gebruik en de
 Cloudflare-tunnelconfiguratie.
 
+## Standalone (zonder Home Assistant)
+
+App + PostgreSQL met Docker Compose:
+
+```sh
+cp .env.example .env   # ACCESS_CODE en POSTGRES_PASSWORD invullen
+docker compose up -d --build --wait
+```
+
+Zie [`docs/standalone-apps01.md`](docs/standalone-apps01.md) voor installatie
+op apps01, datamigratie uit de add-on, tunnel en back-ups.
+
 ## Ontwikkeling
 
 | | |
 |---|---|
-| Backend | Node 20, Express, JSON-opslag in `/data/hardlopen.json` |
+| Backend | Node 22, Express; opslag JSON (`/data/hardlopen.json`, add-on) of PostgreSQL (`DATABASE_URL`, standalone) |
 | Frontend | Vanilla JS PWA, geen bundler, hash-routing |
-| Tests | `cd hardlopen/backend && npm test` |
+| Tests | `cd hardlopen/backend && npm test` (Postgres-tests met `TEST_DATABASE_URL`) |
 | Poort | 3200 |
 | Branches | `master` (productie, HA installeert hiervan), `develop` (integratie) |
 
