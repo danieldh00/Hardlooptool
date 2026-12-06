@@ -1,5 +1,5 @@
 name: "Hardlopen"
-version: "0.1.5"
+version: "0.1.6"
 slug: hardlopen
 description: >-
   Hardlooptrainingen maken met automatische timers: stel je schema samen
@@ -26,6 +26,9 @@ panel_icon: mdi:run-fast
 panel_title: Hardlopen
 environment:
   DATA_DIR: /data
+  # Alleen als add-on het HA-zijpaneel (ingress) zonder code toelaten;
+  # standalone (docker-compose.yml) staat dit uit.
+  HA_INGRESS: "true"
 # Leeg laten: een `null`-waarde hier maakt de optie voor Supervisor verplicht
 # en dan start de add-on niet zonder code.
 options: {}

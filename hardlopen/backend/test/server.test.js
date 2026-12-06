@@ -152,3 +152,60 @@ test('frontend en service worker worden geserveerd', async () => {
     await srv.close();
   }
 });
+
+test('ingress telt alleen als add-on (trustIngress) én vanaf het Supervisor-IP', () => {
+  const { createAuth } = require('../src/auth');
+  const req = (ip) => ({ headers: { 'x-ingress-path': '/api/hassio_ingress/abc' }, socket: { remoteAddress: ip } });
+  const addon = createAuth({ secret: 'x'.repeat(64), getAccessCode: () => 'geheim', trustIngress: true });
+  const standalone = createAuth({ secret: 'x'.repeat(64), getAccessCode: () => 'geheim' });
+  assert.equal(addon.isAuthenticated(req('::ffff:172.30.32.2')), true);
+  assert.equal(addon.isAuthenticated(req('172.30.33.5')), false);
+  assert.equal(standalone.isAuthenticated(req('172.30.32.2')), false);
+});
+
+test('sync: stuurtekens (NUL) worden uit namen en notities gehaald', async () => {
+  const { createStore } = require('../src/store');
+  const store = createStore(fs.mkdtempSync(path.join(os.tmpdir(), 'hardlopen-test-')));
+  const snap = await store.sync({
+    trainings: [training({ name: 'Na\u0000am\u0007', notes: 'regel 1\u0000\nregel\t2\r\n\u001b' })],
+    history: [{ id: 'hist12345', updatedAt: Date.now(), trainingId: 'abcdef123', name: 'Lo\u0000op', startedAt: Date.now(), elapsed: 60, planned: 60 }],
+  });
+  assert.equal(snap.trainings[0].name, 'Na am');
+  assert.equal(snap.trainings[0].notes, 'regel 1\nregel\t2');
+  assert.equal(snap.history[0].name, 'Lo op');
+});
+
+test('sync: hetzelfde id twee keer in één batch houdt de nieuwste', async () => {
+  const { validateBatch } = require('../src/store');
+  const t = Date.now() - 10_000;
+  const { trainings } = validateBatch({
+    trainings: [training({ updatedAt: t + 5, name: 'Nieuw' }), training({ updatedAt: t, name: 'Oud' }), training({ id: 'anders123', updatedAt: t })],
+  });
+  assert.equal(trainings.length, 2);
+  assert.equal(trainings.find((r) => r.id === 'abcdef123').name, 'Nieuw');
+});
+
+test('interne fout lekt geen foutcode naar buiten', async () => {
+  const failing = {
+    kind: 'json',
+    health: async () => true,
+    snapshot: async () => ({ trainings: [], history: [], serverTime: Date.now() }),
+    sync: async () => {
+      const err = new Error('invalid byte sequence');
+      err.code = '22P05';
+      throw err;
+    },
+  };
+  const origError = console.error;
+  console.error = () => {};
+  const srv = await start({ store: failing });
+  try {
+    const { cookie } = await login(srv.base);
+    const res = await fetch(`${srv.base}/api/sync`, { method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body: JSON.stringify({ trainings: [] }) });
+    assert.equal(res.status, 500);
+    assert.deepEqual(await res.json(), { error: 'internal_error', message: 'Interne fout' });
+  } finally {
+    console.error = origError;
+    await srv.close();
+  }
+});

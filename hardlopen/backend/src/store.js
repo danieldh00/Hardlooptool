@@ -1,10 +1,11 @@
 const fs = require('fs');
 const path = require('path');
-const { sanitizeTraining } = require('../../frontend/js/workout');
+const { sanitizeTraining, cleanText } = require('../../frontend/js/workout');
 
-// Alle data in één JSON-bestand in /data (de add-on-opslag die Supervisor
-// meeneemt in back-ups). Voor een handvol trainingen en een paar honderd
-// loopjes is dat ruim voldoende en het blijft met de hand leesbaar.
+// Opslag als JSON-bestand in /data (de add-on-opslag die Supervisor
+// meeneemt in back-ups). Standalone met DATABASE_URL gaat dezelfde data naar
+// PostgreSQL (zie pgStore.js); validatie en merge-regels zijn voor beide
+// gelijk en staan hier.
 //
 // Synchronisatie is "laatste wijziging wint" per record op `updatedAt`
 // (door de client gezet, in ms). Verwijderen is een tombstone
@@ -52,7 +53,7 @@ function cleanHistory(input) {
   return {
     ...meta,
     trainingId: ID_RE.test(String(input.trainingId)) ? String(input.trainingId) : null,
-    name: String(input.name || 'Training').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Training',
+    name: cleanText(input.name || 'Training', 80) || 'Training',
     startedAt: Math.round(startedAt),
     elapsed,
     planned,
@@ -87,10 +88,9 @@ function createStore(dataDir) {
     fs.renameSync(tmp, file); // atomisch: nooit een half geschreven bestand
   }
 
-  function mergeInto(collection, records, clean, limit) {
+  function mergeInto(collection, records, limit) {
     let changed = false;
-    for (const raw of records) {
-      const record = clean(raw);
+    for (const record of records) {
       const existing = collection[record.id];
       if (existing && existing.updatedAt >= record.updatedAt) continue;
       if (!existing && Object.keys(collection).length >= limit) throw badRequest('Maximum aantal records bereikt');
@@ -104,18 +104,16 @@ function createStore(dataDir) {
   // stand terug (inclusief tombstones, zodat de client ze kan verwerken).
   // Eerst alles valideren, dan pas toepassen: een ongeldig record in de
   // batch laat de opslag ongewijzigd.
-  function sync({ trainings = [], history = [] } = {}) {
-    if (!Array.isArray(trainings) || !Array.isArray(history)) throw badRequest('Ongeldig verzoek');
-    if (trainings.length > MAX_TRAININGS || history.length > MAX_HISTORY) throw badRequest('Te veel records in één keer');
-    trainings.forEach(cleanTraining);
-    history.forEach(cleanHistory);
-    const changedT = mergeInto(state.trainings, trainings, cleanTraining, MAX_TRAININGS);
-    const changedH = mergeInto(state.history, history, cleanHistory, MAX_HISTORY);
+  // Zelfde interface als pgStore: alles async.
+  async function sync(body) {
+    const { trainings, history } = validateBatch(body);
+    const changedT = mergeInto(state.trainings, trainings, MAX_TRAININGS);
+    const changedH = mergeInto(state.history, history, MAX_HISTORY);
     if (changedT || changedH) persist();
     return snapshot();
   }
 
-  function snapshot() {
+  async function snapshot() {
     return {
       trainings: Object.values(state.trainings),
       history: Object.values(state.history),
@@ -123,7 +121,27 @@ function createStore(dataDir) {
     };
   }
 
-  return { sync, snapshot, file };
+  return { kind: 'json', sync, snapshot, file, health: async () => true, close: async () => {} };
 }
 
-module.exports = { createStore, cleanTraining, cleanHistory };
+// Valideert een hele batch vooraf: één ongeldig record laat de opslag
+// ongewijzigd. Geeft de opgeschoonde records terug.
+function validateBatch({ trainings = [], history = [] } = {}) {
+  if (!Array.isArray(trainings) || !Array.isArray(history)) throw badRequest('Ongeldig verzoek');
+  if (trainings.length > MAX_TRAININGS || history.length > MAX_HISTORY) throw badRequest('Te veel records in één keer');
+  return { trainings: dedupe(trainings.map(cleanTraining)), history: dedupe(history.map(cleanHistory)) };
+}
+
+// Hetzelfde id twee keer in één batch: alleen de nieuwste (hoogste
+// updatedAt) houden. PostgreSQL weigert anders de hele upsert ("ON CONFLICT
+// DO UPDATE command cannot affect row a second time").
+function dedupe(records) {
+  const byId = new Map();
+  for (const record of records) {
+    const existing = byId.get(record.id);
+    if (!existing || record.updatedAt > existing.updatedAt) byId.set(record.id, record);
+  }
+  return [...byId.values()];
+}
+
+module.exports = { createStore, cleanTraining, cleanHistory, validateBatch, badRequest, MAX_TRAININGS, MAX_HISTORY };

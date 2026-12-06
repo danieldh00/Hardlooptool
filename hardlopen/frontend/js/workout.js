@@ -39,8 +39,23 @@
     return err;
   }
 
+  // Stuurtekens (o.a. NUL) eruit: PostgreSQL weigert \u0000 in tekst en
+  // jsonb, en dan zou de hele sync-batch van een toestel blijven falen.
+  // \x7f (DEL) en C1-tekens horen er ook niet in.
+  const CONTROL_RE = /[\u0000-\u001f\u007f-\u009f]/g;
+  const CONTROL_EXCEPT_NEWLINE_TAB_RE = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g;
+
   function cleanText(value, max) {
-    return String(value == null ? '' : value).replace(/\s+/g, ' ').trim().slice(0, max);
+    return String(value == null ? '' : value).replace(CONTROL_RE, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+  }
+
+  // Voor meerregelige tekst (notities): regeleinden en tabs blijven staan.
+  function cleanMultiline(value, max) {
+    return String(value == null ? '' : value)
+      .replace(/\r\n?/g, '\n')
+      .replace(CONTROL_EXCEPT_NEWLINE_TAB_RE, '')
+      .trim()
+      .slice(0, max);
   }
 
   function cleanStep(step) {
@@ -83,7 +98,7 @@
     if (input.items.length > LIMITS.maxItems) throw invalid(`Maximaal ${LIMITS.maxItems} onderdelen per training`);
     const items = input.items.map(cleanItem);
     const training = { name, items };
-    const notes = String(input.notes == null ? '' : input.notes).trim().slice(0, LIMITS.notesLength);
+    const notes = cleanMultiline(input.notes, LIMITS.notesLength);
     if (notes) training.notes = notes;
     if (totalDuration(training) > LIMITS.maxTotal) throw invalid(`Een training duurt maximaal ${LIMITS.maxTotal / 3600} uur`);
     return training;
@@ -369,6 +384,7 @@
     PROGRAMS,
     findPreset,
     sanitizeTraining,
+    cleanText,
     flatten,
     totalDuration,
     durationByKind,

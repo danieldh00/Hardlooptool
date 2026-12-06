@@ -744,7 +744,7 @@
           <span>Over mijn muziek heen<small>Scherm moet aan blijven; de app houdt het scherm wakker waar de browser dat toestaat.</small></span></label>
         <button class="btn" data-act="test">🔊 Geluid testen</button>
         <h3>Account</h3>
-        <p class="muted small">${loginRequired ? 'Niet ingelogd.' : online ? 'Verbonden met Home Assistant.' : 'Offline.'}
+        <p class="muted small">${loginRequired ? 'Niet ingelogd.' : online ? 'Verbonden met de server.' : 'Offline.'}
           ${Store.lastSync() ? `Laatst gesynchroniseerd: ${formatDate(Store.lastSync())} ${formatTime(Store.lastSync())}.` : ''}</p>
         <div class="actions">
           <button class="btn" data-act="sync">Nu synchroniseren</button>
@@ -801,7 +801,7 @@
     app.innerHTML = `
       <form class="login card">
         <h2>Inloggen</h2>
-        <p class="muted">Vul de toegangscode in die in de add-on-configuratie in Home Assistant staat. Dit toestel onthoudt de inlog een jaar.</p>
+        <p class="muted">Vul de toegangscode van de server in (in Home Assistant: de add-on-configuratie). Dit toestel onthoudt de inlog een jaar.</p>
         <input type="password" name="code" autocomplete="current-password" placeholder="Toegangscode" required>
         <button class="btn primary" type="submit">Inloggen</button>
         <p class="error" hidden></p>
@@ -839,7 +839,7 @@
       const status = await Api.status();
       loginRequired = !status.authenticated;
       if (!status.authenticated && !status.configured) {
-        document.getElementById('status').textContent = 'Geen toegangscode ingesteld: open de app via het Home Assistant-zijpaneel of stel access_code in.';
+        document.getElementById('status').textContent = 'Geen toegangscode ingesteld: stel access_code (add-on) of ACCESS_CODE (server) in.';
         document.getElementById('status').hidden = false;
       }
     } catch {
