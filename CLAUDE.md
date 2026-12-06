@@ -124,7 +124,8 @@ hardlopen/frontend/js/
 - **Hooks** (`.claude/settings.json`): na elke Edit/Write in
   `hardlopen/backend/{src,test}/` of `hardlopen/frontend/` draait
   `.claude/hooks/run-tests.js` de tests en geeft fouten terug.
-  `.claude/hooks/guard-bash.js` blokkeert `pkill -f` en force-push naar `master`.
+  `.claude/hooks/guard-bash.js` blokkeert `pkill -f`/`--full` en elke force-push
+  (ook `--force-with-lease` en `+<ref>`); een gewone push naar `master` mag.
 - **`test/consistency.test.js`** bewaakt de drie shell-lijsten
   (index.html, `APP_SHELL_FILES`, `SHELL_FILES`) en dat geen `presetId` uit
   `test/known-preset-ids.json` verdwijnt. Nieuwe presetId → daar toevoegen.
