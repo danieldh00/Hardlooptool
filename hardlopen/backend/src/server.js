@@ -114,7 +114,9 @@ function createApp({ dataDir, store = createStore(dataDir), accessCode, secret, 
     if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'invalid_json', message: 'Ongeldige JSON' });
     const status = err.status && err.status < 500 ? err.status : 500;
     if (status >= 500) console.error(err);
-    res.status(status).json({ error: err.code || 'internal_error', message: status >= 500 ? 'Interne fout' : err.message });
+    // Bij een 500 geen interne foutcode (bv. 22P05 van PostgreSQL) naar buiten.
+    if (status >= 500) return res.status(500).json({ error: 'internal_error', message: 'Interne fout' });
+    res.status(status).json({ error: err.code || 'internal_error', message: err.message });
   });
 
   return app;
