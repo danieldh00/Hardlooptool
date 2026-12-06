@@ -101,6 +101,15 @@ const Store = (() => {
     saveActiveRun(run) {
       write('activeRun', run);
     },
+    // Welke versie (updatedAt) van een training op dit toestel als
+    // Apple-workout is gedownload. Alleen lokaal: het zegt iets over deze
+    // iPhone/Watch, niet over de training.
+    watchSent() {
+      return read('watchSent', {});
+    },
+    markWatchSent(id, updatedAt) {
+      write('watchSent', { ...read('watchSent', {}), [id]: updatedAt });
+    },
     lastSync() {
       return read('lastSync', 0);
     },

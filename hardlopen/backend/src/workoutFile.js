@@ -1,4 +1,4 @@
-// PROEF: maakt Apple `.workout`-bestanden (WorkoutKit "custom workout").
+// Maakt Apple `.workout`-bestanden (WorkoutKit "custom workout").
 // Open je zo'n bestand op de iPhone, dan toont iOS een voorbeeld en zet het
 // de training in de Workout-app op de Apple Watch (Workout > Aangepast). De
 // Watch leidt dan zelf door de intervallen, op GPS-afstand, met tik en
@@ -143,20 +143,4 @@ function encodeWorkoutFile(plan, { uuid } = {}) {
   return Buffer.concat([fBytes(9, (uuid || planUuid(workout)).toUpperCase()), fBytes(11, workout), fVarint(1000, 1), fVarint(1002, 5)]);
 }
 
-// Vaste proeftrainingen om de route op een echte iPhone + Watch te testen.
-// `kort` is bedoeld om in vijf minuten wandelend te controleren of het
-// bestand opent en of de Watch bij elke 100 m een tik geeft.
-const PROEF_PLANS = {
-  kort: {
-    name: 'Proef kort 2x100 m',
-    blocks: [{ times: 2, steps: [{ purpose: 'work', goal: { meters: 100 } }, { purpose: 'recovery', goal: { meters: 100 } }] }],
-  },
-  '6x400': {
-    name: 'Proef 6x400 m',
-    warmup: { open: true },
-    blocks: [{ times: 6, steps: [{ purpose: 'work', goal: { meters: 400 } }, { purpose: 'recovery', goal: { meters: 200 } }] }],
-    cooldown: { open: true },
-  },
-};
-
-module.exports = { encodeWorkoutFile, PROEF_PLANS };
+module.exports = { encodeWorkoutFile };

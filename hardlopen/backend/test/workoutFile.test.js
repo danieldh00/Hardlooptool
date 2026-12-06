@@ -3,7 +3,21 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { encodeWorkoutFile, PROEF_PLANS } = require('../src/workoutFile');
+const { encodeWorkoutFile } = require('../src/workoutFile');
+const W = require('../../frontend/js/workout');
+
+const PROEF_PLANS = {
+  kort: {
+    name: 'Proef kort 2x100 m',
+    blocks: [{ times: 2, steps: [{ purpose: 'work', goal: { meters: 100 } }, { purpose: 'recovery', goal: { meters: 100 } }] }],
+  },
+  '6x400': {
+    name: 'Proef 6x400 m',
+    warmup: { open: true },
+    blocks: [{ times: 6, steps: [{ purpose: 'work', goal: { meters: 400 } }, { purpose: 'recovery', goal: { meters: 200 } }] }],
+    cooldown: { open: true },
+  },
+};
 const { createApp } = require('../src/server');
 
 const UUID = 'ABCDEF01-2345-4789-8ABC-DEF012345678';
@@ -106,7 +120,7 @@ test('tijdsdoel, vast UUID per inhoud en afwijzen van ongeldige invoer', () => {
   for (const plan of bad) assert.throws(() => encodeWorkoutFile(plan), { status: 400 });
 });
 
-test('proefbestand via de API: alleen na inlog, als download met .workout-naam', async () => {
+test('training als .workout via de API: alleen na inlog, eigen training en schematraining', async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hardlopen-test-'));
   const app = createApp({ dataDir, accessCode: 'geheim', secret: 'x'.repeat(64) });
   const server = await new Promise((resolve) => {
@@ -114,18 +128,47 @@ test('proefbestand via de API: alleen na inlog, als download met .workout-naam',
   });
   const base = `http://127.0.0.1:${server.address().port}`;
   try {
-    assert.equal((await fetch(`${base}/api/proef/kort.workout`)).status, 401);
+    assert.equal((await fetch(`${base}/api/watch/preset-tempo.workout`)).status, 401);
     const login = await fetch(`${base}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: 'geheim' }) });
-    const headers = { Cookie: login.headers.get('set-cookie').split(';')[0] };
+    const headers = { Cookie: login.headers.get('set-cookie').split(';')[0], 'Content-Type': 'application/json' };
 
-    const res = await fetch(`${base}/api/proef/6x400.workout`, { headers });
+    const training = {
+      id: 'abcdef123',
+      updatedAt: Date.now(),
+      name: 'Baan 6x400',
+      plannedDates: ['2026-12-10'],
+      items: [
+        { type: 'step', kind: 'warmup', duration: 600 },
+        { type: 'repeat', times: 6, steps: [{ type: 'step', kind: 'fast', duration: 120, distance: 400 }, { type: 'step', kind: 'easy', duration: 90, distance: 200 }] },
+        { type: 'step', kind: 'cooldown', duration: 300 },
+      ],
+    };
+    const synced = await (await fetch(`${base}/api/sync`, { method: 'POST', headers, body: JSON.stringify({ trainings: [training] }) })).json();
+    assert.deepEqual(synced.trainings[0].plannedDates, ['2026-12-10']);
+    assert.equal(synced.trainings[0].items[1].steps[0].distance, 400);
+
+    const res = await fetch(`${base}/api/watch/abcdef123.workout`, { headers });
     assert.equal(res.status, 200);
     assert.equal(res.headers.get('content-type'), 'application/octet-stream');
-    assert.match(res.headers.get('content-disposition'), /filename="proef-6x400\.workout"/);
-    assert.deepEqual(Buffer.from(await res.arrayBuffer()), encodeWorkoutFile(PROEF_PLANS['6x400']));
+    assert.match(res.headers.get('content-disposition'), /filename="training\.workout"/);
+    const body = Buffer.from(await res.arrayBuffer());
+    assert.deepEqual(body, encodeWorkoutFile(W.toWatchPlan(training)));
+    const workout = fields(one(fields(body), 11));
+    assert.equal(one(workout, 3).toString(), 'Baan 6x400');
+    assert.deepEqual(goalOf(one(workout, 4)), { seconds: 600 });
+    const block = fields(one(workout, 5));
+    assert.equal(one(block, 2), 6);
+    assert.deepEqual(all(block, 1).map((b) => goalOf(one(fields(b), 2))), [{ meters: 400 }, { meters: 200 }]);
 
-    assert.equal((await fetch(`${base}/api/proef/bestaat-niet.workout`, { headers })).status, 404);
-    assert.equal((await fetch(`${base}/api/proef/__proto__.workout`, { headers })).status, 404);
+    const preset = await fetch(`${base}/api/watch/preset-sp5k-w1-t1.workout`, { headers });
+    assert.equal(preset.status, 200);
+    assert.deepEqual(Buffer.from(await preset.arrayBuffer()), encodeWorkoutFile(W.toWatchPlan(W.findPreset('sp5k-w1-t1'))));
+
+    // Verwijderd of onbekend: 404, ook voor namen uit het prototype.
+    await fetch(`${base}/api/sync`, { method: 'POST', headers, body: JSON.stringify({ trainings: [{ id: 'abcdef123', updatedAt: Date.now() + 1000, deleted: true }] }) });
+    for (const id of ['abcdef123', 'bestaat-niet', 'preset-bestaat-niet', '__proto__']) {
+      assert.equal((await fetch(`${base}/api/watch/${id}.workout`, { headers })).status, 404, id);
+    }
   } finally {
     await new Promise((r) => server.close(r));
   }

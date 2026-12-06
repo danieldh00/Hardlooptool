@@ -7,7 +7,8 @@ const { createAuth, remoteIp } = require('./auth');
 const { createStore } = require('./store');
 const { createRateLimiter } = require('./rateLimit');
 const { loadOptions, loadOrCreateSecret } = require('./options');
-const { encodeWorkoutFile, PROEF_PLANS } = require('./workoutFile');
+const { encodeWorkoutFile } = require('./workoutFile');
+const { findPreset, toWatchPlan } = require('../../frontend/js/workout');
 
 const FRONTEND_DIR = path.join(__dirname, '..', '..', 'frontend');
 
@@ -84,16 +85,25 @@ function createApp({ dataDir, accessCode, secret }) {
     res.json(store.sync(req.body || {}));
   });
 
-  // PROEF: vaste testtrainingen als Apple `.workout`-bestand, om de route
-  // naar de Workout-app op de Watch op een echte iPhone te controleren.
-  // iOS herkent het bestand aan de extensie, niet aan het MIME-type.
-  app.get('/api/proef/:plan.workout', auth.requireAccess, apiLimiter, (req, res) => {
-    const plan = Object.prototype.hasOwnProperty.call(PROEF_PLANS, req.params.plan) ? PROEF_PLANS[req.params.plan] : null;
-    if (!plan) return res.status(404).json({ error: 'not_found' });
-    res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('Content-Type', 'application/octet-stream');
-    res.setHeader('Content-Disposition', `attachment; filename="proef-${req.params.plan}.workout"`);
-    res.send(encodeWorkoutFile(plan));
+  // Training als Apple `.workout`-bestand: openen op de iPhone zet hem in de
+  // Workout-app op de Apple Watch. `id` is een eigen training of
+  // 'preset-<presetId>' voor een voorbeeld-/schematraining. iOS herkent het
+  // bestand aan de extensie, niet aan het MIME-type.
+  app.get('/api/watch/:id.workout', auth.requireAccess, apiLimiter, async (req, res, next) => {
+    try {
+      const id = String(req.params.id);
+      let training = null;
+      if (id.startsWith('preset-')) training = findPreset(id.slice(7));
+      else training = (await store.snapshot()).trainings.find((t) => t.id === id && !t.deleted) || null;
+      if (!training) return res.status(404).json({ error: 'not_found', message: 'Training niet gevonden. Synchroniseer eerst.' });
+      const file = encodeWorkoutFile(toWatchPlan(training));
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('Content-Type', 'application/octet-stream');
+      res.setHeader('Content-Disposition', 'attachment; filename="training.workout"');
+      res.send(file);
+    } catch (err) {
+      next(err);
+    }
   });
 
   app.get('/api/health', (req, res) => res.json({ ok: true, version: appVersion }));

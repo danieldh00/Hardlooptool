@@ -93,3 +93,60 @@ test('schema "5 km sneller (Souplessemethode)": 8 weken × 3 geldige trainingen'
   // Week 1, training 1: 10 min inlopen, 8 × (1 min snel + 1 min herstel), 5 min uitlopen
   assert.equal(W.totalDuration(program.trainings[0]), 600 + 8 * 120 + 300);
 });
+
+test('afstand per stap en geplande dagen worden gevalideerd en bewaard', () => {
+  const t = W.sanitizeTraining({
+    name: 'Baan',
+    fromPreset: 'sp5k-w1-t1',
+    plannedDates: ['2026-12-20', '2026-12-10', '2026-12-20'],
+    items: [{ type: 'step', kind: 'fast', duration: 120, distance: '400' }, { type: 'step', kind: 'easy', duration: 90, distance: '' }],
+  });
+  assert.equal(t.items[0].distance, 400);
+  assert.equal('distance' in t.items[1], false);
+  assert.deepEqual(t.plannedDates, ['2026-12-10', '2026-12-20']);
+  assert.equal(t.fromPreset, 'sp5k-w1-t1');
+  assert.equal('plannedDates' in W.sanitizeTraining(sample), false);
+
+  const step = (over) => ({ name: 'x', items: [{ type: 'step', kind: 'run', duration: 60, ...over }] });
+  assert.throws(() => W.sanitizeTraining(step({ distance: 5 })), { status: 400 });
+  assert.throws(() => W.sanitizeTraining(step({ distance: 'veel' })), { status: 400 });
+  assert.throws(() => W.sanitizeTraining({ ...step(), plannedDates: ['2026-02-30'] }), { status: 400 });
+  assert.throws(() => W.sanitizeTraining({ ...step(), plannedDates: '2026-12-10' }), { status: 400 });
+  assert.throws(() => W.sanitizeTraining({ ...step(), plannedDates: Array.from({ length: 61 }, (_, i) => `20${27 + Math.floor(i / 28)}-01-${String((i % 28) + 1).padStart(2, '0')}`) }), { status: 400 });
+  assert.equal('fromPreset' in W.sanitizeTraining({ ...step(), fromPreset: '<script>' }), false);
+});
+
+test('toWatchPlan: warming-up/cooling-down aan de randen, afstand voor tijd, soorten naar inspanning/herstel', () => {
+  const plan = W.toWatchPlan(W.sanitizeTraining({
+    name: 'Mix',
+    items: [
+      { type: 'step', kind: 'warmup', duration: 600 },
+      { type: 'repeat', times: 6, steps: [{ type: 'step', kind: 'fast', duration: 120, distance: 400 }, { type: 'step', kind: 'walk', duration: 20 }, { type: 'step', kind: 'easy', duration: 100, distance: 200 }] },
+      { type: 'step', kind: 'run', duration: 300 },
+      { type: 'step', kind: 'cooldown', duration: 300 },
+    ],
+  }));
+  assert.deepEqual(plan, {
+    name: 'Mix',
+    warmup: { seconds: 600 },
+    blocks: [
+      { times: 6, steps: [{ purpose: 'work', goal: { meters: 400 } }, { purpose: 'recovery', goal: { seconds: 20 } }, { purpose: 'recovery', goal: { meters: 200 } }] },
+      { times: 1, steps: [{ purpose: 'work', goal: { seconds: 300 } }] },
+    ],
+    cooldown: { seconds: 300 },
+  });
+  // Eén losse stap blijft een blok, ook als het een warming-up is.
+  assert.deepEqual(W.toWatchPlan({ name: 'W', items: [{ type: 'step', kind: 'warmup', duration: 300 }] }).blocks.length, 1);
+  assert.deepEqual(W.toWatchPlan({ name: 'W', items: [{ type: 'step', kind: 'warmup', duration: 300 }, { type: 'step', kind: 'cooldown', duration: 300 }] }), {
+    name: 'W', warmup: { seconds: 300 }, blocks: [{ times: 1, steps: [{ purpose: 'recovery', goal: { seconds: 300 } }] }],
+  });
+});
+
+test('souplesse-intervallen hebben een afstand voor de Watch; presetId en duur blijven gelijk', () => {
+  const t = W.findPreset('sp5k-w1-t2');
+  const fast = t.items[1].steps[0];
+  assert.equal(fast.distance, 400);
+  assert.equal(fast.duration, 120);
+  assert.doesNotThrow(() => W.sanitizeTraining(t));
+  for (const p of [...W.PRESETS, ...W.PROGRAMS.flatMap((x) => x.trainings)]) assert.ok(W.toWatchPlan(p).blocks.length > 0, p.presetId);
+});
