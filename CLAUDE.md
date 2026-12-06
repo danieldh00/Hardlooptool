@@ -4,7 +4,9 @@ Home Assistant add-on: PWA om hardlooptrainingen te maken en te lopen met
 automatische timers (piepjes, spraak, trillen), zodat er onderweg niet met
 een stopwatch geklikt hoeft te worden. Repo `danieldh00/Hardlooptool`.
 Live op **https://hardlopen.den-hollander.com** (Cloudflare-tunnel) en via
-het **Hardlopen**-paneel in HA (ingress).
+het **Hardlopen**-paneel in HA (ingress). Kan ook **standalone** draaien
+(Docker Compose: app + PostgreSQL in aparte container), bedoeld voor host
+`apps01` in Proxmox VE — zie `docs/standalone-apps01.md`.
 
 Zusterprojecten met hetzelfde patroon: `danieldh00/Lijstjes` (poort 3100,
 taken.den-hollander.com) en `danieldh00/Russianlanguageapp` (poort 3000,
@@ -46,8 +48,24 @@ russisch.den-hollander.com). Deze add-on gebruikt **poort 3200**.
 - **Alle URL's in de frontend relatief** (`api/sync`, `sw.js`, nooit `/api`):
   onder ingress draait de app op `/api/hassio_ingress/<token>/`.
 - **Ingress alleen vertrouwen op header + Supervisor-IP (`172.30.32.2`)**
-  (`backend/src/auth.js`). De header alleen is door iedereen te vervalsen;
-  verkeer via de tunnel komt van het IP van de Cloudflared-add-on.
+  (`backend/src/auth.js`), en alleen als `HA_INGRESS=true` (staat in
+  `config.yaml`, nooit in `docker-compose.yml`). De header alleen is door
+  iedereen te vervalsen; verkeer via de tunnel komt van het IP van de
+  Cloudflared-add-on. Standalone weigert de app te starten zonder `ACCESS_CODE`.
+- **Twee opslag-backends met dezelfde interface** (async `sync`, `snapshot`,
+  `get`, `list`, `count`, `upsert`, `remove`, `health`, `close`): `store.js` (JSON, add-on) en `pgStore.js` (Postgres,
+  als `DATABASE_URL` gezet is). Validatie en merge-regel staan in `store.js`
+  en gelden voor beide. Schemawijziging = nieuwe genummerde migratie in
+  `pgStore.js` (`SCHEMA_VERSION` ophogen), nooit een bestaande aanpassen.
+- **Admin-API (`/api/admin/v1`) alleen via Bearer-token** (`admin_token_read`
+  / `admin_token_write`, ≥ 32 tekens); nooit cookie, ingress of toegangscode
+  laten meetellen. Geen token = 404. Collecties alleen toevoegen/wijzigen in
+  het register `backend/src/admin/collections.js`; `/meta` en `openapi.json`
+  volgen daaruit. Veld/collectie erbij = minor (`CONTRACT_VERSION`), veld weg
+  of hernoemd = `/api/admin/v2` naast v1. Schrijven via `store.upsert` /
+  `store.remove` (beide backends), die zetten
+  `updatedAt = max(nu, oud + 1)` en een oplopende `changedAt` (servertijd,
+  daarop filtert `?since=`). Auditlog zonder inhoud of token.
 - **`webui` + gepubliceerde poort 3200 blijven staan** naast ingress: de
   tunnel en de geïnstalleerde PWA gaan via de poort.
 - **Nieuw bestand in `frontend/js/`** → toevoegen aan drie lijsten die gelijk
@@ -69,13 +87,24 @@ hardlopen/{Dockerfile,apparmor.txt,CHANGELOG.md,DOCS.md,icon.png,logo.png}
 hardlopen/backend/src/
   server.js      createApp(): auth-routes, /api/sync, /sw.js met cache-hash, static
   auth.js        ingress-herkenning, HMAC-cookie (toegangscode zit in de handtekening)
-  store.js       /data/hardlopen.json, merge "laatste updatedAt wint", tombstones
+  store.js       /data/hardlopen.json, merge "laatste updatedAt wint", tombstones,
+                 validatie (validateBatch) gedeeld met pgStore
+  pgStore.js     PostgreSQL: tabellen trainings/history (record jsonb + losse
+                 kolommen voor SQL), app_meta (schema_version, session_secret)
   options.js     /data/options.json + sessiesleutel
   rateLimit.js   in-memory (login: 10 per 15 min)
   workoutFile.js Apple `.workout`-bestand (WorkoutKit, ongedocumenteerde
                  protobuf) voor de Workout-app op de Watch; route
                  `api/watch/<id>.workout`
-hardlopen/backend/test/          node --test (Node 22): workout, runner, server (auth + sync)
+  admin/         admin-API: index.js (router, auth, limieten), tokens.js,
+                 collections.js (register: velden + list/get/create/update/remove),
+                 openapi.js (gegenereerd uit het register), audit.js (jsonl, rotatie 5 MB)
+hardlopen/backend/scripts/import-naar-postgres.js   add-on-data (bestand of API) → Postgres
+hardlopen/backend/test/          node --test (Node 22): workout, runner, server (auth + sync),
+                                 pgStore (alleen met TEST_DATABASE_URL; leegt de tabellen!)
+docker-compose.yml + .env.example   standalone: app + postgres:17-alpine
+docs/standalone-apps01.md        deploy-handleiding apps01, migratie, back-ups
+scripts/install-standalone.sh    one-shot installatie/update op Debian/Ubuntu-VM (Docker, clone, .env, compose, import, cron)
 hardlopen/frontend/js/
   workout.js     gedeeld model (ook door de backend ge-require'd): soorten,
                  validatie, flatten, tijdnotatie, voorbeeldschema's (PRESETS)
@@ -145,13 +174,36 @@ hardlopen/frontend/js/
   tijd voor een loper van ~35 min op 5 km. Herstel van 1 min is bewust één
   stap: meer korte stappen geeft elke minuut een piep- en spraakconcert.
 
+## Claude Code-automatisering (`.claude/`)
+
+- **Hooks** (`.claude/settings.json`): na elke Edit/Write in
+  `hardlopen/backend/{src,test}/` of `hardlopen/frontend/` draait
+  `.claude/hooks/run-tests.js` de tests en geeft fouten terug.
+  `.claude/hooks/guard-bash.js` blokkeert `pkill -f`/`--full` en elke force-push
+  (ook `--force-with-lease` en `+<ref>`); een gewone push naar `master` mag.
+- **`test/consistency.test.js`** bewaakt de drie shell-lijsten
+  (index.html, `APP_SHELL_FILES`, `SHELL_FILES`) en dat geen `presetId` uit
+  `test/known-preset-ids.json` verdwijnt. Nieuwe presetId → daar toevoegen.
+- **Skills**: `/release` (alleen handmatig: bump, changelog, PR's naar
+  master) en `nieuw-schema` (regels voor PRESETS/PROGRAMS).
+- **Subagent** `security-reviewer`: bij wijzigingen in `backend/src/` en vóór
+  een release.
+- **MCP** (`.mcp.json`): Playwright, om de PWA in een browser te testen.
+
 ## Lokaal draaien en testen
 
 ```sh
 cd hardlopen/backend && npm install
 DATA_DIR=/tmp/hardlopen-test ACCESS_CODE=test PORT=3200 node src/server.js
 npm test          # unit- en API-tests (ook in CI)
+# Postgres-tests: docker run -d -e POSTGRES_PASSWORD=test -p 5432:5432 postgres:17-alpine
+TEST_DATABASE_URL=postgres://postgres:test@127.0.0.1:5432/postgres npm test
 ```
+
+In de cloud-sandbox moet `dockerd` eerst handmatig gestart worden
+(`sudo dockerd &`). Voor een compose-test zonder `npm ci` in de build: bouw
+`hardlopen:latest` met een Dockerfile zonder de `npm ci`-regel (lokale
+`node_modules` gaan dan mee) en `docker compose up -d --no-build`.
 
 Playwright/Chromium staat in de cloud-sandbox klaar
 (`/opt/node22/lib/node_modules/playwright`, browsers in `/opt/pw-browsers`).
@@ -178,7 +230,7 @@ Playwright/Chromium staat in de cloud-sandbox klaar
 - `config.yaml` → `arch: [aarch64, amd64]`. Er is geen voorgebouwde image:
   Supervisor bouwt de `Dockerfile` op de host zelf, voor de eigen CPU.
   `node:22-alpine` is multi-arch en er zijn **geen native npm-modules**
-  (alleen express) — houd dat zo, of test een nieuwe native dependency
+  (express en `pg`, puur JS; installeer nooit `pg-native`) — houd dat zo, of test een nieuwe native dependency
   expliciet op beide platforms.
 - CI-job `docker` (in `ci.yml`) bouwt de image voor `linux/amd64` én
   `linux/arm64` (QEMU) en doet een smoketest op `/api/health`.

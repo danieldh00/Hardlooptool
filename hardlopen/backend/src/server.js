@@ -5,10 +5,12 @@ const express = require('express');
 
 const { createAuth, remoteIp } = require('./auth');
 const { createStore } = require('./store');
+const { createPgStore } = require('./pgStore');
 const { createRateLimiter } = require('./rateLimit');
 const { loadOptions, loadOrCreateSecret } = require('./options');
 const { encodeWorkoutFile } = require('./workoutFile');
 const { findPreset, toWatchPlan } = require('../../frontend/js/workout');
+const { createAdminRouter } = require('./admin');
 
 const FRONTEND_DIR = path.join(__dirname, '..', '..', 'frontend');
 
@@ -28,20 +30,53 @@ const APP_SHELL_FILES = [
   'manifest.webmanifest',
 ];
 
+// Versie van de add-on (config.yaml), voor /api/admin/v1/meta. De
+// Dockerfile kopieert config.yaml mee naar /app/config.yaml.
+function readAddonVersion() {
+  if (process.env.APP_VERSION) return process.env.APP_VERSION;
+  try {
+    const yaml = fs.readFileSync(path.join(__dirname, '..', '..', 'config.yaml'), 'utf8');
+    const match = /^version:\s*["']?([^"'\s]+)["']?\s*$/m.exec(yaml);
+    if (match) return match[1];
+  } catch {
+    /* hieronder */
+  }
+  return 'onbekend';
+}
+
 function computeAppVersion() {
   const hash = crypto.createHash('sha256');
   for (const file of APP_SHELL_FILES) hash.update(fs.readFileSync(path.join(FRONTEND_DIR, file)));
   return hash.digest('hex').slice(0, 12);
 }
 
-function createApp({ dataDir, accessCode, secret }) {
-  const store = createStore(dataDir);
-  const auth = createAuth({ secret, getAccessCode: () => accessCode });
+// Express 4 vangt geen afgewezen promises op; zo komen fouten uit de
+// (async) opslag toch bij de foutafhandeling onderaan.
+const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+
+function createApp({
+  dataDir,
+  store = createStore(dataDir),
+  accessCode,
+  secret,
+  trustIngress = false,
+  adminTokenRead = '',
+  adminTokenWrite = '',
+  adminLimits,
+  auditFile = dataDir ? path.join(dataDir, 'admin-audit.jsonl') : null,
+  log = console.log,
+  warn = console.warn,
+}) {
+  const auth = createAuth({ secret, getAccessCode: () => accessCode, trustIngress });
   const appVersion = computeAppVersion();
   const app = express();
 
   app.disable('x-powered-by');
-  app.use(express.json({ limit: '1mb' }));
+  // De admin-API parset zelf, ná de tokencontrole (zie admin/index.js).
+  // Hoofdletterongevoelig, net als de routering van Express zelf.
+  const jsonParser = express.json({ limit: '1mb' });
+  const ADMIN_PATH_RE = /^\/api\/admin\/v1(\/|$)/i;
+  app.use((req, res, next) => (ADMIN_PATH_RE.test(req.path) ? next() : jsonParser(req, res, next)));
   app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'same-origin');
@@ -61,7 +96,7 @@ function createApp({ dataDir, accessCode, secret }) {
 
   app.post('/api/auth/login', loginLimiter, (req, res) => {
     if (!accessCode) {
-      return res.status(409).json({ error: 'not_configured', message: 'Stel eerst een toegangscode in via de add-on-configuratie in Home Assistant.' });
+      return res.status(409).json({ error: 'not_configured', message: 'Er is nog geen toegangscode ingesteld (add-on-configuratie in Home Assistant of ACCESS_CODE op de server).' });
     }
     if (!auth.checkCode(String(req.body?.code ?? ''))) {
       return res.status(401).json({ error: 'wrong_code', message: 'Onjuiste toegangscode.' });
@@ -75,15 +110,15 @@ function createApp({ dataDir, accessCode, secret }) {
     res.json({ ok: true });
   });
 
-  app.get('/api/sync', auth.requireAccess, apiLimiter, (req, res) => {
+  app.get('/api/sync', auth.requireAccess, apiLimiter, wrap(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.json(store.snapshot());
-  });
+    res.json(await store.snapshot());
+  }));
 
-  app.post('/api/sync', auth.requireAccess, apiLimiter, (req, res) => {
+  app.post('/api/sync', auth.requireAccess, apiLimiter, wrap(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.json(store.sync(req.body || {}));
-  });
+    res.json(await store.sync(req.body || {}));
+  }));
 
   // Training als Apple `.workout`-bestand: openen op de iPhone zet hem in de
   // Workout-app op de Apple Watch. `id` is een eigen training of
@@ -106,7 +141,24 @@ function createApp({ dataDir, accessCode, secret }) {
     }
   });
 
-  app.get('/api/health', (req, res) => res.json({ ok: true, version: appVersion }));
+  // 503 als de database weg is, zodat de Docker-healthcheck het ziet.
+  app.get('/api/health', wrap(async (req, res) => {
+    const ok = await store.health();
+    res.status(ok ? 200 : 503).json({ ok, version: appVersion, storage: store.kind });
+  }));
+
+  // Admin-API voor het dashboard: eigen auth (Bearer-token), eigen limieten.
+  const admin = createAdminRouter({
+    store,
+    readToken: adminTokenRead,
+    writeToken: adminTokenWrite,
+    auditFile,
+    appVersion: readAddonVersion(),
+    limits: adminLimits,
+    log,
+    warn,
+  });
+  app.use('/api/admin/v1', admin.router);
 
   app.use('/api', (req, res) => res.status(404).json({ error: 'not_found' }));
 
@@ -129,24 +181,63 @@ function createApp({ dataDir, accessCode, secret }) {
     if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'invalid_json', message: 'Ongeldige JSON' });
     const status = err.status && err.status < 500 ? err.status : 500;
     if (status >= 500) console.error(err);
-    res.status(status).json({ error: err.code || 'internal_error', message: status >= 500 ? 'Interne fout' : err.message });
+    // Bij een 500 geen interne foutcode (bv. 22P05 van PostgreSQL) naar buiten.
+    if (status >= 500) return res.status(500).json({ error: 'internal_error', message: 'Interne fout' });
+    res.status(status).json({ error: err.code || 'internal_error', message: err.message });
   });
 
   return app;
 }
 
-if (require.main === module) {
+const isTrue = (v) => /^(1|true|yes|on)$/i.test(String(v || '').trim());
+
+async function main() {
   const dataDir = process.env.DATA_DIR || path.join(__dirname, '..', '..', '..', 'data');
-  fs.mkdirSync(dataDir, { recursive: true });
-  const { accessCode } = loadOptions(dataDir);
-  const secret = loadOrCreateSecret(dataDir);
+  const trustIngress = isTrue(process.env.HA_INGRESS);
+  const { accessCode, adminTokenRead, adminTokenWrite } = loadOptions(dataDir);
   const port = Number(process.env.PORT) || 3200;
+
+  let store;
+  let secret;
+  if (process.env.DATABASE_URL) {
+    store = await createPgStore(process.env.DATABASE_URL);
+    secret = process.env.SESSION_SECRET || (await store.loadOrCreateSecret());
+  } else {
+    fs.mkdirSync(dataDir, { recursive: true });
+    store = createStore(dataDir);
+    secret = loadOrCreateSecret(dataDir);
+  }
+
   if (!accessCode) {
+    if (!trustIngress) {
+      // Standalone is de code de enige toegang: zonder code is de app onbruikbaar.
+      console.error('Geen toegangscode ingesteld: zet ACCESS_CODE (of ACCESS_CODE_FILE).');
+      process.exit(1);
+    }
     console.warn('Geen toegangscode ingesteld: de app werkt alleen via het Home Assistant-zijpaneel (ingress) tot je access_code invult.');
   }
-  createApp({ dataDir, accessCode, secret }).listen(port, () => {
-    console.log(`Hardlopen luistert op poort ${port}`);
+
+  // Standalone (Postgres, alleen-lezen container) is er geen /data: dan
+  // alleen de regel in de log, tenzij ADMIN_AUDIT_FILE naar een volume wijst.
+  const auditFile = process.env.ADMIN_AUDIT_FILE || (process.env.DATABASE_URL ? null : path.join(dataDir, 'admin-audit.jsonl'));
+  const server = createApp({ dataDir, auditFile, store, accessCode, secret, trustIngress, adminTokenRead, adminTokenWrite }).listen(port, () => {
+    console.log(`Hardlopen luistert op poort ${port} (opslag: ${store.kind}, ingress: ${trustIngress ? 'aan' : 'uit'})`);
+  });
+
+  // Netjes afsluiten bij `docker stop`: lopende verzoeken afmaken, pool sluiten.
+  const shutdown = () => {
+    server.close(() => store.close().finally(() => process.exit(0)));
+    setTimeout(() => process.exit(0), 5000).unref();
+  };
+  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', shutdown);
+}
+
+if (require.main === module) {
+  main().catch((err) => {
+    console.error(`Starten mislukt: ${err.message}`);
+    process.exit(1);
   });
 }
 
-module.exports = { createApp, APP_SHELL_FILES };
+module.exports = { createApp, APP_SHELL_FILES, readAddonVersion };

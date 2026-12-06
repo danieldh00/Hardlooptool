@@ -1,10 +1,11 @@
 const fs = require('fs');
 const path = require('path');
-const { sanitizeTraining } = require('../../frontend/js/workout');
+const { sanitizeTraining, cleanText } = require('../../frontend/js/workout');
 
-// Alle data in één JSON-bestand in /data (de add-on-opslag die Supervisor
-// meeneemt in back-ups). Voor een handvol trainingen en een paar honderd
-// loopjes is dat ruim voldoende en het blijft met de hand leesbaar.
+// Opslag als JSON-bestand in /data (de add-on-opslag die Supervisor
+// meeneemt in back-ups). Standalone met DATABASE_URL gaat dezelfde data naar
+// PostgreSQL (zie pgStore.js); validatie en merge-regels zijn voor beide
+// gelijk en staan hier.
 //
 // Synchronisatie is "laatste wijziging wint" per record op `updatedAt`
 // (door de client gezet, in ms). Verwijderen is een tombstone
@@ -52,7 +53,7 @@ function cleanHistory(input) {
   return {
     ...meta,
     trainingId: ID_RE.test(String(input.trainingId)) ? String(input.trainingId) : null,
-    name: String(input.name || 'Training').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Training',
+    name: cleanText(input.name || 'Training', 80) || 'Training',
     startedAt: Math.round(startedAt),
     elapsed,
     planned,
@@ -60,9 +61,77 @@ function cleanHistory(input) {
   };
 }
 
+// Per opslagcollectie: hoe een record wordt opgeschoond en hoeveel er mogen
+// zijn. Gedeeld door de JSON- en de Postgres-opslag en door de admin-API.
+const STORE_COLLECTIONS = {
+  trainings: { clean: cleanTraining, limit: MAX_TRAININGS },
+  history: { clean: cleanHistory, limit: MAX_HISTORY },
+};
+
+function httpError(status, code, message, extra = {}) {
+  const err = new Error(message);
+  err.status = status;
+  err.code = code;
+  Object.assign(err, extra);
+  return err;
+}
+
+function collectionDef(name) {
+  const def = STORE_COLLECTIONS[name];
+  if (!def) throw httpError(404, 'not_found', 'Onbekende collectie');
+  return def;
+}
+
+// Een wijziging vanaf de server (admin-API) moet altijd "nieuwer" zijn dan
+// wat er ligt, ook als een toestel met een voorlopende klok het record
+// eerder schreef: anders gooit de PWA hem bij de volgende sync weg.
+function nextVersion(existing, now = Date.now()) {
+  return Math.max(now, existing ? existing.updatedAt + 1 : 0);
+}
+
+function checkVersion(existing, ifMatch) {
+  if (ifMatch === undefined || ifMatch === null) throw httpError(428, 'precondition_required', 'If-Match met de versie is verplicht');
+  if (Number(ifMatch) !== existing.updatedAt) {
+    throw httpError(412, 'version_conflict', 'Het record is intussen gewijzigd', { current: existing });
+  }
+}
+
+// Bouwt het nieuwe record voor upsert(); `existing` is wat er nu ligt (of
+// null). Validatie loopt via dezelfde clean-functies als /api/sync.
+function prepareUpsert(name, input, existing, { create = false, ifMatch } = {}) {
+  const def = collectionDef(name);
+  if (create) {
+    if (existing) throw httpError(409, 'conflict', 'Er bestaat al een record met dit id');
+  } else {
+    if (!existing || existing.deleted) throw httpError(404, 'not_found', 'Record niet gevonden');
+    checkVersion(existing, ifMatch);
+  }
+  // eslint-disable-next-line no-unused-vars
+  const { deleted, changedAt, ...rest } = input || {};
+  return def.clean({ ...rest, id: input?.id, updatedAt: nextVersion(existing) });
+}
+
+function prepareRemove(name, id, existing, { ifMatch } = {}) {
+  collectionDef(name);
+  if (!existing || existing.deleted) throw httpError(404, 'not_found', 'Record niet gevonden');
+  checkVersion(existing, ifMatch);
+  return { id, updatedAt: nextVersion(existing), deleted: true };
+}
+
+// `changedAt` is de servertijd (ms) van de laatste wijziging, strikt
+// oplopend per opslag. `updatedAt` komt van de klok van het toestel en een
+// toestel dat offline was kan een oudere waarde insturen; wie "alles sinds
+// X" wil ophalen (het dashboard) moet dus op changedAt filteren.
+const changedAtOf = (r) => r.changedAt || r.updatedAt;
+
+function compareChanged(a, b) {
+  return changedAtOf(a) - changedAtOf(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+}
+
 function createStore(dataDir) {
   const file = path.join(dataDir, 'hardlopen.json');
   let state = { trainings: {}, history: {} };
+  let lastChange = 0;
 
   try {
     const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -80,6 +149,13 @@ function createStore(dataDir) {
     }
   }
 
+  for (const coll of Object.values(state)) for (const r of Object.values(coll)) lastChange = Math.max(lastChange, changedAtOf(r));
+
+  function stamp(record) {
+    lastChange = Math.max(Date.now(), lastChange + 1);
+    return { ...record, changedAt: lastChange };
+  }
+
   function persist() {
     fs.mkdirSync(dataDir, { recursive: true });
     const tmp = `${file}.tmp`;
@@ -87,14 +163,13 @@ function createStore(dataDir) {
     fs.renameSync(tmp, file); // atomisch: nooit een half geschreven bestand
   }
 
-  function mergeInto(collection, records, clean, limit) {
+  function mergeInto(collection, records, limit) {
     let changed = false;
-    for (const raw of records) {
-      const record = clean(raw);
+    for (const record of records) {
       const existing = collection[record.id];
       if (existing && existing.updatedAt >= record.updatedAt) continue;
       if (!existing && Object.keys(collection).length >= limit) throw badRequest('Maximum aantal records bereikt');
-      collection[record.id] = record;
+      collection[record.id] = stamp(record);
       changed = true;
     }
     return changed;
@@ -104,18 +179,16 @@ function createStore(dataDir) {
   // stand terug (inclusief tombstones, zodat de client ze kan verwerken).
   // Eerst alles valideren, dan pas toepassen: een ongeldig record in de
   // batch laat de opslag ongewijzigd.
-  function sync({ trainings = [], history = [] } = {}) {
-    if (!Array.isArray(trainings) || !Array.isArray(history)) throw badRequest('Ongeldig verzoek');
-    if (trainings.length > MAX_TRAININGS || history.length > MAX_HISTORY) throw badRequest('Te veel records in één keer');
-    trainings.forEach(cleanTraining);
-    history.forEach(cleanHistory);
-    const changedT = mergeInto(state.trainings, trainings, cleanTraining, MAX_TRAININGS);
-    const changedH = mergeInto(state.history, history, cleanHistory, MAX_HISTORY);
+  // Zelfde interface als pgStore: alles async.
+  async function sync(body) {
+    const { trainings, history } = validateBatch(body);
+    const changedT = mergeInto(state.trainings, trainings, MAX_TRAININGS);
+    const changedH = mergeInto(state.history, history, MAX_HISTORY);
     if (changedT || changedH) persist();
     return snapshot();
   }
 
-  function snapshot() {
+  async function snapshot() {
     return {
       trainings: Object.values(state.trainings),
       history: Object.values(state.history),
@@ -123,7 +196,86 @@ function createStore(dataDir) {
     };
   }
 
-  return { sync, snapshot, file };
+  // --- Losse records (admin-API) ---------------------------------------
+  // Synchroon onder de motorkap: tussen lezen, versie controleren en
+  // wegschrijven zit geen await, dus geen race met een gelijktijdige sync.
+
+  async function get(name, id) {
+    collectionDef(name);
+    return state[name][id] || null;
+  }
+
+  function write(name, record) {
+    const def = collectionDef(name);
+    const coll = state[name];
+    if (!coll[record.id] && Object.keys(coll).length >= def.limit) throw badRequest('Maximum aantal records bereikt');
+    coll[record.id] = stamp(record);
+    persist();
+    return coll[record.id];
+  }
+
+  async function upsert(name, input, opts = {}) {
+    collectionDef(name);
+    const record = prepareUpsert(name, input, state[name][input?.id] || null, opts);
+    return write(name, record);
+  }
+
+  async function remove(name, id, opts = {}) {
+    collectionDef(name);
+    return write(name, prepareRemove(name, id, state[name][id] || null, opts));
+  }
+
+  // Op changedAt + id, oplopend, inclusief tombstones. `since` is inclusief;
+  // `after` ({ changedAt, id }) is de cursor van de vorige pagina.
+  async function list(name, { since = 0, after = null, limit = 100 } = {}) {
+    collectionDef(name);
+    const items = Object.values(state[name])
+      .filter((r) => changedAtOf(r) >= since && (!after || compareChanged(r, after) > 0))
+      .sort(compareChanged);
+    return { items: items.slice(0, limit), more: items.length > limit, serverTime: Date.now() };
+  }
+
+  async function count(name) {
+    collectionDef(name);
+    return Object.values(state[name]).filter((r) => !r.deleted).length;
+  }
+
+  return { kind: 'json', sync, snapshot, get, list, count, upsert, remove, file, health: async () => true, close: async () => {} };
 }
 
-module.exports = { createStore, cleanTraining, cleanHistory };
+// Valideert een hele batch vooraf: één ongeldig record laat de opslag
+// ongewijzigd. Geeft de opgeschoonde records terug.
+function validateBatch({ trainings = [], history = [] } = {}) {
+  if (!Array.isArray(trainings) || !Array.isArray(history)) throw badRequest('Ongeldig verzoek');
+  if (trainings.length > MAX_TRAININGS || history.length > MAX_HISTORY) throw badRequest('Te veel records in één keer');
+  return { trainings: dedupe(trainings.map(cleanTraining)), history: dedupe(history.map(cleanHistory)) };
+}
+
+// Hetzelfde id twee keer in één batch: alleen de nieuwste (hoogste
+// updatedAt) houden. PostgreSQL weigert anders de hele upsert ("ON CONFLICT
+// DO UPDATE command cannot affect row a second time").
+function dedupe(records) {
+  const byId = new Map();
+  for (const record of records) {
+    const existing = byId.get(record.id);
+    if (!existing || record.updatedAt > existing.updatedAt) byId.set(record.id, record);
+  }
+  return [...byId.values()];
+}
+
+module.exports = {
+  createStore,
+  cleanTraining,
+  cleanHistory,
+  validateBatch,
+  badRequest,
+  httpError,
+  collectionDef,
+  prepareUpsert,
+  prepareRemove,
+  changedAtOf,
+  STORE_COLLECTIONS,
+  MAX_TRAININGS,
+  MAX_HISTORY,
+  ID_RE,
+};

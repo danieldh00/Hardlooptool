@@ -1,16 +1,53 @@
-# Lokaal draaien buiten Home Assistant: `ACCESS_CODE=... docker compose up`.
+# Standalone (buiten Home Assistant), bv. op apps01:
+#   cp .env.example .env   # en vul de waarden in
+#   docker compose up -d --build
+# Zie docs/standalone-apps01.md voor installatie, datamigratie en back-ups.
+name: hardlopen
+
 services:
   app:
     build: ./hardlopen
+    image: hardlopen:latest
     restart: unless-stopped
+    # Standalone geen root nodig: alle data staat in Postgres.
+    user: node
+    read_only: true
+    tmpfs:
+      - /tmp
+    depends_on:
+      db:
+        condition: service_healthy
     ports:
-      - "${APP_PORT:-3200}:3200"
+      - "${APP_BIND:-0.0.0.0}:${APP_PORT:-3200}:3200"
     environment:
-      - PORT=3200
-      - DATA_DIR=/data
-      - ACCESS_CODE=${ACCESS_CODE:-}
+      PORT: 3200
+      NODE_ENV: production
+      ACCESS_CODE: ${ACCESS_CODE:?Zet ACCESS_CODE in .env}
+      ADMIN_TOKEN_READ: ${ADMIN_TOKEN_READ:-}
+      ADMIN_TOKEN_WRITE: ${ADMIN_TOKEN_WRITE:-}
+      DATABASE_URL: postgres://${POSTGRES_USER:-hardlopen}:${POSTGRES_PASSWORD:?Zet POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-hardlopen}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3200/api/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-hardlopen}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Zet POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-hardlopen}
     volumes:
-      - hardlopen-data:/data
+      - db-data:/var/lib/postgresql/data
+    # Geen gepubliceerde poort: alleen de app praat met de database.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
 volumes:
-  hardlopen-data:
+  db-data:
