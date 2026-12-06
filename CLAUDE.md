@@ -154,6 +154,22 @@ hardlopen/frontend/js/
   tijd voor een loper van ~35 min op 5 km. Herstel van 1 min is bewust één
   stap: meer korte stappen geeft elke minuut een piep- en spraakconcert.
 
+## Claude Code-automatisering (`.claude/`)
+
+- **Hooks** (`.claude/settings.json`): na elke Edit/Write in
+  `hardlopen/backend/{src,test}/` of `hardlopen/frontend/` draait
+  `.claude/hooks/run-tests.js` de tests en geeft fouten terug.
+  `.claude/hooks/guard-bash.js` blokkeert `pkill -f`/`--full` en elke force-push
+  (ook `--force-with-lease` en `+<ref>`); een gewone push naar `master` mag.
+- **`test/consistency.test.js`** bewaakt de drie shell-lijsten
+  (index.html, `APP_SHELL_FILES`, `SHELL_FILES`) en dat geen `presetId` uit
+  `test/known-preset-ids.json` verdwijnt. Nieuwe presetId → daar toevoegen.
+- **Skills**: `/release` (alleen handmatig: bump, changelog, PR's naar
+  master) en `nieuw-schema` (regels voor PRESETS/PROGRAMS).
+- **Subagent** `security-reviewer`: bij wijzigingen in `backend/src/` en vóór
+  een release.
+- **MCP** (`.mcp.json`): Playwright, om de PWA in een browser te testen.
+
 ## Lokaal draaien en testen
 
 ```sh
