@@ -1,0 +1,359 @@
+const crypto = require('crypto');
+const Workout = require('../../../frontend/js/workout');
+const { httpError, changedAtOf } = require('../store');
+
+// Register van de collecties in de admin-API. Eén bron van waarheid:
+// /meta, openapi.json, validatie van de invoer en de routes worden hier
+// allemaal uit afgeleid. Een nieuwe entiteit = één blok in COLLECTIONS.
+//
+// Versiebeleid (zie DOCS.md): een veld of collectie toevoegen = minor
+// (CONTRACT_VERSION 1.x.0). Een veld verwijderen, hernoemen of van type
+// veranderen = nieuwe major onder /api/admin/v2; v1 blijft dan een tijd
+// naast v2 bestaan.
+const CONTRACT_VERSION = '1.0.0';
+
+// Vaste lijst; uitbreiden = minor-versie.
+const FIELD_TYPES = ['text', 'textarea', 'number', 'integer', 'boolean', 'datetime', 'duration', 'enum', 'reference', 'json'];
+
+const { LIMITS } = Workout;
+
+// --- Gedeelde schema's (JSON Schema, voor velden van type json) -------------
+
+// Afgeleid van KINDS en LIMITS in workout.js, zodat het schema meeloopt met
+// de validatie in sanitizeTraining.
+function trainingItemsSchema() {
+  const step = {
+    type: 'object',
+    required: ['type', 'kind', 'duration'],
+    additionalProperties: false,
+    properties: {
+      type: { const: 'step' },
+      kind: { type: 'string', enum: Object.keys(Workout.KINDS), description: 'Soort stap' },
+      duration: { type: 'integer', minimum: LIMITS.minStep, maximum: LIMITS.maxStep, description: 'Duur in seconden' },
+      label: { type: 'string', maxLength: LIMITS.labelLength },
+    },
+  };
+  if (LIMITS.minDistance) {
+    step.properties.distance = { type: 'integer', minimum: LIMITS.minDistance, maximum: LIMITS.maxDistance, description: 'Optioneel doel in meters' };
+  }
+  const repeat = {
+    type: 'object',
+    required: ['type', 'times', 'steps'],
+    additionalProperties: false,
+    properties: {
+      type: { const: 'repeat' },
+      times: { type: 'integer', minimum: 1, maximum: LIMITS.maxRepeat },
+      steps: { type: 'array', minItems: 1, maxItems: LIMITS.maxInnerSteps, items: { $ref: '#/components/schemas/TrainingStep' } },
+    },
+  };
+  return {
+    TrainingStep: step,
+    TrainingRepeat: repeat,
+    TrainingItems: {
+      type: 'array',
+      minItems: 1,
+      maxItems: LIMITS.maxItems,
+      description: `Stappen en herhaalblokken (één niveau diep), samen maximaal ${LIMITS.maxTotal / 3600} uur`,
+      items: { oneOf: [{ $ref: '#/components/schemas/TrainingStep' }, { $ref: '#/components/schemas/TrainingRepeat' }] },
+    },
+  };
+}
+
+function programTrainingsSchema() {
+  return {
+    ProgramTrainings: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          presetId: { type: 'string' },
+          trainingId: { type: 'string', description: "Zoals in history.trainingId: 'preset-<presetId>'" },
+          week: { type: 'integer' },
+          session: { type: 'integer' },
+          name: { type: 'string' },
+          summary: { type: 'string' },
+          totalDuration: { type: 'integer', description: 'Seconden' },
+          completed: { type: 'boolean' },
+          completedAt: { type: ['integer', 'null'], description: 'Epoch ms van het laatste afgeronde loopje' },
+        },
+      },
+    },
+  };
+}
+
+// --- Hulpfuncties -----------------------------------------------------------
+
+function badField(field, message) {
+  return httpError(400, 'invalid_request', `Veld '${field.name}' ${message}`);
+}
+
+// Controleert alleen het type volgens het contract; de inhoudelijke
+// validatie (grenzen, verplichte stappen) blijft in store/workout.js.
+function checkType(field, value) {
+  if (value === null && !field.required && field.type !== 'boolean') return;
+  switch (field.type) {
+    case 'text':
+    case 'textarea':
+    case 'reference':
+      if (typeof value !== 'string') throw badField(field, 'moet tekst zijn');
+      if (field.maxLength && value.length > field.maxLength) throw badField(field, `mag maximaal ${field.maxLength} tekens zijn`);
+      break;
+    case 'boolean':
+      if (typeof value !== 'boolean') throw badField(field, 'moet true of false zijn');
+      break;
+    case 'number':
+    case 'integer':
+    case 'datetime':
+    case 'duration':
+      if (typeof value !== 'number' || !Number.isFinite(value)) throw badField(field, 'moet een getal zijn');
+      if (field.type !== 'number' && !Number.isInteger(value)) throw badField(field, 'moet een geheel getal zijn');
+      if (field.min !== undefined && value < field.min) throw badField(field, `moet minstens ${field.min} zijn`);
+      if (field.max !== undefined && value > field.max) throw badField(field, `mag hoogstens ${field.max} zijn`);
+      break;
+    case 'enum':
+      if (!field.options.some((o) => o.value === value)) throw badField(field, 'heeft een onbekende waarde');
+      break;
+    default:
+      break; // json: inhoud wordt door de opslaglaag gevalideerd
+  }
+}
+
+// Neemt alleen velden met editable: true over; alle andere sleutels
+// (id, version, berekende velden, onbekende velden) worden genegeerd. Zo
+// kan het dashboard een opgehaald item ongewijzigd terugsturen.
+function pickEditable(fields, body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw httpError(400, 'invalid_request', 'Verwacht een JSON-object');
+  const out = {};
+  for (const field of fields) {
+    if (!field.editable || !Object.prototype.hasOwnProperty.call(body, field.name)) continue;
+    checkType(field, body[field.name]);
+    out[field.name] = body[field.name];
+  }
+  return out;
+}
+
+const newId = () => crypto.randomBytes(12).toString('base64url');
+
+function tombstone(record) {
+  return { id: record.id, version: record.updatedAt, updatedAt: record.updatedAt, changedAt: changedAtOf(record), deleted: true };
+}
+
+function envelope(record, item) {
+  return { id: record.id, version: record.updatedAt, updatedAt: record.updatedAt, changedAt: changedAtOf(record), ...item };
+}
+
+// Collectie die direct op een opslagcollectie (store.js / pgStore.js) zit.
+function storeCollection({ name, toItem, fields, ...rest }) {
+  const toApi = (record) => (record.deleted ? tombstone(record) : envelope(record, toItem(record)));
+  // Ontdoet een opgeslagen record van de velden die de opslag zelf zet.
+  // eslint-disable-next-line no-unused-vars
+  const stripMeta = ({ id, updatedAt, changedAt, deleted, ...data }) => data;
+  // Bij een versieconflict het huidige item in API-vorm meegeven.
+  const withCurrent = (err) => {
+    if (err.code === 'version_conflict' && err.current) err.current = toApi(err.current);
+    throw err;
+  };
+
+  return {
+    name,
+    fields,
+    writable: true,
+    creatable: true,
+    deletable: true,
+    ...rest,
+    async count({ store }) {
+      return store.count(name);
+    },
+    async list({ store }, query) {
+      const page = await store.list(name, query);
+      return { ...page, items: page.items.map(toApi) };
+    },
+    async get({ store }, id) {
+      const record = await store.get(name, id);
+      return record ? toApi(record) : null;
+    },
+    async create({ store }, body) {
+      const data = pickEditable(fields, body);
+      return toApi(await store.upsert(name, { ...data, id: newId() }, { create: true }));
+    },
+    async update({ store }, id, body, ifMatch) {
+      const data = pickEditable(fields, body);
+      const existing = await store.get(name, id);
+      if (!existing || existing.deleted) throw httpError(404, 'not_found', 'Record niet gevonden');
+      // Bestaande velden behouden (ook velden die de API niet kent), dan
+      // de bewerkte velden erover. Versiecontrole gebeurt atomisch in de opslag.
+      return toApi(await store.upsert(name, { ...stripMeta(existing), ...data, id }, { ifMatch }).catch(withCurrent));
+    },
+    async remove({ store }, id, ifMatch) {
+      await store.remove(name, id, { ifMatch }).catch(withCurrent);
+    },
+  };
+}
+
+// Collectie die alleen gelezen kan worden en uit andere data berekend wordt.
+// `all(ctx)` geeft alle items (met changedAt); paginering gaat generiek.
+function computedCollection({ all, ...rest }) {
+  const sortKey = (a, b) => a.changedAt - b.changedAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  return {
+    writable: false,
+    creatable: false,
+    deletable: false,
+    ...rest,
+    async count(ctx) {
+      return (await all(ctx)).length;
+    },
+    async list(ctx, { since = 0, after = null, limit = 100 } = {}) {
+      const items = (await all(ctx)).filter((i) => i.changedAt >= since && (!after || sortKey(i, after) > 0)).sort(sortKey);
+      return { items: items.slice(0, limit), more: items.length > limit, serverTime: Date.now() };
+    },
+    async get(ctx, id) {
+      return (await all(ctx)).find((i) => i.id === id) || null;
+    },
+  };
+}
+
+// --- Het register -----------------------------------------------------------
+
+const COLLECTIONS = [
+  storeCollection({
+    name: 'trainings',
+    label: 'Trainingen',
+    titleField: 'name',
+    fields: [
+      { name: 'name', label: 'Naam', type: 'text', required: true, editable: true, maxLength: LIMITS.nameLength },
+      { name: 'notes', label: 'Notities', type: 'textarea', editable: true, maxLength: LIMITS.notesLength },
+      { name: 'items', label: 'Stappen', type: 'json', required: true, editable: true, schemaRef: '#/components/schemas/TrainingItems' },
+      { name: 'totalDuration', label: 'Totale duur', type: 'duration', editable: false },
+    ],
+    toItem: (r) => ({ name: r.name, notes: r.notes || '', items: r.items, totalDuration: Workout.totalDuration(r) }),
+  }),
+
+  storeCollection({
+    name: 'history',
+    label: 'Geschiedenis',
+    titleField: 'name',
+    fields: [
+      { name: 'name', label: 'Naam', type: 'text', editable: true, maxLength: 80 },
+      { name: 'startedAt', label: 'Gestart', type: 'datetime', required: true, editable: true, min: 1 },
+      { name: 'elapsed', label: 'Gelopen tijd', type: 'duration', required: true, editable: true, min: 0, max: 24 * 3600 },
+      { name: 'planned', label: 'Geplande tijd', type: 'duration', required: true, editable: true, min: 0, max: 24 * 3600 },
+      { name: 'completed', label: 'Afgerond', type: 'boolean', editable: true },
+      {
+        name: 'trainingId',
+        label: 'Training',
+        type: 'reference',
+        collection: 'trainings',
+        editable: true,
+        maxLength: 64,
+        description: "Id uit trainings, of 'preset-<presetId>' voor een voorbeeld- of schematraining (zie programs)",
+      },
+    ],
+    toItem: (r) => ({
+      name: r.name,
+      startedAt: r.startedAt,
+      elapsed: r.elapsed,
+      planned: r.planned,
+      completed: r.completed,
+      trainingId: r.trainingId,
+    }),
+  }),
+
+  computedCollection({
+    name: 'programs',
+    label: 'Schema’s',
+    titleField: 'name',
+    fields: [
+      { name: 'name', label: 'Naam', type: 'text', editable: false },
+      { name: 'description', label: 'Omschrijving', type: 'textarea', editable: false },
+      { name: 'trainingCount', label: 'Aantal trainingen', type: 'integer', editable: false, min: 0 },
+      { name: 'completedCount', label: 'Afgerond', type: 'integer', editable: false, min: 0 },
+      { name: 'nextTraining', label: 'Volgende training', type: 'text', editable: false },
+      { name: 'trainings', label: 'Trainingen', type: 'json', editable: false, schemaRef: '#/components/schemas/ProgramTrainings' },
+    ],
+    // Voortgang zoals de app hem telt: een afgerond loopje met
+    // trainingId 'preset-<presetId>'. Hernoem daarom nooit een presetId.
+    async all({ store }) {
+      const { history } = await store.snapshot();
+      const done = new Map(); // trainingId -> { at, changedAt }
+      for (const h of history) {
+        if (h.deleted || !h.completed || !h.trainingId) continue;
+        const prev = done.get(h.trainingId);
+        if (!prev || h.startedAt > prev.at) done.set(h.trainingId, { at: h.startedAt, changedAt: Math.max(changedAtOf(h), prev?.changedAt || 0) });
+        else prev.changedAt = Math.max(prev.changedAt, changedAtOf(h));
+      }
+      return Workout.PROGRAMS.map((p) => {
+        let changedAt = 1;
+        const trainings = p.trainings.map((t) => {
+          const trainingId = `preset-${t.presetId}`;
+          const d = done.get(trainingId);
+          if (d) changedAt = Math.max(changedAt, d.changedAt);
+          return {
+            presetId: t.presetId,
+            trainingId,
+            week: t.week,
+            session: t.session,
+            name: t.name,
+            summary: t.summary || t.notes || '',
+            totalDuration: Workout.totalDuration(t),
+            completed: Boolean(d),
+            completedAt: d ? d.at : null,
+          };
+        });
+        const next = trainings.find((t) => !t.completed);
+        return {
+          id: p.id,
+          version: changedAt,
+          updatedAt: changedAt,
+          changedAt,
+          name: p.name,
+          description: p.description,
+          trainingCount: trainings.length,
+          completedCount: trainings.filter((t) => t.completed).length,
+          nextTraining: next ? next.name : null,
+          trainings,
+        };
+      });
+    },
+  }),
+];
+
+const SCHEMAS = { ...trainingItemsSchema(), ...programTrainingsSchema() };
+
+function findCollection(name) {
+  return COLLECTIONS.find((c) => c.name === name) || null;
+}
+
+// Publieke beschrijving van een veld (zonder interne sleutels).
+function describeField(f) {
+  const out = { name: f.name, label: f.label, type: f.type, editable: Boolean(f.editable) };
+  for (const key of ['required', 'maxLength', 'min', 'max', 'options', 'collection', 'schemaRef', 'description']) {
+    if (f[key] !== undefined) out[key] = f[key];
+  }
+  if (out.required === undefined) out.required = false;
+  return out;
+}
+
+function describeCollection(c) {
+  return {
+    name: c.name,
+    label: c.label,
+    writable: c.writable,
+    creatable: c.creatable,
+    deletable: c.deletable,
+    titleField: c.titleField,
+    fields: c.fields.map(describeField),
+  };
+}
+
+// Bij het laden controleren dat het register klopt; een fout hier is een
+// programmeerfout en moet direct bij het starten (en in de tests) opvallen.
+for (const c of COLLECTIONS) {
+  for (const f of c.fields) {
+    if (!FIELD_TYPES.includes(f.type)) throw new Error(`Onbekend veldtype ${f.type} in ${c.name}.${f.name}`);
+    if (f.type === 'json' && !SCHEMAS[String(f.schemaRef).split('/').pop()]) throw new Error(`schemaRef ontbreekt voor ${c.name}.${f.name}`);
+    if (f.type === 'reference' && !f.collection) throw new Error(`collection ontbreekt voor ${c.name}.${f.name}`);
+    if (f.type === 'enum' && !Array.isArray(f.options)) throw new Error(`options ontbreekt voor ${c.name}.${f.name}`);
+  }
+}
+
+module.exports = { CONTRACT_VERSION, FIELD_TYPES, COLLECTIONS, SCHEMAS, findCollection, describeCollection, describeField, pickEditable };

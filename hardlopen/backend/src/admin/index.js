@@ -1,0 +1,186 @@
+const crypto = require('crypto');
+const express = require('express');
+
+const { createTokenAuth } = require('./tokens');
+const { createAuditLog } = require('./audit');
+const { createRateLimiter } = require('../rateLimit');
+const { CONTRACT_VERSION, COLLECTIONS, findCollection, describeCollection } = require('./collections');
+const { buildOpenApi } = require('./openapi');
+
+// Admin-API voor beheer vanuit een extern dashboard (server-naar-server).
+// Gemount op /api/admin/v1. Alleen Authorization: Bearer <token>; cookies,
+// ingress en de toegangscode tellen hier niet.
+
+const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+const REQUEST_ID_RE = /^[A-Za-z0-9._:-]{1,128}$/;
+const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+
+function sendError(res, status, error, message, extra = {}) {
+  res.status(status).json({ error, ...(message ? { message } : {}), ...extra });
+}
+
+function encodeCursor(item) {
+  return Buffer.from(JSON.stringify({ c: item.changedAt, i: item.id })).toString('base64url');
+}
+
+function decodeCursor(raw) {
+  try {
+    const { c, i } = JSON.parse(Buffer.from(String(raw), 'base64url').toString('utf8'));
+    if (Number.isFinite(c) && typeof i === 'string' && ID_RE.test(i)) return { changedAt: c, id: i };
+  } catch {
+    /* hieronder */
+  }
+  return null;
+}
+
+function parseIntParam(value, { min, max, fallback }) {
+  if (value === undefined) return fallback;
+  if (!/^\d+$/.test(String(value))) return NaN;
+  const n = Number(value);
+  return n < min || n > max ? NaN : n;
+}
+
+function createAdminRouter({ store, readToken, writeToken, auditFile, appVersion, log = console.log, warn = console.warn, limits = {} }) {
+  const tokens = createTokenAuth({ readToken, writeToken, warn });
+  const audit = createAuditLog({ file: auditFile, log, warn });
+  if (tokens.configured) log(`Admin-API actief op /api/admin/v1 (contract ${CONTRACT_VERSION}, auditlog: ${auditFile || 'alleen stdout'})`);
+  const router = express.Router();
+  const ctx = { store };
+
+  // Sleutel = scope + soort actie, niet het IP: achter de tunnel komt alles
+  // van cloudflared. Mislukte pogingen delen één emmer.
+  const readLimiter = createRateLimiter({ windowMs: 60 * 1000, max: limits.read ?? 120, keyFn: (req) => `read:${req.admin?.scope}` });
+  const writeLimiter = createRateLimiter({ windowMs: 60 * 1000, max: limits.write ?? 30, keyFn: (req) => `write:${req.admin?.scope}` });
+  const failLimiter = createRateLimiter({ windowMs: 60 * 1000, max: limits.fail ?? 30, keyFn: () => 'unauthorized' });
+
+  router.use((req, res, next) => {
+    // Geen enkel geldig token ingesteld: de API bestaat niet.
+    if (!tokens.configured) return sendError(res, 404, 'not_found');
+
+    const given = req.headers['x-request-id'];
+    req.requestId = typeof given === 'string' && REQUEST_ID_RE.test(given) ? given : crypto.randomUUID();
+    res.setHeader('X-Request-Id', req.requestId);
+    res.setHeader('Cache-Control', 'no-store');
+
+    if (WRITE_METHODS.has(req.method)) {
+      const [collection, id] = req.path.split('/').filter(Boolean);
+      res.on('finish', () => {
+        audit.write({
+          ts: Date.now(),
+          requestId: req.requestId,
+          scope: req.admin?.scope || null,
+          method: req.method,
+          collection: collection && ID_RE.test(collection) ? collection : null,
+          id: res.locals.auditId || (id && ID_RE.test(id) ? id : null),
+          status: res.statusCode,
+        });
+      });
+    }
+
+    req.admin = tokens.authenticate(req.headers.authorization);
+    if (!req.admin) {
+      return failLimiter(req, res, () => sendError(res, 401, 'unauthorized'));
+    }
+    if (WRITE_METHODS.has(req.method)) {
+      if (!req.admin.scopes.includes('write')) return sendError(res, 403, 'forbidden');
+      return writeLimiter(req, res, next);
+    }
+    return readLimiter(req, res, next);
+  });
+
+  const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+
+  router.get('/meta', wrap(async (req, res) => {
+    const collections = [];
+    for (const c of COLLECTIONS) collections.push({ ...describeCollection(c), count: await c.count(ctx) });
+    res.json({ contractVersion: CONTRACT_VERSION, app: 'hardlopen', appVersion, serverTime: Date.now(), collections });
+  }));
+
+  router.get('/openapi.json', (req, res) => res.json(buildOpenApi({ appVersion })));
+
+  // Zoekt de collectie op en controleert of de actie mag (405 + Allow).
+  function collection(kind) {
+    return (req, res, next) => {
+      const c = findCollection(req.params.c);
+      if (!c) return sendError(res, 404, 'not_found', 'Onbekende collectie');
+      const allowed = kind === 'item'
+        ? ['GET', ...(c.writable ? ['PUT'] : []), ...(c.deletable ? ['DELETE'] : [])]
+        : ['GET', ...(c.creatable ? ['POST'] : [])];
+      if (!allowed.includes(req.method)) {
+        res.setHeader('Allow', allowed.join(', '));
+        return sendError(res, 405, 'method_not_allowed', 'Deze collectie ondersteunt deze actie niet');
+      }
+      if (kind === 'item' && !ID_RE.test(req.params.id)) return sendError(res, 404, 'not_found', 'Record niet gevonden');
+      req.collection = c;
+      next();
+    };
+  }
+
+  const ifMatchOf = (req) => {
+    const raw = req.headers['if-match'];
+    if (raw === undefined) return undefined;
+    // Zowel 123 als "123" (ETag-stijl) accepteren.
+    const n = Number(String(raw).trim().replace(/^W\//, '').replace(/^"|"$/g, ''));
+    return Number.isFinite(n) ? n : -1;
+  };
+
+  router.get('/:c', collection('list'), wrap(async (req, res) => {
+    const since = parseIntParam(req.query.since, { min: 0, max: Number.MAX_SAFE_INTEGER, fallback: 0 });
+    const limit = parseIntParam(req.query.limit, { min: 1, max: 500, fallback: 100 });
+    if (Number.isNaN(since)) return sendError(res, 400, 'invalid_request', 'since moet een tijd in epoch-milliseconden zijn');
+    if (Number.isNaN(limit)) return sendError(res, 400, 'invalid_request', 'limit moet tussen 1 en 500 liggen');
+    let after = null;
+    if (req.query.cursor !== undefined) {
+      after = decodeCursor(req.query.cursor);
+      if (!after) return sendError(res, 400, 'invalid_request', 'Ongeldige cursor');
+    }
+    const page = await req.collection.list(ctx, { since, after, limit });
+    res.json({
+      items: page.items,
+      nextCursor: page.more && page.items.length ? encodeCursor(page.items[page.items.length - 1]) : null,
+      serverTime: page.serverTime,
+    });
+  }));
+
+  router.get('/:c/:id', collection('item'), wrap(async (req, res) => {
+    const item = await req.collection.get(ctx, req.params.id);
+    if (!item) return sendError(res, 404, 'not_found', 'Record niet gevonden');
+    res.json(item);
+  }));
+
+  router.post('/:c', collection('list'), wrap(async (req, res) => {
+    const item = await req.collection.create(ctx, req.body);
+    res.locals.auditId = item.id;
+    res.status(201).json(item);
+  }));
+
+  router.put('/:c/:id', collection('item'), wrap(async (req, res) => {
+    const ifMatch = ifMatchOf(req);
+    if (ifMatch === undefined) return sendError(res, 428, 'precondition_required', 'Stuur de versie mee in If-Match');
+    res.json(await req.collection.update(ctx, req.params.id, req.body, ifMatch));
+  }));
+
+  router.delete('/:c/:id', collection('item'), wrap(async (req, res) => {
+    const ifMatch = ifMatchOf(req);
+    if (ifMatch === undefined) return sendError(res, 428, 'precondition_required', 'Stuur de versie mee in If-Match');
+    await req.collection.remove(ctx, req.params.id, ifMatch);
+    res.status(204).end();
+  }));
+
+  router.use((req, res) => sendError(res, 404, 'not_found'));
+
+  // Fouten uit opslag/validatie: status en Nederlandse melding doorgeven.
+  // eslint-disable-next-line no-unused-vars
+  router.use((err, req, res, next) => {
+    if (err.type === 'entity.parse.failed') return sendError(res, 400, 'invalid_json', 'Ongeldige JSON');
+    if (err.code === 'version_conflict') return sendError(res, 412, 'version_conflict', err.message, { current: err.current || null });
+    const status = err.status && err.status < 500 ? err.status : 500;
+    if (status >= 500) console.error(err);
+    const code = status >= 500 ? 'internal_error' : err.code || 'invalid_request';
+    return sendError(res, status, code, status >= 500 ? 'Interne fout' : err.message);
+  });
+
+  return { router, configured: tokens.configured };
+}
+
+module.exports = { createAdminRouter, encodeCursor, decodeCursor };

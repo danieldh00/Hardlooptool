@@ -8,6 +8,7 @@ const { createStore } = require('./store');
 const { createPgStore } = require('./pgStore');
 const { createRateLimiter } = require('./rateLimit');
 const { loadOptions, loadOrCreateSecret } = require('./options');
+const { createAdminRouter } = require('./admin');
 
 const FRONTEND_DIR = path.join(__dirname, '..', '..', 'frontend');
 
@@ -27,6 +28,20 @@ const APP_SHELL_FILES = [
   'manifest.webmanifest',
 ];
 
+// Versie van de add-on (config.yaml), voor /api/admin/v1/meta. De
+// Dockerfile kopieert config.yaml mee naar /app/config.yaml.
+function readAddonVersion() {
+  if (process.env.APP_VERSION) return process.env.APP_VERSION;
+  try {
+    const yaml = fs.readFileSync(path.join(__dirname, '..', '..', 'config.yaml'), 'utf8');
+    const match = /^version:\s*["']?([^"'\s]+)["']?\s*$/m.exec(yaml);
+    if (match) return match[1];
+  } catch {
+    /* hieronder */
+  }
+  return 'onbekend';
+}
+
 function computeAppVersion() {
   const hash = crypto.createHash('sha256');
   for (const file of APP_SHELL_FILES) hash.update(fs.readFileSync(path.join(FRONTEND_DIR, file)));
@@ -37,7 +52,19 @@ function computeAppVersion() {
 // (async) opslag toch bij de foutafhandeling onderaan.
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
-function createApp({ dataDir, store = createStore(dataDir), accessCode, secret, trustIngress = false }) {
+function createApp({
+  dataDir,
+  store = createStore(dataDir),
+  accessCode,
+  secret,
+  trustIngress = false,
+  adminTokenRead = '',
+  adminTokenWrite = '',
+  adminLimits,
+  auditFile = dataDir ? path.join(dataDir, 'admin-audit.jsonl') : null,
+  log = console.log,
+  warn = console.warn,
+}) {
   const auth = createAuth({ secret, getAccessCode: () => accessCode, trustIngress });
   const appVersion = computeAppVersion();
   const app = express();
@@ -93,6 +120,19 @@ function createApp({ dataDir, store = createStore(dataDir), accessCode, secret, 
     res.status(ok ? 200 : 503).json({ ok, version: appVersion, storage: store.kind });
   }));
 
+  // Admin-API voor het dashboard: eigen auth (Bearer-token), eigen limieten.
+  const admin = createAdminRouter({
+    store,
+    readToken: adminTokenRead,
+    writeToken: adminTokenWrite,
+    auditFile,
+    appVersion: readAddonVersion(),
+    limits: adminLimits,
+    log,
+    warn,
+  });
+  app.use('/api/admin/v1', admin.router);
+
   app.use('/api', (req, res) => res.status(404).json({ error: 'not_found' }));
 
   // Dynamisch, zodat de cachenaam per deploy verandert en de browser het
@@ -125,7 +165,7 @@ const isTrue = (v) => /^(1|true|yes|on)$/i.test(String(v || '').trim());
 async function main() {
   const dataDir = process.env.DATA_DIR || path.join(__dirname, '..', '..', '..', 'data');
   const trustIngress = isTrue(process.env.HA_INGRESS);
-  const { accessCode } = loadOptions(dataDir);
+  const { accessCode, adminTokenRead, adminTokenWrite } = loadOptions(dataDir);
   const port = Number(process.env.PORT) || 3200;
 
   let store;
@@ -148,7 +188,10 @@ async function main() {
     console.warn('Geen toegangscode ingesteld: de app werkt alleen via het Home Assistant-zijpaneel (ingress) tot je access_code invult.');
   }
 
-  const server = createApp({ dataDir, store, accessCode, secret, trustIngress }).listen(port, () => {
+  // Standalone (Postgres, alleen-lezen container) is er geen /data: dan
+  // alleen de regel in de log, tenzij ADMIN_AUDIT_FILE naar een volume wijst.
+  const auditFile = process.env.ADMIN_AUDIT_FILE || (process.env.DATABASE_URL ? null : path.join(dataDir, 'admin-audit.jsonl'));
+  const server = createApp({ dataDir, auditFile, store, accessCode, secret, trustIngress, adminTokenRead, adminTokenWrite }).listen(port, () => {
     console.log(`Hardlopen luistert op poort ${port} (opslag: ${store.kind}, ingress: ${trustIngress ? 'aan' : 'uit'})`);
   });
 
@@ -168,4 +211,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { createApp, APP_SHELL_FILES };
+module.exports = { createApp, APP_SHELL_FILES, readAddonVersion };

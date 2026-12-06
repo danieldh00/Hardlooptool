@@ -14,17 +14,23 @@ function loadOptions(dataDir) {
   } catch (err) {
     if (err.code !== 'ENOENT') console.warn(`Kon ${optionsPath} niet lezen: ${err.message}`);
   }
-  let fromFile = '';
-  // ACCESS_CODE_FILE: voor Docker secrets, zodat de code niet in `docker inspect` staat.
-  if (process.env.ACCESS_CODE_FILE) {
+  // <NAAM>_FILE: voor Docker secrets, zodat de waarde niet in `docker inspect` staat.
+  const fromFile = (name) => {
+    if (!process.env[name]) return '';
     try {
-      fromFile = fs.readFileSync(process.env.ACCESS_CODE_FILE, 'utf8');
+      return fs.readFileSync(process.env[name], 'utf8');
     } catch (err) {
-      console.warn(`Kon ACCESS_CODE_FILE niet lezen: ${err.message}`);
+      console.warn(`Kon ${name} niet lezen: ${err.message}`);
+      return '';
     }
-  }
-  const accessCode = String(options.access_code || process.env.ACCESS_CODE || fromFile || '').trim();
-  return { accessCode };
+  };
+  const pick = (option, env) => String(options[option] || process.env[env] || fromFile(`${env}_FILE`) || '').trim();
+  return {
+    accessCode: pick('access_code', 'ACCESS_CODE'),
+    // Admin-API (zie DOCS.md): lees- en schrijftoken, minimaal 32 tekens.
+    adminTokenRead: pick('admin_token_read', 'ADMIN_TOKEN_READ'),
+    adminTokenWrite: pick('admin_token_write', 'ADMIN_TOKEN_WRITE'),
+  };
 }
 
 // Sleutel voor de sessie-cookies: één keer willekeurig aangemaakt en in /data

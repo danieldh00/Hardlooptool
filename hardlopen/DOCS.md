@@ -90,3 +90,119 @@ ingepland en komen wel precies op tijd.
 
 Trainingen en geschiedenis staan in `/data/hardlopen.json` en gaan dus mee
 in de back-ups van Home Assistant.
+
+## Admin-API (beheer vanuit een dashboard)
+
+Een aparte, versiebeheerde API waarmee een ander systeem (bv. je eigen
+dashboard op een andere server) de data kan **ophalen en beheren**,
+server-naar-server. Los van de app zelf: geen cookie, geen toegangscode,
+geen ingress — alleen een Bearer-token.
+
+### Instellen
+
+Vul onder **Configuratie** (standalone: in `.env`) een of beide tokens in:
+
+| Optie (add-on) | Omgevingsvariabele (standalone/lokaal) | Rechten |
+|---|---|---|
+| `admin_token_read` | `ADMIN_TOKEN_READ` (of `ADMIN_TOKEN_READ_FILE`) | lezen |
+| `admin_token_write` | `ADMIN_TOKEN_WRITE` (of `ADMIN_TOKEN_WRITE_FILE`) | lezen + schrijven |
+
+- Minimaal **32 tekens**, willekeurig: `openssl rand -base64 36`. Een korter
+  token wordt genegeerd (met een waarschuwing in de log bij het starten).
+- Geen enkel geldig token ingesteld = de API bestaat niet (alle paden onder
+  `/api/admin/` geven 404).
+- Gebruik voor een dashboard dat alleen toont het leestoken; geef het
+  schrijftoken alleen aan een systeem dat echt moet wijzigen.
+- Na wijzigen de add-on herstarten.
+
+Het dashboard stuurt bij elk verzoek `Authorization: Bearer <token>` mee.
+Fout of ontbrekend token: `401 {"error":"unauthorized"}`; leestoken op een
+schrijfactie: `403 {"error":"forbidden"}`. Limieten per token: 120
+leesverzoeken en 30 schrijfverzoeken per minuut (daarboven `429` met
+`Retry-After`).
+
+### Extra laag: Cloudflare Access
+
+De admin-API komt ook via de tunnel binnen. Zet daarom in Cloudflare Zero
+Trust een **Access-applicatie** op `hardlopen.den-hollander.com/api/admin/*`
+met een policy *Service Auth* en een **service token** voor het dashboard;
+het dashboard stuurt dan naast de Bearer-header ook `CF-Access-Client-Id` en
+`CF-Access-Client-Secret` mee. Zet de applicatie **alleen** op
+`/api/admin/*`, anders blokkeert hij de PWA.
+
+Dit is een extra laag: de app controleert de tokens zelf ook en is zonder
+Access net zo streng (vergelijking in constante tijd, geen cookie of ingress,
+rate limit, auditlog).
+
+### Contract (v1)
+
+Basis-URL: `https://hardlopen.den-hollander.com/api/admin/v1`. Alle
+antwoorden zijn JSON met `Cache-Control: no-store`; tijden in
+epoch-milliseconden, duren in seconden. Stuur een `X-Request-Id` mee om
+verzoeken terug te vinden in de auditlog (anders maakt de server er een).
+
+| Pad | Scope | Wat |
+|---|---|---|
+| `GET /meta` | read | contractversie, appversie, collecties met velden en aantallen |
+| `GET /openapi.json` | read | hetzelfde als OpenAPI 3.1 |
+| `GET /{collectie}?since=&limit=&cursor=` | read | lijst, oplopend op `changedAt`, inclusief tombstones |
+| `GET /{collectie}/{id}` | read | één item (of tombstone), anders 404 |
+| `POST /{collectie}` | write | nieuw item → 201; server kiest `id` en `version` |
+| `PUT /{collectie}/{id}` + `If-Match` | write | wijzigen → 200 |
+| `DELETE /{collectie}/{id}` + `If-Match` | write | verwijderen → 204 (tombstone) |
+
+Collecties in v1: `trainings` (trainingen), `history` (gelopen trainingen;
+handmatig toevoegen kan) en `programs` (de schema's met voortgang,
+alleen-lezen: schrijven geeft `405`).
+
+Elk item heeft `id`, `version` (= `updatedAt`), `updatedAt`, `changedAt` en de
+velden uit `/meta`. Een verwijderd item is een tombstone:
+`{ id, version, updatedAt, changedAt, deleted: true }`.
+
+**Ophalen (pull).** Eerste keer zonder `since`; volg `nextCursor` tot die
+`null` is. Bewaar de `serverTime` van de eerste pagina en gebruik die de
+volgende keer als `since`. `since` is inclusief, dus een item kan twee keer
+langskomen: verwerk idempotent op `id` + `version`. Er wordt gefilterd en
+gesorteerd op `changedAt` (servertijd van de laatste wijziging) en niet op
+`updatedAt`, omdat `updatedAt` van de klok van het toestel komt: een loopje
+dat offline is opgeslagen en pas later synchroniseert, zou anders gemist
+worden.
+
+**Wijzigen.** Stuur bij `PUT` en `DELETE` de `version` mee als `If-Match`
+(`123` of `"123"`). Zonder `If-Match` → `428`. Is het item intussen gewijzigd
+→ `412 { error: "version_conflict", current: <item> }`. Bij `PUT` worden
+**alleen velden met `editable: true` overgenomen**; andere sleutels (`id`,
+`version`, berekende velden zoals `totalDuration`, onbekende velden) worden
+genegeerd, zodat je een opgehaald item gewoon aangepast kunt terugsturen.
+Velden die je weglaat blijven ongewijzigd. Ongeldige invoer → `400` met een
+Nederlandse `message` (dezelfde controles als in de app). Wijzigingen via de
+API krijgen een `updatedAt` die altijd hoger is dan de vorige, zodat de
+telefoons ze bij de volgende sync overnemen.
+
+Veldtypes: `text`, `textarea`, `number`, `integer`, `boolean`, `datetime`
+(epoch ms), `duration` (seconden), `enum` (met `options`), `reference` (met
+`collection`) en `json` (met `schemaRef` naar `openapi.json`). Een veld kan
+`editable`, `required`, `maxLength`, `min`, `max` en `description` hebben.
+
+### Versiebeleid
+
+- `contractVersion` volgt semver en staat in `/meta` en `openapi.json`.
+- **Minor** (1.x.0): iets toevoegen — een veld, een collectie, een veldtype,
+  een optionele parameter. Een dashboard dat `/meta` volgt hoeft niets te
+  doen; onbekende velden en types negeren.
+- **Major**: een veld verwijderen, hernoemen of van type/betekenis
+  veranderen. Dat komt onder een nieuw pad (`/api/admin/v2`); v1 blijft dan
+  een tijd naast v2 bestaan en de CHANGELOG meldt wanneer v1 verdwijnt.
+- In de code: alle collecties staan in één register
+  (`backend/src/admin/collections.js`); `/meta`, `openapi.json` en de routes
+  worden daaruit afgeleid.
+
+### Auditlog
+
+Elke schrijfactie (ook geweigerde) komt als één JSON-regel in
+`/data/admin-audit.jsonl` (`ts`, `requestId`, `scope`, `method`,
+`collection`, `id`, `status`) — zonder inhoud en zonder token. Bij 5 MB wordt
+het bestand `admin-audit.jsonl.1` (één oud bestand). Daarnaast staat er een
+korte regel in de add-on-log. Standalone (alleen-lezen container) gaat de
+regel alleen naar de log (`docker compose logs app`), tenzij
+`ADMIN_AUDIT_FILE` naar een gekoppeld volume wijst.

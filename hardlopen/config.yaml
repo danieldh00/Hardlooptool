@@ -1,5 +1,5 @@
 name: "Hardlopen"
-version: "0.1.6"
+version: "0.2.0"
 slug: hardlopen
 description: >-
   Hardlooptrainingen maken met automatische timers: stel je schema samen
@@ -36,3 +36,7 @@ schema:
   # Nodig voor toegang buiten Home Assistant om (tunnel/PWA). Via het
   # HA-zijpaneel (ingress) is geen code nodig.
   access_code: "password?"
+  # Admin-API voor een extern dashboard (zie Documentatie > Admin-API).
+  # Leeg = API uit (404). Minimaal 32 tekens, bv. `openssl rand -base64 36`.
+  admin_token_read: "password?"
+  admin_token_write: "password?"
