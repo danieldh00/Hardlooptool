@@ -7,6 +7,7 @@ const { createAuth, remoteIp } = require('./auth');
 const { createStore } = require('./store');
 const { createRateLimiter } = require('./rateLimit');
 const { loadOptions, loadOrCreateSecret } = require('./options');
+const { encodeWorkoutFile, PROEF_PLANS } = require('./workoutFile');
 
 const FRONTEND_DIR = path.join(__dirname, '..', '..', 'frontend');
 
@@ -81,6 +82,18 @@ function createApp({ dataDir, accessCode, secret }) {
   app.post('/api/sync', auth.requireAccess, apiLimiter, (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.json(store.sync(req.body || {}));
+  });
+
+  // PROEF: vaste testtrainingen als Apple `.workout`-bestand, om de route
+  // naar de Workout-app op de Watch op een echte iPhone te controleren.
+  // iOS herkent het bestand aan de extensie, niet aan het MIME-type.
+  app.get('/api/proef/:plan.workout', auth.requireAccess, apiLimiter, (req, res) => {
+    const plan = Object.prototype.hasOwnProperty.call(PROEF_PLANS, req.params.plan) ? PROEF_PLANS[req.params.plan] : null;
+    if (!plan) return res.status(404).json({ error: 'not_found' });
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Content-Type', 'application/octet-stream');
+    res.setHeader('Content-Disposition', `attachment; filename="proef-${req.params.plan}.workout"`);
+    res.send(encodeWorkoutFile(plan));
   });
 
   app.get('/api/health', (req, res) => res.json({ ok: true, version: appVersion }));
