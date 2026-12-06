@@ -30,6 +30,12 @@ russisch.den-hollander.com). Deze add-on gebruikt **poort 3200**.
   naar `master`) falen als de versie niet omhoog is gegaan. Check vóór het
   bumpen ook de live `installed_version` via het `update.hardlopen_update`-
   entity in HA; die kan hoger zijn dan de git-geschiedenis.
+- **Claude-reviews in CI**: `claude-code-review.yml` (plugin `code-review`)
+  en `claude-security-review.yml` draaien op elke niet-draft PR via
+  `anthropics/claude-code-action@v1`, geauthenticeerd met het abonnement:
+  secret `CLAUDE_CODE_OAUTH_TOKEN` (`claude setup-token`), geen API-key.
+  `anthropics/claude-code-security-review` werkt alleen met een API-key en
+  wordt daarom niet gebruikt.
 - Zolang er één gebruiker is mag direct naar `master` gepusht worden om snel
   te testen; geen branch protection. Gaat dit naar meer gebruikers: branch
   protection aan en alleen nog via PR.
