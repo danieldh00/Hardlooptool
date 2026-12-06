@@ -1,0 +1,61 @@
+name: Claude security review
+
+# Security review op elke PR met claude-code-action. De losse action
+# anthropics/claude-code-security-review accepteert alleen een API-key;
+# deze workflow gebruikt het Claude-abonnement (OAuth-token):
+# secret CLAUDE_CODE_OAUTH_TOKEN, aan te maken met `claude setup-token`.
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+
+concurrency:
+  group: claude-security-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  security:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+            BASE: ${{ github.event.pull_request.base.ref }}
+
+            Doe een security review van alleen de wijzigingen in deze PR
+            (`gh pr diff`). De PR-branch is al uitgecheckt; lees omliggende code
+            waar nodig om context te begrijpen.
+
+            Let in het bijzonder op de harde regels uit CLAUDE.md:
+            - geen secrets in de repo (access_code, sessiesleutel, tokens);
+            - ingress alleen vertrouwen op header + Supervisor-IP 172.30.32.2;
+            - authenticatie/autorisatie van alle /api-routes, rate limiting;
+            - invoervalidatie van alles wat de client stuurt (sync, imports);
+            - frontend: XSS (innerHTML met gebruikersdata), relatieve URL's;
+            - Docker/Compose: draaien als root, gepubliceerde poorten, standaardwachtwoorden;
+            - SQL-injectie, path traversal, SSRF, onveilige deserialisatie;
+            - nieuwe dependencies met bekende kwetsbaarheden.
+
+            Rapporteer alleen echte, uitbuitbare problemen met hoge zekerheid
+            (geen theoretische of stijlpunten, geen DoS door volume). Geef per
+            bevinding: ernst (HOOG/MIDDEL/LAAG), bestand:regel, het
+            aanvalsscenario en een concrete oplossing.
+
+            Plaats precies één PR-comment met `gh pr comment`, in het Nederlands,
+            met als kop "Security review". Zijn er geen bevindingen, zeg dat dan
+            in één zin.
+          claude_args: |
+            --allowedTools "Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(git log:*),Bash(git diff:*),Bash(git show:*),mcp__github_inline_comment__create_inline_comment"
