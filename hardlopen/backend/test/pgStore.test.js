@@ -116,6 +116,81 @@ test('postgres: importscript zet hardlopen.json uit de add-on over', opts, async
   }
 });
 
+test('postgres: admin-API (upsert/remove, If-Match, since + cursor, sync-interop)', opts, async () => {
+  await reset();
+  const store = await createPgStore(url);
+  const W = 'w'.repeat(40);
+  const app = createApp({ store, accessCode: 'geheim', secret: 'x'.repeat(64), adminTokenWrite: W, auditFile: null, log: () => {}, warn: () => {} });
+  const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const api = (p, { method = 'GET', body, headers = {} } = {}) => fetch(`${base}/api/admin/v1${p}`, {
+    method,
+    headers: { Authorization: `Bearer ${W}`, 'Content-Type': 'application/json', ...headers },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  try {
+    const items = [{ type: 'step', kind: 'run', duration: 600 }];
+    const ids = [];
+    for (let i = 0; i < 5; i++) {
+      const res = await api('/trainings', { method: 'POST', body: { name: `T${i}`, items } });
+      assert.equal(res.status, 201);
+      ids.push((await res.json()).id);
+    }
+    const seen = [];
+    let cursor = null;
+    do {
+      const page = await (await api(`/trainings?limit=2${cursor ? `&cursor=${cursor}` : ''}`)).json();
+      seen.push(...page.items.map((i) => i.id));
+      cursor = page.nextCursor;
+    } while (cursor);
+    assert.deepEqual(seen, ids);
+
+    const t = await (await api(`/trainings/${ids[0]}`)).json();
+    const t2 = await (await api(`/trainings/${t.id}`, { method: 'PUT', body: { name: 'Nieuw' }, headers: { 'If-Match': String(t.version) } })).json();
+    assert.equal(t2.name, 'Nieuw');
+    const stale = await api(`/trainings/${t.id}`, { method: 'PUT', body: { name: 'X' }, headers: { 'If-Match': String(t.version) } });
+    assert.equal(stale.status, 412);
+    assert.equal((await stale.json()).current.name, 'Nieuw');
+    const bad = await api(`/trainings/${t.id}`, { method: 'PUT', body: { items: [] }, headers: { 'If-Match': String(t2.version) } });
+    assert.equal(bad.status, 400);
+    assert.equal((await api(`/trainings/${t.id}`, { method: 'DELETE', headers: { 'If-Match': String(t2.version) } })).status, 204);
+
+    // Sync-interop: de PWA ziet de tombstone; een oudere sync overschrijft niet.
+    const snap = await store.sync({ trainings: [training({ id: t.id, updatedAt: t2.version - 5, name: 'Oud' })] });
+    assert.equal(snap.trainings.find((r) => r.id === t.id).deleted, true);
+
+    // Offline record met oude updatedAt komt mee via since; ook in de SQL-kolom.
+    const { serverTime } = await (await api('/trainings')).json();
+    await store.sync({ trainings: [training({ id: 'offline12', updatedAt: Date.now() - 86_400_000 })] });
+    const later = await (await api(`/trainings?since=${serverTime}`)).json();
+    assert.deepEqual(later.items.map((i) => i.id), ['offline12']);
+    const meta = await (await api('/meta')).json();
+    assert.equal(meta.collections.find((c) => c.name === 'trainings').count, 5);
+  } finally {
+    await new Promise((r) => server.close(r));
+    await store.close();
+  }
+});
+
+test('postgres: migratie 2 vult changed_at voor bestaande data', opts, async () => {
+  await reset();
+  const pool = new Pool({ connectionString: url });
+  // Database zoals schemaversie 1 hem achterliet.
+  const { MIGRATIONS_FOR_TEST } = require('../src/pgStore');
+  await pool.query(MIGRATIONS_FOR_TEST[1]);
+  await pool.query("INSERT INTO app_meta (key, value) VALUES ('schema_version', '1')");
+  const rec = training({ updatedAt: 1_700_000_000_000 });
+  await pool.query('INSERT INTO trainings (id, updated_at, deleted, name, record) VALUES ($1, $2, false, $3, $4)', [rec.id, rec.updatedAt, rec.name, rec]);
+  await pool.end();
+  const store = await createPgStore(url);
+  try {
+    const page = await store.list('trainings', { since: 0, limit: 10 });
+    assert.equal(page.items[0].changedAt, 1_700_000_000_000);
+  } finally {
+    await store.close();
+  }
+});
+
 test('postgres: NUL-teken en dubbele id\'s in één batch geven geen fout', opts, async () => {
   await reset();
   const store = await createPgStore(url);

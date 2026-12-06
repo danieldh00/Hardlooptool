@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.0
+
+- **Admin-API voor beheer vanuit een dashboard** (server-naar-server) onder
+  `/api/admin/v1`: trainingen en geschiedenis ophalen, aanmaken, wijzigen en
+  verwijderen, en de schema's met voortgang inzien. Zelfbeschrijvend via
+  `/meta` en `openapi.json` (contract 1.0.0). Zie de documentatie, sectie
+  "Admin-API".
+- Twee nieuwe opties: `admin_token_read` en `admin_token_write` (minimaal 32
+  tekens). Leeg = API uit.
+- Wijzigingen via de API komen via de gewone synchronisatie op je telefoon.
+- Elke schrijfactie op de admin-API komt in een auditlog
+  (`/data/admin-audit.jsonl`), zonder inhoud.
+- PostgreSQL (standalone): schema-update naar versie 2 (kolom `changed_at`),
+  gaat automatisch bij het starten.
+
 ## 0.1.6
 
 - **Ook los van Home Assistant te draaien**, met de data in PostgreSQL

@@ -177,3 +177,12 @@ Terugzetten: `docker compose exec -T db pg_restore -U hardlopen -d hardlopen --c
 Teruggaan naar de add-on: add-on starten en de tunnelroute terugzetten.
 Trainingen en loopjes die sinds de overstap alleen in Postgres staan, komen
 niet vanzelf terug op de add-on; die zijn dan met de hand over te nemen.
+
+## Admin-API (dashboard)
+
+Zet `ADMIN_TOKEN_READ` en/of `ADMIN_TOKEN_WRITE` in `.env` (minimaal 32
+tekens, `openssl rand -base64 36`) en `docker compose up -d`. Contract,
+Cloudflare Access-advies en versiebeleid: `hardlopen/DOCS.md`, sectie
+"Admin-API". De auditregels staan standalone in `docker compose logs app`
+(de container is alleen-lezen); wil je ook het jsonl-bestand, koppel dan een
+volume en zet `ADMIN_AUDIT_FILE=/pad/in/volume/admin-audit.jsonl`.

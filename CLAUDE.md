@@ -53,10 +53,19 @@ russisch.den-hollander.com). Deze add-on gebruikt **poort 3200**.
   iedereen te vervalsen; verkeer via de tunnel komt van het IP van de
   Cloudflared-add-on. Standalone weigert de app te starten zonder `ACCESS_CODE`.
 - **Twee opslag-backends met dezelfde interface** (async `sync`, `snapshot`,
-  `health`, `close`): `store.js` (JSON, add-on) en `pgStore.js` (Postgres,
+  `get`, `list`, `count`, `upsert`, `remove`, `health`, `close`): `store.js` (JSON, add-on) en `pgStore.js` (Postgres,
   als `DATABASE_URL` gezet is). Validatie en merge-regel staan in `store.js`
   en gelden voor beide. Schemawijziging = nieuwe genummerde migratie in
   `pgStore.js` (`SCHEMA_VERSION` ophogen), nooit een bestaande aanpassen.
+- **Admin-API (`/api/admin/v1`) alleen via Bearer-token** (`admin_token_read`
+  / `admin_token_write`, ≥ 32 tekens); nooit cookie, ingress of toegangscode
+  laten meetellen. Geen token = 404. Collecties alleen toevoegen/wijzigen in
+  het register `backend/src/admin/collections.js`; `/meta` en `openapi.json`
+  volgen daaruit. Veld/collectie erbij = minor (`CONTRACT_VERSION`), veld weg
+  of hernoemd = `/api/admin/v2` naast v1. Schrijven via `store.upsert` /
+  `store.remove` (beide backends), die zetten
+  `updatedAt = max(nu, oud + 1)` en een oplopende `changedAt` (servertijd,
+  daarop filtert `?since=`). Auditlog zonder inhoud of token.
 - **`webui` + gepubliceerde poort 3200 blijven staan** naast ingress: de
   tunnel en de geïnstalleerde PWA gaan via de poort.
 - **Nieuw bestand in `frontend/js/`** → toevoegen aan drie lijsten die gelijk
@@ -84,6 +93,9 @@ hardlopen/backend/src/
                  kolommen voor SQL), app_meta (schema_version, session_secret)
   options.js     /data/options.json + sessiesleutel
   rateLimit.js   in-memory (login: 10 per 15 min)
+  admin/         admin-API: index.js (router, auth, limieten), tokens.js,
+                 collections.js (register: velden + list/get/create/update/remove),
+                 openapi.js (gegenereerd uit het register), audit.js (jsonl, rotatie 5 MB)
 hardlopen/backend/scripts/import-naar-postgres.js   add-on-data (bestand of API) → Postgres
 hardlopen/backend/test/          node --test (Node 22): workout, runner, server (auth + sync),
                                  pgStore (alleen met TEST_DATABASE_URL; leegt de tabellen!)

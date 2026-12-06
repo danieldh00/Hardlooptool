@@ -5,6 +5,8 @@ COPY backend/package*.json ./
 RUN npm ci --omit=dev
 COPY backend ./
 COPY frontend ../frontend
+# Alleen voor de versie in /api/admin/v1/meta.
+COPY config.yaml ../config.yaml
 
 ENV PORT=3200
 ENV NODE_ENV=production
