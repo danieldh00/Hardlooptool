@@ -1,7 +1,7 @@
 // Router + alle schermen. Hash-routes (#/...) zodat de app onder elk
 // basispad werkt: onder Ingress, via de tunnel en als geïnstalleerde PWA.
 (() => {
-  const { KINDS, PRESETS, PROGRAMS, findPreset, flatten, totalDuration, formatDuration, formatSpoken, sanitizeTraining } = Workout;
+  const { KINDS, PRESETS, PROGRAMS, findPreset, flatten, totalDuration, formatDuration, formatSpoken, formatDistance, sanitizeTraining } = Workout;
   const app = document.getElementById('app');
   const READY = { label: 'Klaar voor de start', color: '#475569' };
 
@@ -77,6 +77,51 @@
     return new Date(ms).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
   }
 
+  // Lokale kalenderdag als 'JJJJ-MM-DD' (niet UTC: 's avonds laat is het
+  // anders al "morgen").
+  function isoDay(date = new Date()) {
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  }
+
+  function formatDay(iso) {
+    const [y, m, d] = iso.split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' });
+  }
+
+  // Link naar het Apple `.workout`-bestand van een training. `id` is een
+  // eigen training of 'preset-<presetId>'. De klik wordt afgehandeld in
+  // onWatchClick (eerst synchroniseren als de server de training nog niet kent).
+  function watchLink(id, small) {
+    const rec = id.startsWith('preset-') ? null : Store.trainings.get(id);
+    const sent = Store.watchSent()[id];
+    const state = !sent ? '' : rec && sent !== rec.updatedAt ? ' (gewijzigd)' : ' ✓';
+    return `<a class="btn${small ? ' small' : ''}" data-watch="${esc(id)}" href="api/watch/${encodeURIComponent(id)}.workout">⌚ Naar Watch${state}</a>`;
+  }
+
+  async function onWatchClick(e) {
+    const link = e.target.closest('a[data-watch]');
+    if (!link) return;
+    const id = link.dataset.watch;
+    const own = !id.startsWith('preset-');
+    // Zonder verbinding of inlog geeft de server een foutpagina waar je in
+    // de geïnstalleerde app niet meer vanaf komt: dan niet navigeren.
+    if (!online || loginRequired) {
+      e.preventDefault();
+      return toast(loginRequired ? 'Log eerst in om naar de Watch te sturen' : 'Geen verbinding met de server');
+    }
+    let rec = own ? Store.trainings.get(id) : null;
+    if (rec && rec.dirty) {
+      e.preventDefault();
+      await syncNow();
+      rec = Store.trainings.get(id);
+      if (!rec || rec.dirty) return toast('Synchroniseren mislukt, probeer het opnieuw');
+      Store.markWatchSent(id, rec.updatedAt);
+      location.href = link.href;
+      return;
+    }
+    Store.markWatchSent(id, rec ? rec.updatedAt : 1);
+  }
+
   function navigate(hash) {
     if (location.hash === hash) render();
     else location.hash = hash;
@@ -99,6 +144,8 @@
         return renderEditor(id);
       case 'run':
         return renderRun(id);
+      case 'plan':
+        return renderPlan();
       case 'history':
         return renderHistory();
       case 'settings':
@@ -195,6 +242,12 @@
       </section>`;
   }
 
+  // Geplande dagen vanaf vandaag.
+  function upcoming(t) {
+    const today = isoDay();
+    return (t.plannedDates || []).filter((d) => d >= today);
+  }
+
   function trainingCard(t, isPreset) {
     const steps = flatten(t);
     const id = isPreset ? `preset:${t.presetId}` : t.id;
@@ -207,8 +260,10 @@
         ${strip(steps)}
         <div class="chips">${summary(t)}</div>
         ${t.notes ? `<p class="notes">${esc(t.notes)}</p>` : ''}
+        ${upcoming(t).length ? `<p class="muted small">📆 Gepland: ${upcoming(t).map(formatDay).join(', ')}</p>` : ''}
         <div class="actions">
           <a class="btn primary" href="#/run/${encodeURIComponent(id)}">▶ Start</a>
+          ${watchLink(isPreset ? presetTrainingId(t.presetId) : t.id)}
           ${isPreset
             ? `<button class="btn" data-copy="${esc(t.presetId)}">Kopiëren en aanpassen</button>`
             : `<a class="btn" href="#/edit/${esc(t.id)}">Bewerken</a>`}
@@ -229,8 +284,8 @@
       return;
     }
     const draft = existing
-      ? JSON.parse(JSON.stringify({ id: existing.id, name: existing.name, notes: existing.notes || '', items: existing.items }))
-      : { name: '', notes: '', items: [blankStep('warmup', 300), { type: 'repeat', times: 5, steps: [blankStep('run', 60), blankStep('walk', 90)] }, blankStep('cooldown', 300)] };
+      ? JSON.parse(JSON.stringify({ id: existing.id, name: existing.name, notes: existing.notes || '', items: existing.items, plannedDates: upcoming(existing), fromPreset: existing.fromPreset }))
+      : { name: '', notes: '', plannedDates: [], items: [blankStep('warmup', 300), { type: 'repeat', times: 5, steps: [blankStep('run', 60), blankStep('walk', 90)] }, blankStep('cooldown', 300)] };
 
     const kindOptions = (selected) =>
       Object.entries(KINDS).map(([k, v]) => `<option value="${k}" ${k === selected ? 'selected' : ''}>${esc(v.label)}</option>`).join('');
@@ -247,6 +302,9 @@
               <input data-field="sec" type="number" inputmode="numeric" min="0" max="59" value="${s}" aria-label="Seconden"><span>s</span>
             </div>
           </div>
+          <label class="step-watch">⌚ Afstand
+            <input data-field="dist" type="number" inputmode="numeric" min="0" max="100000" step="10" placeholder="op tijd" value="${step.distance || ''}" aria-label="Afstand in meters voor de Apple Watch"><span>m</span>
+          </label>
           <div class="step-extra">
             <input data-field="label" type="text" maxlength="40" placeholder="Eigen omschrijving (optioneel)" value="${esc(step.label || '')}">
             <div class="row-actions">
@@ -300,6 +358,17 @@
             <button class="btn" data-act="add-step" type="button">+ Stap</button>
             <button class="btn" data-act="add-repeat" type="button">+ Herhaalblok</button>
           </div>
+          <p class="muted small">⌚ Vul bij een stap een afstand in om hem op de Apple Watch op afstand te laten eindigen. In deze app loopt de stap altijd op de ingestelde tijd.</p>
+          <div class="planning">
+            <h3>📆 Inplannen</h3>
+            <div class="chips">${draft.plannedDates.length
+              ? draft.plannedDates.map((d) => `<span class="chip">${esc(formatDay(d))}<button class="icon" data-act="unplan" data-date="${esc(d)}" type="button" aria-label="Dag verwijderen">✕</button></span>`).join('')
+              : '<span class="muted small">Nog niet ingepland.</span>'}</div>
+            <div class="plan-add">
+              <input data-plan-date type="date" min="${isoDay()}" aria-label="Dag">
+              <button class="btn small" data-act="plan" type="button">+ Dag toevoegen</button>
+            </div>
+          </div>
           <div class="save-row">
             <button class="btn primary" type="submit">Opslaan</button>
             <a class="btn" href="#/">Annuleren</a>
@@ -320,6 +389,9 @@
       const sec = Math.max(0, Math.min(59, Number(stepEl.querySelector('[data-field=sec]').value) || 0));
       step.kind = stepEl.querySelector('[data-field=kind]').value;
       step.duration = min * 60 + sec;
+      const dist = Math.round(Number(stepEl.querySelector('[data-field=dist]').value) || 0);
+      if (dist > 0) step.distance = dist;
+      else delete step.distance;
       const label = stepEl.querySelector('[data-field=label]').value.trim();
       if (label) step.label = label;
       else delete step.label;
@@ -358,6 +430,11 @@
       if (act === 'add-step') draft.items.push(blankStep());
       else if (act === 'add-repeat') draft.items.push({ type: 'repeat', times: 4, steps: [blankStep('run', 60), blankStep('walk', 60)] });
       else if (act === 'add-inner') draft.items[Number(holder.dataset.path)].steps.push(blankStep('walk', 60));
+      else if (act === 'plan') {
+        const date = app.querySelector('[data-plan-date]').value;
+        if (!Workout.isDate(date)) return toast('Kies eerst een dag');
+        if (!draft.plannedDates.includes(date)) draft.plannedDates = [...draft.plannedDates, date].sort();
+      } else if (act === 'unplan') draft.plannedDates = draft.plannedDates.filter((d) => d !== btn.dataset.date);
       else if (act === 'delete-training') {
         if (!confirm(`Training "${draft.name}" verwijderen?`)) return;
         Store.trainings.remove(existing.id);
@@ -383,7 +460,9 @@
       e.preventDefault();
       let clean;
       try {
-        clean = sanitizeTraining(draft);
+        // Verlopen dagen weglaten, anders loopt de planning vol (max. 60).
+        const today = isoDay();
+        clean = sanitizeTraining({ ...draft, plannedDates: draft.plannedDates.filter((d) => d >= today) });
       } catch (err) {
         return toast(err.message);
       }
@@ -440,7 +519,10 @@
         Cues.unlock(settings);
         const steps = flatten(training);
         if (settings.leadIn > 0) steps.unshift({ kind: 'ready', label: READY.label, duration: settings.leadIn });
-        Store.saveActiveRun(Runner.create({ steps, trainingId: training.id, name: training.name }));
+        // Een geplande kopie van een voorbeeld/schema telt in de geschiedenis
+        // als het voorbeeld zelf, zodat de schemavoortgang meetelt.
+        const trainingId = training.fromPreset ? presetTrainingId(training.fromPreset) : training.id;
+        Store.saveActiveRun(Runner.create({ steps, trainingId, name: training.name }));
         navigate('#/run/active');
       };
       return;
@@ -666,6 +748,105 @@
     tick(true);
   }
 
+  // ---------- planning ----------
+
+  // Plant een training op een dag. Een voorbeeld-/schematraining wordt
+  // eerst gekopieerd naar een eigen training (één kopie per voorbeeld, te
+  // herkennen aan `fromPreset`), want de planning staat in het trainingsrecord.
+  function planTraining(ref, date) {
+    let rec;
+    if (ref.startsWith('preset:')) {
+      const presetId = ref.slice(7);
+      rec = Store.trainings.all().find((t) => t.fromPreset === presetId);
+      if (!rec) {
+        const preset = findPreset(presetId);
+        if (!preset) return null;
+        const { presetId: _p, week, session, summary: _s, ...rest } = preset; // eslint-disable-line no-unused-vars
+        rec = { ...JSON.parse(JSON.stringify(rest)), fromPreset: presetId };
+      }
+    } else rec = Store.trainings.get(ref);
+    if (!rec) return null;
+    const today = isoDay();
+    // Verlopen dagen meteen opruimen, zodat de lijst niet volloopt.
+    const dates = [...new Set([...(rec.plannedDates || []).filter((d) => d >= today), date])].sort();
+    const { dirty, ...clean } = rec; // eslint-disable-line no-unused-vars
+    return Store.trainings.put({ ...clean, plannedDates: dates });
+  }
+
+  function renderPlan() {
+    const today = isoDay();
+    const own = Store.trainings.all().sort((a, b) => a.name.localeCompare(b.name, 'nl'));
+    const rows = own
+      .flatMap((t) => upcoming(t).map((date) => ({ date, t })))
+      .sort((a, b) => a.date.localeCompare(b.date) || a.t.name.localeCompare(b.t.name, 'nl'));
+    const option = (value, label) => `<option value="${esc(value)}">${esc(label)}</option>`;
+
+    app.innerHTML = `
+      <section>
+        <h2>Planning</h2>
+        <form class="card plan-form">
+          <select name="training" aria-label="Training" required>
+            <option value="">Kies een training…</option>
+            ${own.length ? `<optgroup label="Mijn trainingen">${own.map((t) => option(t.id, t.name)).join('')}</optgroup>` : ''}
+            ${PROGRAMS.map((p) => `<optgroup label="Schema: ${esc(p.name)}">${p.trainings.map((t) => option(`preset:${t.presetId}`, t.name)).join('')}</optgroup>`).join('')}
+            <optgroup label="Voorbeelden">${PRESETS.map((t) => option(`preset:${t.presetId}`, t.name)).join('')}</optgroup>
+          </select>
+          <div class="plan-add">
+            <input name="date" type="date" min="${today}" value="${today}" aria-label="Dag" required>
+            <button class="btn primary" type="submit">Inplannen</button>
+          </div>
+          <p class="muted small">Een voorbeeld of schematraining komt als kopie bij "Mijn trainingen" te staan.</p>
+        </form>
+        ${rows.length === 0 ? '<p class="muted">Nog niets gepland.</p>' : ''}
+        <ul class="plan">
+          ${rows.map(({ date, t }) => `
+            <li>
+              <div class="plan-info">
+                <span class="plan-day">${date === today ? 'Vandaag' : esc(formatDay(date))}</span>
+                <strong>${esc(t.name)}</strong>
+                <span class="muted small">${esc(watchSummary(t))}</span>
+              </div>
+              <div class="plan-actions">
+                ${watchLink(t.id, true)}
+                <a class="btn small" href="#/run/${encodeURIComponent(t.id)}">▶</a>
+                <button class="icon" data-unplan="${esc(t.id)}" data-date="${esc(date)}" aria-label="Uit de planning halen">✕</button>
+              </div>
+            </li>`).join('')}
+        </ul>
+        <p class="muted small">⌚ <strong>Naar Watch</strong> downloadt de training als Apple-workout. Open het bestand op je iPhone en bewaar het; daarna staat hij in de Workout-app op je Watch en blijft hij daar staan. Je kunt dus alles voor de komende weken in één keer klaarzetten. Stappen met een afstand eindigen op de Watch op afstand, de rest op tijd.</p>
+      </section>`;
+
+    app.onsubmit = (e) => {
+      e.preventDefault();
+      const form = e.target;
+      const date = form.elements.date.value;
+      if (!form.elements.training.value || !Workout.isDate(date)) return toast('Kies een training en een dag');
+      if (!planTraining(form.elements.training.value, date)) return toast('Training niet gevonden');
+      syncNow();
+      toast('Ingepland');
+      renderPlan();
+    };
+
+    app.onclick = (e) => {
+      const btn = e.target.closest('[data-unplan]');
+      if (!btn) return;
+      const rec = Store.trainings.get(btn.dataset.unplan);
+      if (!rec) return;
+      const { dirty, ...clean } = rec; // eslint-disable-line no-unused-vars
+      Store.trainings.put({ ...clean, plannedDates: (rec.plannedDates || []).filter((d) => d !== btn.dataset.date) });
+      syncNow();
+      renderPlan();
+    };
+  }
+
+  // Korte opbouw zoals de Watch hem krijgt: "10 min · 8 × (200 m + 1:00) · 5 min".
+  function watchSummary(training) {
+    const goal = (s) => (s.distance ? formatDistance(s.distance) : formatDuration(s.duration));
+    return training.items
+      .map((item) => (item.type === 'repeat' ? `${item.times} × (${item.steps.map(goal).join(' + ')})` : goal(item)))
+      .join(' · ');
+  }
+
   // ---------- geschiedenis ----------
 
   function renderHistory() {
@@ -744,7 +925,7 @@
           <span>Over mijn muziek heen<small>Scherm moet aan blijven; de app houdt het scherm wakker waar de browser dat toestaat.</small></span></label>
         <button class="btn" data-act="test">🔊 Geluid testen</button>
         <h3>Account</h3>
-        <p class="muted small">${loginRequired ? 'Niet ingelogd.' : online ? 'Verbonden met Home Assistant.' : 'Offline.'}
+        <p class="muted small">${loginRequired ? 'Niet ingelogd.' : online ? 'Verbonden met de server.' : 'Offline.'}
           ${Store.lastSync() ? `Laatst gesynchroniseerd: ${formatDate(Store.lastSync())} ${formatTime(Store.lastSync())}.` : ''}</p>
         <div class="actions">
           <button class="btn" data-act="sync">Nu synchroniseren</button>
@@ -801,7 +982,7 @@
     app.innerHTML = `
       <form class="login card">
         <h2>Inloggen</h2>
-        <p class="muted">Vul de toegangscode in die in de add-on-configuratie in Home Assistant staat. Dit toestel onthoudt de inlog een jaar.</p>
+        <p class="muted">Vul de toegangscode van de server in (in Home Assistant: de add-on-configuratie). Dit toestel onthoudt de inlog een jaar.</p>
         <input type="password" name="code" autocomplete="current-password" placeholder="Toegangscode" required>
         <button class="btn primary" type="submit">Inloggen</button>
         <p class="error" hidden></p>
@@ -830,6 +1011,7 @@
       navigator.serviceWorker.register('sw.js').catch(() => {});
     }
     window.addEventListener('hashchange', render);
+    document.addEventListener('click', onWatchClick);
     window.addEventListener('online', syncNow);
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && !location.hash.startsWith('#/run')) syncNow();
@@ -839,7 +1021,7 @@
       const status = await Api.status();
       loginRequired = !status.authenticated;
       if (!status.authenticated && !status.configured) {
-        document.getElementById('status').textContent = 'Geen toegangscode ingesteld: open de app via het Home Assistant-zijpaneel of stel access_code in.';
+        document.getElementById('status').textContent = 'Geen toegangscode ingesteld: stel access_code (add-on) of ACCESS_CODE (server) in.';
         document.getElementById('status').hidden = false;
       }
     } catch {

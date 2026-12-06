@@ -197,3 +197,19 @@ body.running { padding-bottom: env(safe-area-inset-bottom); }
 .program-row.done .program-info { opacity: .6; }
 .program-check { width: 22px; text-align: center; flex: none; }
 .prestart-notes { text-align: left; color: var(--muted); background: var(--panel); border-radius: 12px; padding: 12px; margin: 14px 0 0; }
+
+/* Planning en Apple Watch */
+.step-watch { display: flex; align-items: center; gap: 6px; font-size: .85rem; color: var(--muted); }
+.step-watch input { width: 96px; text-align: right; font-variant-numeric: tabular-nums; }
+.planning h3 { margin: 8px 0 6px; font-size: 1rem; }
+.planning .chip .icon { width: 22px; height: 22px; font-size: .8rem; }
+.plan-add { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.plan-add input { flex: 1; min-width: 0; }
+.plan-form { display: flex; flex-direction: column; }
+.plan-form select { width: 100%; }
+.plan-form .muted { margin: 8px 0 0; }
+.plan { list-style: none; margin: 0 0 12px; padding: 0; }
+.plan li { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.plan-info { display: flex; flex-direction: column; min-width: 0; }
+.plan-day { font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--accent); }
+.plan-actions { display: flex; align-items: center; gap: 8px; }

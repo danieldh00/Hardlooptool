@@ -30,6 +30,9 @@
     minStep: 5, // seconden
     maxStep: 4 * 3600,
     maxTotal: 8 * 3600,
+    minDistance: 10, // meter
+    maxDistance: 100000,
+    maxPlannedDates: 60,
   };
 
   function invalid(message) {
@@ -39,8 +42,23 @@
     return err;
   }
 
+  // Stuurtekens (o.a. NUL) eruit: PostgreSQL weigert \u0000 in tekst en
+  // jsonb, en dan zou de hele sync-batch van een toestel blijven falen.
+  // \x7f (DEL) en C1-tekens horen er ook niet in.
+  const CONTROL_RE = /[\u0000-\u001f\u007f-\u009f]/g;
+  const CONTROL_EXCEPT_NEWLINE_TAB_RE = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g;
+
   function cleanText(value, max) {
-    return String(value == null ? '' : value).replace(/\s+/g, ' ').trim().slice(0, max);
+    return String(value == null ? '' : value).replace(CONTROL_RE, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+  }
+
+  // Voor meerregelige tekst (notities): regeleinden en tabs blijven staan.
+  function cleanMultiline(value, max) {
+    return String(value == null ? '' : value)
+      .replace(/\r\n?/g, '\n')
+      .replace(CONTROL_EXCEPT_NEWLINE_TAB_RE, '')
+      .trim()
+      .slice(0, max);
   }
 
   function cleanStep(step) {
@@ -52,6 +70,16 @@
       throw invalid(`Een stap duurt minimaal ${LIMITS.minStep} seconden en maximaal ${LIMITS.maxStep / 3600} uur`);
     }
     const out = { type: 'step', kind, duration };
+    // Optioneel doel in meters. De app zelf loopt altijd op tijd (`duration`);
+    // de afstand is voor de export naar de Workout-app op de Apple Watch,
+    // die de stap dan op GPS-afstand afsluit.
+    if (step.distance != null && step.distance !== '') {
+      const distance = Math.round(Number(step.distance));
+      if (!Number.isFinite(distance) || distance < LIMITS.minDistance || distance > LIMITS.maxDistance) {
+        throw invalid(`Een afstand is minimaal ${LIMITS.minDistance} m en maximaal ${LIMITS.maxDistance / 1000} km`);
+      }
+      out.distance = distance;
+    }
     const label = cleanText(step.label, LIMITS.labelLength);
     if (label) out.label = label;
     return out;
@@ -72,6 +100,23 @@
     return cleanStep(item);
   }
 
+  // 'JJJJ-MM-DD' en een bestaande kalenderdag.
+  function isDate(value) {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const d = new Date(`${value}T00:00:00Z`);
+    return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
+  }
+
+  // Dagen waarop de training gepland staat: uniek en oplopend.
+  function cleanDates(input) {
+    if (input == null) return [];
+    if (!Array.isArray(input)) throw invalid('Ongeldige planning');
+    const dates = [...new Set(input)];
+    if (dates.some((d) => !isDate(d))) throw invalid('Ongeldige datum in de planning');
+    if (dates.length > LIMITS.maxPlannedDates) throw invalid(`Maximaal ${LIMITS.maxPlannedDates} geplande dagen per training`);
+    return dates.sort();
+  }
+
   // Maakt van willekeurige (client-)invoer een geldige training of gooit een
   // Error met status 400. Laat id/updatedAt/deleted ongemoeid: dat is de
   // taak van de opslaglaag.
@@ -83,8 +128,13 @@
     if (input.items.length > LIMITS.maxItems) throw invalid(`Maximaal ${LIMITS.maxItems} onderdelen per training`);
     const items = input.items.map(cleanItem);
     const training = { name, items };
-    const notes = String(input.notes == null ? '' : input.notes).trim().slice(0, LIMITS.notesLength);
+    const notes = cleanMultiline(input.notes, LIMITS.notesLength);
     if (notes) training.notes = notes;
+    // Kopie van een voorbeeld-/schematraining (gemaakt bij het inplannen):
+    // zo krijgt hetzelfde voorbeeld niet bij elke geplande dag een nieuwe kopie.
+    if (typeof input.fromPreset === 'string' && /^[A-Za-z0-9-]{1,40}$/.test(input.fromPreset)) training.fromPreset = input.fromPreset;
+    const plannedDates = cleanDates(input.plannedDates);
+    if (plannedDates.length) training.plannedDates = plannedDates;
     if (totalDuration(training) > LIMITS.maxTotal) throw invalid(`Een training duurt maximaal ${LIMITS.maxTotal / 3600} uur`);
     return training;
   }
@@ -159,6 +209,40 @@
     const parts = String(text).trim().split(':');
     if (parts.length > 3 || parts.some((p) => !/^\d+$/.test(p))) return NaN;
     return parts.reduce((acc, p) => acc * 60 + Number(p), 0);
+  }
+
+  // "400 m", "1,2 km"
+  function formatDistance(meters) {
+    if (meters < 1000) return `${meters} m`;
+    return `${String(Math.round(meters / 10) / 100).replace('.', ',')} km`;
+  }
+
+  // Vertaalt een training naar de opbouw van een Apple Watch-workout (zie
+  // backend/src/workoutFile.js). Een stap met `distance` wordt een doel op
+  // afstand, anders op tijd. De Watch kent alleen warming-up, inspanning,
+  // herstel en cooling-down: warming-up/cooling-down kan alleen als eerste
+  // en laatste losse stap, elders tellen ze als herstel.
+  const WATCH_WORK = { run: true, fast: true };
+
+  function watchGoal(s) {
+    return s.distance ? { meters: s.distance } : { seconds: s.duration };
+  }
+
+  function watchStep(s) {
+    return { purpose: WATCH_WORK[s.kind] ? 'work' : 'recovery', goal: watchGoal(s) };
+  }
+
+  function toWatchPlan(training) {
+    const items = training.items.slice();
+    const plan = { name: training.name, blocks: [] };
+    if (items.length > 1 && items[0].type !== 'repeat' && items[0].kind === 'warmup') plan.warmup = watchGoal(items.shift());
+    const last = items[items.length - 1];
+    if (items.length > 1 && last.type !== 'repeat' && last.kind === 'cooldown') plan.cooldown = watchGoal(items.pop());
+    for (const item of items) {
+      if (item.type === 'repeat') plan.blocks.push({ times: item.times, steps: item.steps.map(watchStep) });
+      else plan.blocks.push({ times: 1, steps: [watchStep(item)] });
+    }
+    return plan;
   }
 
   const min = (m) => m * 60;
@@ -279,7 +363,7 @@
     return {
       items: [
         step('warmup', min(10), 'Rustig inlopen'),
-        repeat(times, [step('fast', sec, `${SP_FAST} (~${meters} m)`), ...souplesseRecovery(sec)]),
+        repeat(times, [{ ...step('fast', sec, `${SP_FAST} (~${meters} m)`), distance: meters }, ...souplesseRecovery(sec)]),
         step('cooldown', min(5), 'Rustig uitlopen'),
       ],
       title: `${times} × ${meters} m`,
@@ -369,12 +453,16 @@
     PROGRAMS,
     findPreset,
     sanitizeTraining,
+    cleanText,
     flatten,
     totalDuration,
     durationByKind,
     formatDuration,
     formatSpoken,
     parseDuration,
+    formatDistance,
+    isDate,
+    toWatchPlan,
     stepLabel,
   };
 });

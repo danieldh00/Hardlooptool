@@ -45,7 +45,11 @@ function safeEqual(a, b) {
   return ab.length === bb.length && crypto.timingSafeEqual(ab, bb);
 }
 
-function createAuth({ secret, getAccessCode }) {
+// trustIngress staat alleen aan als add-on (HA_INGRESS in config.yaml).
+// Standalone bestaat er geen Supervisor en is de toegangscode de enige weg
+// naar binnen -- ook als iemand op hetzelfde Docker-netwerk toevallig
+// 172.30.32.2 krijgt.
+function createAuth({ secret, getAccessCode, trustIngress = false }) {
   // De toegangscode zit in de handtekening: wijzig je de code in de
   // add-on-opties, dan zijn alle eerder gekoppelde toestellen meteen uitgelogd.
   const codeFingerprint = () => hmac(secret, `code:${getAccessCode()}`).slice(0, 16);
@@ -74,7 +78,7 @@ function createAuth({ secret, getAccessCode }) {
   }
 
   function isAuthenticated(req) {
-    if (isIngress(req)) return true;
+    if (trustIngress && isIngress(req)) return true;
     return verify(parseCookies(req.headers.cookie)[COOKIE_NAME]);
   }
 
