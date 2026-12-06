@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { sanitizeTraining } = require('../../frontend/js/workout');
+const { sanitizeTraining, cleanText } = require('../../frontend/js/workout');
 
 // Opslag als JSON-bestand in /data (de add-on-opslag die Supervisor
 // meeneemt in back-ups). Standalone met DATABASE_URL gaat dezelfde data naar
@@ -53,7 +53,7 @@ function cleanHistory(input) {
   return {
     ...meta,
     trainingId: ID_RE.test(String(input.trainingId)) ? String(input.trainingId) : null,
-    name: String(input.name || 'Training').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Training',
+    name: cleanText(input.name || 'Training', 80) || 'Training',
     startedAt: Math.round(startedAt),
     elapsed,
     planned,
@@ -248,7 +248,19 @@ function createStore(dataDir) {
 function validateBatch({ trainings = [], history = [] } = {}) {
   if (!Array.isArray(trainings) || !Array.isArray(history)) throw badRequest('Ongeldig verzoek');
   if (trainings.length > MAX_TRAININGS || history.length > MAX_HISTORY) throw badRequest('Te veel records in één keer');
-  return { trainings: trainings.map(cleanTraining), history: history.map(cleanHistory) };
+  return { trainings: dedupe(trainings.map(cleanTraining)), history: dedupe(history.map(cleanHistory)) };
+}
+
+// Hetzelfde id twee keer in één batch: alleen de nieuwste (hoogste
+// updatedAt) houden. PostgreSQL weigert anders de hele upsert ("ON CONFLICT
+// DO UPDATE command cannot affect row a second time").
+function dedupe(records) {
+  const byId = new Map();
+  for (const record of records) {
+    const existing = byId.get(record.id);
+    if (!existing || record.updatedAt > existing.updatedAt) byId.set(record.id, record);
+  }
+  return [...byId.values()];
 }
 
 module.exports = {

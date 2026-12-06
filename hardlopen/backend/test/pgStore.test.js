@@ -190,3 +190,21 @@ test('postgres: migratie 2 vult changed_at voor bestaande data', opts, async () 
     await store.close();
   }
 });
+
+test('postgres: NUL-teken en dubbele id\'s in één batch geven geen fout', opts, async () => {
+  await reset();
+  const store = await createPgStore(url);
+  try {
+    const t = Date.now() - 10_000;
+    const snap = await store.sync({
+      trainings: [training({ name: 'Na\u0000am', notes: 'a\u0000b', updatedAt: t }), training({ name: 'Nieuwer', updatedAt: t + 1 })],
+      history: [run({ name: 'Lo\u0000op', updatedAt: t }), run({ name: 'Lo\u0000op', updatedAt: t })],
+    });
+    assert.equal(snap.trainings.length, 1);
+    assert.equal(snap.trainings[0].name, 'Nieuwer');
+    assert.equal(snap.history.length, 1);
+    assert.equal(snap.history[0].name, 'Lo op');
+  } finally {
+    await store.close();
+  }
+});
