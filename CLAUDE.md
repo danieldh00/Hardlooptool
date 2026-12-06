@@ -93,6 +93,9 @@ hardlopen/backend/src/
                  kolommen voor SQL), app_meta (schema_version, session_secret)
   options.js     /data/options.json + sessiesleutel
   rateLimit.js   in-memory (login: 10 per 15 min)
+  workoutFile.js Apple `.workout`-bestand (WorkoutKit, ongedocumenteerde
+                 protobuf) voor de Workout-app op de Watch; route
+                 `api/watch/<id>.workout`
   admin/         admin-API: index.js (router, auth, limieten), tokens.js,
                  collections.js (register: velden + list/get/create/update/remove),
                  openapi.js (gegenereerd uit het register), audit.js (jsonl, rotatie 5 MB)
@@ -134,6 +137,23 @@ hardlopen/frontend/js/
 - Media Session-handlers → bediening via vergrendelscherm/oordopjes.
 - **Nog niet op een echte iPhone getest** met scherm uit — dat is het eerste
   om te verifiëren bij klachten over gemiste signalen.
+
+## Apple Watch en planning (proef sinds 0.1.6)
+
+- Een stap heeft naast `duration` een optionele `distance` (m). De app loopt
+  altijd op tijd; de afstand is alleen voor de Watch-export
+  (`Workout.toWatchPlan()` → `encodeWorkoutFile()`).
+- Planning zit **in het trainingsrecord** (`plannedDates`, 'JJJJ-MM-DD'), niet
+  in een eigen verzameling: zo werkt het zonder wijziging in zowel de
+  JSON-opslag als een database-opslag die het hele record bewaart. Een
+  ingeplande voorbeeld-/schematraining is een kopie met `fromPreset`.
+- Het `.workout`-formaat is niet door Apple gedocumenteerd (indeling uit
+  github.com/ayaanh03/workoutgen). Alleen buiten hardlopen met doel op
+  tijd/afstand/open is gecontroleerd; breid niet uit zonder een echte export
+  als referentie. Een gewijzigde training krijgt een nieuw UUID en komt dus
+  als tweede workout op de Watch; de oude moet daar met de hand weg.
+- De Watch plant niet op datum: het bestand zet de training alleen in de
+  lijst. De datum bestaat alleen in Hardlooptool.
 
 ## Schema's (PROGRAMS)
 

@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.2.1
+
+- **Proef: trainingen naar de Apple Watch.** Elke training heeft een knop
+  **⌚ Naar Watch**: die downloadt de training als Apple-workout. Open het
+  bestand op je iPhone en bewaar het; daarna staat hij in de Workout-app op
+  je Watch (bij de aangepaste trainingen) en leidt de Watch je zelf door de
+  intervallen. Dit gebruikt een bestandsformaat dat Apple niet documenteert
+  en kan na een iOS-update stoppen met werken.
+- **Afstand per stap.** In de editor kun je bij een stap een afstand in
+  meters invullen. Op de Watch eindigt die stap dan op afstand in plaats van
+  op tijd. In de app zelf loopt de stap nog steeds op de ingestelde tijd.
+  De intervallen van het schema "5 km sneller" hebben hun afstand (200, 400,
+  800 m) al.
+- **Planning.** Nieuw tabblad waar je trainingen op een dag inplant en ze
+  vooruit naar de Watch stuurt. Een voorbeeld of schematraining komt daarbij
+  als kopie bij "Mijn trainingen" te staan.
+
 ## 0.2.0
 
 - **Admin-API voor beheer vanuit een dashboard** (server-naar-server) onder

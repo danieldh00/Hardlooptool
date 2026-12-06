@@ -8,6 +8,8 @@ const { createStore } = require('./store');
 const { createPgStore } = require('./pgStore');
 const { createRateLimiter } = require('./rateLimit');
 const { loadOptions, loadOrCreateSecret } = require('./options');
+const { encodeWorkoutFile } = require('./workoutFile');
+const { findPreset, toWatchPlan } = require('../../frontend/js/workout');
 const { createAdminRouter } = require('./admin');
 
 const FRONTEND_DIR = path.join(__dirname, '..', '..', 'frontend');
@@ -117,6 +119,27 @@ function createApp({
     res.setHeader('Cache-Control', 'no-store');
     res.json(await store.sync(req.body || {}));
   }));
+
+  // Training als Apple `.workout`-bestand: openen op de iPhone zet hem in de
+  // Workout-app op de Apple Watch. `id` is een eigen training of
+  // 'preset-<presetId>' voor een voorbeeld-/schematraining. iOS herkent het
+  // bestand aan de extensie, niet aan het MIME-type.
+  app.get('/api/watch/:id.workout', auth.requireAccess, apiLimiter, async (req, res, next) => {
+    try {
+      const id = String(req.params.id);
+      let training = null;
+      if (id.startsWith('preset-')) training = findPreset(id.slice(7));
+      else training = (await store.snapshot()).trainings.find((t) => t.id === id && !t.deleted) || null;
+      if (!training) return res.status(404).json({ error: 'not_found', message: 'Training niet gevonden. Synchroniseer eerst.' });
+      const file = encodeWorkoutFile(toWatchPlan(training));
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('Content-Type', 'application/octet-stream');
+      res.setHeader('Content-Disposition', 'attachment; filename="training.workout"');
+      res.send(file);
+    } catch (err) {
+      next(err);
+    }
+  });
 
   // 503 als de database weg is, zodat de Docker-healthcheck het ziet.
   app.get('/api/health', wrap(async (req, res) => {
