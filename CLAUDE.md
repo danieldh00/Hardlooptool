@@ -83,6 +83,7 @@ hardlopen/backend/test/          node --test (Node 22): workout, runner, server 
                                  pgStore (alleen met TEST_DATABASE_URL; leegt de tabellen!)
 docker-compose.yml + .env.example   standalone: app + postgres:17-alpine
 docs/standalone-apps01.md        deploy-handleiding apps01, migratie, back-ups
+scripts/install-standalone.sh    one-shot installatie/update op Debian/Ubuntu-VM (Docker, clone, .env, compose, import, cron)
 hardlopen/frontend/js/
   workout.js     gedeeld model (ook door de backend ge-require'd): soorten,
                  validatie, flatten, tijdnotatie, voorbeeldschema's (PRESETS)

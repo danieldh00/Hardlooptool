@@ -43,6 +43,32 @@ Omgevingsvariabelen van de app:
 
 ## 1. Installeren
 
+### Met het installatiescript (aanbevolen)
+
+Op apps01 (Debian/Ubuntu-VM), als gebruiker met sudo:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/danieldh00/Hardlooptool/master/scripts/install-standalone.sh | sudo bash
+```
+
+[`scripts/install-standalone.sh`](../scripts/install-standalone.sh) installeert
+Docker (officiële apt-repo) als dat ontbreekt, haalt de repo op naar
+`/opt/hardlopen`, maakt `.env` aan met een willekeurig databasewachtwoord,
+vraagt de toegangscode (Enter = genereren), bouwt en start de containers,
+biedt de data-import uit de add-on aan (stap 2A) en zet een dagelijkse
+`pg_dump` in cron. Opnieuw draaien = bijwerken; een bestaande `.env` blijft
+staan. Zonder vragen, bv.:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/danieldh00/Hardlooptool/master/scripts/install-standalone.sh \
+  | sudo NONINTERACTIVE=1 BRON_URL=http://<ha-ip>:3200 BRON_CODE='<code add-on>' bash
+```
+
+Alle opties staan bovenin het script (`BRANCH`, `INSTALL_DIR`, `ACCESS_CODE`,
+`APP_PORT`, `APP_BIND`, `BRON_URL`, `BRON_CODE`, `BACKUP_DIR`).
+
+### Met de hand
+
 ```sh
 # op apps01
 sudo mkdir -p /opt/hardlopen && sudo chown "$USER" /opt/hardlopen
@@ -139,7 +165,8 @@ docker compose exec db psql -U hardlopen           # SQL, bv. loopjes per week:
 #   FROM history WHERE NOT deleted GROUP BY 1 ORDER BY 1;
 ```
 
-Back-up (naast de PVE-back-up van apps01), bv. dagelijks via cron:
+Back-up (naast de PVE-back-up van apps01); het installatiescript zet dit al
+in `/etc/cron.d/hardlopen-backup`, met de hand bv.:
 
 ```sh
 0 3 * * * cd /opt/hardlopen && docker compose exec -T db pg_dump -U hardlopen -Fc hardlopen > /var/backups/hardlopen-$(date +\%a).dump
