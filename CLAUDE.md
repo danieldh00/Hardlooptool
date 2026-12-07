@@ -108,6 +108,7 @@ hardlopen/backend/src/
   notify.js      pushmeldingen: abonnementen, voorkeuren, planner (elke minuut)
   webpush.js     Web Push zonder dependency (RFC 8291 aes128gcm + VAPID ES256)
   graph.js       Microsoft Graph: planning -> gedeelde agenda, weekoverzicht
+  graphSetup.js  automatisch inrichten (device code + Graph-beheer), als in Aquatech
   zonedTime.js   lokale tijd/dag/weekdag in APP_TIMEZONE
   workoutFile.js Apple `.workout`-bestand (WorkoutKit, ongedocumenteerde
                  protobuf) voor de Workout-app op de Watch; route
@@ -253,6 +254,12 @@ hardlopen/frontend/js/
   Sync na elke `POST api/sync` met trainingen/history (debounce 5 s) en elk
   kwartier. Daniëls gezamenlijke agenda = standaardagenda van het gedeelde
   M365-account (adres alleen in de instellingen, niet in de repo).
+- Inrichten gaat zoals in Aquatech (`hub/backend/src/platform/mail-graph-setup.js`):
+  device code flow met de openbare client "Microsoft Graph Command Line
+  Tools", daarna maakt `graphSetup.js` app "Hardlopen agenda" (tag
+  `hardlopen-agenda`), service principal, appRoleAssignment
+  Calendars.ReadWrite en een geheim van 24 maanden. Beheerderstoken alleen
+  in het geheugen. Een app met dezelfde naam zonder tag wordt nooit aangeraakt.
 - Scherm `#/week`: op zondag de komende week, anders de lopende; stelt
   volgende schematrainingen voor (`suggestionQueue`).
 

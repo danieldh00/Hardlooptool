@@ -3,6 +3,8 @@ const Workout = require('../../frontend/js/workout');
 const Stats = require('../../frontend/js/stats');
 const { encrypt, decrypt } = require('./strava');
 const { localParts } = require('./zonedTime');
+const { createGraphSetup } = require('./graphSetup');
+const { createRateLimiter } = require('./rateLimit');
 
 // Gedeelde agenda via Microsoft Graph: geplande trainingen komen als
 // afspraak in een Microsoft 365-agenda (bv. de gezamenlijke agenda van een
@@ -53,6 +55,8 @@ function cleanConfig(input) {
   if (!c.clientSecret || c.clientSecret.length > 200) throw httpError(400, 'invalid_request', 'Vul het clientgeheim in');
   if (!MAILBOX_RE.test(c.mailbox)) throw httpError(400, 'invalid_request', 'Ongeldig e-mailadres van de agenda');
   if (c.calendarId && !CALENDAR_RE.test(c.calendarId)) throw httpError(400, 'invalid_request', 'Ongeldige agenda-id');
+  const expires = String(input?.secretExpires || '');
+  if (/^\d{4}-\d{2}-\d{2}/.test(expires)) c.secretExpires = expires.slice(0, 10);
   return c;
 }
 
@@ -100,7 +104,7 @@ function desiredEvents(snapshot, { today, timeZone }) {
   return out;
 }
 
-function createGraph({ store, secret, timeZone, fetchImpl = globalThis.fetch, now = () => Date.now(), warn = console.warn, env = process.env }) {
+function createGraph({ store, secret, timeZone, fetchImpl = globalThis.fetch, now = () => Date.now(), warn = console.warn, env = process.env, setup = createGraphSetup({ fetchImpl, now }) }) {
   let envConfig = null;
   try {
     envConfig = configFromEnv(env);
@@ -279,6 +283,7 @@ function createGraph({ store, secret, timeZone, fetchImpl = globalThis.fetch, no
       configured: Boolean(config),
       source: config?.source || null,
       mailbox: config?.mailbox || null,
+      secretExpires: config?.secretExpires || null,
       lastSync: state.lastSync || null,
       lastError: state.lastError || null,
       events: Object.keys(state.events).length,
@@ -321,7 +326,46 @@ function createGraph({ store, secret, timeZone, fetchImpl = globalThis.fetch, no
     });
   }
 
+  // Automatisch inrichten (zoals in Aquatech): inloggen met een Microsoft-
+  // code, daarna maakt graphSetup de app-registratie aan.
+  async function saveProvisioned(result) {
+    const config = cleanConfig({ tenantId: result.tenantId, clientId: result.clientId, clientSecret: result.clientSecret, mailbox: result.mailbox, secretExpires: result.secretExpires });
+    token = null;
+    await serial(async () => {
+      await store.setMeta('graph-config', encrypt(secret, config));
+      await saveState({ events: {} });
+    });
+  }
+
   function mount(app, { auth, limiter, wrap, requireJson }) {
+    const setupLimiter = createRateLimiter({ windowMs: 60 * 60 * 1000, max: 10, keyFn: () => 'graph-setup' });
+    const noEnv = (req, res, next) =>
+      envConfig ? res.status(409).json({ error: 'env_config', message: 'De koppeling staat in de serverconfiguratie (GRAPH_*).' }) : next();
+
+    app.post('/api/agenda/setup', auth, setupLimiter, requireJson, noEnv, wrap(async (req, res) => {
+      const mailbox = String(req.body?.mailbox || '').trim().toLowerCase();
+      if (!MAILBOX_RE.test(mailbox)) return res.status(400).json({ error: 'invalid_request', message: 'Vul het e-mailadres van de agenda in' });
+      res.setHeader('Cache-Control', 'no-store');
+      res.json(await setup.start({ mailbox }));
+    }));
+
+    app.post('/api/agenda/setup/:id/poll', auth, limiter, requireJson, noEnv, wrap(async (req, res) => {
+      const outcome = await setup.poll(String(req.params.id));
+      if (outcome.status !== 'done') return res.json({ status: outcome.status, message: outcome.message });
+      await saveProvisioned(outcome.result);
+      setup.cancel(String(req.params.id));
+      // De nieuwe machtiging heeft bij Microsoft even nodig; de eerste
+      // ronde over een minuut, daarna elk kwartier.
+      schedule(60_000);
+      const { organization, secretExpires, mailbox } = outcome.result;
+      res.json({ status: 'done', organization, secretExpires, mailbox });
+    }));
+
+    app.post('/api/agenda/setup/:id/cancel', auth, limiter, requireJson, (req, res) => {
+      setup.cancel(String(req.params.id));
+      res.json({ ok: true });
+    });
+
     app.get('/api/agenda/status', auth, limiter, wrap(async (req, res) => {
       res.setHeader('Cache-Control', 'no-store');
       res.json(await status());

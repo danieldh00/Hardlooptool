@@ -312,6 +312,9 @@ a.icon { display: inline-flex; align-items: center; justify-content: center; tex
 .records .rec-time { font-weight: 700; font-variant-numeric: tabular-nums; }
 .records .small { grid-column: 2; }
 .new-chip { color: var(--accent-text); background: var(--accent); margin-left: 6px; }
+.graph-login { margin: 8px 0; }
+.graph-code { font-size: 1.6rem; font-weight: 700; letter-spacing: .12em; font-variant-numeric: tabular-nums; margin: 4px 0 8px; }
+.graph-login[hidden] { display: none; }
 
 /* API-toegang (js/access.js) */
 .access-form { margin: 0 0 12px; }
