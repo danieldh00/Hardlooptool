@@ -1,5 +1,62 @@
 # Changelog
 
+## 0.5.0
+
+- **Strava-koppeling** (alleen lezen): je loopjes uit Strava komen in de
+  geschiedenis met afstand, tempo en hartslag. Loopjes die alleen in Strava
+  staan tellen mee in het weekoverzicht (nu ook met kilometers), de
+  belasting en de Excel-export (nieuw tabblad *Strava*, kolom Kilometers bij
+  Weken). Instellen: zie Documentatie > Strava; nieuwe opties
+  `strava_client_id` en `strava_client_secret`.
+- **Schoenen** met kilometerstand bij de Coach, met een seintje vanaf
+  600 km en vervangadvies vanaf 800 km.
+- PostgreSQL (standalone): schema-update naar versie 4 (tabel
+  `activities`), gaat automatisch.
+- Admin-API: contract 1.3.0, collectie `activities` (alleen-lezen).
+- Instellingen: blok Account (synchroniseerknop, uitloggen, versie) weg;
+  synchroniseren gaat automatisch. Alleen als je niet ingelogd of offline
+  bent staat er een melding.
+
+## 0.4.0
+
+- **Nieuw tabblad Coach.** Vul een recente wedstrijdtijd in en je krijgt je
+  trainingstempo's per zone (VDOT, naar Jack Daniels), voorspelde tijden op
+  5 km tot marathon en, met je hartslag, hartslagzones.
+- **Doeltempo per stap.** In de editor per stap een zone kiezen; tijdens het
+  lopen staat het tempo in beeld en noemt de stem het.
+- **Wedstrijddoel** met aftelkaart en voorspelde eindtijd op het
+  startscherm.
+- **Belasting en blessuresignalen**: belasting per week (RPE × minuten) en
+  de verhouding met je gemiddelde (ACWR); waarschuwingen bij snel opbouwen,
+  pijn of een te volle planning.
+- **Schema op maat** voor 5 km, 10 km of halve marathon: in fases naar je
+  wedstrijddatum, met herstelweken en afbouwen, direct in je planning.
+- Je profiel synchroniseert tussen je toestellen. PostgreSQL (standalone):
+  schema-update naar versie 3 (tabel `profile`), gaat automatisch.
+- Admin-API: contract 1.2.0, collectie `profile`; stappen kunnen een
+  `target` (doeltempo) hebben.
+
+## 0.3.0
+
+- **Loopdagboek.** Na elke training vul je in hoe zwaar het voelde (RPE
+  1-10), of je ergens pijn had (plek en score) en een korte notitie. Later
+  aanpassen kan met ✎ in de geschiedenis.
+- **Weekoverzicht** bovenaan de geschiedenis: looptijd per week, geplande
+  trainingen gedaan, gemiddelde RPE, pijnmeldingen en het aantal weken op
+  rij dat je liep. Twee weken achter elkaar pijn geeft een rustadvies.
+  Geplande dagen blijven daarvoor 8 weken bewaard.
+- **Exporteren naar Excel**: geschiedenis, planning en weken in één
+  `.xlsx`-bestand.
+- **Agenda-abonnement** op je planning (iPhone, Outlook, Google, Home
+  Assistant), elk uur bijgewerkt.
+- **Weer bij je planning** via Open-Meteo, met kledingadvies voor vandaag en
+  morgen. Plaats instellen onder Instellingen → Weer.
+- **Loopscholing, kracht en mobiliteit**: nieuwe stapsoort *Oefening* en drie
+  nieuwe voorbeeldtrainingen (Loopscholing (ABC), Kracht voor lopers,
+  Mobiliteit na het lopen).
+- Admin-API: contract 1.1.0, `history` heeft de velden `rpe`, `note`,
+  `painArea` en `painLevel`.
+
 ## 0.2.1
 
 - **Proef: trainingen naar de Apple Watch.** Elke training heeft een knop

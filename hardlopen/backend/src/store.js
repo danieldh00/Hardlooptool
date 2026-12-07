@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
-const { sanitizeTraining, cleanText } = require('../../frontend/js/workout');
+const { sanitizeTraining, cleanText, isDate } = require('../../frontend/js/workout');
+const { cleanLog } = require('../../frontend/js/stats');
 
 // Opslag als JSON-bestand in /data (de add-on-opslag die Supervisor
 // meeneemt in back-ups). Standalone met DATABASE_URL gaat dezelfde data naar
@@ -15,6 +16,9 @@ const { sanitizeTraining, cleanText } = require('../../frontend/js/workout');
 const ID_RE = /^[A-Za-z0-9_-]{6,64}$/;
 const MAX_TRAININGS = 500;
 const MAX_HISTORY = 5000;
+const MAX_PROFILE = 1;
+// Het profiel is één record met een vast id.
+const PROFILE_ID = 'athlete';
 
 function badRequest(message) {
   const err = new Error(message);
@@ -50,6 +54,13 @@ function cleanHistory(input) {
   if (!Number.isFinite(startedAt) || startedAt <= 0) throw badRequest('Ongeldige starttijd');
   if (!Number.isFinite(elapsed) || elapsed < 0 || elapsed > 24 * 3600) throw badRequest('Ongeldige duur');
   if (!Number.isFinite(planned) || planned < 0 || planned > 24 * 3600) throw badRequest('Ongeldige geplande duur');
+  // Loopdagboek (gevoel, pijn, notitie); null = niet ingevuld.
+  let log;
+  try {
+    log = cleanLog(input, cleanText);
+  } catch (err) {
+    throw badRequest(err.message);
+  }
   return {
     ...meta,
     trainingId: ID_RE.test(String(input.trainingId)) ? String(input.trainingId) : null,
@@ -58,6 +69,71 @@ function cleanHistory(input) {
     elapsed,
     planned,
     completed: Boolean(input.completed),
+    ...log,
+  };
+}
+
+// Profiel van de loper (sinds 0.5): racetijd voor de zones (VDOT),
+// hartslag, wedstrijddoel en voorkeuren voor het schema op maat. Elk veld is
+// optioneel (null = niet ingevuld).
+const PROFILE_INTS = {
+  raceDistance: [400, 100000],
+  raceTime: [60, 24 * 3600],
+  maxHr: [120, 230],
+  restHr: [30, 110],
+  goalDistance: [400, 100000],
+  goalTime: [60, 24 * 3600],
+  daysPerWeek: [2, 6],
+};
+
+function cleanProfile(input) {
+  const meta = checkMeta(input);
+  if (input.deleted) return { ...meta, deleted: true };
+  const out = { ...meta };
+  for (const [key, [min, max]] of Object.entries(PROFILE_INTS)) {
+    const v = input[key];
+    if (v === null || v === undefined || v === '') {
+      out[key] = null;
+      continue;
+    }
+    const n = Number(v);
+    if (!Number.isInteger(n) || n < min || n > max) throw badRequest(`Ongeldige waarde voor ${key}`);
+    out[key] = n;
+  }
+  for (const key of ['raceDate', 'goalDate']) {
+    const v = input[key];
+    if (v === null || v === undefined || v === '') out[key] = null;
+    else if (isDate(v)) out[key] = v;
+    else throw badRequest(`Ongeldige datum voor ${key}`);
+  }
+  out.goalName = cleanText(input.goalName, 60) || null;
+  return out;
+}
+
+// Strava-activiteiten (sinds 0.5): alleen de server schrijft ze (bij het
+// ophalen uit Strava); clients krijgen ze via de snapshot, alleen-lezen.
+const MAX_ACTIVITIES = 10000;
+
+const num = (v, digits = 1) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Math.round(Number(v) * 10 ** digits) / 10 ** digits : null);
+
+function cleanActivity(input) {
+  const meta = checkMeta(input);
+  if (input.deleted) return { ...meta, deleted: true };
+  const startedAt = Number(input.startedAt);
+  if (!Number.isFinite(startedAt) || startedAt <= 0) throw badRequest('Ongeldige starttijd');
+  return {
+    ...meta,
+    source: 'strava',
+    name: cleanText(input.name || 'Loopje', 120) || 'Loopje',
+    sport: cleanText(input.sport, 30) || 'Run',
+    startedAt: Math.round(startedAt),
+    distance: num(input.distance, 0), // m
+    movingTime: num(input.movingTime, 0), // s
+    elapsedTime: num(input.elapsedTime, 0), // s
+    elevation: num(input.elevation, 0), // m
+    avgHr: num(input.avgHr, 0),
+    maxHr: num(input.maxHr, 0),
+    gearId: input.gearId ? cleanText(input.gearId, 40) : null,
   };
 }
 
@@ -66,6 +142,8 @@ function cleanHistory(input) {
 const STORE_COLLECTIONS = {
   trainings: { clean: cleanTraining, limit: MAX_TRAININGS },
   history: { clean: cleanHistory, limit: MAX_HISTORY },
+  profile: { clean: cleanProfile, limit: MAX_PROFILE },
+  activities: { clean: cleanActivity, limit: MAX_ACTIVITIES, serverOnly: true },
 };
 
 function httpError(status, code, message, extra = {}) {
@@ -130,12 +208,14 @@ function compareChanged(a, b) {
 
 function createStore(dataDir) {
   const file = path.join(dataDir, 'hardlopen.json');
-  let state = { trainings: {}, history: {} };
+  let state = { trainings: {}, history: {}, profile: {}, activities: {} };
+  let meta = {};
+  const metaFile = path.join(dataDir, 'integrations.json');
   let lastChange = 0;
 
   try {
     const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
-    state = { trainings: parsed.trainings || {}, history: parsed.history || {} };
+    state = { trainings: parsed.trainings || {}, history: parsed.history || {}, profile: parsed.profile || {}, activities: parsed.activities || {} };
   } catch (err) {
     if (err.code !== 'ENOENT') {
       // Kapot bestand niet stil overschrijven: apart zetten voor handmatig herstel.
@@ -147,6 +227,12 @@ function createStore(dataDir) {
         /* niets meer aan te doen */
       }
     }
+  }
+
+  try {
+    meta = JSON.parse(fs.readFileSync(metaFile, 'utf8'));
+  } catch {
+    meta = {};
   }
 
   for (const coll of Object.values(state)) for (const r of Object.values(coll)) lastChange = Math.max(lastChange, changedAtOf(r));
@@ -181,10 +267,11 @@ function createStore(dataDir) {
   // batch laat de opslag ongewijzigd.
   // Zelfde interface als pgStore: alles async.
   async function sync(body) {
-    const { trainings, history } = validateBatch(body);
+    const { trainings, history, profile } = validateBatch(body);
     const changedT = mergeInto(state.trainings, trainings, MAX_TRAININGS);
     const changedH = mergeInto(state.history, history, MAX_HISTORY);
-    if (changedT || changedH) persist();
+    const changedP = mergeInto(state.profile, profile, MAX_PROFILE);
+    if (changedT || changedH || changedP) persist();
     return snapshot();
   }
 
@@ -192,8 +279,34 @@ function createStore(dataDir) {
     return {
       trainings: Object.values(state.trainings),
       history: Object.values(state.history),
+      profile: Object.values(state.profile),
+      activities: Object.values(state.activities),
       serverTime: Date.now(),
     };
+  }
+
+  // Records die alleen de server schrijft (Strava-activiteiten): zelfde
+  // merge-regel, maar zonder versiecontrole.
+  async function putServer(name, records) {
+    const def = collectionDef(name);
+    const cleaned = dedupe(records.map(def.clean));
+    if (mergeInto(state[name], cleaned, def.limit)) persist();
+  }
+
+  // Geheime instellingen van koppelingen (versleuteld door de aanroeper),
+  // niet in de snapshot en niet in de admin-API. Apart bestand, alleen
+  // leesbaar voor de eigenaar.
+  async function getMeta(key) {
+    return Object.prototype.hasOwnProperty.call(meta, key) ? meta[key] : null;
+  }
+
+  async function setMeta(key, value) {
+    if (value === null || value === undefined) delete meta[key];
+    else meta[key] = String(value);
+    fs.mkdirSync(dataDir, { recursive: true });
+    const tmp = `${metaFile}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(meta), { mode: 0o600 });
+    fs.renameSync(tmp, metaFile);
   }
 
   // --- Losse records (admin-API) ---------------------------------------
@@ -240,15 +353,17 @@ function createStore(dataDir) {
     return Object.values(state[name]).filter((r) => !r.deleted).length;
   }
 
-  return { kind: 'json', sync, snapshot, get, list, count, upsert, remove, file, health: async () => true, close: async () => {} };
+  return { kind: 'json', sync, snapshot, get, list, count, upsert, remove, putServer, getMeta, setMeta, file, health: async () => true, close: async () => {} };
 }
 
 // Valideert een hele batch vooraf: één ongeldig record laat de opslag
 // ongewijzigd. Geeft de opgeschoonde records terug.
-function validateBatch({ trainings = [], history = [] } = {}) {
-  if (!Array.isArray(trainings) || !Array.isArray(history)) throw badRequest('Ongeldig verzoek');
-  if (trainings.length > MAX_TRAININGS || history.length > MAX_HISTORY) throw badRequest('Te veel records in één keer');
-  return { trainings: dedupe(trainings.map(cleanTraining)), history: dedupe(history.map(cleanHistory)) };
+function validateBatch({ trainings = [], history = [], profile = [] } = {}) {
+  if (!Array.isArray(trainings) || !Array.isArray(history) || !Array.isArray(profile)) throw badRequest('Ongeldig verzoek');
+  if (trainings.length > MAX_TRAININGS || history.length > MAX_HISTORY || profile.length > 5) throw badRequest('Te veel records in één keer');
+  // Profiel altijd onder het vaste id, wat de client ook stuurt.
+  const profiles = dedupe(profile.map((p) => cleanProfile({ ...p, id: PROFILE_ID })));
+  return { trainings: dedupe(trainings.map(cleanTraining)), history: dedupe(history.map(cleanHistory)), profile: profiles };
 }
 
 // Hetzelfde id twee keer in één batch: alleen de nieuwste (hoogste
@@ -267,6 +382,10 @@ module.exports = {
   createStore,
   cleanTraining,
   cleanHistory,
+  cleanProfile,
+  cleanActivity,
+  PROFILE_ID,
+  PROFILE_INTS,
   validateBatch,
   badRequest,
   httpError,

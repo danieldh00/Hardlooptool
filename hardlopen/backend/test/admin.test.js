@@ -121,11 +121,11 @@ test('admin: X-Request-Id terug, anders zelf gegenereerd; Cache-Control no-store
 test('admin: /meta en openapi.json zijn consistent', () =>
   withServer({}, async ({ api }) => {
     const meta = await (await api('/meta', { token: READ })).json();
-    assert.equal(meta.contractVersion, '1.0.0');
+    assert.equal(meta.contractVersion, '1.3.0');
     assert.equal(meta.app, 'hardlopen');
     assert.match(meta.appVersion, /^\d+\.\d+\.\d+$/);
     assert.ok(Math.abs(meta.serverTime - Date.now()) < 5000);
-    assert.deepEqual(meta.collections.map((c) => c.name), ['trainings', 'history', 'programs']);
+    assert.deepEqual(meta.collections.map((c) => c.name), ['trainings', 'history', 'profile', 'activities', 'programs']);
 
     const res = await api('/openapi.json', { token: READ });
     const text = await res.text();

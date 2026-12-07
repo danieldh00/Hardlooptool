@@ -11,6 +11,9 @@ const { loadOptions, loadOrCreateSecret } = require('./options');
 const { encodeWorkoutFile } = require('./workoutFile');
 const { findPreset, toWatchPlan } = require('../../frontend/js/workout');
 const { createAdminRouter } = require('./admin');
+const { buildExport, DEFAULT_TZ } = require('./exportXlsx');
+const { buildCalendar, calendarToken, tokenMatches } = require('./ics');
+const { createStrava } = require('./strava');
 
 const FRONTEND_DIR = path.join(__dirname, '..', '..', 'frontend');
 
@@ -22,6 +25,10 @@ const APP_SHELL_FILES = [
   'index.html',
   'css/style.css',
   'js/workout.js',
+  'js/stats.js',
+  'js/weather.js',
+  'js/zones.js',
+  'js/coach.js',
   'js/storage.js',
   'js/api.js',
   'js/audio.js',
@@ -66,6 +73,11 @@ function createApp({
   auditFile = dataDir ? path.join(dataDir, 'admin-audit.jsonl') : null,
   log = console.log,
   warn = console.warn,
+  timeZone = DEFAULT_TZ,
+  stravaClientId = '',
+  stravaClientSecret = '',
+  publicUrl = process.env.PUBLIC_URL || '',
+  fetchImpl = globalThis.fetch,
 }) {
   const auth = createAuth({ secret, getAccessCode: () => accessCode, trustIngress });
   const appVersion = computeAppVersion();
@@ -88,6 +100,9 @@ function createApp({
   // app met één gebruiker, en precies wat raden van de code onmogelijk maakt).
   const loginLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10, keyFn: remoteIp });
   const apiLimiter = createRateLimiter({ windowMs: 10 * 1000, max: 60, keyFn: remoteIp });
+  // Eigen emmer voor de agenda-feed (zonder login bereikbaar): anders kan
+  // iemand zonder token via de tunnel de apiLimiter van de gebruiker opmaken.
+  const calendarLimiter = createRateLimiter({ windowMs: 60 * 1000, max: 30, keyFn: remoteIp });
 
   app.get('/api/auth/status', (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
@@ -139,6 +154,38 @@ function createApp({
     } catch (err) {
       next(err);
     }
+  });
+
+  // Excel-export van geschiedenis, planning en weekoverzicht.
+  app.get('/api/export.xlsx', auth.requireAccess, apiLimiter, wrap(async (req, res) => {
+    const file = buildExport(await store.snapshot(), { timeZone });
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date());
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="hardlopen-${day}.xlsx"`);
+    res.send(file);
+  }));
+
+  // Agenda-feed: het pad (met token) is alleen op te vragen als je ingelogd
+  // bent; de feed zelf werkt zonder cookie, want agenda-apps hebben er geen.
+  app.get('/api/calendar/info', auth.requireAccess, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ path: `api/calendar/${calendarToken(secret)}.ics` });
+  });
+
+  app.get('/api/calendar/:token.ics', calendarLimiter, wrap(async (req, res) => {
+    if (!tokenMatches(secret, req.params.token)) return res.status(404).json({ error: 'not_found' });
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
+    res.setHeader('Content-Disposition', 'inline; filename="hardlopen.ics"');
+    res.send(buildCalendar(await store.snapshot(), { timeZone }));
+  }));
+
+  // Strava: alleen lezen, tokens versleuteld in de opslag.
+  createStrava({ store, secret, clientId: stravaClientId, clientSecret: stravaClientSecret, publicUrl, fetchImpl, warn }).mount(app, {
+    auth: auth.requireAccess,
+    limiter: apiLimiter,
+    wrap,
   });
 
   // 503 als de database weg is, zodat de Docker-healthcheck het ziet.
@@ -194,7 +241,7 @@ const isTrue = (v) => /^(1|true|yes|on)$/i.test(String(v || '').trim());
 async function main() {
   const dataDir = process.env.DATA_DIR || path.join(__dirname, '..', '..', '..', 'data');
   const trustIngress = isTrue(process.env.HA_INGRESS);
-  const { accessCode, adminTokenRead, adminTokenWrite } = loadOptions(dataDir);
+  const { accessCode, adminTokenRead, adminTokenWrite, stravaClientId, stravaClientSecret } = loadOptions(dataDir);
   const port = Number(process.env.PORT) || 3200;
 
   let store;
@@ -220,7 +267,14 @@ async function main() {
   // Standalone (Postgres, alleen-lezen container) is er geen /data: dan
   // alleen de regel in de log, tenzij ADMIN_AUDIT_FILE naar een volume wijst.
   const auditFile = process.env.ADMIN_AUDIT_FILE || (process.env.DATABASE_URL ? null : path.join(dataDir, 'admin-audit.jsonl'));
-  const server = createApp({ dataDir, auditFile, store, accessCode, secret, trustIngress, adminTokenRead, adminTokenWrite }).listen(port, () => {
+  let timeZone = process.env.APP_TIMEZONE || DEFAULT_TZ;
+  try {
+    new Intl.DateTimeFormat('nl-NL', { timeZone });
+  } catch {
+    console.warn(`Onbekende tijdzone APP_TIMEZONE=${timeZone}; ${DEFAULT_TZ} gebruikt.`);
+    timeZone = DEFAULT_TZ;
+  }
+  const server = createApp({ dataDir, auditFile, store, accessCode, secret, trustIngress, adminTokenRead, adminTokenWrite, timeZone, stravaClientId, stravaClientSecret }).listen(port, () => {
     console.log(`Hardlopen luistert op poort ${port} (opslag: ${store.kind}, ingress: ${trustIngress ? 'aan' : 'uit'})`);
   });
 

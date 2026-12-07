@@ -1,5 +1,7 @@
 const crypto = require('crypto');
 const Workout = require('../../../frontend/js/workout');
+const Stats = require('../../../frontend/js/stats');
+const Zones = require('../../../frontend/js/zones');
 const { httpError, changedAtOf, ID_RE } = require('../store');
 
 // Register van de collecties in de admin-API. Eén bron van waarheid:
@@ -10,7 +12,7 @@ const { httpError, changedAtOf, ID_RE } = require('../store');
 // (CONTRACT_VERSION 1.x.0). Een veld verwijderen, hernoemen of van type
 // veranderen = nieuwe major onder /api/admin/v2; v1 blijft dan een tijd
 // naast v2 bestaan.
-const CONTRACT_VERSION = '1.0.0';
+const CONTRACT_VERSION = '1.3.0';
 
 // Vaste lijst; uitbreiden = minor-versie.
 const FIELD_TYPES = ['text', 'textarea', 'number', 'integer', 'boolean', 'datetime', 'duration', 'enum', 'reference', 'json'];
@@ -31,6 +33,7 @@ function trainingItemsSchema() {
       kind: { type: 'string', enum: Object.keys(Workout.KINDS), description: 'Soort stap' },
       duration: { type: 'integer', minimum: LIMITS.minStep, maximum: LIMITS.maxStep, description: 'Duur in seconden' },
       label: { type: 'string', maxLength: LIMITS.labelLength },
+      target: { type: 'string', enum: Object.keys(Workout.TARGETS), description: 'Optioneel doeltempo (trainingszone)' },
     },
   };
   if (LIMITS.minDistance) {
@@ -250,6 +253,18 @@ const COLLECTIONS = [
         maxLength: 64,
         description: "Id uit trainings, of 'preset-<presetId>' voor een voorbeeld- of schematraining (zie programs)",
       },
+      // Loopdagboek (sinds contract 1.1.0); null = niet ingevuld.
+      { name: 'rpe', label: 'Inspanning (RPE)', type: 'integer', editable: true, min: 1, max: 10, description: 'Ervaren inspanning 1-10, of null' },
+      { name: 'note', label: 'Notitie', type: 'textarea', editable: true, maxLength: Stats.NOTE_LENGTH },
+      {
+        name: 'painArea',
+        label: 'Pijn',
+        type: 'enum',
+        editable: true,
+        options: Stats.PAIN_AREAS.map((a) => ({ value: a.value, label: a.label })),
+        description: 'Plek van pijn of klachten, of null (geen pijn)',
+      },
+      { name: 'painLevel', label: 'Pijnscore', type: 'integer', editable: true, min: 1, max: 10, description: 'Alleen met painArea; 1-10' },
     ],
     toItem: (r) => ({
       name: r.name,
@@ -258,7 +273,61 @@ const COLLECTIONS = [
       planned: r.planned,
       completed: r.completed,
       trainingId: r.trainingId,
+      rpe: r.rpe ?? null,
+      note: r.note ?? null,
+      painArea: r.painArea ?? null,
+      painLevel: r.painLevel ?? null,
     }),
+  }),
+
+  // Profiel van de loper (sinds contract 1.2.0): één record met id 'athlete'.
+  storeCollection({
+    name: 'profile',
+    label: 'Profiel',
+    // Het profiel ontstaat in de app (id 'athlete'); via de API alleen wijzigen.
+    creatable: false,
+    deletable: false,
+    titleField: 'goalName',
+    fields: [
+      { name: 'raceDistance', label: 'Wedstrijdafstand (m)', type: 'integer', editable: true, min: 400, max: 100000, description: 'Recente wedstrijd/tijdrit voor de zones (VDOT)' },
+      { name: 'raceTime', label: 'Wedstrijdtijd', type: 'duration', editable: true, min: 60, max: 24 * 3600 },
+      { name: 'raceDate', label: 'Wedstrijddatum', type: 'text', editable: true, maxLength: 10, description: 'JJJJ-MM-DD' },
+      { name: 'maxHr', label: 'Max. hartslag', type: 'integer', editable: true, min: 120, max: 230 },
+      { name: 'restHr', label: 'Rusthartslag', type: 'integer', editable: true, min: 30, max: 110 },
+      { name: 'goalName', label: 'Doel', type: 'text', editable: true, maxLength: 60 },
+      { name: 'goalDistance', label: 'Doelafstand (m)', type: 'integer', editable: true, min: 400, max: 100000 },
+      { name: 'goalDate', label: 'Doeldatum', type: 'text', editable: true, maxLength: 10, description: 'JJJJ-MM-DD' },
+      { name: 'goalTime', label: 'Streeftijd', type: 'duration', editable: true, min: 60, max: 24 * 3600 },
+      { name: 'daysPerWeek', label: 'Loopdagen per week', type: 'integer', editable: true, min: 2, max: 6 },
+      { name: 'vdot', label: 'VDOT', type: 'number', editable: false, description: 'Berekend uit raceDistance en raceTime' },
+    ],
+    toItem: (r) => ({
+      ...Object.fromEntries(['raceDistance', 'raceTime', 'raceDate', 'maxHr', 'restHr', 'goalName', 'goalDistance', 'goalDate', 'goalTime', 'daysPerWeek'].map((k) => [k, r[k] ?? null])),
+      vdot: r.raceDistance && r.raceTime ? Zones.vdotFromRace(r.raceDistance, r.raceTime) : null,
+    }),
+  }),
+
+  // Strava-loopjes (sinds contract 1.3.0): alleen-lezen, de server haalt ze op.
+  storeCollection({
+    name: 'activities',
+    label: 'Activiteiten (Strava)',
+    titleField: 'name',
+    writable: false,
+    creatable: false,
+    deletable: false,
+    fields: [
+      { name: 'name', label: 'Naam', type: 'text', editable: false },
+      { name: 'sport', label: 'Soort', type: 'text', editable: false },
+      { name: 'startedAt', label: 'Gestart', type: 'datetime', editable: false },
+      { name: 'distance', label: 'Afstand (m)', type: 'integer', editable: false },
+      { name: 'movingTime', label: 'Beweegtijd', type: 'duration', editable: false },
+      { name: 'elapsedTime', label: 'Totale tijd', type: 'duration', editable: false },
+      { name: 'elevation', label: 'Hoogtemeters', type: 'integer', editable: false },
+      { name: 'avgHr', label: 'Gem. hartslag', type: 'integer', editable: false },
+      { name: 'maxHr', label: 'Max. hartslag', type: 'integer', editable: false },
+      { name: 'gearId', label: 'Schoen (Strava-id)', type: 'text', editable: false },
+    ],
+    toItem: (r) => Object.fromEntries(['name', 'sport', 'startedAt', 'distance', 'movingTime', 'elapsedTime', 'elevation', 'avgHr', 'maxHr', 'gearId'].map((k) => [k, r[k] ?? null])),
   }),
 
   computedCollection({

@@ -213,3 +213,69 @@ body.running { padding-bottom: env(safe-area-inset-bottom); }
 .plan-info { display: flex; flex-direction: column; min-width: 0; }
 .plan-day { font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--accent); }
 .plan-actions { display: flex; align-items: center; gap: 8px; }
+
+/* Loopdagboek: gevoel (RPE), pijn, notitie */
+.log-form { text-align: left; margin: 16px 0; }
+.log-form h3 { margin-top: 0; }
+.log-form fieldset { border: 0; padding: 0; margin: 0 0 6px; }
+.log-form legend { font-size: .95rem; margin-bottom: 6px; padding: 0; }
+.rpe-grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
+.rpe-grid label { position: relative; }
+.rpe-grid input { position: absolute; opacity: 0; inset: 0; margin: 0; }
+.rpe-grid span { display: block; text-align: center; padding: 9px 0; border-radius: 8px; background: var(--panel-2); font-variant-numeric: tabular-nums; cursor: pointer; }
+.rpe-grid input:checked + span { outline: 2px solid var(--text); font-weight: 700; }
+.rpe-grid input:focus-visible + span { outline: 2px solid var(--accent); }
+.rpe-1 span, .rpe-2 span, .rpe-3 span, .rpe-chip.rpe-1, .rpe-chip.rpe-2, .rpe-chip.rpe-3 { background: #14532d; color: #dcfce7; }
+.rpe-4 span, .rpe-5 span, .rpe-6 span, .rpe-chip.rpe-4, .rpe-chip.rpe-5, .rpe-chip.rpe-6 { background: #713f12; color: #fef9c3; }
+.rpe-7 span, .rpe-8 span, .rpe-chip.rpe-7, .rpe-chip.rpe-8 { background: #7c2d12; color: #ffedd5; }
+.rpe-9 span, .rpe-10 span, .rpe-chip.rpe-9, .rpe-chip.rpe-10 { background: #7f1d1d; color: #fee2e2; }
+.log-form textarea { width: 100%; font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 8px; resize: vertical; }
+.log-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.pain-chip { background: #7c2d12; color: #ffedd5; }
+.log-note { color: var(--muted); font-style: italic; margin-top: 2px; }
+
+/* Weekoverzicht */
+.weeks h3 { margin: 0; }
+.streak { font-size: .85rem; }
+.week-row { display: grid; grid-template-columns: 6.5rem 1fr 4.2rem; grid-template-areas: "label bar time" "meta meta meta"; gap: 2px 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.week-row:last-of-type { border-bottom: 0; }
+.week-row.current .week-label { font-weight: 700; }
+.week-label { grid-area: label; font-size: .9rem; }
+.week-bar { grid-area: bar; height: 8px; background: var(--panel-2); border-radius: 4px; overflow: hidden; }
+.week-bar span { display: block; height: 100%; background: var(--accent); }
+.week-time { grid-area: time; text-align: right; font-variant-numeric: tabular-nums; font-size: .9rem; }
+.week-meta { grid-area: meta; }
+.warning { background: #422006; border: 1px solid #a16207; color: #fef3c7; border-radius: 10px; padding: 8px 10px; margin: 10px 0 0; }
+
+/* Weer bij de planning, agendalink */
+.plan-weather { color: var(--muted); }
+.plan-weather:empty { display: none; }
+.calendar-url { width: 100%; font: inherit; font-size: .8rem; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
+a.icon { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.pain-level[hidden] { display: none; }
+
+/* Coach: niveau, zones, doel, schema op maat */
+.goal { display: flex; flex-direction: column; gap: 2px; border-color: var(--accent); }
+.zones { width: 100%; border-collapse: collapse; font-size: .9rem; margin-bottom: 8px; }
+.zones th { text-align: left; font-weight: 600; padding: 6px 0 0; }
+.zones td { text-align: right; font-variant-numeric: tabular-nums; padding: 6px 0 0; }
+.zones .zone-use td { text-align: left; color: var(--muted); font-size: .8rem; padding: 0 0 6px; border-bottom: 1px solid var(--line); }
+.coach h3 .muted { font-weight: 400; margin-left: 6px; }
+.coach .plan-add .field { flex: 1; }
+.plan-week { border-top: 1px solid var(--line); padding: 6px 0; }
+.plan-week summary { cursor: pointer; font-size: .9rem; }
+.plan-session { display: flex; flex-direction: column; gap: 2px; padding: 6px 0 6px 10px; border-left: 2px solid var(--line); margin: 6px 0; }
+.plan-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.plan-row > div { display: flex; flex-direction: column; }
+.now-target { font-size: 1.05rem; font-weight: 600; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.now-target:empty { display: none; }
+.load-opletten strong { color: #facc15; }
+.load-hoog strong { color: var(--danger); }
+.load-goed strong { color: var(--accent); }
+.step-watch select { flex: 1; min-width: 0; }
+
+/* Strava en schoenen */
+.strava-btn { background: #fc4c02; color: #fff; border-color: #fc4c02; }
+.shoes { list-style: none; margin: 6px 0; padding: 0; font-size: .9rem; }
+.shoes li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.strava-run strong { font-weight: 600; }
