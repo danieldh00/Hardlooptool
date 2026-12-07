@@ -10,7 +10,7 @@ const { validateBatch, badRequest, collectionDef, prepareUpsert, prepareRemove, 
 // De losse kolommen ernaast zijn er om met gewone SQL te kunnen kijken en
 // rapporteren (bv. loopjes per week); de app leest ze niet.
 
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 // Willekeurig, vast getal voor pg_advisory_lock: serialiseert migraties en
 // syncs, zodat twee toestellen die tegelijk syncen elkaar niet in de weg zitten.
 const LOCK_KEY = 4_826_731;
@@ -63,6 +63,21 @@ const MIGRATIONS = {
       deleted    boolean NOT NULL DEFAULT false,
       record     jsonb   NOT NULL
     );
+  `,
+  // Strava-activiteiten (alleen door de server geschreven).
+  4: `
+    CREATE TABLE IF NOT EXISTS activities (
+      id          text PRIMARY KEY,
+      updated_at  bigint  NOT NULL,
+      changed_at  bigint  NOT NULL,
+      deleted     boolean NOT NULL DEFAULT false,
+      started_at  timestamptz,
+      distance_m  integer,
+      moving_s    integer,
+      record      jsonb   NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS activities_started_at_idx ON activities (started_at);
+    CREATE INDEX IF NOT EXISTS activities_changed_idx ON activities (changed_at, id);
   `,
 };
 
@@ -145,7 +160,17 @@ const UPSERT_PROFILE = `
     updated_at = EXCLUDED.updated_at, changed_at = EXCLUDED.changed_at, deleted = EXCLUDED.deleted, record = EXCLUDED.record
   WHERE profile.updated_at < EXCLUDED.updated_at`;
 
-const UPSERT = { trainings: UPSERT_TRAININGS, history: UPSERT_HISTORY, profile: UPSERT_PROFILE };
+const UPSERT_ACTIVITIES = `
+  INSERT INTO activities (id, updated_at, changed_at, deleted, started_at, distance_m, moving_s, record)
+  SELECT r->>'id', (r->>'updatedAt')::bigint, (r->>'changedAt')::bigint, COALESCE((r->>'deleted')::boolean, false),
+         to_timestamp((r->>'startedAt')::double precision / 1000), (r->>'distance')::integer, (r->>'movingTime')::integer, r
+  FROM jsonb_array_elements($1::jsonb) AS r
+  ON CONFLICT (id) DO UPDATE SET
+    updated_at = EXCLUDED.updated_at, changed_at = EXCLUDED.changed_at, deleted = EXCLUDED.deleted,
+    started_at = EXCLUDED.started_at, distance_m = EXCLUDED.distance_m, moving_s = EXCLUDED.moving_s, record = EXCLUDED.record
+  WHERE activities.updated_at < EXCLUDED.updated_at`;
+
+const UPSERT = { trainings: UPSERT_TRAININGS, history: UPSERT_HISTORY, profile: UPSERT_PROFILE, activities: UPSERT_ACTIVITIES };
 
 async function createPgStore(connectionString, { pool: givenPool, wait = true } = {}) {
   const pool = givenPool || new Pool({ connectionString, max: 5 });
@@ -155,12 +180,19 @@ async function createPgStore(connectionString, { pool: givenPool, wait = true } 
   await migrate(pool);
 
   async function snapshotWith(q) {
-    const [t, h, p] = await Promise.all([
+    const [t, h, p, a] = await Promise.all([
       q.query('SELECT record FROM trainings ORDER BY id'),
       q.query('SELECT record FROM history ORDER BY id'),
       q.query('SELECT record FROM profile ORDER BY id'),
+      q.query('SELECT record FROM activities ORDER BY id'),
     ]);
-    return { trainings: t.rows.map((r) => r.record), history: h.rows.map((r) => r.record), profile: p.rows.map((r) => r.record), serverTime: Date.now() };
+    return {
+      trainings: t.rows.map((r) => r.record),
+      history: h.rows.map((r) => r.record),
+      profile: p.rows.map((r) => r.record),
+      activities: a.rows.map((r) => r.record),
+      serverTime: Date.now(),
+    };
   }
 
   async function sync(body) {
@@ -191,7 +223,7 @@ async function createPgStore(connectionString, { pool: givenPool, wait = true } 
   // oplopende changedAt geeft (zie store.js).
   async function stamper(client) {
     const { rows } = await client.query(
-      'SELECT GREATEST((SELECT max(changed_at) FROM trainings), (SELECT max(changed_at) FROM history), (SELECT max(changed_at) FROM profile), 0)::bigint AS last',
+      'SELECT GREATEST((SELECT max(changed_at) FROM trainings), (SELECT max(changed_at) FROM history), (SELECT max(changed_at) FROM profile), (SELECT max(changed_at) FROM activities), 0)::bigint AS last',
     );
     let last = Number(rows[0].last);
     return (record) => {
@@ -224,6 +256,40 @@ async function createPgStore(connectionString, { pool: givenPool, wait = true } 
     } finally {
       client.release();
     }
+  }
+
+  // Records die alleen de server schrijft (Strava-activiteiten).
+  async function putServer(name, records) {
+    const def = collectionDef(name);
+    const cleaned = records.map(def.clean);
+    if (!cleaned.length) return;
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT pg_advisory_xact_lock($1)', [LOCK_KEY]);
+      const stamp = await stamper(client);
+      const byId = new Map(cleaned.map((r) => [r.id, r]));
+      await client.query(UPSERT[name], [JSON.stringify([...byId.values()].map(stamp))]);
+      const { rows } = await client.query(`SELECT count(*)::int AS n FROM ${name}`);
+      if (rows[0].n > def.limit) throw badRequest('Maximum aantal records bereikt');
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  // Geheime instellingen van koppelingen (al versleuteld door de aanroeper).
+  async function getMeta(key) {
+    const { rows } = await pool.query('SELECT value FROM app_meta WHERE key = $1', [`meta:${key}`]);
+    return rows.length ? rows[0].value : null;
+  }
+
+  async function setMeta(key, value) {
+    if (value === null || value === undefined) await pool.query('DELETE FROM app_meta WHERE key = $1', [`meta:${key}`]);
+    else await pool.query('INSERT INTO app_meta (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value', [`meta:${key}`, String(value)]);
   }
 
   async function upsert(name, input, opts = {}) {
@@ -311,6 +377,9 @@ async function createPgStore(connectionString, { pool: givenPool, wait = true } 
     count,
     upsert,
     remove,
+    putServer,
+    getMeta,
+    setMeta,
     health,
     loadOrCreateSecret,
     setSecret,

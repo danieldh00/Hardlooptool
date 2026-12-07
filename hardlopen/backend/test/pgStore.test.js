@@ -15,7 +15,7 @@ const opts = { skip: url ? false : 'TEST_DATABASE_URL niet gezet', concurrency: 
 
 async function reset() {
   const pool = new Pool({ connectionString: url });
-  await pool.query('DROP TABLE IF EXISTS trainings, history, profile, app_meta');
+  await pool.query('DROP TABLE IF EXISTS trainings, history, profile, activities, app_meta');
   await pool.end();
 }
 
@@ -204,6 +204,25 @@ test('postgres: NUL-teken en dubbele id\'s in één batch geven geen fout', opts
     assert.equal(snap.trainings[0].name, 'Nieuwer');
     assert.equal(snap.history.length, 1);
     assert.equal(snap.history[0].name, 'Lo op');
+  } finally {
+    await store.close();
+  }
+});
+
+test('postgres: Strava-activiteiten (alleen server) en versleutelde meta', opts, async () => {
+  await reset();
+  const store = await createPgStore(url);
+  try {
+    const t = Date.now();
+    await store.putServer('activities', [{ id: 'strava-1', updatedAt: t, name: 'Loop', sport: 'Run', startedAt: t - 3600000, distance: 5000, movingTime: 1700 }]);
+    await store.putServer('activities', [{ id: 'strava-1', updatedAt: t + 1, name: 'Loop 2', sport: 'Run', startedAt: t - 3600000, distance: 5100, movingTime: 1700 }]);
+    const snap = await store.snapshot();
+    assert.equal(snap.activities.length, 1);
+    assert.equal(snap.activities[0].distance, 5100);
+    await store.setMeta('strava', 'blob');
+    assert.equal(await store.getMeta('strava'), 'blob');
+    await store.setMeta('strava', null);
+    assert.equal(await store.getMeta('strava'), null);
   } finally {
     await store.close();
   }

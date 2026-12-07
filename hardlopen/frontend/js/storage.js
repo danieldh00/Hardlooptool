@@ -88,6 +88,7 @@ const Store = (() => {
     trainings: collection('trainings'),
     history: collection('history'),
     profile: collection('profile'),
+    activities: collection('activities'), // alleen-lezen, van de server (Strava)
     newId,
     settings() {
       return { ...DEFAULT_SETTINGS, ...read('settings', {}) };

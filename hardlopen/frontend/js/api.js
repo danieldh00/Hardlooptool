@@ -45,6 +45,7 @@ const Api = (() => {
       Store.trainings.applyServer(result.trainings);
       Store.history.applyServer(result.history);
       Store.profile.applyServer(result.profile || []);
+      Store.activities.applyServer(result.activities || []);
       Store.setLastSync(Date.now());
       return result;
     })().finally(() => {
@@ -63,6 +64,8 @@ const Api = (() => {
     status: () => request('api/auth/status'),
     login: (code) => request('api/auth/login', { method: 'POST', body: { code } }),
     logout: () => request('api/auth/logout', { method: 'POST' }),
+    get: (path) => request(path),
+    post: (path, body) => request(path, { method: 'POST', body: body || {} }),
     sync,
   };
 })();

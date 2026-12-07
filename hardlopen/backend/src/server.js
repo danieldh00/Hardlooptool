@@ -13,6 +13,7 @@ const { findPreset, toWatchPlan } = require('../../frontend/js/workout');
 const { createAdminRouter } = require('./admin');
 const { buildExport, DEFAULT_TZ } = require('./exportXlsx');
 const { buildCalendar, calendarToken, tokenMatches } = require('./ics');
+const { createStrava } = require('./strava');
 
 const FRONTEND_DIR = path.join(__dirname, '..', '..', 'frontend');
 
@@ -73,6 +74,10 @@ function createApp({
   log = console.log,
   warn = console.warn,
   timeZone = DEFAULT_TZ,
+  stravaClientId = '',
+  stravaClientSecret = '',
+  publicUrl = process.env.PUBLIC_URL || '',
+  fetchImpl = globalThis.fetch,
 }) {
   const auth = createAuth({ secret, getAccessCode: () => accessCode, trustIngress });
   const appVersion = computeAppVersion();
@@ -176,6 +181,13 @@ function createApp({
     res.send(buildCalendar(await store.snapshot(), { timeZone }));
   }));
 
+  // Strava: alleen lezen, tokens versleuteld in de opslag.
+  createStrava({ store, secret, clientId: stravaClientId, clientSecret: stravaClientSecret, publicUrl, fetchImpl, warn }).mount(app, {
+    auth: auth.requireAccess,
+    limiter: apiLimiter,
+    wrap,
+  });
+
   // 503 als de database weg is, zodat de Docker-healthcheck het ziet.
   app.get('/api/health', wrap(async (req, res) => {
     const ok = await store.health();
@@ -229,7 +241,7 @@ const isTrue = (v) => /^(1|true|yes|on)$/i.test(String(v || '').trim());
 async function main() {
   const dataDir = process.env.DATA_DIR || path.join(__dirname, '..', '..', '..', 'data');
   const trustIngress = isTrue(process.env.HA_INGRESS);
-  const { accessCode, adminTokenRead, adminTokenWrite } = loadOptions(dataDir);
+  const { accessCode, adminTokenRead, adminTokenWrite, stravaClientId, stravaClientSecret } = loadOptions(dataDir);
   const port = Number(process.env.PORT) || 3200;
 
   let store;
@@ -262,7 +274,7 @@ async function main() {
     console.warn(`Onbekende tijdzone APP_TIMEZONE=${timeZone}; ${DEFAULT_TZ} gebruikt.`);
     timeZone = DEFAULT_TZ;
   }
-  const server = createApp({ dataDir, auditFile, store, accessCode, secret, trustIngress, adminTokenRead, adminTokenWrite, timeZone }).listen(port, () => {
+  const server = createApp({ dataDir, auditFile, store, accessCode, secret, trustIngress, adminTokenRead, adminTokenWrite, timeZone, stravaClientId, stravaClientSecret }).listen(port, () => {
     console.log(`Hardlopen luistert op poort ${port} (opslag: ${store.kind}, ingress: ${trustIngress ? 'aan' : 'uit'})`);
   });
 

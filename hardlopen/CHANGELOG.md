@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.0
+
+- **Strava-koppeling** (alleen lezen): je loopjes uit Strava komen in de
+  geschiedenis met afstand, tempo en hartslag. Loopjes die alleen in Strava
+  staan tellen mee in het weekoverzicht (nu ook met kilometers), de
+  belasting en de Excel-export (nieuw tabblad *Strava*, kolom Kilometers bij
+  Weken). Instellen: zie Documentatie > Strava; nieuwe opties
+  `strava_client_id` en `strava_client_secret`.
+- **Schoenen** met kilometerstand bij de Coach, met een seintje vanaf
+  600 km en vervangadvies vanaf 800 km.
+- PostgreSQL (standalone): schema-update naar versie 4 (tabel
+  `activities`), gaat automatisch.
+- Admin-API: contract 1.3.0, collectie `activities` (alleen-lezen).
+
 ## 0.4.0
 
 - **Nieuw tabblad Coach.** Vul een recente wedstrijdtijd in en je krijgt je

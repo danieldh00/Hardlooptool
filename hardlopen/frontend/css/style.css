@@ -273,3 +273,9 @@ a.icon { display: inline-flex; align-items: center; justify-content: center; tex
 .load-hoog strong { color: var(--danger); }
 .load-goed strong { color: var(--accent); }
 .step-watch select { flex: 1; min-width: 0; }
+
+/* Strava en schoenen */
+.strava-btn { background: #fc4c02; color: #fff; border-color: #fc4c02; }
+.shoes { list-style: none; margin: 6px 0; padding: 0; font-size: .9rem; }
+.shoes li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.strava-run strong { font-weight: 600; }

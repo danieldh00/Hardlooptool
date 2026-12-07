@@ -80,6 +80,20 @@
 
   const ownTrainings = () => Store.trainings.all().filter((t) => !t.planId);
 
+  // Loopjes uit de app plus Strava-loopjes (zie Stats.combinedRuns).
+  const allRuns = () => Stats.combinedRuns(Store.history.all(), Store.activities.all());
+
+  // "5,2 km · 5:31 /km · ♥ 152"
+  function activityLine(a) {
+    const parts = [];
+    if (a.distance) parts.push(Workout.formatDistance(Math.round(a.distance)));
+    const pace = Stats.paceOf(a.distance, a.movingTime);
+    if (pace) parts.push(`${Zones.formatPace(pace)} /km`);
+    if (a.avgHr) parts.push(`♥ ${Math.round(a.avgHr)}`);
+    if (a.elevation >= 20) parts.push(`↗ ${Math.round(a.elevation)} m`);
+    return parts.join(' · ');
+  }
+
   // Timeline-strookje: elke stap een gekleurd blokje naar rato van de duur.
   function strip(steps) {
     const total = steps.reduce((s, x) => s + x.duration, 0) || 1;
@@ -163,7 +177,14 @@
     }
     // Handlers van het vorige scherm weg, anders reageren ze op dit scherm.
     app.onclick = app.onsubmit = app.onchange = app.oninput = null;
-    const [, route, id] = (location.hash || '#/').split('/');
+    const [hashPath, query = ''] = (location.hash || '#/').split('?');
+    const [, route, id] = hashPath.split('/');
+    const notice = new URLSearchParams(query).get('strava');
+    if (notice) {
+      toast({ gekoppeld: 'Strava gekoppeld, loopjes worden opgehaald', geweigerd: 'Strava-koppeling geannuleerd', rechten: 'Geef toegang tot je activiteiten om te koppelen', fout: 'Koppelen mislukt, probeer het opnieuw' }[notice] || 'Strava');
+      window.history.replaceState(null, '', `#/${route || ''}`);
+      if (notice === 'gekoppeld') stravaSync(true);
+    }
     document.querySelectorAll('.tabs a').forEach((a) => a.classList.toggle('active', a.dataset.route === (route || '')));
     document.body.classList.toggle('running', route === 'run');
     window.scrollTo(0, 0);
@@ -997,8 +1018,9 @@
   }
 
   function weekOverview() {
-    const weeks = Stats.weekSummaries({ history: Store.history.all(), trainings: Store.trainings.all(), weeks: 6, today: isoDay() });
-    const streak = Stats.weekStreak({ history: Store.history.all(), today: isoDay() });
+    const runs = allRuns();
+    const weeks = Stats.weekSummaries({ history: runs, trainings: Store.trainings.all(), weeks: 6, today: isoDay() });
+    const streak = Stats.weekStreak({ history: runs, today: isoDay() });
     const max = Math.max(...weeks.map((w) => w.seconds), 1);
     const label = (w, i) => (i === 0 ? 'Deze week' : i === 1 ? 'Vorige week' : `Week ${w.week}`);
     return `
@@ -1013,7 +1035,7 @@
             <div class="week-bar"><span style="width:${(w.seconds / max) * 100}%"></span></div>
             <span class="week-time">${w.seconds ? formatDuration(w.seconds) : '–'}</span>
             <span class="week-meta muted small">
-              ${w.runs} loopje${w.runs === 1 ? '' : 's'}${w.planned ? ` · ${w.plannedDone}/${w.planned} gepland` : ''}${w.avgRpe ? ` · RPE ${String(w.avgRpe).replace('.', ',')}` : ''}${w.pain ? ` · ⚠️ ${w.pain}× pijn` : ''}
+              ${w.runs} loopje${w.runs === 1 ? '' : 's'}${w.km ? ` · ${String(w.km).replace('.', ',')} km` : ''}${w.planned ? ` · ${w.plannedDone}/${w.planned} gepland` : ''}${w.avgRpe ? ` · RPE ${String(w.avgRpe).replace('.', ',')}` : ''}${w.pain ? ` · ⚠️ ${w.pain}× pijn` : ''}
             </span>
           </div>`).join('')}
         ${loadLine()}
@@ -1028,7 +1050,7 @@
   }
 
   function renderHistory() {
-    const items = Store.history.all().sort((a, b) => b.startedAt - a.startedAt);
+    const items = allRuns().sort((a, b) => b.startedAt - a.startedAt);
     app.innerHTML = `
       <section>
         <div class="section-head">
@@ -1038,7 +1060,15 @@
         ${weekOverview()}
         ${items.length === 0 ? '<p class="muted">Nog geen trainingen gelopen.</p>' : ''}
         <ul class="history">
-          ${items.map((h) => `
+          ${items.map((h) => h.fromStrava ? `
+            <li class="strava-run">
+              <div>
+                <strong>🟧 ${esc(h.name)}</strong>
+                <span class="muted">${formatDate(h.startedAt)}, ${formatTime(h.startedAt)} · Strava</span>
+                <span class="small">${esc(activityLine(h.activity))}</span>
+              </div>
+              <div class="h-right"><span>${formatDuration(h.elapsed)}</span></div>
+            </li>` : `
             <li>
               <div>
                 <strong>${h.completed ? '✅' : '⏹'} ${esc(h.name)}</strong>
@@ -1047,6 +1077,7 @@
                   ${h.rpe ? `<span class="chip rpe-chip rpe-${h.rpe}">RPE ${h.rpe}</span>` : ''}
                   ${h.painArea ? `<span class="chip pain-chip">⚠️ ${esc(Stats.painLabel(h.painArea))} ${h.painLevel}/10</span>` : ''}
                 </span>` : ''}
+                ${h.activity ? `<span class="small">🟧 ${esc(activityLine(h.activity))}</span>` : ''}
                 ${h.note ? `<span class="log-note small">${esc(h.note)}</span>` : ''}
               </div>
               <div class="h-right">
@@ -1078,14 +1109,14 @@
   // ---------- coach: niveau, doel, belasting, schema op maat ----------
 
   function loadLine() {
-    const l = Coach.loadSummary({ history: Store.history.all(), today: isoDay() });
+    const l = Coach.loadSummary({ history: allRuns(), today: isoDay() });
     if (l.ratio === null) return `<p class="muted small">Belasting: ${l.acute} deze week (sessie-RPE × minuten). Na 3 weken lopen zie je hier of je niet te snel opbouwt.</p>`;
     const label = { laag: 'rustig aan', goed: 'goed opgebouwd', opletten: 'snel opgebouwd', hoog: 'te snel opgebouwd' }[l.status];
     return `<p class="small load-${l.status}">Belasting deze week ${l.acute} · gemiddeld ${l.chronic} · verhouding <strong>${String(l.ratio).replace('.', ',')}</strong> (${label})${l.unrated ? ` · ${l.unrated} loopje(s) zonder RPE geteld als ${Coach.DEFAULT_RPE}` : ''}</p>`;
   }
 
   function warningsHtml() {
-    const list = Coach.warnings({ history: Store.history.all(), trainings: Store.trainings.all(), today: isoDay() });
+    const list = Coach.warnings({ history: allRuns(), trainings: Store.trainings.all(), today: isoDay() });
     return list.map((w) => `<p class="warning small">⚠️ ${esc(w.text)}</p>`).join('');
   }
 
@@ -1113,7 +1144,7 @@
   // Gemiddelde looptijd per week over de laatste 4 weken (minuten).
   function recentWeekMinutes() {
     const from = Stats.addDays(isoDay(), -28);
-    const secs = Store.history.all().filter((h) => Stats.dayOf(h.startedAt) >= from).reduce((s, h) => s + (h.elapsed || 0), 0);
+    const secs = allRuns().filter((h) => Stats.dayOf(h.startedAt) >= from).reduce((s, h) => s + (h.elapsed || 0), 0);
     return Math.round(secs / 60 / 4);
   }
 
@@ -1182,6 +1213,8 @@
             <table class="zones">${hr.map((z) => `<tr><th>${esc(z.label)}</th><td>${z.bpm[0]}–${z.bpm[1]} spm</td></tr>`).join('')}</table>
           </div>` : ''}
 
+        <div class="coach-shoes"></div>
+
         <form class="card" data-form="goal">
           <h3>Wedstrijddoel</h3>
           <label class="field">Naam <input name="goalName" type="text" maxlength="60" placeholder="Bijv. Singelloop Utrecht" value="${esc(p.goalName || '')}"></label>
@@ -1227,6 +1260,15 @@
               </div>`).join('')}
           </div>` : ''}
       </section>`;
+
+    if (online && !loginRequired) {
+      Api.get('api/strava/status')
+        .then((st) => {
+          const box = app.querySelector('.coach-shoes');
+          if (box && st.connected && shoesHtml(st.shoes)) box.innerHTML = `<div class="card"><h3>Schoenen <span class="muted small">Strava</span></h3>${shoesHtml(st.shoes)}<p class="muted small">Een loopschoen gaat zo'n 600-800 km mee; daarna dempt hij merkbaar minder.</p></div>`;
+        })
+        .catch(() => {});
+    }
 
     app.onsubmit = (e) => {
       e.preventDefault();
@@ -1317,6 +1359,70 @@
       <p class="muted small">${weeks.reduce((n, w) => n + w.sessions.length, 0)} trainingen. Tevreden? Tik op Inplannen.</p>`;
   }
 
+  // ---------- Strava ----------
+
+  // Schoenen: na ~600 km vervangen overwegen, na ~800 km echt.
+  function shoeState(km) {
+    return km >= 800 ? { icon: '🔴', text: 'vervangen' } : km >= 600 ? { icon: '🟡', text: 'binnenkort vervangen' } : { icon: '🟢', text: '' };
+  }
+
+  function shoesHtml(shoes) {
+    const active = (shoes || []).filter((x) => !x.retired);
+    if (!active.length) return '';
+    return `<ul class="shoes">${active.map((x) => {
+      const km = Math.round(x.distance / 1000);
+      const st = shoeState(km);
+      return `<li><span>${st.icon} ${esc(x.name)}${x.primary ? ' <small class="muted">(standaard)</small>' : ''}</span><span>${km} km${st.text ? ` · ${st.text}` : ''}</span></li>`;
+    }).join('')}</ul>`;
+  }
+
+  // Haalt nieuwe loopjes op bij Strava (hooguit eens per uur, tenzij `force`).
+  async function stravaSync(force) {
+    if (!online || loginRequired) return;
+    const last = Number(localStorage.getItem('hl:stravaCheck') || 0);
+    if (!force && Date.now() - last < 3600000) return;
+    localStorage.setItem('hl:stravaCheck', String(Date.now()));
+    try {
+      const st = await Api.get('api/strava/status');
+      if (!st.connected) return;
+      const r = await Api.post('api/strava/sync');
+      await syncNow();
+      if (force) toast(r.imported ? `${r.imported} loopje(s) van Strava bijgewerkt` : 'Strava: niets nieuws');
+      if (location.hash.startsWith('#/history')) renderHistory();
+    } catch (err) {
+      if (force) toast(err.message || 'Strava ophalen mislukt');
+    }
+  }
+
+  async function showStravaStatus() {
+    let st;
+    try {
+      st = await Api.get('api/strava/status');
+    } catch {
+      st = null;
+    }
+    const box = app.querySelector('.strava-info');
+    if (!box) return;
+    if (!st) return (box.innerHTML = '<p class="muted small">Status niet beschikbaar (offline?).</p>');
+    if (!st.configured) {
+      box.innerHTML = '<p class="muted small">Nog niet ingesteld: maak een gratis API-app op strava.com/settings/api en vul client-id en -secret in bij de add-on-opties (of STRAVA_CLIENT_ID/SECRET). Zie de documentatie.</p>';
+      return;
+    }
+    if (location.pathname.includes('/hassio_ingress/')) {
+      box.innerHTML = '<p class="muted small">Koppelen kan alleen via de tunnel of de poort, niet via het Home Assistant-zijpaneel.</p>';
+      return;
+    }
+    box.innerHTML = st.connected
+      ? `<p class="small">Gekoppeld${st.athlete ? ` als <strong>${esc(st.athlete)}</strong>` : ''}. ${st.lastSync ? `Laatst opgehaald: ${formatDate(st.lastSync)} ${formatTime(st.lastSync)}.` : ''}</p>
+         ${shoesHtml(st.shoes)}
+         <div class="actions">
+           <button class="btn" data-act="strava-sync">🔄 Nu ophalen</button>
+           <button class="btn" data-act="strava-off">Ontkoppelen</button>
+         </div>`
+      : `<p class="muted small">Haal je loopjes (afstand, tempo, hartslag) en schoenen op uit Strava. Alleen lezen.</p>
+         <a class="btn strava-btn" href="api/strava/connect">Koppelen met Strava</a>`;
+  }
+
   // ---------- instellingen ----------
 
   function renderSettings() {
@@ -1355,6 +1461,8 @@
         <label class="radio-row"><input type="radio" name="audioMode" value="mix" ${s.audioMode === 'mix' ? 'checked' : ''}>
           <span>Over mijn muziek heen<small>Scherm moet aan blijven; de app houdt het scherm wakker waar de browser dat toestaat.</small></span></label>
         <button class="btn" data-act="test">🔊 Geluid testen</button>
+        <h3>Strava</h3>
+        <div class="strava-info"><p class="muted small">${loginRequired ? 'Log in om Strava te koppelen.' : 'Status ophalen…'}</p></div>
         <h3>Weer</h3>
         <p class="muted small">${s.weatherPlace ? `Weer voor <strong>${esc(s.weatherPlace.name)}</strong> bij je geplande trainingen.` : 'Nog geen plaats: kies er een om het weer bij je planning te zien.'} Bron: Open-Meteo.</p>
         <form class="weather-form plan-add">
@@ -1405,6 +1513,8 @@
       }
     };
 
+    if (!loginRequired) showStravaStatus();
+
     if (!loginRequired) {
       fetch('api/calendar/info', { credentials: 'same-origin', cache: 'no-store' })
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
@@ -1441,6 +1551,17 @@
       const act = e.target.closest('[data-act]')?.dataset.act;
       if (act === 'test') Cues.test(Store.settings());
       else if (act === 'export') exportExcel();
+      else if (act === 'strava-sync') stravaSync(true).then(() => renderSettings());
+      else if (act === 'strava-off') {
+        if (!confirm('Strava ontkoppelen? Opgehaalde loopjes blijven staan.')) return;
+        try {
+          await Api.post('api/strava/disconnect');
+          toast('Strava ontkoppeld');
+        } catch {
+          toast('Ontkoppelen lukte niet');
+        }
+        renderSettings();
+      }
       else if (act === 'noweather') {
         Store.saveSettings({ weatherPlace: null });
         Weather.clearCache();
@@ -1543,6 +1664,7 @@
     }
     if (online && !loginRequired) await syncNow();
     setStatus();
+    stravaSync(false);
     // Een lopende training heeft voorrang (bijv. na herladen van de pagina).
     const active = Store.activeRun();
     if (active && !active.finished && !location.hash.startsWith('#/run')) location.hash = '#/run/active';

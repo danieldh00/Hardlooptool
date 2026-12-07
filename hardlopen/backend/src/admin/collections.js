@@ -12,7 +12,7 @@ const { httpError, changedAtOf, ID_RE } = require('../store');
 // (CONTRACT_VERSION 1.x.0). Een veld verwijderen, hernoemen of van type
 // veranderen = nieuwe major onder /api/admin/v2; v1 blijft dan een tijd
 // naast v2 bestaan.
-const CONTRACT_VERSION = '1.2.0';
+const CONTRACT_VERSION = '1.3.0';
 
 // Vaste lijst; uitbreiden = minor-versie.
 const FIELD_TYPES = ['text', 'textarea', 'number', 'integer', 'boolean', 'datetime', 'duration', 'enum', 'reference', 'json'];
@@ -305,6 +305,29 @@ const COLLECTIONS = [
       ...Object.fromEntries(['raceDistance', 'raceTime', 'raceDate', 'maxHr', 'restHr', 'goalName', 'goalDistance', 'goalDate', 'goalTime', 'daysPerWeek'].map((k) => [k, r[k] ?? null])),
       vdot: r.raceDistance && r.raceTime ? Zones.vdotFromRace(r.raceDistance, r.raceTime) : null,
     }),
+  }),
+
+  // Strava-loopjes (sinds contract 1.3.0): alleen-lezen, de server haalt ze op.
+  storeCollection({
+    name: 'activities',
+    label: 'Activiteiten (Strava)',
+    titleField: 'name',
+    writable: false,
+    creatable: false,
+    deletable: false,
+    fields: [
+      { name: 'name', label: 'Naam', type: 'text', editable: false },
+      { name: 'sport', label: 'Soort', type: 'text', editable: false },
+      { name: 'startedAt', label: 'Gestart', type: 'datetime', editable: false },
+      { name: 'distance', label: 'Afstand (m)', type: 'integer', editable: false },
+      { name: 'movingTime', label: 'Beweegtijd', type: 'duration', editable: false },
+      { name: 'elapsedTime', label: 'Totale tijd', type: 'duration', editable: false },
+      { name: 'elevation', label: 'Hoogtemeters', type: 'integer', editable: false },
+      { name: 'avgHr', label: 'Gem. hartslag', type: 'integer', editable: false },
+      { name: 'maxHr', label: 'Max. hartslag', type: 'integer', editable: false },
+      { name: 'gearId', label: 'Schoen (Strava-id)', type: 'text', editable: false },
+    ],
+    toItem: (r) => Object.fromEntries(['name', 'sport', 'startedAt', 'distance', 'movingTime', 'elapsedTime', 'elevation', 'avgHr', 'maxHr', 'gearId'].map((k) => [k, r[k] ?? null])),
   }),
 
   computedCollection({

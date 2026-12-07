@@ -53,7 +53,8 @@ russisch.den-hollander.com). Deze add-on gebruikt **poort 3200**.
   iedereen te vervalsen; verkeer via de tunnel komt van het IP van de
   Cloudflared-add-on. Standalone weigert de app te starten zonder `ACCESS_CODE`.
 - **Twee opslag-backends met dezelfde interface** (async `sync`, `snapshot`,
-  `get`, `list`, `count`, `upsert`, `remove`, `health`, `close`): `store.js` (JSON, add-on) en `pgStore.js` (Postgres,
+  `get`, `list`, `count`, `upsert`, `remove`, `putServer`, `getMeta`, `setMeta`,
+  `health`, `close`): `store.js` (JSON, add-on) en `pgStore.js` (Postgres,
   als `DATABASE_URL` gezet is). Validatie en merge-regel staan in `store.js`
   en gelden voor beide. Schemawijziging = nieuwe genummerde migratie in
   `pgStore.js` (`SCHEMA_VERSION` ophogen), nooit een bestaande aanpassen.
@@ -97,6 +98,8 @@ hardlopen/backend/src/
   exportXlsx.js  route api/export.xlsx: geschiedenis, planning, weken
   ics.js         agenda-feed api/calendar/<token>.ics; token = HMAC van de
                  sessiesleutel (link vernieuwen = sessiesleutel vernieuwen)
+  strava.js      Strava-OAuth (alleen lezen), routes api/strava/*, tokens
+                 versleuteld via store.getMeta/setMeta, import naar `activities`
   workoutFile.js Apple `.workout`-bestand (WorkoutKit, ongedocumenteerde
                  protobuf) voor de Workout-app op de Watch; route
                  `api/watch/<id>.workout`
@@ -173,6 +176,21 @@ hardlopen/frontend/js/
 - Schema op maat = gewone trainingen met `planId` en één `plannedDates`;
   ze staan niet bij "Mijn trainingen" maar wel in de planning. Verwijderen
   gaat per `planId`.
+
+## Strava (sinds 0.5.0)
+
+- Collectie **`activities`** is `serverOnly`: alleen `strava.js` schrijft
+  (`store.putServer`), de gewone sync neemt ze niet aan, de snapshot geeft
+  ze wel mee. Id = `strava-<activiteit-id>`. Postgres-migratie 4.
+- Tokens (access/refresh, schoenen, lastSync) staan als AES-256-GCM-blob in
+  meta-sleutel `strava` (add-on: `/data/integrations.json`, Postgres:
+  `app_meta` `meta:strava`); sleutel = HMAC van de sessiesleutel. Nooit in
+  snapshot, export of admin-API.
+- Geen webhook: de browser roept `POST api/strava/sync` aan (hooguit eens
+  per uur, of met de knop). Koppelen werkt alleen via de tunnel (redirect
+  naar het publieke domein); `PUBLIC_URL` overschrijft de basis-URL.
+- Matchen app-loopje ↔ Strava gebeurt in de browser/export
+  (`Stats.combinedRuns`, ±20 min), niet in de opslag.
 
 ## Apple Watch en planning (proef sinds 0.1.6)
 

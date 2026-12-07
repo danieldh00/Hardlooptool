@@ -110,12 +110,40 @@ function cleanProfile(input) {
   return out;
 }
 
+// Strava-activiteiten (sinds 0.5): alleen de server schrijft ze (bij het
+// ophalen uit Strava); clients krijgen ze via de snapshot, alleen-lezen.
+const MAX_ACTIVITIES = 10000;
+
+const num = (v, digits = 1) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Math.round(Number(v) * 10 ** digits) / 10 ** digits : null);
+
+function cleanActivity(input) {
+  const meta = checkMeta(input);
+  if (input.deleted) return { ...meta, deleted: true };
+  const startedAt = Number(input.startedAt);
+  if (!Number.isFinite(startedAt) || startedAt <= 0) throw badRequest('Ongeldige starttijd');
+  return {
+    ...meta,
+    source: 'strava',
+    name: cleanText(input.name || 'Loopje', 120) || 'Loopje',
+    sport: cleanText(input.sport, 30) || 'Run',
+    startedAt: Math.round(startedAt),
+    distance: num(input.distance, 0), // m
+    movingTime: num(input.movingTime, 0), // s
+    elapsedTime: num(input.elapsedTime, 0), // s
+    elevation: num(input.elevation, 0), // m
+    avgHr: num(input.avgHr, 0),
+    maxHr: num(input.maxHr, 0),
+    gearId: input.gearId ? cleanText(input.gearId, 40) : null,
+  };
+}
+
 // Per opslagcollectie: hoe een record wordt opgeschoond en hoeveel er mogen
 // zijn. Gedeeld door de JSON- en de Postgres-opslag en door de admin-API.
 const STORE_COLLECTIONS = {
   trainings: { clean: cleanTraining, limit: MAX_TRAININGS },
   history: { clean: cleanHistory, limit: MAX_HISTORY },
   profile: { clean: cleanProfile, limit: MAX_PROFILE },
+  activities: { clean: cleanActivity, limit: MAX_ACTIVITIES, serverOnly: true },
 };
 
 function httpError(status, code, message, extra = {}) {
@@ -180,12 +208,14 @@ function compareChanged(a, b) {
 
 function createStore(dataDir) {
   const file = path.join(dataDir, 'hardlopen.json');
-  let state = { trainings: {}, history: {}, profile: {} };
+  let state = { trainings: {}, history: {}, profile: {}, activities: {} };
+  let meta = {};
+  const metaFile = path.join(dataDir, 'integrations.json');
   let lastChange = 0;
 
   try {
     const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
-    state = { trainings: parsed.trainings || {}, history: parsed.history || {}, profile: parsed.profile || {} };
+    state = { trainings: parsed.trainings || {}, history: parsed.history || {}, profile: parsed.profile || {}, activities: parsed.activities || {} };
   } catch (err) {
     if (err.code !== 'ENOENT') {
       // Kapot bestand niet stil overschrijven: apart zetten voor handmatig herstel.
@@ -197,6 +227,12 @@ function createStore(dataDir) {
         /* niets meer aan te doen */
       }
     }
+  }
+
+  try {
+    meta = JSON.parse(fs.readFileSync(metaFile, 'utf8'));
+  } catch {
+    meta = {};
   }
 
   for (const coll of Object.values(state)) for (const r of Object.values(coll)) lastChange = Math.max(lastChange, changedAtOf(r));
@@ -244,8 +280,33 @@ function createStore(dataDir) {
       trainings: Object.values(state.trainings),
       history: Object.values(state.history),
       profile: Object.values(state.profile),
+      activities: Object.values(state.activities),
       serverTime: Date.now(),
     };
+  }
+
+  // Records die alleen de server schrijft (Strava-activiteiten): zelfde
+  // merge-regel, maar zonder versiecontrole.
+  async function putServer(name, records) {
+    const def = collectionDef(name);
+    const cleaned = dedupe(records.map(def.clean));
+    if (mergeInto(state[name], cleaned, def.limit)) persist();
+  }
+
+  // Geheime instellingen van koppelingen (versleuteld door de aanroeper),
+  // niet in de snapshot en niet in de admin-API. Apart bestand, alleen
+  // leesbaar voor de eigenaar.
+  async function getMeta(key) {
+    return Object.prototype.hasOwnProperty.call(meta, key) ? meta[key] : null;
+  }
+
+  async function setMeta(key, value) {
+    if (value === null || value === undefined) delete meta[key];
+    else meta[key] = String(value);
+    fs.mkdirSync(dataDir, { recursive: true });
+    const tmp = `${metaFile}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(meta), { mode: 0o600 });
+    fs.renameSync(tmp, metaFile);
   }
 
   // --- Losse records (admin-API) ---------------------------------------
@@ -292,7 +353,7 @@ function createStore(dataDir) {
     return Object.values(state[name]).filter((r) => !r.deleted).length;
   }
 
-  return { kind: 'json', sync, snapshot, get, list, count, upsert, remove, file, health: async () => true, close: async () => {} };
+  return { kind: 'json', sync, snapshot, get, list, count, upsert, remove, putServer, getMeta, setMeta, file, health: async () => true, close: async () => {} };
 }
 
 // Valideert een hele batch vooraf: één ongeldig record laat de opslag
@@ -322,6 +383,7 @@ module.exports = {
   cleanTraining,
   cleanHistory,
   cleanProfile,
+  cleanActivity,
   PROFILE_ID,
   PROFILE_INTS,
   validateBatch,

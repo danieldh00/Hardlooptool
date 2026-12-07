@@ -26,6 +26,8 @@ services:
       ADMIN_TOKEN_READ: ${ADMIN_TOKEN_READ:-}
       ADMIN_TOKEN_WRITE: ${ADMIN_TOKEN_WRITE:-}
       APP_TIMEZONE: ${APP_TIMEZONE:-Europe/Amsterdam}
+      STRAVA_CLIENT_ID: ${STRAVA_CLIENT_ID:-}
+      STRAVA_CLIENT_SECRET: ${STRAVA_CLIENT_SECRET:-}
       DATABASE_URL: postgres://${POSTGRES_USER:-hardlopen}:${POSTGRES_PASSWORD:?Zet POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-hardlopen}
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3200/api/health"]

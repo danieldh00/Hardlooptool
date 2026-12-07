@@ -112,6 +112,51 @@
     return Math.floor((toUtc(thursday) - yearStart) / (7 * 86400000)) + 1;
   }
 
+  // ---------- Strava-activiteiten ----------
+
+  // Koppelt loopjes uit de app aan Strava-activiteiten: dezelfde loop als de
+  // start binnen 20 minuten ligt (de Watch start meestal iets eerder of
+  // later dan de timer). Geeft Map historyId -> activiteit.
+  const MATCH_MS = 20 * 60 * 1000;
+
+  function matchActivities(history = [], activities = []) {
+    const free = activities.filter((a) => !a.deleted).slice().sort((a, b) => a.startedAt - b.startedAt);
+    const used = new Set();
+    const out = new Map();
+    for (const h of history.filter((x) => !x.deleted).slice().sort((a, b) => a.startedAt - b.startedAt)) {
+      let best = null;
+      for (const a of free) {
+        if (used.has(a.id)) continue;
+        const diff = Math.abs(a.startedAt - h.startedAt);
+        if (diff <= MATCH_MS && (!best || diff < Math.abs(best.startedAt - h.startedAt))) best = a;
+      }
+      if (best) {
+        used.add(best.id);
+        out.set(h.id, best);
+      }
+    }
+    return out;
+  }
+
+  // Alle loopjes voor statistiek en belasting: loopjes uit de app (met de
+  // Strava-gegevens erbij) plus Strava-loopjes die niet via de app gingen.
+  function combinedRuns(history = [], activities = []) {
+    const matches = matchActivities(history, activities);
+    const usedIds = new Set([...matches.values()].map((a) => a.id));
+    const runs = history.filter((h) => !h.deleted).map((h) => {
+      const a = matches.get(h.id);
+      return a ? { ...h, distance: a.distance, activity: a } : h;
+    });
+    for (const a of activities) {
+      if (a.deleted || usedIds.has(a.id)) continue;
+      runs.push({ id: a.id, name: a.name, startedAt: a.startedAt, elapsed: a.movingTime || a.elapsedTime || 0, distance: a.distance, activity: a, fromStrava: true, completed: true });
+    }
+    return runs;
+  }
+
+  // Tempo in s/km uit afstand (m) en tijd (s).
+  const paceOf = (meters, seconds) => (meters > 0 && seconds > 0 ? (seconds / meters) * 1000 : null);
+
   // ---------- weekoverzicht ----------
 
   // Per week (nieuwste eerst): geplande trainingen, hoeveel daarvan gedaan
@@ -131,6 +176,7 @@
       const weekRuns = runs.filter((h) => inWeek(h.day));
       const weekPlanned = planned.filter((p) => inWeek(p.day));
       const rpes = weekRuns.map((h) => h.rpe).filter((r) => Number.isInteger(r));
+      const meters = weekRuns.reduce((s, h) => s + (h.distance || 0), 0);
       out.push({
         start,
         week: isoWeek(start),
@@ -139,6 +185,7 @@
         plannedDone: weekPlanned.filter((p) => p.done).length,
         runs: weekRuns.length,
         seconds: weekRuns.reduce((s, h) => s + (h.elapsed || 0), 0),
+        km: meters ? Math.round(meters / 100) / 10 : null,
         avgRpe: rpes.length ? Math.round((rpes.reduce((a, b) => a + b, 0) / rpes.length) * 10) / 10 : null,
         pain: weekRuns.filter((h) => h.painArea).length,
       });
@@ -160,5 +207,5 @@
     return streak;
   }
 
-  return { RPE_LABELS, PAIN_AREAS, NOTE_LENGTH, painLabel, cleanLog, dayOf, addDays, weekStart, isoWeek, weekSummaries, weekStreak };
+  return { RPE_LABELS, PAIN_AREAS, NOTE_LENGTH, painLabel, cleanLog, matchActivities, combinedRuns, paceOf, dayOf, addDays, weekStart, isoWeek, weekSummaries, weekStreak };
 });

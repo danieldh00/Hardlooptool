@@ -136,6 +136,38 @@ tijdzone `Europe/Amsterdam` (standalone aan te passen met `APP_TIMEZONE`).
   kledingadvies. Bron: [Open-Meteo](https://open-meteo.com) (gratis, zonder
   account); je telefoon haalt het weer zelf op, de server niet.
 
+## Strava en schoenen
+
+Hardlooptool kan je loopjes uit Strava ophalen (alleen lezen). Een loopje
+dat je ook met de app liep, krijgt de afstand, het tempo en de hartslag uit
+Strava erbij; een loopje dat alleen in Strava staat (bv. met de Watch zonder
+de app) telt mee in het weekoverzicht, de belasting en de Excel-export
+(extra tabblad *Strava*). Je schoenen met kilometerstand staan bij de
+Coach; vanaf 600 km krijg je een seintje, vanaf 800 km het advies te
+vervangen.
+
+**Eenmalig instellen** (gratis, geen abonnement nodig):
+
+1. Ga naar <https://www.strava.com/settings/api> en maak een API-app.
+   Naam en website mag je zelf kiezen; zet **Authorization Callback Domain**
+   op het domein van de app, bijvoorbeeld `hardlopen.den-hollander.com`
+   (zonder `https://`).
+2. Neem **Client ID** en **Client Secret** over: in de add-on-opties
+   `strava_client_id` en `strava_client_secret`, standalone
+   `STRAVA_CLIENT_ID` en `STRAVA_CLIENT_SECRET` in `.env`. Herstart de app.
+3. Open de app **via de tunnel** (niet via het Home Assistant-zijpaneel:
+   Strava stuurt je terug naar het publieke domein) en kies Instellingen →
+   Strava → *Koppel met Strava*.
+
+De eerste keer haalt de app een jaar terug op; daarna bij openen hooguit
+eens per uur, of met *Nu ophalen*. Alleen hardloopactiviteiten (Run,
+TrailRun, VirtualRun) komen binnen. De tokens staan versleuteld met de
+sessiesleutel; wordt die vernieuwd, dan moet je opnieuw koppelen.
+*Ontkoppelen* trekt de toegang bij Strava in en wist de tokens; de
+opgehaalde loopjes blijven staan. Draait de app achter een proxy die
+`X-Forwarded-Proto` niet doorgeeft, zet dan `PUBLIC_URL`
+(bv. `https://hardlopen.den-hollander.com`).
+
 ## Tijdens het lopen
 
 - Bovenaan de huidige stap met de resterende tijd, daaronder wat er straks
@@ -163,8 +195,9 @@ ingepland en komen wel precies op tijd.
 
 ## Opslag
 
-Trainingen en geschiedenis staan in `/data/hardlopen.json` en gaan dus mee
-in de back-ups van Home Assistant.
+Trainingen, geschiedenis, profiel en Strava-loopjes staan in
+`/data/hardlopen.json`, de versleutelde Strava-tokens in
+`/data/integrations.json`; beide gaan mee in de back-ups van Home Assistant.
 
 ## Admin-API (beheer vanuit een dashboard)
 
@@ -230,7 +263,8 @@ Collecties in v1: `trainings` (trainingen), `history` (gelopen trainingen;
 handmatig toevoegen kan; sinds contract 1.1.0 met de dagboekvelden `rpe`,
 `note`, `painArea` en `painLevel`, `null` als niet ingevuld), `profile`
 (sinds 1.2.0: het profiel van de loper, één item met id `athlete`; alleen
-lezen en wijzigen, met berekende `vdot`) en `programs` (de schema's met voortgang,
+lezen en wijzigen, met berekende `vdot`), `activities` (sinds 1.3.0: uit
+Strava opgehaalde loopjes, alleen-lezen) en `programs` (de schema's met voortgang,
 alleen-lezen: schrijven geeft `405`).
 
 Elk item heeft `id`, `version` (= `updatedAt`), `updatedAt`, `changedAt` en de

@@ -13,6 +13,9 @@ function buildExportSheets(snapshot, { timeZone = DEFAULT_TZ, today } = {}) {
   const byId = new Map(trainings.map((t) => [t.id, t]));
   const day = today || Stats.dayOf(Date.now(), timeZone);
 
+  const activities = (snapshot.activities || []).filter((a) => !a.deleted).sort((a, b) => b.startedAt - a.startedAt);
+  const runs = Stats.combinedRuns(history, activities);
+
   const historySheet = {
     name: 'Geschiedenis',
     columns: [
@@ -63,7 +66,7 @@ function buildExportSheets(snapshot, { timeZone = DEFAULT_TZ, today } = {}) {
     ]),
   };
 
-  const weeks = Stats.weekSummaries({ history, trainings: [...byId.values()], weeks: 52, today: day, timeZone }).filter((w) => w.runs || w.planned);
+  const weeks = Stats.weekSummaries({ history: runs, trainings: [...byId.values()], weeks: 52, today: day, timeZone }).filter((w) => w.runs || w.planned);
   const weekSheet = {
     name: 'Weken',
     columns: [
@@ -71,15 +74,42 @@ function buildExportSheets(snapshot, { timeZone = DEFAULT_TZ, today } = {}) {
       { header: 'Weeknummer', type: 'integer', width: 12 },
       { header: 'Loopjes', type: 'integer', width: 9 },
       { header: 'Looptijd', type: 'duration', width: 10 },
+      { header: 'Kilometers', type: 'number', width: 11 },
       { header: 'Gepland', type: 'integer', width: 9 },
       { header: 'Gepland en gedaan', type: 'integer', width: 17 },
       { header: 'Gem. RPE', type: 'number', width: 10 },
       { header: 'Keer pijn', type: 'integer', width: 10 },
     ],
-    rows: weeks.map((w) => [dayMs(w.start), w.week, w.runs, w.seconds, w.planned, w.plannedDone, w.avgRpe, w.pain]),
+    rows: weeks.map((w) => [dayMs(w.start), w.week, w.runs, w.seconds, w.km, w.planned, w.plannedDone, w.avgRpe, w.pain]),
   };
 
-  return [historySheet, planSheet, weekSheet];
+  const sheets = [historySheet, planSheet, weekSheet];
+  if (activities.length) {
+    sheets.push({
+      name: 'Strava',
+      columns: [
+        { header: 'Datum en tijd', type: 'datetime', width: 17 },
+        { header: 'Naam', width: 34 },
+        { header: 'Afstand (km)', type: 'number', width: 12 },
+        { header: 'Beweegtijd', type: 'duration', width: 11 },
+        { header: 'Tempo (/km)', type: 'duration', width: 11 },
+        { header: 'Hoogtemeters', type: 'integer', width: 12 },
+        { header: 'Gem. hartslag', type: 'integer', width: 13 },
+        { header: 'Max. hartslag', type: 'integer', width: 13 },
+      ],
+      rows: activities.map((a) => [
+        wallClockMs(a.startedAt, timeZone),
+        a.name,
+        a.distance ? Math.round(a.distance / 10) / 100 : null,
+        a.movingTime,
+        Stats.paceOf(a.distance, a.movingTime) ? Math.round(Stats.paceOf(a.distance, a.movingTime)) : null,
+        a.elevation,
+        a.avgHr,
+        a.maxHr,
+      ]),
+    });
+  }
+  return sheets;
 }
 
 function buildExport(snapshot, opts) {
