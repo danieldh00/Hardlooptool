@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.6.0
+
+- **Progressie** (Geschiedenis → 📈 Progressie): voorspelde 5 km- en
+  10 km-tijd uit je beste prestatie van de laatste 12 weken (of je
+  wedstrijdtijd uit het profiel), persoonlijke records op 1, 3, 5 en 10 km
+  en de halve marathon, en je tempo bij dezelfde hartslag per maand, met
+  grafieken.
+- Bij een loopje kun je nu **afstand en gemiddelde hartslag** invullen
+  (direct na het lopen of via ✎ in de geschiedenis). De geschiedenis toont
+  afstand, tempo en hartslag; het weekoverzicht telt de kilometers mee.
+- **Loopje toevoegen** zonder de app, bijvoorbeeld een wedstrijd of
+  parkrun.
+- Tempo bij gelijke hartslag telt alleen gelijkmatige loopjes; intervallen
+  met snelle stukken of wandelpauzes niet.
+- Excel-export: afstand, tempo en hartslag in Geschiedenis, nieuwe bladen
+  Records en Progressie. Admin-API: contract 1.5.0 (velden `distance`,
+  `avgHr` in history).
+
 ## 0.5.2
 
 - **Coach volgens de Souplessemethode.** Je niveau geeft nu Souplesse-

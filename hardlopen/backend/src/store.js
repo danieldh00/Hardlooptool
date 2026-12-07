@@ -70,7 +70,18 @@ function cleanHistory(input) {
     planned,
     completed: Boolean(input.completed),
     ...log,
+    // Progressie (sinds 0.6): afstand en gemiddelde hartslag, handmatig of
+    // van het horloge; null = niet ingevuld.
+    distance: optionalInt(input.distance, 100, 200000, 'afstand'),
+    avgHr: optionalInt(input.avgHr, 60, 230, 'gemiddelde hartslag'),
   };
+}
+
+function optionalInt(value, min, max, label) {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Math.round(Number(value));
+  if (!Number.isFinite(n) || n < min || n > max) throw badRequest(`Ongeldige ${label}`);
+  return n;
 }
 
 // Profiel van de loper (sinds 0.5): racetijd voor de zones (VDOT),
