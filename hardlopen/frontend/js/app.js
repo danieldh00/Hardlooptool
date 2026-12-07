@@ -1478,14 +1478,10 @@
         <div class="calendar-info"><p class="muted small">${loginRequired ? 'Log in om de agendalink te zien.' : 'Link ophalen…'}</p></div>
         <h3>Exporteren</h3>
         <button class="btn" data-act="export">📊 Geschiedenis en planning naar Excel</button>
-        <h3>Account</h3>
-        <p class="muted small">${loginRequired ? 'Niet ingelogd.' : online ? 'Verbonden met de server.' : 'Offline.'}
-          ${Store.lastSync() ? `Laatst gesynchroniseerd: ${formatDate(Store.lastSync())} ${formatTime(Store.lastSync())}.` : ''}</p>
-        <div class="actions">
-          <button class="btn" data-act="sync">Nu synchroniseren</button>
-          ${loginRequired ? '<a class="btn primary" href="#/login">Inloggen</a>' : '<button class="btn" data-act="logout">Uitloggen</button>'}
-        </div>
-        <p class="muted small version"></p>
+        ${loginRequired ? `<h3>Account</h3>
+        <p class="muted small">Niet ingelogd: je trainingen worden niet tussen je toestellen gedeeld.</p>
+        <div class="actions"><a class="btn primary" href="#/login">Inloggen</a></div>` : !online ? `<h3>Account</h3>
+        <p class="muted small">Offline: wijzigingen worden automatisch gesynchroniseerd zodra er weer verbinding is.</p>` : ''}
       </section>`;
 
     if (window.speechSynthesis && voices.length === 0) {
@@ -1588,27 +1584,7 @@
           toast('Selecteer en kopieer de link');
         }
       }
-      else if (act === 'sync') {
-        await syncNow();
-        toast(online && !loginRequired ? 'Gesynchroniseerd' : 'Synchroniseren lukte niet');
-        renderSettings();
-      } else if (act === 'logout') {
-        if (!confirm('Uitloggen op dit toestel? Je trainingen blijven hier bewaard.')) return;
-        try {
-          await Api.logout();
-        } catch {
-          /* offline: cookie blijft, niets aan te doen */
-        }
-        loginRequired = true;
-        renderSettings();
-      }
     };
-    Api.status()
-      .then((st) => {
-        const v = app.querySelector('.version');
-        if (v) v.textContent = `Versie ${st.version}`;
-      })
-      .catch(() => {});
   }
 
   // ---------- inloggen ----------

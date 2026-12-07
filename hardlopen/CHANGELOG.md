@@ -13,6 +13,9 @@
 - PostgreSQL (standalone): schema-update naar versie 4 (tabel
   `activities`), gaat automatisch.
 - Admin-API: contract 1.3.0, collectie `activities` (alleen-lezen).
+- Instellingen: blok Account (synchroniseerknop, uitloggen, versie) weg;
+  synchroniseren gaat automatisch. Alleen als je niet ingelogd of offline
+  bent staat er een melding.
 
 ## 0.4.0
 
