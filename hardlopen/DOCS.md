@@ -82,10 +82,11 @@ De app luistert op poort 3200. In de Cloudflared-add-on staat daarvoor bij
 Tabblad **🎯 Coach**:
 
 - **Mijn niveau**: vul een recente wedstrijd of tijdrit in (liefst 5 of
-  10 km, voluit gelopen). De app berekent je **VDOT** (Jack Daniels) en
-  daaruit je tempo per zone: Rustig (E), Marathon (M), Drempel (T),
-  Interval (I) en Snelheid (R), plus voorspelde tijden op 5 km tot
-  marathon. Met maximale en rusthartslag krijg je ook hartslagzones
+  10 km, voluit gelopen). De app berekent je **VDOT** en daaruit je
+  **Souplesse-tempo's** (Klaas Lok): ~200 m rond je 3 km-tempo, ~400 m
+  tussen je 10 en 5 km-tempo, ~800-1000 m rond je 10 km-tempo, plus rustig
+  tempo en voorspelde tijden op 5 km tot marathon. De klassieke zones
+  (Daniels) staan ingeklapt eronder. Met maximale en rusthartslag krijg je ook hartslagzones
   (Karvonen). Is je racetijd ouder dan 4 maanden, dan vraagt de app om een
   nieuwe tijdrit.
 - **Doeltempo per stap**: in de editor kies je per stap 🎯 een zone. Tijdens
@@ -101,11 +102,14 @@ Tabblad **🎯 Coach**:
   app een waarschuwing op het startscherm, de planning en de Coach-pagina;
   ook als je de komende week veel meer hebt gepland dan je gewend bent.
   Loopjes zonder RPE tellen als 5.
-- **Schema op maat** (5 km, 10 km, halve marathon; 4-24 weken vooruit, 2-6
-  dagen per week): opbouw in fases (basis, opbouw, wedstrijdspecifiek,
-  afbouwen), elke 4e week rustiger, in de wedstrijdweek alleen korte
-  prikkels en de dag voor de wedstrijd rust. Startpunt is je huidige
-  looptijd per week. Bekijk eerst het **Voorbeeld**; **Inplannen** zet
+- **Schema op maat** volgens de Souplessemethode (5 km, 10 km, halve
+  marathon; 4-24 weken vooruit, 2 of 3 dagen per week, standaard 2): korte
+  intervallen (om de week ~200 en ~400 m) en om de week een wisselduurloop
+  of ~800-1000 m-intervallen, herstel even lang als het interval, geen lange
+  langzame duurlopen en max ~1,5 uur. Het aantal herhalingen loopt op in
+  fases (basis, opbouw, wedstrijdspecifiek, afbouwen), elke 4e week
+  rustiger, in de wedstrijdweek alleen 6 × 200 m en de dag voor de
+  wedstrijd rust. Bekijk eerst het **Voorbeeld**; **Inplannen** zet
   alle trainingen in je planning (niet bij "Mijn trainingen"). Onder *Mijn
   schema's* zie je de voortgang en kun je een schema weer verwijderen.
 

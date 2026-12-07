@@ -12,7 +12,7 @@ const { httpError, changedAtOf, ID_RE } = require('../store');
 // (CONTRACT_VERSION 1.x.0). Een veld verwijderen, hernoemen of van type
 // veranderen = nieuwe major onder /api/admin/v2; v1 blijft dan een tijd
 // naast v2 bestaan.
-const CONTRACT_VERSION = '1.3.0';
+const CONTRACT_VERSION = '1.4.0';
 
 // Vaste lijst; uitbreiden = minor-versie.
 const FIELD_TYPES = ['text', 'textarea', 'number', 'integer', 'boolean', 'datetime', 'duration', 'enum', 'reference', 'json'];

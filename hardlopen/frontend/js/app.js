@@ -1141,13 +1141,6 @@
       </a>`;
   }
 
-  // Gemiddelde looptijd per week over de laatste 4 weken (minuten).
-  function recentWeekMinutes() {
-    const from = Stats.addDays(isoDay(), -28);
-    const secs = allRuns().filter((h) => Stats.dayOf(h.startedAt) >= from).reduce((s, h) => s + (h.elapsed || 0), 0);
-    return Math.round(secs / 60 / 4);
-  }
-
   function plansList() {
     const groups = {};
     for (const t of Store.trainings.all().filter((x) => x.planId)) (groups[t.planId] = groups[t.planId] || []).push(t);
@@ -1181,7 +1174,7 @@
 
         <form class="card" data-form="level">
           <h3>Mijn niveau</h3>
-          <p class="muted small">Vul een recente wedstrijd of tijdrit in (voluit gelopen, liefst 5 of 10 km). Daaruit volgen je trainingstempo's (VDOT, naar Jack Daniels).</p>
+          <p class="muted small">Vul een recente wedstrijd of tijdrit in (voluit gelopen, liefst 5 of 10 km). Daaruit volgen je tempo's voor de Souplessemethode (Klaas Lok).</p>
           <label class="field">Afstand
             <select name="raceDistance"><option value="">Kies…</option>${distOptions(p.raceDistance, Zones.RACE_DISTANCES)}</select>
           </label>
@@ -1199,8 +1192,15 @@
             <h3>Jouw tempo's <span class="muted small">VDOT ${String(vdot).replace('.', ',')}</span></h3>
             ${p.raceDate && daysUntil(p.raceDate) < -120 ? '<p class="warning small">Je racetijd is ouder dan 4 maanden: loop een nieuwe tijdrit voor actuele tempo\'s.</p>' : ''}
             <table class="zones">
-              ${Object.entries(Zones.PACE_ZONES).map(([k, z]) => `<tr><th>${esc(z.label)}</th><td>${Zones.formatRange(paces[k])}</td></tr><tr class="zone-use"><td colspan="2">${esc(z.use)}</td></tr>`).join('')}
+              ${Object.entries(Zones.SOUPLESSE_ZONES).map(([k, z]) => `<tr><th>${esc(z.label)}</th><td>${Zones.formatRange(paces[k])}</td></tr><tr class="zone-use"><td colspan="2">${esc(z.use)}</td></tr>`).join('')}
+              <tr><th>${esc(Zones.PACE_ZONES.easy.label)}</th><td>${Zones.formatRange(paces.easy)}</td></tr><tr class="zone-use"><td colspan="2">Inlopen, uitlopen, dribbelen en de wisselduurloop.</td></tr>
             </table>
+            <p class="muted small">Souplesse: snel maar ontspannen, herstel even lang als het interval (eerst ~20 s wandelen, dan dribbelen). Verzuren is niet de bedoeling.</p>
+            <details><summary class="muted small">Klassieke zones (Daniels)</summary>
+              <table class="zones">
+                ${Object.entries(Zones.PACE_ZONES).map(([k, z]) => `<tr><th>${esc(z.label)}</th><td>${Zones.formatRange(paces[k])}</td></tr>`).join('')}
+              </table>
+            </details>
             <h4>Voorspelde wedstrijdtijden</h4>
             <table class="zones">
               ${Zones.RACE_DISTANCES.filter((d) => d.meters >= 5000).map((d) => `<tr><th>${esc(d.label)}</th><td>${formatDuration(Zones.predictTime(vdot, d.meters))}</td></tr>`).join('')}
@@ -1233,12 +1233,11 @@
 
         <form class="card" data-form="plan">
           <h3>Schema op maat</h3>
-          <p class="muted small">Een schema naar je wedstrijd: opbouw in fases, elke 4e week rustiger, en afbouwen voor de wedstrijd. De trainingen komen in je planning, met doeltempo's uit je niveau.</p>
+          <p class="muted small">Een schema naar je wedstrijd volgens de Souplessemethode: korte intervallen (~200/400 m) en om de week een wisselduurloop of ~800-1000 m, elke 4e week rustiger en afbouwen voor de wedstrijd. Geen lange langzame duurlopen. De trainingen komen in je planning, met doeltempo's uit je niveau.</p>
           <label class="field">Doel <select name="goalDistance">${Object.entries(Coach.GOALS).map(([m, x]) => `<option value="${m}" ${Number(m) === g ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select></label>
           <label class="field">Wedstrijddatum <input name="goalDate" type="date" min="${Stats.addDays(isoDay(), 28)}" value="${esc(p.goalDate && daysUntil(p.goalDate) >= 28 ? p.goalDate : '')}" required></label>
           <label class="field">Beginnen op <input name="startDate" type="date" min="${isoDay()}" value="${tomorrow}" required></label>
-          <label class="field">Dagen per week <select name="days">${[2, 3, 4, 5, 6].map((n) => `<option value="${n}" ${n === (p.daysPerWeek || 3) ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-          <label class="field">Huidige looptijd per week (min) <input name="baseMinutes" type="number" inputmode="numeric" min="30" max="600" value="${Math.max(60, recentWeekMinutes() || 90)}"></label>
+          <label class="field">Dagen per week <select name="days">${[2, 3].map((n) => `<option value="${n}" ${n === (p.daysPerWeek === 3 ? 3 : 2) ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
           ${vdot ? '' : '<p class="muted small">Tip: vul eerst je niveau in, dan krijgen de stappen echte tempo\'s.</p>'}
           <div class="actions">
             <button class="btn" type="submit" data-mode="preview">Voorbeeld</button>
@@ -1324,7 +1323,6 @@
       goalDate: f.goalDate.value,
       startDate: f.startDate.value,
       daysPerWeek: Number(f.days.value),
-      baseMinutes: Number(f.baseMinutes.value) || 90,
       vdot: currentVdot(),
       goalTime: profile().goalDistance === Number(f.goalDistance.value) ? profile().goalTime : null,
       planId: `plan-${Store.newId().slice(0, 12)}`,

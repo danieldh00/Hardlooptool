@@ -32,6 +32,9 @@
     threshold: { label: 'Drempeltempo (T)', short: 'T' },
     interval: { label: 'Intervaltempo (I)', short: 'I' },
     repetition: { label: 'Snelheid (R)', short: 'R' },
+    sp200: { label: 'Souplesse ~200 m', short: 'S200' },
+    sp400: { label: 'Souplesse ~400 m', short: 'S400' },
+    sp800: { label: 'Souplesse ~800 m', short: 'S800' },
   };
 
   const LIMITS = {

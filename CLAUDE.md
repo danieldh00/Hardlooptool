@@ -121,10 +121,10 @@ hardlopen/frontend/js/
                  souplesse5k = 5 km sneller volgens Klaas Lok)
   stats.js       gedeeld (ook backend): loopdagboek (RPE, pijnplekken,
                  cleanLog), datumhulp, weekoverzicht, reeks
-  zones.js       gedeeld: VDOT (Daniels/Gilbert), tempo per zone, voorspelling,
+  zones.js       gedeeld: VDOT (Daniels/Gilbert), Souplesse-tempo's, zones, voorspelling,
                  hartslagzones (Karvonen)
   coach.js       gedeeld: belasting (sessie-RPE, ACWR), waarschuwingen en de
-                 generator voor het schema op maat (generatePlan)
+                 Souplesse-generator voor het schema op maat (generatePlan)
   weather.js     Open-Meteo-verwachting + kledingadvies; de browser haalt
                  het weer zelf op (server gaat niet naar buiten)
   storage.js     localStorage (`hl:`-prefix), dirty-vlag per record
@@ -184,6 +184,11 @@ hardlopen/frontend/js/
 - Stappen hebben optioneel `target` (sleutel uit `Workout.TARGETS`, nooit
   hernoemen); het tempo zelf volgt pas bij het lopen uit de VDOT van het
   profiel.
+- Sinds 0.5.2 volgt de Coach de **Souplessemethode** (op verzoek van
+  Daniël): `Zones.souplessePaces` (sp200/sp400/sp800 uit voorspelde 3/5/10
+  km-tijden, ook in `trainingPaces`) en `generatePlan` bouwt 2-3 sessies per
+  week uit 200/400 m-intervallen, wisselduurloop en 800-1000 m; geen
+  Daniels-sessies meer. Herstel = intervalduur (test bewaakt dat).
 - Schema op maat = gewone trainingen met `planId` en één `plannedDates`;
   ze staan niet bij "Mijn trainingen" maar wel in de planning. Verwijderen
   gaat per `planId`.
