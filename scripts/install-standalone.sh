@@ -7,6 +7,9 @@
 #   4. app + PostgreSQL bouwen en starten (docker compose)
 #   5. optioneel: bestaande data importeren uit de HA-add-on
 #   6. dagelijkse pg_dump-back-up via cron
+#   7. automatisch bijwerken via systemd-timer (scripts/auto-update.sh)
+#   en hangt de app aan het netwerk van een cloudflared-container op deze host
+#   (scripts/tunnel-network.sh), zodat de tunnel blijft werken na herbouwen.
 #
 # Gebruik (als root of met sudo):
 #   curl -fsSL https://raw.githubusercontent.com/danieldh00/Hardlooptool/master/scripts/install-standalone.sh | sudo bash
@@ -20,6 +23,10 @@
 #   BRON_URL      bv. http://<ha-ip>:3200 → data importeren uit de add-on
 #   BRON_CODE     toegangscode van de add-on (anders gevraagd als BRON_URL gezet is)
 #   BACKUP_DIR    standaard /var/backups/hardlopen; BACKUP_DIR=uit = geen cron
+#   AUTO_UPDATE   standaard aan; AUTO_UPDATE=uit = geen timer
+#   UPDATE_INTERVAL  systemd OnCalendar, standaard elk kwartier (*:0/15)
+#   NOTIFY_URL    melding bij (mislukte) updates, bv. https://ntfy.sh/<topic>
+#   TUNNEL_NETWORK  netwerk van cloudflared; leeg = detecteren, uit = niet koppelen
 #   NONINTERACTIVE=1  nooit iets vragen
 #
 # Veilig om opnieuw te draaien: dat is meteen de update-procedure.
@@ -33,6 +40,10 @@ APP_PORT="${APP_PORT:-3200}"
 APP_BIND="${APP_BIND:-0.0.0.0}"
 BACKUP_DIR="${BACKUP_DIR:-/var/backups/hardlopen}"
 NONINTERACTIVE="${NONINTERACTIVE:-0}"
+AUTO_UPDATE="${AUTO_UPDATE:-aan}"
+UPDATE_INTERVAL="${UPDATE_INTERVAL:-*:0/15}"
+NOTIFY_URL="${NOTIFY_URL:-}"
+export TUNNEL_NETWORK="${TUNNEL_NETWORK:-}"
 
 log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m!!\033[0m %s\n' "$*" >&2; }
@@ -65,7 +76,7 @@ esac
 # --- 1. Pakketten en Docker -------------------------------------------------
 export DEBIAN_FRONTEND=noninteractive
 need_pkgs=()
-for p in git curl openssl ca-certificates; do
+for p in git curl openssl ca-certificates util-linux; do
   dpkg -s "$p" >/dev/null 2>&1 || need_pkgs+=("$p")
 done
 if ((${#need_pkgs[@]})); then
@@ -130,6 +141,9 @@ EOF
 fi
 
 # --- 4. Bouwen en starten ----------------------------------------------------
+if tunnel_net="$(bash scripts/tunnel-network.sh "$INSTALL_DIR")" && [[ -n "$tunnel_net" ]]; then
+  log "App wordt ook gekoppeld aan het cloudflared-netwerk $tunnel_net (tunnel: http://hardlopen-app-1:3200)"
+fi
 log "Containers bouwen en starten (eerste keer duurt een paar minuten)"
 docker compose up -d --build --wait --remove-orphans
 port="$(sed -n 's/^APP_PORT=//p' .env)"; port="${port:-3200}"
@@ -163,6 +177,58 @@ EOF
   log "Back-up-cron: dagelijks 03:30 naar $BACKUP_DIR"
 fi
 
+# --- 7. Automatisch bijwerken ------------------------------------------------------
+if [[ "$AUTO_UPDATE" != "uit" ]]; then
+  defaults=/etc/default/hardlopen-update
+  if [[ ! -f "$defaults" ]]; then
+    cat >"$defaults" <<EOF
+# Instellingen voor scripts/auto-update.sh (zie de kop van dat script).
+BRANCH=${BRANCH}
+INSTALL_DIR=${INSTALL_DIR}
+BACKUP_DIR=${BACKUP_DIR}
+#KEEP_BACKUPS=10
+NOTIFY_URL=${NOTIFY_URL}
+#NOTIFY_SUCCESS=1
+TUNNEL_NETWORK=${TUNNEL_NETWORK}
+EOF
+    chmod 600 "$defaults"
+  elif [[ -n "$NOTIFY_URL" ]]; then
+    sed -i "s|^#\?NOTIFY_URL=.*|NOTIFY_URL=${NOTIFY_URL}|" "$defaults"
+  fi
+  cat >/etc/systemd/system/hardlopen-update.service <<EOF
+[Unit]
+Description=Hardlopen automatisch bijwerken vanaf ${BRANCH}
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/env bash ${INSTALL_DIR}/scripts/auto-update.sh
+TimeoutStartSec=30min
+Nice=10
+EOF
+  cat >/etc/systemd/system/hardlopen-update.timer <<EOF
+[Unit]
+Description=Hardlopen regelmatig controleren op updates
+
+[Timer]
+OnCalendar=${UPDATE_INTERVAL}
+OnBootSec=5min
+RandomizedDelaySec=2min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+  systemctl daemon-reload
+  systemctl enable --now hardlopen-update.timer >/dev/null 2>&1
+  log "Automatisch bijwerken aan (OnCalendar=${UPDATE_INTERVAL}); logs: journalctl -u hardlopen-update"
+else
+  systemctl disable --now hardlopen-update.timer >/dev/null 2>&1 || true
+  log "Automatisch bijwerken staat uit (AUTO_UPDATE=uit)"
+fi
+
 # --- Klaar --------------------------------------------------------------------
 ip="$(hostname -I 2>/dev/null | awk '{print $1}')"
 echo
@@ -174,5 +240,5 @@ cat <<EOF
     Volgende stappen (zie docs/standalone-apps01.md):
       - Tunnel: hardlopen.den-hollander.com -> http://${ip:-<ip>}:${port}
       - Op de telefoon openen en inloggen; daarna de HA-add-on stoppen (niet verwijderen).
-    Bijwerken: dit script opnieuw draaien, of: cd ${INSTALL_DIR} && git pull && docker compose up -d --build --wait
+    Bijwerken gaat automatisch (hardlopen-update.timer); nu meteen: sudo ${INSTALL_DIR}/scripts/auto-update.sh
 EOF

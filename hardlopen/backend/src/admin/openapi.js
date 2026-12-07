@@ -33,6 +33,7 @@ function fieldSchema(f) {
       break;
     case 'enum':
       s = { enum: f.options.map((o) => o.value) };
+      if (!f.required) s.enum.push(null);
       break;
     case 'json':
       s = { $ref: f.schemaRef };

@@ -60,6 +60,113 @@ De app luistert op poort 3200. In de Cloudflared-add-on staat daarvoor bij
   en pas de duur aan. Houd minstens één rustdag tussen de trainingen.
 - Onder **Voorbeelden** staan kant-en-klare schema's; "Kopiëren en
   aanpassen" maakt er een eigen training van.
+- **Loopscholing, kracht en mobiliteit**: de stapsoort **Oefening** is voor
+  alles wat geen hardlopen is. Bij de voorbeelden staan *Loopscholing (ABC)*,
+  *Kracht voor lopers* en *Mobiliteit na het lopen*, met uitleg per oefening.
+
+## Na het lopen: loopdagboek
+
+- Na elke training (vanaf 30 seconden) vraagt de app **hoe zwaar het
+  voelde** (RPE, 1 = heel licht tot 10 = maximaal), of je **pijn of
+  klachten** had (plek en score 1-10) en een korte **notitie**. Overslaan
+  mag; later invullen of aanpassen kan met ✎ in de geschiedenis.
+- **Weekoverzicht** (bovenaan Geschiedenis): per week de looptijd, het aantal
+  loopjes, hoeveel geplande trainingen je hebt gedaan, de gemiddelde RPE en
+  hoe vaak je pijn meldde. Meld je twee weken achter elkaar pijn, dan geeft
+  de app een rustadvies (geen diagnose).
+- Een geplande training telt als gedaan als je **die training op die dag**
+  loopt (bijv. via ▶ in de planning). Geplande dagen blijven 8 weken staan.
+
+## Coach: niveau, doel en schema op maat
+
+Tabblad **🎯 Coach**:
+
+- **Mijn niveau**: vul een recente wedstrijd of tijdrit in (liefst 5 of
+  10 km, voluit gelopen). De app berekent je **VDOT** (Jack Daniels) en
+  daaruit je tempo per zone: Rustig (E), Marathon (M), Drempel (T),
+  Interval (I) en Snelheid (R), plus voorspelde tijden op 5 km tot
+  marathon. Met maximale en rusthartslag krijg je ook hartslagzones
+  (Karvonen). Is je racetijd ouder dan 4 maanden, dan vraagt de app om een
+  nieuwe tijdrit.
+- **Doeltempo per stap**: in de editor kies je per stap 🎯 een zone. Tijdens
+  het lopen staat het tempo onder de stap en noemt de stem het mee ("tempo 4
+  minuut 50 per kilometer"). De training bewaart alleen de zone, dus de
+  tempo's schuiven mee als je een snellere tijd invult.
+- **Wedstrijddoel**: naam, afstand, datum en eventueel een streeftijd. Op het
+  startscherm staat een aftelkaart met je voorspelde tijd; in de laatste
+  twee weken een tip over afbouwen.
+- **Belasting**: per loopje RPE × minuten. De verhouding van de afgelopen
+  week tot je gemiddelde van 4 weken (ACWR) staat ook in het weekoverzicht.
+  Boven 1,3 of bij pijn (ernstig, of twee keer op dezelfde plek) toont de
+  app een waarschuwing op het startscherm, de planning en de Coach-pagina;
+  ook als je de komende week veel meer hebt gepland dan je gewend bent.
+  Loopjes zonder RPE tellen als 5.
+- **Schema op maat** (5 km, 10 km, halve marathon; 4-24 weken vooruit, 2-6
+  dagen per week): opbouw in fases (basis, opbouw, wedstrijdspecifiek,
+  afbouwen), elke 4e week rustiger, in de wedstrijdweek alleen korte
+  prikkels en de dag voor de wedstrijd rust. Startpunt is je huidige
+  looptijd per week. Bekijk eerst het **Voorbeeld**; **Inplannen** zet
+  alle trainingen in je planning (niet bij "Mijn trainingen"). Onder *Mijn
+  schema's* zie je de voortgang en kun je een schema weer verwijderen.
+
+## Exporteren naar Excel
+
+**Geschiedenis → 📊 Excel** (of Instellingen → Exporteren) downloadt een
+`.xlsx` met drie tabbladen: *Geschiedenis* (alle loopjes met RPE, pijn en
+notitie), *Planning* (met status gedaan/niet gedaan/gepland) en *Weken*.
+De app synchroniseert eerst, zodat alles erin staat. Tijden staan in de
+tijdzone `Europe/Amsterdam` (standalone aan te passen met `APP_TIMEZONE`).
+
+## Agenda en weer
+
+- **Agenda**: onder Instellingen → Agenda staat een link (`webcal://…`) om je
+  planning als agenda te abonneren in iPhone, Outlook of Google Agenda, of
+  als kalender in Home Assistant (integratie *Remote Calendar*). De agenda
+  wordt elk uur bijgewerkt; een gelopen training krijgt ✅. De link bevat een
+  geheim token: iedereen met de link ziet je planning (alleen-lezen). Een
+  nieuwe link maak je door de sessiesleutel te vernieuwen (add-on:
+  `/data/session-secret` verwijderen en herstarten; standalone:
+  `docker compose exec db psql -U hardlopen -c "DELETE FROM app_meta WHERE key = 'session_secret'"`
+  en `docker compose restart app`); daarmee log je ook op alle toestellen uit.
+  Via het Home Assistant-zijpaneel is de link niet te zien: een agenda-app
+  kan niet via Home Assistant inloggen, open de app daarvoor via de tunnel.
+- **Weer**: stel onder Instellingen → Weer een plaats in (of gebruik je
+  locatie, afgerond op ~1 km). De planning toont dan bij trainingen in de
+  komende 16 dagen de verwachting, en voor vandaag en morgen een
+  kledingadvies. Bron: [Open-Meteo](https://open-meteo.com) (gratis, zonder
+  account); je telefoon haalt het weer zelf op, de server niet.
+
+## Strava en schoenen
+
+Hardlooptool kan je loopjes uit Strava ophalen (alleen lezen). Een loopje
+dat je ook met de app liep, krijgt de afstand, het tempo en de hartslag uit
+Strava erbij; een loopje dat alleen in Strava staat (bv. met de Watch zonder
+de app) telt mee in het weekoverzicht, de belasting en de Excel-export
+(extra tabblad *Strava*). Je schoenen met kilometerstand staan bij de
+Coach; vanaf 600 km krijg je een seintje, vanaf 800 km het advies te
+vervangen.
+
+**Eenmalig instellen** (gratis, geen abonnement nodig):
+
+1. Ga naar <https://www.strava.com/settings/api> en maak een API-app.
+   Naam en website mag je zelf kiezen; zet **Authorization Callback Domain**
+   op het domein van de app, bijvoorbeeld `hardlopen.den-hollander.com`
+   (zonder `https://`).
+2. Neem **Client ID** en **Client Secret** over: in de add-on-opties
+   `strava_client_id` en `strava_client_secret`, standalone
+   `STRAVA_CLIENT_ID` en `STRAVA_CLIENT_SECRET` in `.env`. Herstart de app.
+3. Open de app **via de tunnel** (niet via het Home Assistant-zijpaneel:
+   Strava stuurt je terug naar het publieke domein) en kies Instellingen →
+   Strava → *Koppel met Strava*.
+
+De eerste keer haalt de app een jaar terug op; daarna bij openen hooguit
+eens per uur, of met *Nu ophalen*. Alleen hardloopactiviteiten (Run,
+TrailRun, VirtualRun) komen binnen. De tokens staan versleuteld met de
+sessiesleutel; wordt die vernieuwd, dan moet je opnieuw koppelen.
+*Ontkoppelen* trekt de toegang bij Strava in en wist de tokens; de
+opgehaalde loopjes blijven staan. Draait de app achter een proxy die
+`X-Forwarded-Proto` niet doorgeeft, zet dan `PUBLIC_URL`
+(bv. `https://hardlopen.den-hollander.com`).
 
 ## Tijdens het lopen
 
@@ -88,8 +195,9 @@ ingepland en komen wel precies op tijd.
 
 ## Opslag
 
-Trainingen en geschiedenis staan in `/data/hardlopen.json` en gaan dus mee
-in de back-ups van Home Assistant.
+Trainingen, geschiedenis, profiel en Strava-loopjes staan in
+`/data/hardlopen.json`, de versleutelde Strava-tokens in
+`/data/integrations.json`; beide gaan mee in de back-ups van Home Assistant.
 
 ## Admin-API (beheer vanuit een dashboard)
 
@@ -152,7 +260,11 @@ verzoeken terug te vinden in de auditlog (anders maakt de server er een).
 | `DELETE /{collectie}/{id}` + `If-Match` | write | verwijderen → 204 (tombstone) |
 
 Collecties in v1: `trainings` (trainingen), `history` (gelopen trainingen;
-handmatig toevoegen kan) en `programs` (de schema's met voortgang,
+handmatig toevoegen kan; sinds contract 1.1.0 met de dagboekvelden `rpe`,
+`note`, `painArea` en `painLevel`, `null` als niet ingevuld), `profile`
+(sinds 1.2.0: het profiel van de loper, één item met id `athlete`; alleen
+lezen en wijzigen, met berekende `vdot`), `activities` (sinds 1.3.0: uit
+Strava opgehaalde loopjes, alleen-lezen) en `programs` (de schema's met voortgang,
 alleen-lezen: schrijven geeft `405`).
 
 Elk item heeft `id`, `version` (= `updatedAt`), `updatedAt`, `changedAt` en de

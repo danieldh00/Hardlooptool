@@ -1,0 +1,126 @@
+// Trainingszones en voorspellingen. Gedeeld tussen browser (`window.Zones`)
+// en backend (require). Geen DOM, alleen pure functies.
+//
+// VDOT volgens Jack Daniels & Jimmy Gilbert (Oxygen Power, 1979): uit één
+// recente wedstrijdtijd volgt een "effectieve VO2max", en daaruit de
+// tempo's per zone en voorspelde tijden op andere afstanden. De
+// zonegrenzen (percentage van VDOT) zijn een benadering van de tabellen uit
+// Daniels' Running Formula; hartslagzones via Karvonen (hartslagreserve).
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.Zones = api;
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  // Zelfde sleutels als Workout.TARGETS. [traag, snel] als fractie van VDOT.
+  const PACE_ZONES = {
+    easy: { range: [0.59, 0.68], label: 'Rustig (E)', use: 'Duurlopen, warming-up, herstel: je kunt praten.' },
+    marathon: { range: [0.78, 0.82], label: 'Marathontempo (M)', use: 'Stevig maar lang vol te houden.' },
+    threshold: { range: [0.86, 0.89], label: 'Drempeltempo (T)', use: 'Comfortabel zwaar, ~1 uur vol te houden; blokken van 5-20 min.' },
+    interval: { range: [0.96, 1.0], label: 'Intervaltempo (I)', use: 'Zwaar, ~3-5 km-wedstrijdtempo; blokken van 2-5 min.' },
+    repetition: { range: [1.04, 1.1], label: 'Snelheid (R)', use: 'Snel en ontspannen, ~1500 m-tempo; 200-400 m met ruim herstel.' },
+  };
+
+  const RACE_DISTANCES = [
+    { meters: 1609, label: '1 mijl' },
+    { meters: 5000, label: '5 km' },
+    { meters: 10000, label: '10 km' },
+    { meters: 15000, label: '15 km' },
+    { meters: 21098, label: 'Halve marathon' },
+    { meters: 42195, label: 'Marathon' },
+  ];
+
+  // Zuurstofkosten bij snelheid v (m/min).
+  const vo2AtSpeed = (v) => -4.6 + 0.182258 * v + 0.000104 * v * v;
+
+  // Fractie van VO2max die je t minuten kunt volhouden.
+  const fractionForMinutes = (t) => 0.8 + 0.1894393 * Math.exp(-0.012778 * t) + 0.2989558 * Math.exp(-0.1932605 * t);
+
+  // VDOT uit een wedstrijd: afstand in meters, tijd in seconden.
+  function vdotFromRace(meters, seconds) {
+    if (!(meters > 0 && seconds > 0)) return null;
+    const t = seconds / 60;
+    const v = meters / t;
+    const vdot = vo2AtSpeed(v) / fractionForMinutes(t);
+    return Number.isFinite(vdot) && vdot > 10 && vdot < 90 ? Math.round(vdot * 10) / 10 : null;
+  }
+
+  // Snelheid (m/min) waarbij je zuurstofverbruik `vo2` is (inverse van vo2AtSpeed).
+  function speedForVo2(vo2) {
+    const a = 0.000104;
+    const b = 0.182258;
+    const c = -4.6 - vo2;
+    return (-b + Math.sqrt(b * b - 4 * a * c)) / (2 * a);
+  }
+
+  // Tempo in seconden per km bij een fractie van VDOT.
+  const paceAt = (vdot, fraction) => 60000 / speedForVo2(vdot * fraction);
+
+  // Per zone [traagste, snelste] tempo in s/km.
+  function trainingPaces(vdot) {
+    if (!vdot) return null;
+    const out = {};
+    for (const [key, z] of Object.entries(PACE_ZONES)) out[key] = [Math.round(paceAt(vdot, z.range[0])), Math.round(paceAt(vdot, z.range[1]))];
+    return out;
+  }
+
+  // Voorspelde tijd (s) op een afstand bij een VDOT (bisectie op vdotFromRace).
+  function predictTime(vdot, meters) {
+    if (!vdot || !(meters > 0)) return null;
+    let lo = meters / 10; // 10 m/s: sneller dan het wereldrecord
+    let hi = meters * 2; // 0,5 m/s: wandelen
+    for (let i = 0; i < 60; i++) {
+      const mid = (lo + hi) / 2;
+      const v = vo2AtSpeed(meters / (mid / 60)) / fractionForMinutes(mid / 60);
+      if (v > vdot) lo = mid;
+      else hi = mid;
+    }
+    return Math.round((lo + hi) / 2);
+  }
+
+  // Hartslagzones (Karvonen): [onder, boven] in slagen per minuut.
+  const HR_ZONES = [
+    { key: 'z1', label: 'Zone 1 – herstel', range: [0.5, 0.6] },
+    { key: 'z2', label: 'Zone 2 – rustig', range: [0.6, 0.7] },
+    { key: 'z3', label: 'Zone 3 – tempo', range: [0.7, 0.8] },
+    { key: 'z4', label: 'Zone 4 – drempel', range: [0.8, 0.9] },
+    { key: 'z5', label: 'Zone 5 – maximaal', range: [0.9, 1.0] },
+  ];
+
+  function hrZones(maxHr, restHr) {
+    if (!(maxHr > 100 && maxHr < 230)) return null;
+    const rest = restHr > 25 && restHr < maxHr ? restHr : 60;
+    const reserve = maxHr - rest;
+    return HR_ZONES.map((z) => ({ ...z, bpm: [Math.round(rest + reserve * z.range[0]), Math.round(rest + reserve * z.range[1])] }));
+  }
+
+  // 312 -> "5:12"
+  function formatPace(secPerKm) {
+    const s = Math.round(secPerKm);
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  }
+
+  // "5:05–5:40 /km" (traag–snel omgedraaid naar snel–traag leest prettiger)
+  function formatRange([slow, fast]) {
+    return `${formatPace(fast)}–${formatPace(slow)} /km`;
+  }
+
+  // Voor de spraak: 312 -> "5 minuut 12 per kilometer"
+  function spokenPace(secPerKm) {
+    const s = Math.round(secPerKm);
+    const m = Math.floor(s / 60);
+    const rest = s % 60;
+    return rest ? `${m} ${rest < 10 ? 'nul ' : ''}${rest} per kilometer` : `${m} minuten per kilometer`;
+  }
+
+  // Doeltempo van een stap: midden van de zone, of null zonder profiel.
+  function targetPace(vdot, target) {
+    const paces = trainingPaces(vdot);
+    if (!paces || !paces[target]) return null;
+    const [slow, fast] = paces[target];
+    return { slow, fast, mid: Math.round((slow + fast) / 2) };
+  }
+
+  return { PACE_ZONES, RACE_DISTANCES, HR_ZONES, vdotFromRace, trainingPaces, predictTime, hrZones, formatPace, formatRange, spokenPace, targetPace };
+});

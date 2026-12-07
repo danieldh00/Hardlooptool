@@ -30,6 +30,9 @@ function loadOptions(dataDir) {
     // Admin-API (zie DOCS.md): lees- en schrijftoken, minimaal 32 tekens.
     adminTokenRead: pick('admin_token_read', 'ADMIN_TOKEN_READ'),
     adminTokenWrite: pick('admin_token_write', 'ADMIN_TOKEN_WRITE'),
+    // Strava-koppeling (zie DOCS.md): eigen API-app op strava.com/settings/api.
+    stravaClientId: pick('strava_client_id', 'STRAVA_CLIENT_ID'),
+    stravaClientSecret: pick('strava_client_secret', 'STRAVA_CLIENT_SECRET'),
   };
 }
 
