@@ -212,6 +212,8 @@
         return id === 'new' ? renderAddRun() : renderLog(id);
       case 'progress':
         return renderProgress();
+      case 'analyse':
+        return renderAnalysis(id);
       case 'settings':
         if (id === 'api' || id === 'koppeling') {
           cleanupView = () => AccessUi.leave();
@@ -718,7 +720,7 @@
       const planned = state.steps.filter((s) => s.kind !== 'ready').reduce((sum, s) => sum + s.duration, 0);
       let saved = null;
       if (elapsed >= 30) {
-        saved = Store.history.put({ trainingId: state.trainingId, name: state.name, startedAt: state.startedAt, elapsed, planned, completed });
+        saved = Store.history.put({ trainingId: state.trainingId, name: state.name, startedAt: state.startedAt, elapsed, planned, completed, stepLog: Analysis.stepLogFromRun(final) });
         syncNow();
       }
       Store.saveActiveRun(null);
@@ -1302,11 +1304,11 @@
           ${items.map((h) => h.fromStrava ? `
             <li class="strava-run">
               <div>
-                <strong>🟧 ${esc(h.name)}</strong>
-                <span class="muted">${formatDate(h.startedAt)}, ${formatTime(h.startedAt)} · Strava</span>
+                <strong>${h.activity.source === 'health' ? '❤️' : '🟧'} ${esc(h.name)}</strong>
+                <span class="muted">${formatDate(h.startedAt)}, ${formatTime(h.startedAt)} · ${h.activity.source === 'health' ? 'Apple Health' : 'Strava'}</span>
                 <span class="small">${esc(activityLine(h.activity))}</span>
               </div>
-              <div class="h-right"><span>${formatDuration(h.elapsed)}</span></div>
+              <div class="h-right"><span>${formatDuration(h.elapsed)}</span>${h.activity.source === 'health' ? '' : `<a class="icon" href="#/analyse/${esc(h.id)}" aria-label="Analyse" title="Analyse">📊</a>`}</div>
             </li>` : `
             <li>
               <div>
@@ -1321,6 +1323,7 @@
               </div>
               <div class="h-right">
                 <span>${formatDuration(h.elapsed)}${h.completed ? '' : ` / ${formatDuration(h.planned)}`}</span>
+                ${h.activity && h.activity.source !== 'health' ? `<a class="icon" href="#/analyse/${esc(h.id)}" aria-label="Analyse" title="Analyse">📊</a>` : ''}
                 <a class="icon" href="#/log/${esc(h.id)}" aria-label="Gevoel en notitie" title="Gevoel en notitie">✎</a>
                 <button class="icon" data-del="${esc(h.id)}" aria-label="Verwijderen">✕</button>
               </div>
@@ -1768,6 +1771,157 @@
       <p class="muted small">${weeks.reduce((n, w) => n + w.sessions.length, 0)} trainingen. Tevreden? Tik op Inplannen.</p>`;
   }
 
+  // ---------- analyse van één loopje (sinds 0.9) ----------
+
+  // Geplande stappen bij een loopje: het logboek uit de app, anders de
+  // training waar het loopje bij hoort, anders een training die op die dag
+  // gepland stond (een loopje met de Watch staat alleen in Strava).
+  function plannedStepsFor(run) {
+    if (run.stepLog && run.stepLog.steps?.length) return { steps: run.stepLog.steps, label: run.name, stepLog: run.stepLog };
+    const id = run.trainingId;
+    if (id) {
+      const t = id.startsWith('preset-') ? findPreset(id.slice(7)) : Store.trainings.get(id);
+      if (t && t.items) return { steps: flatten(t), label: t.name };
+    }
+    return null;
+  }
+
+  function trainingsPlannedOn(day) {
+    return Store.trainings.all().filter((t) => !t.deleted && (t.plannedDates || []).includes(day));
+  }
+
+  function verdictText(seg) {
+    if (!seg.verdict) return '';
+    return { ok: '✓', slow: 'te traag', fast: 'te snel' }[seg.verdict];
+  }
+
+  // SVG-grafiek: tempo (wit, sneller = hoger) en hartslag (roze) over de
+  // tijd, met de geplande stappen als gekleurde achtergrond.
+  function analysisChart(streams, segments) {
+    const pts = Analysis.chartSeries(streams, 360);
+    if (pts.length < 2) return '';
+    const W = 340;
+    const H = 150;
+    const endT = pts[pts.length - 1].t || 1;
+    const x = (t) => ((t / endT) * W).toFixed(1);
+    const paces = pts.map((p) => p.pace).filter(Boolean).sort((a, b) => a - b);
+    const lo = paces[Math.floor(paces.length * 0.03)] || 240;
+    const hi = paces[Math.floor(paces.length * 0.97)] || 600;
+    const py = (p) => (8 + ((Math.min(hi, Math.max(lo, p)) - lo) / (hi - lo || 1)) * (H - 16)).toFixed(1);
+    const hrs = pts.map((p) => p.hr).filter(Boolean);
+    const hlo = hrs.length ? Math.min(...hrs) - 5 : 0;
+    const hhi = hrs.length ? Math.max(...hrs) + 5 : 1;
+    const hy = (h) => (H - 8 - ((h - hlo) / (hhi - hlo || 1)) * (H - 16)).toFixed(1);
+    const line = (key, fy) => pts.filter((p) => p[key]).map((p) => `${x(p.t)},${fy(p[key])}`).join(' ');
+    const bands = segments.map((s) => `<rect x="${x(s.start)}" y="0" width="${Math.max(0.5, x(s.end) - x(s.start)).toFixed(1)}" height="${H}" fill="${kindInfo(s.step.kind).color}" opacity=".22"/>`).join('');
+    return `<svg class="an-chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Tempo en hartslag over de tijd">
+      ${bands}
+      <polyline points="${line('pace', py)}" fill="none" stroke="#f1f5f9" stroke-width="1.4" vector-effect="non-scaling-stroke"/>
+      ${hrs.length ? `<polyline points="${line('hr', hy)}" fill="none" stroke="#f472b6" stroke-width="1.4" vector-effect="non-scaling-stroke"/>` : ''}
+    </svg>
+    <div class="an-legend"><span><b style="background:#f1f5f9"></b>tempo (${Zones.formatPace(lo)}–${Zones.formatPace(hi)} /km)</span>${hrs.length ? `<span><b style="background:#f472b6"></b>hartslag (${hlo + 5}–${hhi - 5})</span>` : ''}${segments.length ? '<span class="muted">achtergrond = stappen</span>' : ''}</div>`;
+  }
+
+  async function renderAnalysis(id) {
+    const run = allRuns().find((r) => r.id === decodeURIComponent(id || ''));
+    if (!run) {
+      app.innerHTML = '<p class="muted">Loopje niet gevonden.</p><a class="btn" href="#/history">Terug</a>';
+      return;
+    }
+    const activity = run.activity || null;
+    const head = `
+      <a class="back muted small" href="#/history">← Geschiedenis</a>
+      <h2>${esc(run.name)}</h2>
+      <p class="muted small">${formatDate(run.startedAt)}, ${formatTime(run.startedAt)}${activity ? ` · ${esc(activityLine(activity))}` : ''}</p>`;
+    if (!activity) {
+      app.innerHTML = `<section class="analysis">${head}
+        <div class="card"><p class="small">Voor de analyse per stap is per-seconde data nodig. Koppel Strava (Instellingen) en loop met je horloge mee; dit loopje heeft nog geen Strava-activiteit gevonden binnen 20 minuten van de start.</p></div></section>`;
+      return;
+    }
+    app.innerHTML = `<section class="analysis">${head}<p class="muted small an-loading">Gegevens ophalen…</p></section>`;
+    let detail;
+    try {
+      detail = await Api.get(`api/activities/${encodeURIComponent(activity.id)}/detail`);
+    } catch (err) {
+      if (!location.hash.startsWith('#/analyse')) return;
+      app.querySelector('.an-loading').textContent = err.status === 409
+        ? 'Strava is niet (meer) gekoppeld; koppel opnieuw in Instellingen.'
+        : err.status === 429 ? 'Strava-limiet bereikt; probeer het over een kwartier opnieuw.' : 'Ophalen lukte niet (offline?).';
+      return;
+    }
+    if (!location.hash.startsWith('#/analyse')) return;
+    const streams = detail.streams;
+    const laps = detail.activity?.laps || null;
+    const day = isoDay(new Date(run.startedAt));
+    const options = trainingsPlannedOn(day);
+    const own = plannedStepsFor(run);
+    const vdot = currentVdot();
+    const targetFor = (step) => (step.target && vdot ? Zones.targetPace(vdot, step.target) : null);
+
+    const draw = (choice) => {
+      let plan = own;
+      if (!plan && choice && choice !== 'none') {
+        const t = Store.trainings.get(choice);
+        if (t) plan = { steps: flatten(t), label: t.name };
+      }
+      const result = streams && plan
+        ? Analysis.analyse({ steps: plan.steps, streams, laps, stepLog: plan.stepLog, activityStart: activity.startedAt, targetFor })
+        : null;
+      const segs = result ? result.segments : [];
+      const efforts = detail.activity?.bestEfforts || (streams ? Analysis.bestEfforts(streams) : {});
+      const effortRows = Object.entries(efforts).sort((a, b) => a[0] - b[0]);
+      const sourceText = { laps: 'rondes van je horloge', app: 'de stappen zoals je ze in de app liep', plan: 'het plan, vanaf de start (geschat)' }[result?.source] || '';
+      const lapRows = !result && laps ? laps : null;
+      app.querySelector('.analysis').innerHTML = `${head}
+        ${!streams ? '<div class="card"><p class="small">Strava heeft geen per-seconde data van dit loopje (handmatig ingevoerd of zonder GPS).</p></div>' : `
+        <div class="card an-chart-card">${analysisChart(streams, segs)}</div>`}
+        ${!own && options.length ? `
+          <label class="an-choose small">Plan van die dag:
+            <select name="plan">
+              ${options.map((t) => `<option value="${esc(t.id)}"${t.id === choice ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}
+              <option value="none"${choice === 'none' ? ' selected' : ''}>Geen plan</option>
+            </select>
+          </label>` : ''}
+        ${result ? `
+          <div class="card an-steps">
+            <h3>Plan en werkelijk</h3>
+            <p class="muted small">Stapgrenzen uit ${sourceText}.</p>
+            <table>
+              <thead><tr><th>Stap</th><th>Doel</th><th>Tempo</th><th>♥</th><th></th></tr></thead>
+              <tbody>${segs.map((s) => `
+                <tr class="v-${s.verdict || 'none'}">
+                  <td><i style="background:${kindInfo(s.step.kind).color}"></i>${esc(s.step.label || kindInfo(s.step.kind).label)}${s.step.rep ? ` <span class="muted">${s.step.rep}/${s.step.reps}</span>` : ''}${s.step.distance ? ` <span class="muted">${s.step.distance} m</span>` : ''}</td>
+                  <td class="muted">${s.target ? (s.target.fromDistance ? Zones.formatPace(s.target.slow) : Zones.formatRange([s.target.slow, s.target.fast])) : '–'}</td>
+                  <td>${s.pace ? Zones.formatPace(s.pace) : '–'}${s.distance && !s.step.distance ? `<span class="muted small"> ${s.distance} m</span>` : ''}</td>
+                  <td>${s.avgHr || '–'}${s.hrDrop > 0 ? ` <span class="muted small">↓${s.hrDrop}</span>` : ''}</td>
+                  <td class="an-verdict">${verdictText(s)}</td>
+                </tr>`).join('')}</tbody>
+            </table>
+          </div>` : ''}
+        ${result && result.insights.length ? result.insights.map((i) => `<div class="card an-tip an-${i.level}">${esc(i.text)}</div>`).join('') : ''}
+        ${!result && streams ? (() => {
+          const dec = Analysis.aerobicDecoupling(streams);
+          return dec === null ? '' : `<div class="card an-tip an-${dec > 0.05 ? 'warn' : 'good'}">Ontkoppeling tempo/hartslag: ${String(Math.round(dec * 1000) / 10).replace('.', ',')}%. ${dec > 0.05 ? 'Je hartslag liep op bij gelijk tempo.' : 'Onder 5%: rustig en stabiel gelopen.'}</div>`;
+        })() : ''}
+        ${lapRows ? `
+          <div class="card"><h3>Rondes</h3><table><thead><tr><th>#</th><th>Afstand</th><th>Tijd</th><th>Tempo</th></tr></thead><tbody>
+            ${lapRows.map((l, i) => `<tr><td>${i + 1}</td><td>${l.distance} m</td><td>${formatDuration(Math.round(l.end - l.start))}</td><td>${l.distance > 20 ? Zones.formatPace(((l.end - l.start) / l.distance) * 1000) : '–'}</td></tr>`).join('')}
+          </tbody></table></div>` : ''}
+        ${effortRows.length ? `
+          <div class="card"><h3>Snelste stukken in dit loopje</h3>
+            <ul class="records">${effortRows.map(([m, sec]) => `<li><span>${Workout.formatDistance(Number(m))}</span><strong>${formatDuration(sec)}</strong><span class="muted small">${Zones.formatPace((sec / m) * 1000)} /km</span></li>`).join('')}</ul>
+          </div>` : ''}`;
+    };
+
+    let choice = options[0]?.id || null;
+    draw(choice);
+    app.onchange = (e) => {
+      if (e.target.name !== 'plan') return;
+      choice = e.target.value;
+      draw(choice);
+    };
+  }
+
   // ---------- Strava ----------
 
   // Schoenen: na ~600 km vervangen overwegen, na ~800 km echt.
@@ -1827,7 +1981,9 @@
          <div class="actions">
            <button class="btn" data-act="strava-sync">🔄 Nu ophalen</button>
            <button class="btn" data-act="strava-off">Ontkoppelen</button>
-         </div>`
+         </div>
+         <label class="toggle-row"><input type="checkbox" data-act="strava-hook" ${st.webhook ? 'checked' : ''}>
+           <span>Automatisch bijwerken<small>Strava meldt een nieuw loopje meteen aan de app (webhook), ook als de app dicht is. Aanzetten kan alleen via het publieke adres (tunnel).</small></span></label>`
       : `<p class="muted small">Haal je loopjes (afstand, tempo, hartslag) en schoenen op uit Strava. Alleen lezen.</p>
          <a class="btn strava-btn" href="api/strava/connect">Koppelen met Strava</a>`;
   }
@@ -1989,6 +2145,44 @@
     } finally {
       button.disabled = false;
     }
+  // Apple Health-export inlezen (in de browser) en de samenvattingen in
+  // stukken naar de server sturen.
+  async function importHealth(input) {
+    const file = input.files && input.files[0];
+    const status = app.querySelector('.health-status');
+    if (!file || !status) return;
+    if (typeof DecompressionStream === 'undefined') {
+      status.textContent = 'Deze browser kan het zipbestand niet uitpakken (iOS 16.4 of nieuwer nodig).';
+      return;
+    }
+    status.textContent = 'Lezen… 0%';
+    let runs;
+    try {
+      runs = await Health.importExport(file, { onProgress: (f) => { status.textContent = `Lezen… ${Math.round(f * 100)}%`; } });
+    } catch (err) {
+      status.textContent = `Lezen mislukt: ${err.message}`;
+      return;
+    }
+    if (!runs.length) {
+      status.textContent = 'Geen hardloopworkouts gevonden in deze export.';
+      return;
+    }
+    let imported = 0;
+    let skipped = 0;
+    try {
+      for (let i = 0; i < runs.length; i += 1000) {
+        status.textContent = `Versturen… ${i} van ${runs.length}`;
+        const r = await Api.post('api/activities/import', { activities: runs.slice(i, i + 1000) });
+        imported += r.imported;
+        skipped += r.skipped;
+      }
+    } catch (err) {
+      status.textContent = `Versturen mislukt: ${err.message}`;
+      return;
+    }
+    await syncNow();
+    status.textContent = `${imported} loopje(s) geïmporteerd${skipped ? `, ${skipped} overgeslagen (al bekend)` : ''}.`;
+    input.value = '';
   }
 
   // ---------- instellingen ----------
@@ -2031,6 +2225,11 @@
         <button class="btn" data-act="test">🔊 Geluid testen</button>
         <h3>Strava</h3>
         <div class="strava-info"><p class="muted small">${loginRequired ? 'Log in om Strava te koppelen.' : 'Status ophalen…'}</p></div>
+        <h3>Apple Health</h3>
+        <p class="muted small">Oude loopjes ophalen uit je Gezondheid-export (afstand, tijd, hartslag): in de Gezondheid-app op je iPhone → je profielfoto → <em>Exporteer alle gezondheidsgegevens</em>, en kies hier het bestand <code>export.zip</code>. Het bestand wordt op dit toestel gelezen; alleen de samenvatting per loopje gaat naar de server. Loopjes die al uit Strava komen worden overgeslagen.</p>
+        ${loginRequired ? '<p class="muted small">Log in om te importeren.</p>' : `
+        <label class="btn health-pick">📥 export.zip kiezen<input type="file" name="health" accept=".zip,.xml,application/zip,text/xml" hidden></label>
+        <p class="muted small health-status" aria-live="polite"></p>`}
         <h3>Wachtwoord</h3>
         <p class="muted small">Stel je eigen wachtwoord in: daarmee log je in op elk toestel (naast de toegangscode) en beheer je de API-toegang.</p>
         <div class="actions"><a class="btn" href="#/settings/api">🔐 Wachtwoord instellen of wijzigen</a></div>
@@ -2148,6 +2347,7 @@
       }
       if (el.closest('.graph-form') || el.closest('.graph-auto')) return;
       if (el.name === 'place') return;
+      if (el.name === 'health') return importHealth(el);
       if (el.name === 'audioMode') return Store.saveSettings({ audioMode: el.value });
       const key = el.dataset.key;
       if (!key) return;
@@ -2193,6 +2393,16 @@
       }
       else if (act === 'export') exportExcel();
       else if (act === 'strava-sync') stravaSync(true).then(() => renderSettings());
+      else if (act === 'strava-hook') {
+        const on = e.target.checked;
+        try {
+          await Api.post(on ? 'api/strava/webhook/enable' : 'api/strava/webhook/disable');
+          toast(on ? 'Automatisch bijwerken staat aan' : 'Automatisch bijwerken staat uit');
+        } catch (err) {
+          e.target.checked = !on;
+          toast(err.message || 'Lukte niet');
+        }
+      }
       else if (act === 'strava-off') {
         if (!confirm('Strava ontkoppelen? Opgehaalde loopjes blijven staan.')) return;
         try {

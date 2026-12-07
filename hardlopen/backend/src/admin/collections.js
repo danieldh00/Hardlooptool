@@ -12,7 +12,7 @@ const { httpError, changedAtOf, ID_RE } = require('../store');
 // (CONTRACT_VERSION 1.x.0). Een veld verwijderen, hernoemen of van type
 // veranderen = nieuwe major onder /api/admin/v2; v1 blijft dan een tijd
 // naast v2 bestaan.
-const CONTRACT_VERSION = '1.5.0';
+const CONTRACT_VERSION = '1.6.0';
 
 // Vaste lijst; uitbreiden = minor-versie.
 const FIELD_TYPES = ['text', 'textarea', 'number', 'integer', 'boolean', 'datetime', 'duration', 'enum', 'reference', 'json'];
@@ -64,7 +64,8 @@ function trainingItemsSchema() {
 
 function programTrainingsSchema() {
   return {
-    ProgramTrainings: {
+    BestEfforts: { type: ['object', 'null'], additionalProperties: { type: 'integer', minimum: 1 }, description: 'Sleutel = afstand in meters (400, 1000, 3000, 5000, 10000, 21098), waarde = snelste tijd in seconden' },
+  ProgramTrainings: {
       type: 'array',
       items: {
         type: 'object',
@@ -331,8 +332,11 @@ const COLLECTIONS = [
       { name: 'avgHr', label: 'Gem. hartslag', type: 'integer', editable: false },
       { name: 'maxHr', label: 'Max. hartslag', type: 'integer', editable: false },
       { name: 'gearId', label: 'Schoen (Strava-id)', type: 'text', editable: false },
+      // Sinds contract 1.6.0: herkomst (strava/health) en snelste stukken.
+      { name: 'source', label: 'Bron', type: 'text', editable: false, description: "'strava' of 'health' (import uit Apple Health)" },
+      { name: 'bestEfforts', label: 'Snelste stukken', type: 'json', editable: false, schemaRef: '#/components/schemas/BestEfforts', description: 'Snelste tijd (s) per afstand in meters, uit de per-seconde data; of null' },
     ],
-    toItem: (r) => Object.fromEntries(['name', 'sport', 'startedAt', 'distance', 'movingTime', 'elapsedTime', 'elevation', 'avgHr', 'maxHr', 'gearId'].map((k) => [k, r[k] ?? null])),
+    toItem: (r) => ({ ...Object.fromEntries(['name', 'sport', 'startedAt', 'distance', 'movingTime', 'elapsedTime', 'elevation', 'avgHr', 'maxHr', 'gearId', 'bestEfforts'].map((k) => [k, r[k] ?? null])), source: r.source || 'strava' }),
   }),
 
   computedCollection({

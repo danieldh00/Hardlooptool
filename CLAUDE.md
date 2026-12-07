@@ -54,7 +54,7 @@ russisch.den-hollander.com). Deze add-on gebruikt **poort 3200**.
   Cloudflared-add-on. Standalone weigert de app te starten zonder `ACCESS_CODE`.
 - **Twee opslag-backends met dezelfde interface** (async `sync`, `snapshot`,
   `get`, `list`, `count`, `upsert`, `remove`, `putServer`, `getMeta`, `setMeta`,
-  `health`, `close`): `store.js` (JSON, add-on) en `pgStore.js` (Postgres,
+  `getStream`, `putStream`, `health`, `close`): `store.js` (JSON, add-on) en `pgStore.js` (Postgres,
   als `DATABASE_URL` gezet is). Validatie en merge-regel staan in `store.js`
   en gelden voor beide. Schemawijziging = nieuwe genummerde migratie in
   `pgStore.js` (`SCHEMA_VERSION` ophogen), nooit een bestaande aanpassen.
@@ -227,8 +227,8 @@ hardlopen/frontend/js/
   meta-sleutel `strava` (add-on: `/data/integrations.json`, Postgres:
   `app_meta` `meta:strava`); sleutel = HMAC van de sessiesleutel. Nooit in
   snapshot, export of admin-API.
-- Geen webhook: de browser roept `POST api/strava/sync` aan (hooguit eens
-  per uur, of met de knop). Koppelen werkt alleen via de tunnel (redirect
+- Ophalen: de browser roept `POST api/strava/sync` aan (hooguit eens
+  per uur, of met de knop), sinds 0.9 ook via de webhook. Koppelen werkt alleen via de tunnel (redirect
   naar het publieke domein); `PUBLIC_URL` overschrijft de basis-URL.
 - Matchen app-loopje ↔ Strava gebeurt in de browser/export
   (`Stats.combinedRuns`, ±20 min), niet in de opslag.
@@ -262,6 +262,37 @@ hardlopen/frontend/js/
   in het geheugen. Een app met dezelfde naam zonder tag wordt nooit aangeraakt.
 - Scherm `#/week`: op zondag de komende week, anders de lopende; stelt
   volgende schematrainingen voor (`suggestionQueue`).
+
+## Analyse per loopje (sinds 0.9.0)
+
+- Gedeeld `frontend/js/analysis.js` (browser + backend): streams in compacte
+  vorm `{t, d, hr, alt, cad}` (arrays per seconde), `bestEfforts`,
+  `planSegments` (bron: horlogerondes als het aantal klopt → stepLog uit de
+  app via de wandklok → het plan vanaf de start, met grenzen geschoven naar
+  de echte tempowissel binnen 20 s), `analyse` (doel/oordeel, tempoverval,
+  hartslagherstel, ontkoppeling).
+- Streams staan **niet** in de snapshot: `store.getStream/putStream`
+  (add-on: `/data/streams/<id>.json`, Postgres: migratie 5,
+  `activity_streams`). Route `GET api/activities/<id>/detail` haalt zo nodig
+  bij Strava op. `activities` heeft `laps`, `bestEfforts`, `detail`
+  ('ok'/'none'/null) en `source` ('strava'/'health'); bij opnieuw syncen
+  houdt `keepDetail` de details.
+- `Runner` houdt `marks` bij (`[wandklok, verstreken-ms, loopt]` bij start,
+  pauze, hervatten, skip/vorige); `finish` zet `stepLog` (stappen + marks)
+  in het history-record (`cleanStepLog`). De positie komt nooit uit de marks.
+- Strava-webhook: `GET/POST api/strava/webhook/<verifyToken>` zonder login
+  (geheime callback-URL; `verifyToken` = HMAC van de sessiesleutel), alleen
+  voor het eigen abonnement-id (meta `strava_webhook`) en de eigen atleet.
+  Strava ondertekent meldingen niet: een melding plant alleen een sync in
+  (20 s debounce); `delete` en `authorized:false` worden eerst bij Strava
+  gecontroleerd (404 op de activiteit, geweigerd token) voor de tombstone of
+  het vergeten van de koppeling.
+- Apple Health: `frontend/js/health.js` leest `export.zip` in de browser
+  (eigen zip-lezer + `DecompressionStream`, ZIP64); alleen samenvattingen
+  naar `POST api/activities/import` (id `health-<start in s, base36>`,
+  dubbel = start ±3 min). Een Strava-sync tombstonet Health-dubbels.
+- Admin `GET /summary` (contract 1.6.0, `admin/summary.js`) voor
+  REST-sensoren in Home Assistant.
 
 ## Apple Watch en planning (proef sinds 0.1.6)
 

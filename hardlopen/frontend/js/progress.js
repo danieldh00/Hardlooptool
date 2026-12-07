@@ -17,6 +17,8 @@
   'use strict';
 
   const RECORD_DISTANCES = [
+    // 400 m alleen uit per-seconde data (best efforts), nooit uit een heel loopje.
+    { meters: 400, label: '400 m', effortsOnly: true },
     { meters: 1000, label: '1 km' },
     { meters: 3000, label: '3 km' },
     { meters: 5000, label: '5 km' },
@@ -51,21 +53,43 @@
   // ondergrens (je liep minstens zo snel). `recent` = binnen 14 dagen.
   function records(runs = [], { now = Date.now() } = {}) {
     const list = runs.map(metrics).filter(Boolean);
+    // Snelste stukken binnen een loopje (sinds 0.9, uit de streams): echte
+    // tijden op precies die afstand, ook als het loopje langer was.
+    const efforts = [];
+    for (const run of runs) {
+      const be = run && !run.deleted && run.activity && run.activity.bestEfforts;
+      if (!be) continue;
+      for (const [k, sec] of Object.entries(be)) efforts.push({ meters: Number(k), seconds: sec, run: { id: run.id, name: run.name, startedAt: run.startedAt, meters: Number(run.distance) || null } });
+    }
     const out = [];
     for (const d of RECORD_DISTANCES) {
       let best = null;
-      for (const m of list) {
-        if (m.meters < d.meters * (1 - DISTANCE_TOLERANCE)) continue;
-        if (!best || m.pace < best.pace || (m.pace === best.pace && m.startedAt < best.startedAt)) best = m;
+      if (!d.effortsOnly) {
+        for (const m of list) {
+          if (m.meters < d.meters * (1 - DISTANCE_TOLERANCE)) continue;
+          const time = (m.pace * d.meters) / 1000;
+          if (!best || time < best.time || (time === best.time && m.startedAt < best.run.startedAt)) {
+            best = { time, pace: m.pace, exact: Math.abs(m.meters - d.meters) <= d.meters * DISTANCE_TOLERANCE, run: m };
+          }
+        }
+      }
+      for (const e of efforts) {
+        if (e.meters !== d.meters) continue;
+        // Een echte tijd op de afstand wint van een gemiddelde bij gelijke tijd.
+        if (!best || e.seconds < best.time || (e.seconds === Math.round(best.time) && !best.exact)) {
+          best = { time: e.seconds, pace: (e.seconds / d.meters) * 1000, exact: true, run: e.run, effort: true };
+        }
       }
       if (!best) continue;
+      const { effortsOnly, ...rest } = d; // eslint-disable-line no-unused-vars
       out.push({
-        ...d,
-        time: Math.round((best.pace * d.meters) / 1000),
+        ...rest,
+        time: Math.round(best.time),
         pace: Math.round(best.pace),
-        exact: Math.abs(best.meters - d.meters) <= d.meters * DISTANCE_TOLERANCE,
-        recent: now - best.startedAt <= 14 * 86400000,
-        run: best,
+        exact: best.exact,
+        recent: now - best.run.startedAt <= 14 * 86400000,
+        run: best.run,
+        ...(best.effort ? { effort: true } : {}),
       });
     }
     return out;

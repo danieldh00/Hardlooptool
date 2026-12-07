@@ -15,9 +15,10 @@ const { createAccessStore } = require('./admin/accessStore');
 const { createManageRouter } = require('./admin/manage');
 const { buildExport, DEFAULT_TZ } = require('./exportXlsx');
 const { buildCalendar, calendarToken, tokenMatches } = require('./ics');
-const { createStrava, requireJson } = require('./strava');
+const { createStrava, requireJson, SAME_RUN_MS } = require('./strava');
 const { createNotifier } = require('./notify');
 const { createGraph } = require('./graph');
+const { cleanActivity } = require('./store');
 
 const FRONTEND_DIR = path.join(__dirname, '..', '..', 'frontend');
 
@@ -34,6 +35,8 @@ const APP_SHELL_FILES = [
   'js/zones.js',
   'js/coach.js',
   'js/progress.js',
+  'js/analysis.js',
+  'js/health.js',
   'js/storage.js',
   'js/api.js',
   'js/audio.js',
@@ -188,7 +191,15 @@ function createApp({
 
   // Excel-export van geschiedenis, planning en weekoverzicht.
   app.get('/api/export.xlsx', auth.requireAccess, apiLimiter, wrap(async (req, res) => {
-    const file = buildExport(await store.snapshot(), { timeZone });
+    const snapshot = await store.snapshot();
+    // Per-seconde data voor het blad Intervallen (laatste 200 loopjes met data).
+    const streams = new Map();
+    const withData = (snapshot.activities || []).filter((a) => !a.deleted && a.detail === 'ok').sort((a, b) => b.startedAt - a.startedAt).slice(0, 200);
+    for (const a of withData) {
+      const s = await store.getStream(a.id);
+      if (s) streams.set(a.id, s);
+    }
+    const file = buildExport(snapshot, { timeZone, streams });
     const day = new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date());
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -220,6 +231,31 @@ function createApp({
 
   notifier.mount(app, { auth: auth.requireAccess, limiter: apiLimiter, wrap, requireJson });
   graph.mount(app, { auth: auth.requireAccess, limiter: apiLimiter, wrap, requireJson });
+  // Import uit Apple Health (sinds 0.9): de browser leest export.zip zelf
+  // en stuurt alleen een samenvatting per loopje. Dubbele loopjes (zelfde
+  // start ±3 min als een al bekende activiteit) worden overgeslagen.
+  app.post('/api/activities/import', auth.requireAccess, apiLimiter, wrap(async (req, res) => {
+    const list = Array.isArray(req.body?.activities) ? req.body.activities : null;
+    if (!list || list.length > 2000) return res.status(400).json({ error: 'invalid_request', message: 'Verwacht 1 tot 2000 loopjes.' });
+    const now = Date.now();
+    const known = ((await store.snapshot()).activities || []).filter((a) => !a.deleted).map((a) => a.startedAt);
+    const fresh = [];
+    for (const raw of list) {
+      const startedAt = Math.round(Number(raw?.startedAt));
+      if (!Number.isFinite(startedAt) || startedAt <= 0 || startedAt > now) continue;
+      if (known.some((t) => Math.abs(t - startedAt) <= SAME_RUN_MS)) continue;
+      let rec;
+      try {
+        rec = cleanActivity({ ...raw, id: `health-${Math.floor(startedAt / 1000).toString(36)}`, updatedAt: now, source: 'health', sport: 'Run', laps: null, bestEfforts: null, detail: null });
+      } catch {
+        continue;
+      }
+      known.push(startedAt);
+      fresh.push(rec);
+    }
+    if (fresh.length) await store.putServer('activities', fresh);
+    res.json({ imported: fresh.length, skipped: list.length - fresh.length });
+  }));
 
   // 503 als de database weg is, zodat de Docker-healthcheck het ziet.
   app.get('/api/health', wrap(async (req, res) => {
@@ -236,6 +272,7 @@ function createApp({
     auditFile,
     appVersion: readAddonVersion(),
     limits: adminLimits,
+    timeZone,
     log,
     warn,
   });

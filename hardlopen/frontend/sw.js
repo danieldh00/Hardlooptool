@@ -13,6 +13,8 @@ const SHELL_FILES = [
   './js/zones.js',
   './js/coach.js',
   './js/progress.js',
+  './js/analysis.js',
+  './js/health.js',
   './js/storage.js',
   './js/api.js',
   './js/audio.js',

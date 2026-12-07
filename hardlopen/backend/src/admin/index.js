@@ -6,6 +6,7 @@ const { createAuditLog } = require('./audit');
 const { createRateLimiter } = require('../rateLimit');
 const { CONTRACT_VERSION, COLLECTIONS, findCollection, describeCollection } = require('./collections');
 const { buildOpenApi } = require('./openapi');
+const { buildSummary } = require('./summary');
 
 // Admin-API voor beheer vanuit een extern dashboard (server-naar-server).
 // Gemount op /api/admin/v1. Alleen Authorization: Bearer <token>; cookies,
@@ -44,7 +45,7 @@ function parseIntParam(value, { min, max, fallback }) {
 
 // access: tokens uit de app zelf (admin/accessStore.js). readToken/writeToken
 // uit env of secret blijven als terugval werken.
-function createAdminRouter({ store, access = null, readToken, writeToken, auditFile, appVersion, log = console.log, warn = console.warn, limits = {} }) {
+function createAdminRouter({ store, access = null, readToken, writeToken, auditFile, appVersion, log = console.log, warn = console.warn, limits = {}, timeZone: summaryTimeZone }) {
   const tokens = createTokenAuth({ readToken, writeToken, warn });
   const audit = createAuditLog({ file: auditFile, log, warn });
   if (tokens.configured) log(`Admin-API: token(s) uit de serverconfiguratie actief (terugval; beheer tokens liever in de app).`);
@@ -135,6 +136,12 @@ function createAdminRouter({ store, access = null, readToken, writeToken, auditF
 
   router.get('/meta', wrap(async (req, res) => {
     res.json(await meta());
+  }));
+
+  // Kerncijfers in één plat object, voor sensoren in Home Assistant
+  // (REST-sensor met json_attributes) of een dashboardtegel (sinds 1.6.0).
+  router.get('/summary', wrap(async (req, res) => {
+    res.json(buildSummary(await store.snapshot(), { timeZone: summaryTimeZone }));
   }));
 
   router.get('/openapi.json', (req, res) => res.json(buildOpenApi({ appVersion })));

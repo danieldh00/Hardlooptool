@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.9.0
+
+- **Analyse per loopje** (📊 in de geschiedenis): grafiek van tempo en
+  hartslag over je geplande stappen, per stap plan en werkelijk met
+  oordeel, tips over tempoverval, gelijkmatigheid, hartslagherstel en
+  ontkoppeling, en je snelste stukken. Werkt ook voor loopjes met de Watch
+  die alleen in Strava staan: kies de training van die dag.
+- De app haalt bij Strava ook **rondes en per-seconde data** op (8 nieuwste
+  loopjes per keer, de rest bij openen). **Persoonlijke records** komen nu
+  uit je snelste stukken binnen een loopje, met 400 m erbij.
+- Lopen met de app legt de **echte stapgrenzen** vast (ook bij pauze,
+  overslaan of terug), zodat de analyse precies weet wanneer welke stap was.
+- **Automatisch bijwerken** via een Strava-webhook (Instellingen → Strava).
+- **Apple Health importeren**: oude loopjes uit `export.zip`, gelezen op je
+  telefoon; dubbele loopjes worden overgeslagen.
+- Excel-export: nieuw blad **Intervallen** (per stap plan en werkelijk).
+- Admin-API: contract 1.6.0, `GET /summary` met kerncijfers voor sensoren in
+  Home Assistant; `activities` met `source` en `bestEfforts`.
+- PostgreSQL (standalone): schema-update naar versie 5 (tabel
+  `activity_streams`), gaat automatisch. Add-on: per-seconde data in
+  `/data/streams/`.
+
 ## 0.8.0
 
 - **Afgeschermd**: zonder inlog toont de app alleen nog het inlogscherm
