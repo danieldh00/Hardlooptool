@@ -19,6 +19,7 @@ const SHELL_FILES = [
   './js/api.js',
   './js/audio.js',
   './js/runner.js',
+  './js/access.js',
   './js/app.js',
   './manifest.webmanifest',
   './icons/icon-192.png',

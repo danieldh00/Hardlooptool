@@ -11,6 +11,8 @@ const { loadOptions, loadOrCreateSecret } = require('./options');
 const { encodeWorkoutFile } = require('./workoutFile');
 const { findPreset, toWatchPlan } = require('../../frontend/js/workout');
 const { createAdminRouter } = require('./admin');
+const { createAccessStore } = require('./admin/accessStore');
+const { createManageRouter } = require('./admin/manage');
 const { buildExport, DEFAULT_TZ } = require('./exportXlsx');
 const { buildCalendar, calendarToken, tokenMatches } = require('./ics');
 const { createStrava, requireJson, SAME_RUN_MS } = require('./strava');
@@ -39,6 +41,7 @@ const APP_SHELL_FILES = [
   'js/api.js',
   'js/audio.js',
   'js/runner.js',
+  'js/access.js',
   'js/app.js',
   'manifest.webmanifest',
 ];
@@ -76,6 +79,7 @@ function createApp({
   adminTokenRead = '',
   adminTokenWrite = '',
   adminLimits,
+  accessLimits,
   auditFile = dataDir ? path.join(dataDir, 'admin-audit.jsonl') : null,
   log = console.log,
   warn = console.warn,
@@ -87,8 +91,11 @@ function createApp({
   graphEnv = process.env,
 }) {
   const auth = createAuth({ secret, getAccessCode: () => accessCode, trustIngress });
+  // API-toegang die in de app beheerd wordt (tokens, beheerderswachtwoord, audit).
+  const access = createAccessStore({ store, log });
   const appVersion = computeAppVersion();
   const app = express();
+  app.locals.access = access;
 
   app.disable('x-powered-by');
   // De admin-API parset zelf, ná de tokencontrole (zie admin/index.js).
@@ -116,16 +123,26 @@ function createApp({
     res.json({ authenticated: auth.isAuthenticated(req), configured: Boolean(accessCode), version: appVersion });
   });
 
-  app.post('/api/auth/login', loginLimiter, (req, res) => {
+  // Inloggen met de toegangscode of met het zelf ingestelde wachtwoord
+  // (Instellingen > API-toegang; scrypt-hash in de opslag).
+  app.post('/api/auth/login', loginLimiter, wrap(async (req, res) => {
     if (!accessCode) {
-      return res.status(409).json({ error: 'not_configured', message: 'Er is nog geen toegangscode ingesteld (add-on-configuratie in Home Assistant of ACCESS_CODE op de server).' });
+      return res.status(409).json({ error: 'not_configured', message: 'Er is nog geen toegangscode ingesteld (ACCESS_CODE op de server).' });
     }
-    if (!auth.checkCode(String(req.body?.code ?? ''))) {
-      return res.status(401).json({ error: 'wrong_code', message: 'Onjuiste toegangscode.' });
+    const given = String(req.body?.code ?? '');
+    let via = null;
+    // Een kapotte auditregel of wachtwoordopslag mag inloggen met de code niet blokkeren.
+    const note = (entry) => access.audit(entry).catch((err) => warn(`Auditregel niet opgeslagen: ${err.message}`));
+    if (auth.checkCode(given)) via = 'toegangscode';
+    else if (await access.checkPassword(given).catch(() => false)) via = 'wachtwoord';
+    if (!via) {
+      await note({ action: 'login_rejected', actor: 'onbekend' });
+      return res.status(401).json({ error: 'wrong_code', message: 'Onjuiste toegangscode of wachtwoord.' });
     }
+    await note({ action: 'login', actor: via });
     auth.setCookie(req, res);
     res.json({ ok: true });
-  });
+  }));
 
   app.post('/api/auth/logout', (req, res) => {
     auth.clearCookie(res);
@@ -249,6 +266,7 @@ function createApp({
   // Admin-API voor het dashboard: eigen auth (Bearer-token), eigen limieten.
   const admin = createAdminRouter({
     store,
+    access,
     readToken: adminTokenRead,
     writeToken: adminTokenWrite,
     auditFile,
@@ -259,6 +277,9 @@ function createApp({
     warn,
   });
   app.use('/api/admin/v1', admin.router);
+
+  // Beheer van die toegang vanuit de app: Instellingen > API-toegang.
+  app.use('/api/access', createManageRouter({ access, auth, secret, admin, limits: accessLimits }));
 
   app.use('/api', (req, res) => res.status(404).json({ error: 'not_found' }));
 
@@ -346,7 +367,13 @@ async function main() {
   // Netjes afsluiten bij `docker stop`: lopende verzoeken afmaken, pool sluiten.
   const shutdown = () => {
     timers.forEach(clearInterval);
-    server.close(() => store.close().finally(() => process.exit(0)));
+    server.close(() =>
+      app.locals.access
+        .flushUsage(true)
+        .catch(() => {})
+        .then(() => store.close())
+        .finally(() => process.exit(0)),
+    );
     setTimeout(() => process.exit(0), 5000).unref();
   };
   process.on('SIGTERM', shutdown);

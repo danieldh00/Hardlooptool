@@ -1,7 +1,8 @@
 const crypto = require('crypto');
 
-// Bearer-tokens voor de admin-API. Twee tokens uit de add-on-opties:
-// lezen (scope read) en schrijven (scopes read + write).
+// Bearer-tokens voor de admin-API uit de serverconfiguratie (env of Docker
+// secret): lezen (scope read) en schrijven (scopes read + write). Terugval
+// naast de tokens die in de app beheerd worden (accessStore.js).
 const MIN_TOKEN_LENGTH = 32;
 
 function createTokenAuth({ readToken = '', writeToken = '', warn = console.warn } = {}) {
@@ -39,7 +40,8 @@ function createTokenAuth({ readToken = '', writeToken = '', warn = console.warn 
     return found ? { scopes: found.scopes, scope: found.scopes.includes('write') ? 'write' : 'read' } : null;
   }
 
-  return { configured: tokens.length > 0, authenticate };
+  const list = tokens.map((t) => ({ name: t.name, scope: t.scopes.includes('write') ? 'write' : 'read' }));
+  return { configured: tokens.length > 0, authenticate, list };
 }
 
 module.exports = { createTokenAuth, MIN_TOKEN_LENGTH };

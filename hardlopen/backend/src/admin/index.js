@@ -34,6 +34,8 @@ function decodeCursor(raw) {
   return null;
 }
 
+const wrapMw = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+
 function parseIntParam(value, { min, max, fallback }) {
   if (value === undefined) return fallback;
   if (!/^\d+$/.test(String(value))) return NaN;
@@ -41,12 +43,21 @@ function parseIntParam(value, { min, max, fallback }) {
   return n < min || n > max ? NaN : n;
 }
 
-function createAdminRouter({ store, readToken, writeToken, auditFile, appVersion, log = console.log, warn = console.warn, limits = {}, timeZone: summaryTimeZone }) {
+// access: tokens uit de app zelf (admin/accessStore.js). readToken/writeToken
+// uit env of secret blijven als terugval werken.
+function createAdminRouter({ store, access = null, readToken, writeToken, auditFile, appVersion, log = console.log, warn = console.warn, limits = {}, timeZone: summaryTimeZone }) {
   const tokens = createTokenAuth({ readToken, writeToken, warn });
   const audit = createAuditLog({ file: auditFile, log, warn });
-  if (tokens.configured) log(`Admin-API actief op /api/admin/v1 (contract ${CONTRACT_VERSION}, auditlog: ${auditFile || 'alleen stdout'})`);
+  if (tokens.configured) log(`Admin-API: token(s) uit de serverconfiguratie actief (terugval; beheer tokens liever in de app).`);
   const router = express.Router();
   const ctx = { store };
+
+  // Ook gebruikt door het scherm "Koppeling testen" (zelfde inhoud als /meta).
+  async function meta() {
+    const collections = [];
+    for (const c of COLLECTIONS) collections.push({ ...describeCollection(c), count: await c.count(ctx) });
+    return { contractVersion: CONTRACT_VERSION, app: 'hardlopen', appVersion, serverTime: Date.now(), collections };
+  }
 
   // Sleutel = scope + soort actie, niet het IP: achter de tunnel komt alles
   // van cloudflared. Mislukte pogingen delen één emmer.
@@ -54,18 +65,33 @@ function createAdminRouter({ store, readToken, writeToken, auditFile, appVersion
   const writeLimiter = createRateLimiter({ windowMs: 60 * 1000, max: limits.write ?? 30, keyFn: (req) => `write:${req.admin?.scope}` });
   const failLimiter = createRateLimiter({ windowMs: 60 * 1000, max: limits.fail ?? 30, keyFn: () => 'unauthorized' });
 
-  router.use((req, res, next) => {
+  const enabled = async () => tokens.configured || Boolean(access && (await access.hasActiveTokens()));
+
+  async function authenticate(header) {
+    const envToken = tokens.authenticate(header);
+    if (envToken) return { ...envToken, id: `env-${envToken.scope}`, name: `serverconfiguratie (${envToken.scope === 'write' ? 'schrijven' : 'lezen'})` };
+    if (!access) return null;
+    const match = /^Bearer\s+(\S+)\s*$/i.exec(String(header || ''));
+    return match ? access.authenticate(match[1]) : null;
+  }
+
+  router.use(wrapMw(async (req, res, next) => {
     // Geen enkel geldig token ingesteld: de API bestaat niet.
-    if (!tokens.configured) return sendError(res, 404, 'not_found');
+    if (!(await enabled())) return sendError(res, 404, 'not_found');
 
     const given = req.headers['x-request-id'];
     req.requestId = typeof given === 'string' && REQUEST_ID_RE.test(given) ? given : crypto.randomUUID();
     res.setHeader('X-Request-Id', req.requestId);
     res.setHeader('Cache-Control', 'no-store');
 
-    req.admin = tokens.authenticate(req.headers.authorization);
+    req.admin = await authenticate(req.headers.authorization);
     if (!req.admin) {
       return failLimiter(req, res, () => sendError(res, 401, 'unauthorized'));
+    }
+    // Laatst gebruikt / laatst gesynct (= een collectielijst opgehaald).
+    if (access) {
+      const isList = req.method === 'GET' && /^\/[^/]+\/?$/.test(req.path) && !/^\/(meta|openapi\.json)\/?$/i.test(req.path);
+      access.touch(req.admin.id, { sync: isList }).catch((err) => warn(`Tokengebruik niet bijgewerkt: ${err.message}`));
     }
 
     // Auditregel pas na geslaagde authenticatie, en niet bij 429: anders kan
@@ -75,7 +101,7 @@ function createAdminRouter({ store, readToken, writeToken, auditFile, appVersion
       const [collection, id] = req.path.split('/').filter(Boolean);
       res.on('finish', () => {
         if (res.statusCode === 429) return;
-        audit.write({
+        const entry = {
           ts: Date.now(),
           requestId: req.requestId,
           scope: req.admin.scope,
@@ -83,7 +109,13 @@ function createAdminRouter({ store, readToken, writeToken, auditFile, appVersion
           collection: collection && ID_RE.test(collection) ? collection : null,
           id: res.locals.auditId || (id && ID_RE.test(id) ? id : null),
           status: res.statusCode,
-        });
+        };
+        audit.write(entry);
+        if (access) {
+          access
+            .audit({ action: 'api_write', actor: `token: ${req.admin.name}`, target: `${entry.method} ${entry.collection || '-'}${entry.id ? `/${entry.id}` : ''}`, status: entry.status, requestId: entry.requestId })
+            .catch((err) => warn(`Auditregel niet opgeslagen: ${err.message}`));
+        }
       });
     }
 
@@ -92,7 +124,7 @@ function createAdminRouter({ store, readToken, writeToken, auditFile, appVersion
       return writeLimiter(req, res, next);
     }
     return readLimiter(req, res, next);
-  });
+  }));
 
   // JSON pas na de authenticatie parsen (de app-brede parser slaat
   // /api/admin/v1 over): zo krijgt een verzoek zonder geldig token altijd
@@ -100,12 +132,10 @@ function createAdminRouter({ store, readToken, writeToken, auditFile, appVersion
   // en auditregel hieronder.
   router.use(express.json({ limit: '1mb' }));
 
-  const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+  const wrap = wrapMw;
 
   router.get('/meta', wrap(async (req, res) => {
-    const collections = [];
-    for (const c of COLLECTIONS) collections.push({ ...describeCollection(c), count: await c.count(ctx) });
-    res.json({ contractVersion: CONTRACT_VERSION, app: 'hardlopen', appVersion, serverTime: Date.now(), collections });
+    res.json(await meta());
   }));
 
   // Kerncijfers in één plat object, voor sensoren in Home Assistant
@@ -198,7 +228,7 @@ function createAdminRouter({ store, readToken, writeToken, auditFile, appVersion
     return sendError(res, status, code, status >= 500 ? 'Interne fout' : err.message);
   });
 
-  return { router, configured: tokens.configured };
+  return { router, configured: tokens.configured, envTokens: tokens.list, enabled, meta };
 }
 
 module.exports = { createAdminRouter, encodeCursor, decodeCursor };

@@ -33,9 +33,6 @@
     if (!online) {
       bar.textContent = pending ? `Offline — ${pending} wijziging(en) worden later bewaard` : 'Offline — alles werkt gewoon door';
       bar.hidden = false;
-    } else if (loginRequired) {
-      bar.innerHTML = 'Niet ingelogd — wijzigingen blijven op dit toestel. <a href="#/login">Inloggen</a>';
-      bar.hidden = false;
     } else {
       bar.hidden = true;
     }
@@ -47,8 +44,12 @@
       online = true;
       loginRequired = false;
     } catch (err) {
-      if (err instanceof Api.ApiError && err.status === 401) loginRequired = true;
-      else if (!(err instanceof Api.ApiError)) online = false;
+      if (err instanceof Api.ApiError && err.status === 401) {
+        // Uitgelogd (bv. code of wachtwoord gewijzigd): meteen afschermen.
+        const was = loginRequired;
+        loginRequired = true;
+        if (!was && !location.hash.startsWith('#/run')) render();
+      } else if (!(err instanceof Api.ApiError)) online = false;
     }
     setStatus();
   }
@@ -188,7 +189,12 @@
     document.querySelectorAll('.tabs a').forEach((a) => a.classList.toggle('active', a.dataset.route === (route || '')));
     document.body.classList.toggle('running', route === 'run');
     window.scrollTo(0, 0);
-    if (loginRequired && route !== 'run' && Store.trainings.all().length === 0 && route !== 'settings') return renderLogin();
+    // Afgeschermd: zegt de server "niet ingelogd", dan is alleen het
+    // inlogscherm zichtbaar (ook als dit toestel lokaal nog data heeft).
+    // Uitzondering: een training die al loopt, die mag doorlopen.
+    document.body.classList.toggle('locked', loginRequired);
+    const activeRun = Store.activeRun();
+    if (loginRequired && !(route === 'run' && activeRun && !activeRun.finished)) return renderLogin();
     switch (route) {
       case 'edit':
         return renderEditor(id);
@@ -209,6 +215,10 @@
       case 'analyse':
         return renderAnalysis(id);
       case 'settings':
+        if (id === 'api' || id === 'koppeling') {
+          cleanupView = () => AccessUi.leave();
+          return AccessUi.render(id, { app, esc, toast, formatDate, formatTime, loginRequired, isCurrent: () => location.hash.split('?')[0] === `#/settings/${id}` });
+        }
         return renderSettings();
       case 'login':
         return renderLogin();
@@ -2220,6 +2230,15 @@
         ${loginRequired ? '<p class="muted small">Log in om te importeren.</p>' : `
         <label class="btn health-pick">📥 export.zip kiezen<input type="file" name="health" accept=".zip,.xml,application/zip,text/xml" hidden></label>
         <p class="muted small health-status" aria-live="polite"></p>`}
+        <h3>Wachtwoord</h3>
+        <p class="muted small">Stel je eigen wachtwoord in: daarmee log je in op elk toestel (naast de toegangscode) en beheer je de API-toegang.</p>
+        <div class="actions"><a class="btn" href="#/settings/api">🔐 Wachtwoord instellen of wijzigen</a></div>
+        <h3>Koppelingen / API-toegang</h3>
+        <p class="muted small">Tokens voor je dashboard (admin-API) aanmaken, intrekken en roteren, en de koppeling testen. Vraagt het beheerderswachtwoord.</p>
+        <div class="actions">
+          <a class="btn" href="#/settings/api">🔑 API-toegang</a>
+          <a class="btn" href="#/settings/koppeling">🔌 Koppeling testen</a>
+        </div>
         <h3>Weer</h3>
         <p class="muted small">${s.weatherPlace ? `Weer voor <strong>${esc(s.weatherPlace.name)}</strong> bij je geplande trainingen.` : 'Nog geen plaats: kies er een om het weer bij je planning te zien.'} Bron: Open-Meteo.</p>
         <form class="weather-form plan-add">
@@ -2429,8 +2448,8 @@
     app.innerHTML = `
       <form class="login card">
         <h2>Inloggen</h2>
-        <p class="muted">Vul de toegangscode van de server in (in Home Assistant: de add-on-configuratie). Dit toestel onthoudt de inlog een jaar.</p>
-        <input type="password" name="code" autocomplete="current-password" placeholder="Toegangscode" required>
+        <p class="muted">Vul je wachtwoord in (of de toegangscode van de server). Dit toestel onthoudt de inlog een jaar.</p>
+        <input type="password" name="code" autocomplete="current-password" placeholder="Wachtwoord of toegangscode" aria-label="Wachtwoord of toegangscode" required>
         <button class="btn primary" type="submit">Inloggen</button>
         <p class="error" hidden></p>
       </form>`;
@@ -2440,6 +2459,7 @@
       try {
         await Api.login(app.querySelector('[name=code]').value);
         loginRequired = false;
+        document.body.classList.remove('locked');
         await syncNow();
         navigate('#/');
       } catch (ex) {
