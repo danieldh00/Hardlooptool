@@ -6,6 +6,7 @@ const { createAuditLog } = require('./audit');
 const { createRateLimiter } = require('../rateLimit');
 const { CONTRACT_VERSION, COLLECTIONS, findCollection, describeCollection } = require('./collections');
 const { buildOpenApi } = require('./openapi');
+const { buildSummary } = require('./summary');
 
 // Admin-API voor beheer vanuit een extern dashboard (server-naar-server).
 // Gemount op /api/admin/v1. Alleen Authorization: Bearer <token>; cookies,
@@ -40,7 +41,7 @@ function parseIntParam(value, { min, max, fallback }) {
   return n < min || n > max ? NaN : n;
 }
 
-function createAdminRouter({ store, readToken, writeToken, auditFile, appVersion, log = console.log, warn = console.warn, limits = {} }) {
+function createAdminRouter({ store, readToken, writeToken, auditFile, appVersion, log = console.log, warn = console.warn, limits = {}, timeZone: summaryTimeZone }) {
   const tokens = createTokenAuth({ readToken, writeToken, warn });
   const audit = createAuditLog({ file: auditFile, log, warn });
   if (tokens.configured) log(`Admin-API actief op /api/admin/v1 (contract ${CONTRACT_VERSION}, auditlog: ${auditFile || 'alleen stdout'})`);
@@ -105,6 +106,12 @@ function createAdminRouter({ store, readToken, writeToken, auditFile, appVersion
     const collections = [];
     for (const c of COLLECTIONS) collections.push({ ...describeCollection(c), count: await c.count(ctx) });
     res.json({ contractVersion: CONTRACT_VERSION, app: 'hardlopen', appVersion, serverTime: Date.now(), collections });
+  }));
+
+  // Kerncijfers in één plat object, voor sensoren in Home Assistant
+  // (REST-sensor met json_attributes) of een dashboardtegel (sinds 1.6.0).
+  router.get('/summary', wrap(async (req, res) => {
+    res.json(buildSummary(await store.snapshot(), { timeZone: summaryTimeZone }));
   }));
 
   router.get('/openapi.json', (req, res) => res.json(buildOpenApi({ appVersion })));

@@ -253,6 +253,55 @@ opgehaalde loopjes blijven staan. Draait de app achter een proxy die
 `X-Forwarded-Proto` niet doorgeeft, zet dan `PUBLIC_URL`
 (bv. `https://hardlopen.den-hollander.com`).
 
+**Automatisch bijwerken (webhook).** Zet bij Instellingen → Strava
+*Automatisch bijwerken* aan (via de tunnel, het moet een https-adres zijn).
+Strava meldt dan elk nieuw, gewijzigd of verwijderd loopje direct aan de
+app; die haalt het binnen een halve minuut op, ook als de app op je telefoon
+dicht is. Per Strava-API-app kan er één abonnement zijn. De route
+`api/strava/webhook` is zonder inlog bereikbaar, maar accepteert alleen het
+geheime verificatietoken (bij aanmelden) en meldingen van het eigen
+abonnement en de eigen atleet; een melding laat alleen ophalen inplannen.
+
+## Apple Health importeren
+
+Oudere loopjes (van vóór Strava, of van de iPhone zonder Watch) haal je uit
+je Gezondheid-export: Gezondheid-app → je profielfoto → *Exporteer alle
+gezondheidsgegevens*, bewaar `export.zip` (bijvoorbeeld in Bestanden) en
+kies het bij Instellingen → Apple Health. De app leest het bestand **op je
+telefoon** (ook bij een export van een paar GB); alleen per loopje start,
+duur, afstand en hartslag gaan naar de server. Loopjes die binnen 3 minuten
+van een bekend loopje starten worden overgeslagen, en komt hetzelfde loopje
+later uit Strava, dan vervalt de Health-versie. Er zit geen per-seconde
+data bij, dus geen analyse per stap. Nodig: iOS 16.4 of nieuwer.
+
+## Analyse per loopje
+
+Bij een loopje met Strava-gegevens staat in de geschiedenis een 📊. Daar
+zie je:
+
+- een **grafiek** van tempo en hartslag, met de geplande stappen als
+  gekleurde achtergrond;
+- **plan en werkelijk** per stap: doeltempo (uit je zone bij de Coach, of
+  de geplande tijd op de afstand), gelopen tempo, hartslag en een oordeel
+  (✓, te snel, te traag);
+- **tips**: tempoverval in de laatste herhalingen, gelijkmatigheid,
+  hartslagherstel in de eerste minuut na een inspanning en, bij een rustige
+  duurloop, de ontkoppeling tussen tempo en hartslag (onder 5% is goed);
+- je **snelste stukken** in dat loopje (400 m, 1, 3, 5, 10 km, halve
+  marathon). Die tellen ook mee voor de persoonlijke records bij
+  Progressie.
+
+De stapgrenzen komen, in deze volgorde, uit de rondes van je horloge (als
+het aantal rondes gelijk is aan het aantal stappen), uit de app (als je de
+training met de app liep) of uit het plan vanaf de start; dan schuift de app
+elke grens naar de echte tempowissel binnen 20 seconden. Liep je met de
+Watch en staat het loopje alleen in Strava, dan kies je bovenaan welke
+training van die dag erbij hoort.
+
+De per-seconde data haalt de app bij het ophalen voor de 8 nieuwste
+loopjes alvast op (2 Strava-verzoeken per loopje), de rest zodra je ze
+opent. Excel-export: blad **Intervallen** met per stap plan en werkelijk.
+
 ## Tijdens het lopen
 
 - Bovenaan de huidige stap met de resterende tijd, daaronder wat er straks
@@ -349,8 +398,35 @@ handmatig toevoegen kan; sinds contract 1.1.0 met de dagboekvelden `rpe`,
 `note`, `painArea` en `painLevel`, `null` als niet ingevuld), `profile`
 (sinds 1.2.0: het profiel van de loper, één item met id `athlete`; alleen
 lezen en wijzigen, met berekende `vdot`), `activities` (sinds 1.3.0: uit
-Strava opgehaalde loopjes, alleen-lezen) en `programs` (de schema's met voortgang,
+Strava opgehaalde loopjes, alleen-lezen; sinds 1.6.0 met `source` en
+`bestEfforts`) en `programs` (de schema's met voortgang,
 alleen-lezen: schrijven geeft `405`).
+
+**Samenvatting voor Home Assistant** (sinds 1.6.0): `GET /summary` (scope
+read) geeft één plat object met `weekKm`, `weekRuns`, `weekMinutes`,
+`weekPlanned`, `weekPlannedDone`, `streakWeeks`, `acwr`, `loadStatus`,
+`lastRunAt`, `lastRunName`, `lastRunKm`, `lastRunPace` (s/km),
+`lastRunAvgHr`, `predicted5k` (s), `nextTrainingDate` en
+`nextTrainingName`. Voorbeeld in `configuration.yaml` (token in
+`secrets.yaml`):
+
+```yaml
+rest:
+  - resource: http://246b612c-hardlopen:3200/api/admin/v1/summary
+    headers:
+      Authorization: !secret hardlopen_admin_token   # "Bearer <admin_token_read>"
+    scan_interval: 900
+    sensor:
+      - name: Hardlopen km deze week
+        value_template: "{{ value_json.weekKm }}"
+        unit_of_measurement: km
+      - name: Hardlopen belasting
+        value_template: "{{ value_json.acwr }}"
+        json_attributes: [loadStatus, lastRunName, lastRunKm, lastRunAvgHr, nextTrainingDate, nextTrainingName]
+      - name: Hardlopen voorspelde 5 km
+        value_template: "{{ (value_json.predicted5k / 60) | round(1) if value_json.predicted5k else none }}"
+        unit_of_measurement: min
+```
 
 Elk item heeft `id`, `version` (= `updatedAt`), `updatedAt`, `changedAt` en de
 velden uit `/meta`. Een verwijderd item is een tombstone:

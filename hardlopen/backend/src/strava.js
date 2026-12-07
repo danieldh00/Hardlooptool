@@ -1,9 +1,13 @@
 const crypto = require('crypto');
 const { parseCookies } = require('./auth');
+const Analysis = require('../../frontend/js/analysis');
+const { createRateLimiter } = require('./rateLimit');
+const { remoteIp } = require('./auth');
 
 // Koppeling met Strava (OAuth 2, alleen lezen): loopjes en schoenen ophalen.
-// Geen webhook: de app vraagt om op te halen (bij openen, hooguit eens per
-// uur, of met de knop). Tokens staan versleuteld (AES-256-GCM, sleutel
+// Ophalen gebeurt als de app erom vraagt (bij openen, hooguit eens per uur,
+// of met de knop) en, als de webhook aanstaat (sinds 0.9), zodra Strava
+// meldt dat er een activiteit bij is gekomen of veranderd. Tokens staan versleuteld (AES-256-GCM, sleutel
 // afgeleid van de sessiesleutel) in de opslag (store.getMeta/setMeta), nooit
 // in de snapshot of de admin-API.
 //
@@ -21,6 +25,15 @@ const RUN_TYPES = new Set(['Run', 'TrailRun', 'VirtualRun']);
 const FIRST_IMPORT_DAYS = 365;
 const MAX_PAGES = 10; // 10 × 200 activiteiten per keer, ruim binnen de limiet van Strava
 const STATE_COOKIE = 'hl_strava_state';
+// Per sync hooguit zoveel activiteiten met details (rondes + streams, 2
+// verzoeken per stuk) bijwerken; de rest volgt bij een volgende sync of
+// zodra je het loopje opent. Strava staat 100 leesverzoeken per 15 min toe.
+const DETAIL_BATCH = 8;
+const STREAM_KEYS = 'time,distance,heartrate,altitude,cadence';
+const WEBHOOK_DEBOUNCE_MS = 20_000;
+// Een import uit Apple Health en een Strava-activiteit zijn hetzelfde
+// loopje als ze binnen 3 minuten van elkaar starten.
+const SAME_RUN_MS = 3 * 60 * 1000;
 const TIMEOUT_MS = 15_000;
 
 function keyFrom(secret) {
@@ -62,6 +75,13 @@ function toActivity(a, now) {
     maxHr: a.max_heartrate ?? null,
     gearId: a.gear_id || null,
   };
+}
+
+// Bij opnieuw ophalen de details (rondes, best efforts) van eerder houden:
+// de lijst-API van Strava geeft ze niet mee.
+function keepDetail(next, existing) {
+  if (!existing || existing.deleted || !existing.detail) return next;
+  return { ...next, laps: existing.laps || null, bestEfforts: existing.bestEfforts || null, detail: existing.detail };
 }
 
 function safeEqual(a, b) {
@@ -140,8 +160,9 @@ function createStrava({ store, secret, clientId, clientSecret, publicUrl = '', f
     return next;
   }
 
-  async function api(tokens, path) {
+  async function api(tokens, path, { allow404 = false } = {}) {
     const res = await fetchImpl(`${API}${path}`, { signal: AbortSignal.timeout(TIMEOUT_MS), headers: { Authorization: `Bearer ${tokens.accessToken}` } });
+    if (allow404 && res.status === 404) return null;
     if (res.status === 401) {
       throw Object.assign(new Error('Strava-koppeling verlopen: koppel opnieuw'), { status: 409, code: 'not_connected' });
     }
@@ -177,8 +198,16 @@ function createStrava({ store, secret, clientId, clientSecret, publicUrl = '', f
     for (let page = 1; page <= MAX_PAGES; page++) {
       const list = await api(tokens, `/athlete/activities?after=${after}&per_page=200&page=${page}`);
       if (!Array.isArray(list) || list.length === 0) break;
-      const runs = list.filter((a) => RUN_TYPES.has(a.sport_type || a.type)).map((a) => toActivity(a, startedAt));
-      if (runs.length) await store.putServer('activities', runs);
+      const runs = [];
+      for (const a of list.filter((x) => RUN_TYPES.has(x.sport_type || x.type))) {
+        // Details (rondes, best efforts) van een eerdere keer bewaren.
+        const existing = await store.get('activities', `strava-${a.id}`);
+        runs.push(keepDetail(toActivity(a, startedAt), existing));
+      }
+      if (runs.length) {
+        await store.putServer('activities', runs);
+        await dropHealthDuplicates(runs, startedAt);
+      }
       imported += runs.length;
       if (list.length < 200) break;
     }
@@ -191,7 +220,147 @@ function createStrava({ store, secret, clientId, clientSecret, publicUrl = '', f
     }
     const current = await loadTokens();
     if (current?.refreshToken) await saveTokens({ ...current, lastSync: startedAt, shoes });
-    return { imported, lastSync: startedAt, shoes };
+    // Nieuwste loopjes zonder details alvast ophalen (streams voor de analyse).
+    let detailed = 0;
+    try {
+      const snap = await store.snapshot();
+      const todo = (snap.activities || [])
+        .filter((a) => !a.deleted && a.source !== 'health' && !a.detail)
+        .sort((a, b) => b.startedAt - a.startedAt)
+        .slice(0, DETAIL_BATCH);
+      for (const a of todo) {
+        await fetchDetail(tokens, a);
+        detailed++;
+      }
+    } catch (err) {
+      // Limiet bereikt of Strava even weg: volgende keer verder.
+      warn(`Details ophalen uit Strava gestopt: ${err.message}`);
+    }
+    return { imported, detailed, lastSync: startedAt, shoes };
+  }
+
+  // Rondes en per-seconde data van één activiteit ophalen en opslaan, met
+  // de snelste stukken (best efforts) erbij in het activiteitrecord.
+  async function fetchDetail(tokens, activity) {
+    const sid = String(activity.id).replace(/^strava-/, '');
+    if (!/^\d{1,20}$/.test(sid)) throw Object.assign(new Error('Geen Strava-activiteit'), { status: 400, code: 'invalid_request' });
+    const raw = await api(tokens, `/activities/${sid}/streams?keys=${STREAM_KEYS}&key_by_type=true`, { allow404: true });
+    const streams = raw ? Analysis.compactStreams(raw) : null;
+    let laps = null;
+    const full = await api(tokens, `/activities/${sid}`, { allow404: true });
+    if (full && Array.isArray(full.laps) && full.laps.length > 1) laps = Analysis.lapsFromStrava(full.laps, streams);
+    if (streams) await store.putStream(activity.id, streams);
+    const next = {
+      ...activity,
+      updatedAt: Math.max(now(), (activity.updatedAt || 0) + 1),
+      laps,
+      bestEfforts: streams ? Analysis.bestEfforts(streams) : null,
+      detail: streams ? 'ok' : 'none',
+    };
+    await store.putServer('activities', [next]);
+    return { activity: next, streams };
+  }
+
+  // Detail-data van een activiteit voor het analysescherm. Haalt bij Strava
+  // op als het nog niet in de opslag staat (en Strava gekoppeld is).
+  function detail(id) {
+    return serial(async () => {
+      const activity = await store.get('activities', id);
+      if (!activity || activity.deleted) throw Object.assign(new Error('Loopje niet gevonden'), { status: 404, code: 'not_found' });
+      const cached = await store.getStream(id);
+      if (cached || activity.detail === 'none' || activity.source === 'health') return { activity, streams: cached };
+      const tokens = await freshTokens();
+      return fetchDetail(tokens, activity);
+    });
+  }
+
+  // Een Health-import van hetzelfde loopje vervalt zodra Strava het heeft.
+  async function dropHealthDuplicates(runs, stamp) {
+    const snap = await store.snapshot();
+    const health = (snap.activities || []).filter((a) => !a.deleted && a.source === 'health');
+    const gone = health.filter((h) => runs.some((r) => Math.abs(r.startedAt - h.startedAt) <= SAME_RUN_MS));
+    if (gone.length) await store.putServer('activities', gone.map((h) => ({ id: h.id, updatedAt: Math.max(stamp, h.updatedAt + 1), deleted: true })));
+  }
+
+  // ---------- webhook ----------
+  // Strava belt de app als er een activiteit bijkomt, verandert of weg is.
+  // Het verificatietoken is afgeleid van de sessiesleutel; het id van de
+  // abonnement staat in meta-sleutel `strava_webhook`.
+
+  const verifyToken = crypto.createHmac('sha256', String(secret)).update('hardlopen-strava-webhook-v1').digest('base64url').slice(0, 32);
+  let webhookTimer = null;
+
+  async function webhookInfo() {
+    try {
+      return JSON.parse((await store.getMeta('strava_webhook')) || 'null');
+    } catch {
+      return null;
+    }
+  }
+
+  function scheduleSync() {
+    if (webhookTimer) return;
+    webhookTimer = setTimeout(() => {
+      webhookTimer = null;
+      sync().catch((err) => warn(`Strava-sync na webhook mislukt: ${err.message}`));
+    }, WEBHOOK_DEBOUNCE_MS);
+    webhookTimer.unref?.();
+  }
+
+  async function handleEvent(event) {
+    const info = await webhookInfo();
+    const tokens = await loadTokens();
+    if (!info || !tokens?.athlete || String(event?.subscription_id) !== String(info.id) || String(event?.owner_id) !== String(tokens.athlete.id)) return false;
+    if (event.object_type === 'athlete' && event.updates?.authorized === 'false') {
+      // Toegang ingetrokken op strava.com: koppeling vergeten.
+      await serial(() => saveTokens(null));
+      return true;
+    }
+    if (event.object_type !== 'activity' || !/^\d{1,20}$/.test(String(event.object_id))) return false;
+    if (event.aspect_type === 'delete') {
+      const id = `strava-${event.object_id}`;
+      const existing = await store.get('activities', id);
+      if (existing && !existing.deleted) await store.putServer('activities', [{ id, updatedAt: Math.max(now(), existing.updatedAt + 1), deleted: true }]);
+      return true;
+    }
+    scheduleSync();
+    return true;
+  }
+
+  async function enableWebhook(req) {
+    if (!configured) throw Object.assign(new Error('Strava is niet ingesteld'), { status: 409, code: 'not_configured' });
+    await freshTokens();
+    const callback = `${baseUrl(req)}/api/strava/webhook`;
+    if (!callback.startsWith('https://')) throw Object.assign(new Error('Automatisch bijwerken kan alleen via het publieke https-adres van de app (de tunnel), niet via Home Assistant.'), { status: 409, code: 'needs_https' });
+    const current = await webhookInfo();
+    if (current) return current;
+    const res = await fetchImpl(`${API}/push_subscriptions`, {
+      method: 'POST',
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, callback_url: callback, verify_token: verifyToken }).toString(),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok || !body.id) {
+      warn(`Strava-webhook aanmaken mislukt (${res.status}): ${JSON.stringify(body).slice(0, 300)}`);
+      throw Object.assign(new Error('Strava weigerde automatisch bijwerken. Staat er al een abonnement op deze API-app?'), { status: 502, code: 'strava_error' });
+    }
+    const info = { id: body.id, callback };
+    await store.setMeta('strava_webhook', JSON.stringify(info));
+    return info;
+  }
+
+  async function disableWebhook() {
+    const info = await webhookInfo();
+    if (info && configured) {
+      try {
+        const q = new URLSearchParams({ client_id: clientId, client_secret: clientSecret });
+        await fetchImpl(`${API}/push_subscriptions/${encodeURIComponent(info.id)}?${q}`, { method: 'DELETE', signal: AbortSignal.timeout(TIMEOUT_MS) });
+      } catch (err) {
+        warn(`Strava-webhook verwijderen mislukt: ${err.message}`);
+      }
+    }
+    await store.setMeta('strava_webhook', null);
   }
 
   async function status() {
@@ -202,6 +371,7 @@ function createStrava({ store, secret, clientId, clientSecret, publicUrl = '', f
       athlete: tokens?.athlete?.name || null,
       lastSync: tokens?.lastSync || null,
       shoes: tokens?.shoes || [],
+      webhook: Boolean(await webhookInfo()),
     };
   }
 
@@ -220,6 +390,7 @@ function createStrava({ store, secret, clientId, clientSecret, publicUrl = '', f
       }
     }
     await saveTokens(null);
+    await disableWebhook();
   }
 
   // Routes; `auth` is de requireAccess-middleware, `limiter` de API-limiet.
@@ -263,13 +434,46 @@ function createStrava({ store, secret, clientId, clientSecret, publicUrl = '', f
       res.json(await sync());
     }));
 
+    // Webhook van Strava: zonder login (Strava heeft geen cookie), maar
+    // alleen met het verificatietoken (aanmelden) of een bekend
+    // abonnement-id en atleet (meldingen). Een melding laat alleen een sync
+    // inplannen of een activiteit wegvallen; inhoud komt altijd via de API.
+    const hookLimiter = createRateLimiter({ windowMs: 60 * 1000, max: 60, keyFn: remoteIp });
+    app.get('/api/strava/webhook', hookLimiter, (req, res) => {
+      const ok = req.query['hub.mode'] === 'subscribe' && safeEqual(String(req.query['hub.verify_token'] || ''), verifyToken);
+      if (!ok) return res.status(403).json({ error: 'forbidden' });
+      res.json({ 'hub.challenge': String(req.query['hub.challenge'] || '') });
+    });
+
+    app.post('/api/strava/webhook', hookLimiter, wrap(async (req, res) => {
+      await handleEvent(req.body || {});
+      res.json({ ok: true }); // altijd 200: anders blijft Strava het opnieuw proberen
+    }));
+
+    app.post('/api/strava/webhook/enable', auth, limiter, requireJson, wrap(async (req, res) => {
+      await enableWebhook(req);
+      res.json({ ok: true });
+    }));
+
+    app.post('/api/strava/webhook/disable', auth, limiter, requireJson, wrap(async (req, res) => {
+      await disableWebhook();
+      res.json({ ok: true });
+    }));
+
+    // Rondes + per-seconde data van één loopje (analysescherm).
+    app.get('/api/activities/:id/detail', auth, limiter, wrap(async (req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
+      if (!/^[A-Za-z0-9_-]{6,64}$/.test(req.params.id)) return res.status(404).json({ error: 'not_found' });
+      res.json(await detail(req.params.id));
+    }));
+
     app.post('/api/strava/disconnect', auth, limiter, requireJson, wrap(async (req, res) => {
       await disconnect();
       res.json({ ok: true });
     }));
   }
 
-  return { mount, status, sync, disconnect, exchangeCode, freshTokens, authorizeUrl, configured };
+  return { mount, status, sync, disconnect, exchangeCode, freshTokens, authorizeUrl, configured, detail, handleEvent, verifyToken };
 }
 
-module.exports = { createStrava, encrypt, decrypt, toActivity, requireJson, RUN_TYPES };
+module.exports = { createStrava, encrypt, decrypt, toActivity, keepDetail, requireJson, RUN_TYPES, SAME_RUN_MS };

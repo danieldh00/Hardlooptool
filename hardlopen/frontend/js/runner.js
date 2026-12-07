@@ -6,16 +6,27 @@
 const Runner = (() => {
   // steps: platte lijst uit Workout.flatten() (plus eventueel een
   // 'ready'-stap vooraan). state = { steps, trainingId, name, accumulatedMs,
-  // runningSince (epoch-ms of null), startedAt, finished }.
+  // runningSince (epoch-ms of null), startedAt, finished, marks }.
+  // marks = [[wandklok-ms, verstreken-ms, 1=loopt/0=stil], ...]: wanneer de
+  // klok startte, stopte of verspringt (skip/vorige). Alleen voor de
+  // analyse achteraf (echte stapgrenzen naast de Strava-data), de positie
+  // komt nooit uit de marks.
+  const MAX_MARKS = 400;
+  const mark = (state, now, el, running) => (
+    state.marks && state.marks.length >= MAX_MARKS ? state.marks : [...(state.marks || []), [now, Math.round(el), running ? 1 : 0]]
+  );
+
   function create({ steps, trainingId, name }) {
+    const now = Date.now();
     return {
       steps,
       trainingId,
       name,
       accumulatedMs: 0,
-      runningSince: Date.now(),
-      startedAt: Date.now(),
+      runningSince: now,
+      startedAt: now,
       finished: false,
+      marks: [[now, 0, 1]],
     };
   }
 
@@ -48,17 +59,19 @@ const Runner = (() => {
 
   function pause(state, now = Date.now()) {
     if (state.runningSince == null) return state;
-    return { ...state, accumulatedMs: elapsedMs(state, now), runningSince: null };
+    const el = elapsedMs(state, now);
+    return { ...state, accumulatedMs: el, runningSince: null, marks: mark(state, now, el, false) };
   }
 
   function resume(state, now = Date.now()) {
     if (state.runningSince != null || state.finished) return state;
-    return { ...state, runningSince: now };
+    return { ...state, runningSince: now, marks: mark(state, now, state.accumulatedMs, true) };
   }
 
   function seekTo(state, ms, now = Date.now()) {
     const clamped = Math.max(0, Math.min(totalMs(state), ms));
-    return { ...state, accumulatedMs: clamped, runningSince: state.runningSince != null ? now : null };
+    const running = state.runningSince != null;
+    return { ...state, accumulatedMs: clamped, runningSince: running ? now : null, marks: mark(state, now, clamped, running) };
   }
 
   function skip(state, now = Date.now()) {

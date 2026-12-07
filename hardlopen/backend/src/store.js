@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { sanitizeTraining, cleanText, isDate } = require('../../frontend/js/workout');
+const { sanitizeTraining, cleanText, isDate, KINDS } = require('../../frontend/js/workout');
 const { cleanLog } = require('../../frontend/js/stats');
 
 // Opslag als JSON-bestand in /data (de add-on-opslag die Supervisor
@@ -74,6 +74,8 @@ function cleanHistory(input) {
     // van het horloge; null = niet ingevuld.
     distance: optionalInt(input.distance, 100, 200000, 'afstand'),
     avgHr: optionalInt(input.avgHr, 60, 230, 'gemiddelde hartslag'),
+    // Analyse (sinds 0.9): echte stapgrenzen uit de app.
+    stepLog: cleanStepLog(input.stepLog),
   };
 }
 
@@ -145,7 +147,65 @@ function cleanActivity(input) {
     avgHr: num(input.avgHr, 0),
     maxHr: num(input.maxHr, 0),
     gearId: input.gearId ? cleanText(input.gearId, 40) : null,
+    // Sinds 0.9: herkomst, rondes, snelste stukken en of de per-seconde
+    // data (streams) is opgehaald ('ok', 'none' = Strava heeft er geen).
+    ...(input.source === 'health' ? { source: 'health' } : {}),
+    laps: cleanLaps(input.laps),
+    bestEfforts: cleanEfforts(input.bestEfforts),
+    detail: ['ok', 'none'].includes(input.detail) ? input.detail : null,
   };
+}
+
+function cleanLaps(laps) {
+  if (!Array.isArray(laps) || !laps.length) return null;
+  return laps.slice(0, 300).map((l) => ({
+    start: num(l?.start, 0) ?? 0,
+    end: num(l?.end, 0) ?? 0,
+    distance: num(l?.distance, 0) ?? 0,
+    name: l?.name ? cleanText(l.name, 40) : null,
+  }));
+}
+
+function cleanEfforts(input) {
+  if (!input || typeof input !== 'object') return null;
+  const out = {};
+  for (const [k, v] of Object.entries(input)) {
+    const meters = Number(k);
+    const sec = Math.round(Number(v));
+    if (Number.isInteger(meters) && meters >= 100 && meters <= 100000 && Number.isFinite(sec) && sec > 0 && sec < 24 * 3600) out[meters] = sec;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+// Stappenlogboek van een loopje uit de app (sinds 0.9): de gelopen stappen
+// en de momenten waarop de klok liep/stilstond, zodat de analyse de echte
+// stapgrenzen kent. Zie Analysis.stepLogFromRun.
+const STEP_KINDS = new Set(Object.keys(KINDS));
+
+function cleanStepLog(input) {
+  if (input === null || input === undefined) return null;
+  if (typeof input !== 'object' || !Array.isArray(input.steps) || !Array.isArray(input.marks)) throw badRequest('Ongeldig stappenlogboek');
+  if (input.steps.length > 300 || input.marks.length > 400) throw badRequest('Stappenlogboek te groot');
+  const steps = input.steps.map((x) => {
+    const duration = Math.round(Number(x?.duration));
+    if (!STEP_KINDS.has(x?.kind) || !Number.isFinite(duration) || duration < 1 || duration > 6 * 3600) throw badRequest('Ongeldige stap in stappenlogboek');
+    const out = { kind: x.kind, duration };
+    if (x.label) out.label = cleanText(x.label, 60);
+    if (x.distance) out.distance = optionalInt(x.distance, 10, 100000, 'stapafstand');
+    if (x.target) out.target = cleanText(x.target, 20);
+    if (Number.isInteger(x.rep) && Number.isInteger(x.reps) && x.rep >= 1 && x.reps <= 100) {
+      out.rep = x.rep;
+      out.reps = x.reps;
+    }
+    return out;
+  });
+  const marks = input.marks.map((m) => {
+    if (!Array.isArray(m) || m.length !== 3) throw badRequest('Ongeldig moment in stappenlogboek');
+    const [wall, el, running] = m.map(Number);
+    if (!Number.isFinite(wall) || wall <= 0 || !Number.isFinite(el) || Math.abs(el) > 24 * 3600 * 1000) throw badRequest('Ongeldig moment in stappenlogboek');
+    return [Math.round(wall), Math.round(el), running ? 1 : 0];
+  });
+  return { steps, marks };
 }
 
 // Per opslagcollectie: hoe een record wordt opgeschoond en hoeveel er mogen
@@ -320,6 +380,28 @@ function createStore(dataDir) {
     fs.renameSync(tmp, metaFile);
   }
 
+  // Per-seconde data per activiteit (sinds 0.9): groot, dus niet in
+  // hardlopen.json en niet in de snapshot, maar één bestand per activiteit.
+  const streamDir = path.join(dataDir, 'streams');
+
+  async function getStream(id) {
+    if (!ID_RE.test(String(id))) return null;
+    try {
+      return JSON.parse(fs.readFileSync(path.join(streamDir, `${id}.json`), 'utf8'));
+    } catch {
+      return null;
+    }
+  }
+
+  async function putStream(id, data) {
+    if (!ID_RE.test(String(id))) throw badRequest('Ongeldig id');
+    fs.mkdirSync(streamDir, { recursive: true });
+    const file = path.join(streamDir, `${id}.json`);
+    const tmp = `${file}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(data));
+    fs.renameSync(tmp, file);
+  }
+
   // --- Losse records (admin-API) ---------------------------------------
   // Synchroon onder de motorkap: tussen lezen, versie controleren en
   // wegschrijven zit geen await, dus geen race met een gelijktijdige sync.
@@ -364,7 +446,7 @@ function createStore(dataDir) {
     return Object.values(state[name]).filter((r) => !r.deleted).length;
   }
 
-  return { kind: 'json', sync, snapshot, get, list, count, upsert, remove, putServer, getMeta, setMeta, file, health: async () => true, close: async () => {} };
+  return { kind: 'json', sync, snapshot, get, list, count, upsert, remove, putServer, getMeta, setMeta, getStream, putStream, file, health: async () => true, close: async () => {} };
 }
 
 // Valideert een hele batch vooraf: één ongeldig record laat de opslag
@@ -395,6 +477,7 @@ module.exports = {
   cleanHistory,
   cleanProfile,
   cleanActivity,
+  cleanStepLog,
   PROFILE_ID,
   PROFILE_INTS,
   validateBatch,

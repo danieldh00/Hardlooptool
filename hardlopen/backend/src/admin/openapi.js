@@ -61,6 +61,28 @@ const ENVELOPE = {
 function buildOpenApi({ appVersion } = {}) {
   const schemas = {
     ...SCHEMAS,
+    Summary: {
+      type: 'object',
+      properties: {
+        generatedAt: { type: 'integer', format: 'int64' },
+        weekKm: { type: ['number', 'null'] },
+        weekRuns: { type: 'integer' },
+        weekMinutes: { type: 'integer' },
+        weekPlanned: { type: 'integer' },
+        weekPlannedDone: { type: 'integer' },
+        streakWeeks: { type: 'integer' },
+        acwr: { type: ['number', 'null'], description: 'Belasting 7 dagen / gemiddelde van 28 dagen' },
+        loadStatus: { type: ['string', 'null'], enum: ['laag', 'goed', 'opletten', 'hoog', null] },
+        lastRunAt: { type: ['integer', 'null'], format: 'int64' },
+        lastRunName: { type: ['string', 'null'] },
+        lastRunKm: { type: ['number', 'null'] },
+        lastRunPace: { type: ['integer', 'null'], description: 'Seconden per km' },
+        lastRunAvgHr: { type: ['integer', 'null'] },
+        predicted5k: { type: ['integer', 'null'], description: 'Seconden' },
+        nextTrainingDate: { type: ['string', 'null'], description: 'JJJJ-MM-DD' },
+        nextTrainingName: { type: ['string', 'null'] },
+      },
+    },
     Error: {
       type: 'object',
       required: ['error'],
@@ -129,6 +151,9 @@ function buildOpenApi({ appVersion } = {}) {
   const paths = {
     '/meta': {
       get: { operationId: 'getMeta', summary: 'Contract: collecties en velden', 'x-scope': 'read', responses: { 200: { description: 'OK', content: json({ $ref: '#/components/schemas/Meta' }) }, ...common } },
+    },
+    '/summary': {
+      get: { operationId: 'getSummary', summary: 'Kerncijfers (week, belasting, laatste loopje) voor Home Assistant', 'x-scope': 'read', responses: { 200: { description: 'OK', content: json({ $ref: '#/components/schemas/Summary' }) }, ...common } },
     },
     '/openapi.json': {
       get: { operationId: 'getOpenApi', summary: 'Dit document', 'x-scope': 'read', responses: { 200: { description: 'OK', content: json({ type: 'object' }) }, ...common } },

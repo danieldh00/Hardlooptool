@@ -1,6 +1,6 @@
 const crypto = require('crypto');
 const { Pool } = require('pg');
-const { validateBatch, badRequest, collectionDef, prepareUpsert, prepareRemove, MAX_TRAININGS, MAX_HISTORY, STORE_COLLECTIONS } = require('./store');
+const { validateBatch, badRequest, collectionDef, prepareUpsert, prepareRemove, MAX_TRAININGS, MAX_HISTORY, STORE_COLLECTIONS, ID_RE } = require('./store');
 
 // PostgreSQL-opslag voor de standalone-installatie (DATABASE_URL gezet).
 // Zelfde interface en merge-regels als de JSON-opslag in store.js:
@@ -10,7 +10,7 @@ const { validateBatch, badRequest, collectionDef, prepareUpsert, prepareRemove, 
 // De losse kolommen ernaast zijn er om met gewone SQL te kunnen kijken en
 // rapporteren (bv. loopjes per week); de app leest ze niet.
 
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 // Willekeurig, vast getal voor pg_advisory_lock: serialiseert migraties en
 // syncs, zodat twee toestellen die tegelijk syncen elkaar niet in de weg zitten.
 const LOCK_KEY = 4_826_731;
@@ -78,6 +78,15 @@ const MIGRATIONS = {
     );
     CREATE INDEX IF NOT EXISTS activities_started_at_idx ON activities (started_at);
     CREATE INDEX IF NOT EXISTS activities_changed_idx ON activities (changed_at, id);
+  `,
+  // Per-seconde data (streams) per activiteit, alleen voor de analyse; niet
+  // in de snapshot.
+  5: `
+    CREATE TABLE IF NOT EXISTS activity_streams (
+      id         text PRIMARY KEY,
+      updated_at bigint NOT NULL,
+      data       jsonb  NOT NULL
+    );
   `,
 };
 
@@ -281,6 +290,21 @@ async function createPgStore(connectionString, { pool: givenPool, wait = true } 
     }
   }
 
+  // Per-seconde data per activiteit (sinds 0.9, migratie 5).
+  async function getStream(id) {
+    const { rows } = await pool.query('SELECT data FROM activity_streams WHERE id = $1', [String(id)]);
+    return rows.length ? rows[0].data : null;
+  }
+
+  async function putStream(id, data) {
+    if (!ID_RE.test(String(id))) throw badRequest('Ongeldig id');
+    await pool.query(
+      `INSERT INTO activity_streams (id, updated_at, data) VALUES ($1, $2, $3::jsonb)
+       ON CONFLICT (id) DO UPDATE SET updated_at = EXCLUDED.updated_at, data = EXCLUDED.data`,
+      [String(id), Date.now(), JSON.stringify(data)],
+    );
+  }
+
   // Geheime instellingen van koppelingen (al versleuteld door de aanroeper).
   async function getMeta(key) {
     const { rows } = await pool.query('SELECT value FROM app_meta WHERE key = $1', [`meta:${key}`]);
@@ -380,6 +404,8 @@ async function createPgStore(connectionString, { pool: givenPool, wait = true } 
     putServer,
     getMeta,
     setMeta,
+    getStream,
+    putStream,
     health,
     loadOrCreateSecret,
     setSecret,
