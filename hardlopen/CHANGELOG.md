@@ -1,8 +1,15 @@
 # Changelog
 
-## 0.9.1
+## 0.9.2
 
 - Elke afspraak in de gezamenlijke agenda heeft nu een link **▶ Training openen in Hardlopen**, die meteen het startscherm van die training opent. Bestaande afspraken krijgen de link bij de volgende ronde (binnen een kwartier).
+
+## 0.9.1
+
+- **Hersteld**: de app bleef hangen op "Laden…" sinds 0.9.0 door een
+  syntaxfout in `app.js` (de Apple Health-import stond midden in een andere
+  functie). Een nieuwe test controleert nu dat elk frontend-script geldig
+  JavaScript is, zodat dit niet meer door CI komt.
 
 ## 0.9.0
 

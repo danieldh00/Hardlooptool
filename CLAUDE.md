@@ -254,7 +254,7 @@ hardlopen/frontend/js/
   Sync na elke `POST api/sync` met trainingen/history (debounce 5 s) en elk
   kwartier. Daniëls gezamenlijke agenda = standaardagenda van het gedeelde
   M365-account (adres alleen in de instellingen, niet in de repo).
-- Sinds 0.9.1 heeft elke afspraak een link `<appUrl>/#/run/<id>` (HTML-body,
+- Sinds 0.9.2 heeft elke afspraak een link `<appUrl>/#/run/<id>` (HTML-body,
   teksten ge-escaped). `appUrl` = `PUBLIC_URL`, anders geleerd uit een
   HTTPS-verzoek (`graph.learnUrl`: `x-forwarded-proto` + geldige host) en
   bewaard in meta `graph`; zonder bekende URL geen link.
