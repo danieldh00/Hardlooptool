@@ -49,10 +49,10 @@ De app luistert op poort 3200. In de Cloudflared-add-on staat daarvoor bij
   volgende training staat bovenaan klaar; afgeronde trainingen krijgen een
   ✅ (een gestopte training telt niet mee). Bij de laatste training (5 km)
   duurt het loopblok 40 minuten: ben je eerder bij 5 km, tik dan op ⏭.
-- **Schema "5 km sneller (Souplessemethode)"**: 8 weken, 3 trainingen per
-  week, naar Klaas Lok (*Het duurloopmisverstand*). Training 1 is ~200 m-
-  intervallen, training 2 ~400 m, training 3 afwisselend ~800 m-intervallen
-  of een wisselduurloop; week 8 eindigt met een 5 km testloop. Snel maar
+- **Schema "5 km sneller (Souplessemethode)"**: 8 weken, 2 trainingen per
+  week, naar Klaas Lok (*Het duurloopmisverstand*). Training 1 is korte
+  intervallen (om de week ~200 m en ~400 m), training 2 afwisselend een
+  wisselduurloop of ~800 m-intervallen; week 8 eindigt met een 5 km testloop. Snel maar
   **ontspannen** lopen staat centraal: verzuren of voluit gaan is niet de
   bedoeling. De app rekent in tijd: de intervallen zijn afgestemd op
   ongeveer 35 minuten op de 5 km (200 m ≈ 1 min, 400 m ≈ 2 min,

@@ -49,7 +49,10 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.includes('/api/')) return;
   event.respondWith(
-    fetch(event.request)
+    // `no-cache`: altijd bij de server navragen (ETag), nooit een verouderd
+    // bestand uit de HTTP-cache. Niet bij navigatie: daar mag geen RequestInit
+    // bij (die wordt door de server al met max-age=0 gestuurd).
+    (event.request.mode === 'navigate' ? fetch(event.request) : fetch(event.request, { cache: 'no-cache' }))
       .then((res) => {
         if (res.ok) {
           const copy = res.clone();

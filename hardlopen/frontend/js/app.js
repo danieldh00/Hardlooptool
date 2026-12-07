@@ -1613,6 +1613,38 @@
     };
   }
 
+  // ---------- automatisch bijwerken ----------
+
+  // Versie (hash van de app-shell) waarmee deze pagina geladen is. Een
+  // geïnstalleerde PWA blijft op de telefoon dagen in het geheugen staan;
+  // zonder deze controle draait hij dan door op de oude code. Bij terugkeer
+  // naar de app (en elke 10 min) vragen we de serverversie op en herladen we
+  // als die anders is, behalve tijdens het lopen, in de editor of het
+  // dagboekformulier.
+  let loadedVersion = null;
+  let reloading = false;
+
+  async function checkForUpdate() {
+    if (reloading || !loadedVersion || document.visibilityState !== 'visible') return;
+    const busy = /^#\/(run|edit|log|login)/.test(location.hash) || (Store.activeRun() && !Store.activeRun().finished);
+    if (busy) return;
+    let st;
+    try {
+      st = await Api.status();
+    } catch {
+      return; // offline: later opnieuw
+    }
+    if (!st.version || st.version === loadedVersion) return;
+    reloading = true;
+    try {
+      const reg = await navigator.serviceWorker?.getRegistration();
+      await reg?.update();
+    } catch {
+      /* geen service worker: gewoon herladen */
+    }
+    location.reload();
+  }
+
   // ---------- opstarten ----------
 
   async function boot() {
@@ -1626,10 +1658,13 @@
     window.addEventListener('online', syncNow);
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && !location.hash.startsWith('#/run')) syncNow();
+      checkForUpdate();
     });
+    setInterval(checkForUpdate, 10 * 60 * 1000);
 
     try {
       const status = await Api.status();
+      loadedVersion = status.version || null;
       loginRequired = !status.authenticated;
       if (!status.authenticated && !status.configured) {
         document.getElementById('status').textContent = 'Geen toegangscode ingesteld: stel access_code (add-on) of ACCESS_CODE (server) in.';

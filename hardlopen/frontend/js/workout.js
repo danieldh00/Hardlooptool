@@ -453,7 +453,7 @@
   // duurloopmisverstand"): geen lange langzame duurlopen, maar extensieve
   // intervallen over ~200, ~400 en ~800/1000 m, snel maar ontspannen (op
   // souplesse, onder de anaerobe drempel), met een herstel dat even lang duurt
-  // als het interval: ~20 s wandelen, dan dribbelen. De derde training wisselt tussen ~800 m-intervallen (Lok
+  // als het interval: ~20 s wandelen, dan dribbelen. De tweede training wisselt tussen ~800 m-intervallen (Lok
   // adviseert 800 i.p.v. 1000 m bij een lagere snelheid) en een wisselduurloop
   // (rustige duurloop met korte versnellingen).
   //
@@ -496,16 +496,19 @@
     };
   }
 
+  // Twee trainingen per week (sinds 0.5.1): training 1 = korte intervallen,
+  // om de week ~200 m en ~400 m; training 2 = om de week een wisselduurloop
+  // en ~800 m-intervallen. Week 8 sluit af met een 5 km-test.
   const SP_WEEKS = [
-    // [200 m-herhalingen, 400 m-herhalingen, derde training]
-    [8, 6, ['wissel', 30]],
-    [10, 7, ['800', 4]],
-    [10, 8, ['wissel', 35]],
-    [12, 8, ['800', 5]],
-    [12, 9, ['wissel', 40]],
-    [14, 10, ['800', 6]],
-    [15, 10, ['wissel', 40]],
-    [10, 6, ['test']],
+    // [korte intervallen [aantal, meter], lange training]
+    [[8, 200], ['wissel', 30]],
+    [[6, 400], ['800', 4]],
+    [[10, 200], ['wissel', 35]],
+    [[8, 400], ['800', 5]],
+    [[12, 200], ['wissel', 40]],
+    [[9, 400], ['800', 6]],
+    [[14, 200], ['wissel', 40]],
+    [[10, 200], ['test']],
   ];
 
   function souplesseTraining(week, session, built) {
@@ -520,21 +523,27 @@
     };
   }
 
-  const SOUPLESSE_TRAININGS = SP_WEEKS.flatMap(([n200, n400, third], w) => {
+  function souplesseLong(spec) {
+    if (spec[0] === 'wissel') return souplesseWisselduurloop(spec[1]);
+    if (spec[0] === '800') return souplesseIntervals(spec[1], 240, 800);
+    return {
+      items: [step('warmup', min(10), 'Rustig inlopen'), step('run', min(40), '5 km testloop'), step('cooldown', min(5), 'Rustig uitlopen')],
+      title: '5 km testloop',
+      summary: '5 km zo snel als ontspannen lukt',
+      notes: 'Loop 5 km zo snel als je ontspannen kunt volhouden en vergelijk je tijd met vóór het schema. Het blok duurt 40 minuten; ben je eerder bij 5 km, tik dan op ⏭.',
+    };
+  }
+
+  const SOUPLESSE_TRAININGS = SP_WEEKS.flatMap(([[times, meters], long], w) => {
     const week = w + 1;
-    let last;
-    if (third[0] === 'wissel') last = souplesseWisselduurloop(third[1]);
-    else if (third[0] === '800') last = souplesseIntervals(third[1], 240, 800);
-    else {
-      last = {
-        items: [step('warmup', min(10), 'Rustig inlopen'), step('run', min(40), '5 km testloop'), step('cooldown', min(5), 'Rustig uitlopen')],
-        title: '5 km testloop',
-        summary: '5 km zo snel als ontspannen lukt',
-        notes: 'Loop 5 km zo snel als je ontspannen kunt volhouden en vergelijk je tijd met vóór het schema. Het blok duurt 40 minuten; ben je eerder bij 5 km, tik dan op ⏭.',
-      };
-    }
-    return [souplesseIntervals(n200, 60, 200), souplesseIntervals(n400, 120, 400), last].map((built, t) => souplesseTraining(week, t + 1, built));
+    return [souplesseIntervals(times, meters / 200 * 60, meters), souplesseLong(long)].map((built, t) => souplesseTraining(week, t + 1, built));
   });
+
+  // Oude derde training per week (schema had tot 0.5.0 drie trainingen per
+  // week). Niet meer in het schema, maar de presetIds blijven vindbaar zodat
+  // geschiedenis en gekopieerde trainingen blijven kloppen.
+  const OLD_THIRD = [['wissel', 30], ['800', 4], ['wissel', 35], ['800', 5], ['wissel', 40], ['800', 6], ['wissel', 40], ['test']];
+  const RETIRED_PRESETS = OLD_THIRD.map((spec, w) => souplesseTraining(w + 1, 3, souplesseLong(spec)));
 
   const PROGRAMS = [
     {
@@ -546,14 +555,14 @@
     {
       id: 'souplesse5k',
       name: '5 km sneller (Souplessemethode)',
-      description: '8 weken, 3 trainingen per week, naar de Souplessemethode van Klaas Lok (Het duurloopmisverstand): korte intervallen snel maar ontspannen met even lang herstel, in plaats van lange langzame duurlopen. Duur van de intervallen is afgestemd op ongeveer 35 minuten op de 5 km; kopieer en pas aan (✎) als je sneller of langzamer bent. Houd minstens één rustdag tussen de trainingen.',
+      description: '8 weken, 2 trainingen per week, naar de Souplessemethode van Klaas Lok (Het duurloopmisverstand): korte intervallen snel maar ontspannen met even lang herstel, in plaats van lange langzame duurlopen. Duur van de intervallen is afgestemd op ongeveer 35 minuten op de 5 km; kopieer en pas aan (✎) als je sneller of langzamer bent. Houd minstens één rustdag tussen de trainingen.',
       trainings: SOUPLESSE_TRAININGS,
     },
   ];
 
   // Voorbeeld of schematraining opzoeken op presetId.
   function findPreset(presetId) {
-    return PRESETS.find((p) => p.presetId === presetId) || PROGRAMS.flatMap((p) => p.trainings).find((p) => p.presetId === presetId) || null;
+    return PRESETS.find((p) => p.presetId === presetId) || PROGRAMS.flatMap((p) => p.trainings).find((p) => p.presetId === presetId) || RETIRED_PRESETS.find((p) => p.presetId === presetId) || null;
   }
 
   return {
@@ -562,6 +571,7 @@
     LIMITS,
     PRESETS,
     PROGRAMS,
+    RETIRED_PRESETS,
     findPreset,
     sanitizeTraining,
     cleanText,

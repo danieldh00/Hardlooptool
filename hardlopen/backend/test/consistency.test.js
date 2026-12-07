@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { APP_SHELL_FILES } = require('../src/server');
-const { PRESETS, PROGRAMS } = require('../../frontend/js/workout.js');
+const { PRESETS, PROGRAMS, RETIRED_PRESETS } = require('../../frontend/js/workout.js');
 
 const FRONTEND = path.join(__dirname, '..', '..', 'frontend');
 const read = (f) => fs.readFileSync(path.join(FRONTEND, f), 'utf8');
@@ -22,7 +22,8 @@ test('elk js-bestand staat in index.html, APP_SHELL_FILES en SHELL_FILES', () =>
 });
 
 test('presetIds zijn uniek en bestaande presetIds verdwijnen nooit', () => {
-  const ids = [...PRESETS.map((p) => p.presetId), ...PROGRAMS.flatMap((p) => p.trainings.map((t) => t.presetId))];
+  // Uit een schema gehaalde trainingen staan in RETIRED_PRESETS en blijven vindbaar.
+  const ids = [...PRESETS.map((p) => p.presetId), ...PROGRAMS.flatMap((p) => p.trainings.map((t) => t.presetId)), ...RETIRED_PRESETS.map((t) => t.presetId)];
   assert.equal(new Set(ids).size, ids.length, 'dubbele presetId');
   // Voortgang hangt aan trainingId = 'preset-<presetId>': hernoemen of
   // verwijderen wist de voortgang van de gebruiker. Nieuwe id's horen in

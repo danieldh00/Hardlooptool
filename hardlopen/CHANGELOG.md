@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.1
+
+- **Schema 5 km sneller (Souplessemethode): 2 trainingen per week** in
+  plaats van 3. Training 1 = korte intervallen (om de week ~200 m en
+  ~400 m), training 2 = om de week een wisselduurloop en ~800 m-intervallen;
+  week 8 eindigt met de 5 km-test. Al gelopen derde trainingen blijven in
+  je geschiedenis staan.
+- **Automatisch bijwerken**: de app controleert bij terugkeer (en elke
+  10 minuten) of er een nieuwe versie is en herlaadt dan vanzelf, behalve
+  tijdens het lopen of bewerken. Geen oude versie meer uit de cache.
+
 ## 0.5.0
 
 - **Strava-koppeling** (alleen lezen): je loopjes uit Strava komen in de

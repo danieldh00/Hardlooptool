@@ -75,9 +75,12 @@ test('schema "Van 0 naar 5 km": 20 geldige trainingen met unieke ids', () => {
   assert.equal(W.durationByKind(program.trainings[9]).run, 36 * 60);
 });
 
-test('schema "5 km sneller (Souplessemethode)": 8 weken × 3 geldige trainingen', () => {
+test('schema "5 km sneller (Souplessemethode)": 8 weken × 2 geldige trainingen', () => {
   const program = W.PROGRAMS.find((p) => p.id === 'souplesse5k');
-  assert.equal(program.trainings.length, 24);
+  assert.equal(program.trainings.length, 16);
+  assert.deepEqual([...new Set(program.trainings.map((t) => t.session))], [1, 2]);
+  // Oude derde trainingen blijven vindbaar (geschiedenis, kopieën).
+  assert.equal(W.findPreset('sp5k-w2-t3').name, 'Week 2 – Training 3: 4 × 800 m');
   const all = W.PROGRAMS.flatMap((p) => p.trainings).map((t) => t.presetId);
   assert.equal(new Set(all).size, all.length, 'presetIds uniek over alle schema\'s');
   for (const t of program.trainings) {
@@ -143,7 +146,7 @@ test('toWatchPlan: warming-up/cooling-down aan de randen, afstand voor tijd, soo
 });
 
 test('souplesse-intervallen hebben een afstand voor de Watch; presetId en duur blijven gelijk', () => {
-  const t = W.findPreset('sp5k-w1-t2');
+  const t = W.findPreset('sp5k-w2-t1');
   const fast = t.items[1].steps[0];
   assert.equal(fast.distance, 400);
   assert.equal(fast.duration, 120);

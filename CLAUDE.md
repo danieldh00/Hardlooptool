@@ -135,6 +135,15 @@ hardlopen/frontend/js/
   app.js         router (#/...) en alle schermen
 ```
 
+## Automatisch bijwerken (sinds 0.5.1)
+
+- `checkForUpdate()` in `app.js` vergelijkt de shell-hash van
+  `api/auth/status` met de versie bij het laden (bij terugkeer naar de app
+  en elke 10 min) en herlaadt bij verschil, niet tijdens lopen/editor/
+  dagboek. Nodig omdat een geïnstalleerde PWA dagen in het geheugen blijft.
+- `sw.js` haalt shell-bestanden met `cache: 'no-cache'` (niet bij
+  navigatie: daar mag geen RequestInit bij).
+
 ## Hoe het lopen werkt (niet zomaar veranderen)
 
 - De positie in de training is **puur afgeleid van `Date.now()`**
@@ -224,6 +233,10 @@ hardlopen/frontend/js/
   duurloopmisverstand* (Klaas Lok): extensieve intervallen ~200/400/800 m
   snel maar ontspannen, herstel even lang als het interval (eerst ~20 s
   wandelen, dan dribbelen), wisselduurloop i.p.v. lange duurloop, max ~1,5 u.
+  Sinds 0.5.1 **2 trainingen per week** (op verzoek van Daniël): t1 = korte
+  intervallen (om de week 200/400 m), t2 = wisselduurloop/800 m om de week.
+  De oude `sp5k-w*-t3` staan in `RETIRED_PRESETS` (vindbaar via
+  `findPreset`, telt mee in de presetId-test) zodat geschiedenis klopt.
   Het boek zelf was niet in te zien; de opbouw is gebaseerd op beschrijvingen
   van de methode (tempo's: 200 m ≈ 3 km-tempo, 400 m ≈ 5–10 km-tempo,
   800/1000 m ≈ 10 km-tempo of iets rustiger). Afstanden zijn omgezet naar
