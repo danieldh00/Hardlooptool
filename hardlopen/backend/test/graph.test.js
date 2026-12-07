@@ -197,3 +197,26 @@ test('graph-API: koppelen vanuit de app, testen en ontkoppelen', async () => {
     await new Promise((r) => server.close(r));
   }
 });
+
+test('graph: afspraak bevat een link naar de training in de app', () => {
+  const snapshot = { trainings: [training('t1', ['2026-12-08'])], history: [] };
+  const plain = desiredEvents(snapshot, { today: '2026-12-07', timeZone: TZ }).get('t1|2026-12-08').event;
+  assert.equal(plain.body.contentType, 'text');
+  const linked = desiredEvents(snapshot, { today: '2026-12-07', timeZone: TZ, appUrl: 'https://hardlopen.example.com' }).get('t1|2026-12-08').event;
+  assert.equal(linked.body.contentType, 'html');
+  assert.match(linked.body.content, /<a href="https:\/\/hardlopen\.example\.com\/#\/run\/t1">/);
+  assert.ok(linked.body.content.includes(MARKER));
+});
+
+test('graph: app-adres wordt geleerd van een https-verzoek en zet de link in de afspraak', async () => {
+  const { store, graph, fake } = setup();
+  await store.sync({ trainings: [training('t1abcd', ['2026-12-08'], { name: 'A <b> & "c"' })] });
+  graph.learnUrl({ headers: { host: 'evil"host', 'x-forwarded-proto': 'https' } });
+  graph.learnUrl({ headers: { host: 'hardlopen.example.com', 'x-forwarded-proto': 'http' } });
+  await graph.sync();
+  assert.equal([...fake.events.values()][0].body.contentType, 'text', 'geen ongeldige host of http');
+  graph.learnUrl({ headers: { host: 'Hardlopen.Example.com', 'x-forwarded-proto': 'https' } });
+  assert.equal((await graph.sync()).updated, 1);
+  const body = [...fake.events.values()][0].body;
+  assert.match(body.content, /href="https:\/\/hardlopen\.example\.com\/#\/run\/t1abcd"/);
+});
