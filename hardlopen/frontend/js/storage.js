@@ -81,11 +81,14 @@ const Store = (() => {
     audioMode: 'background', // 'background' | 'mix'
     leadIn: 5,
     volume: 0.8,
+    weatherPlace: null, // { name, lat, lon } voor de weersverwachting bij de planning
   };
 
   return {
     trainings: collection('trainings'),
     history: collection('history'),
+    profile: collection('profile'),
+    activities: collection('activities'), // alleen-lezen, van de server (Strava)
     newId,
     settings() {
       return { ...DEFAULT_SETTINGS, ...read('settings', {}) };

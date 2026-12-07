@@ -1,5 +1,5 @@
 name: "Hardlopen"
-version: "0.2.1"
+version: "0.5.0"
 slug: hardlopen
 description: >-
   Hardlooptrainingen maken met automatische timers: stel je schema samen
@@ -40,3 +40,7 @@ schema:
   # Leeg = API uit (404). Minimaal 32 tekens, bv. `openssl rand -base64 36`.
   admin_token_read: "password?"
   admin_token_write: "password?"
+  # Strava-koppeling (zie Documentatie > Strava): eigen API-app op
+  # https://www.strava.com/settings/api. Leeg = koppeling uit.
+  strava_client_id: "str?"
+  strava_client_secret: "password?"

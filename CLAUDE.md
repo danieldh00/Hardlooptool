@@ -53,7 +53,8 @@ russisch.den-hollander.com). Deze add-on gebruikt **poort 3200**.
   iedereen te vervalsen; verkeer via de tunnel komt van het IP van de
   Cloudflared-add-on. Standalone weigert de app te starten zonder `ACCESS_CODE`.
 - **Twee opslag-backends met dezelfde interface** (async `sync`, `snapshot`,
-  `get`, `list`, `count`, `upsert`, `remove`, `health`, `close`): `store.js` (JSON, add-on) en `pgStore.js` (Postgres,
+  `get`, `list`, `count`, `upsert`, `remove`, `putServer`, `getMeta`, `setMeta`,
+  `health`, `close`): `store.js` (JSON, add-on) en `pgStore.js` (Postgres,
   als `DATABASE_URL` gezet is). Validatie en merge-regel staan in `store.js`
   en gelden voor beide. Schemawijziging = nieuwe genummerde migratie in
   `pgStore.js` (`SCHEMA_VERSION` ophogen), nooit een bestaande aanpassen.
@@ -93,6 +94,12 @@ hardlopen/backend/src/
                  kolommen voor SQL), app_meta (schema_version, session_secret)
   options.js     /data/options.json + sessiesleutel
   rateLimit.js   in-memory (login: 10 per 15 min)
+  xlsx.js        minimale .xlsx-schrijver zonder dependency (zip via zlib)
+  exportXlsx.js  route api/export.xlsx: geschiedenis, planning, weken
+  ics.js         agenda-feed api/calendar/<token>.ics; token = HMAC van de
+                 sessiesleutel (link vernieuwen = sessiesleutel vernieuwen)
+  strava.js      Strava-OAuth (alleen lezen), routes api/strava/*, tokens
+                 versleuteld via store.getMeta/setMeta, import naar `activities`
   workoutFile.js Apple `.workout`-bestand (WorkoutKit, ongedocumenteerde
                  protobuf) voor de Workout-app op de Watch; route
                  `api/watch/<id>.workout`
@@ -112,6 +119,14 @@ hardlopen/frontend/js/
                  validatie, flatten, tijdnotatie, voorbeeldschema's (PRESETS)
                  en meerweekse schema's (PROGRAMS: c25k = 0 naar 5 km,
                  souplesse5k = 5 km sneller volgens Klaas Lok)
+  stats.js       gedeeld (ook backend): loopdagboek (RPE, pijnplekken,
+                 cleanLog), datumhulp, weekoverzicht, reeks
+  zones.js       gedeeld: VDOT (Daniels/Gilbert), tempo per zone, voorspelling,
+                 hartslagzones (Karvonen)
+  coach.js       gedeeld: belasting (sessie-RPE, ACWR), waarschuwingen en de
+                 generator voor het schema op maat (generatePlan)
+  weather.js     Open-Meteo-verwachting + kledingadvies; de browser haalt
+                 het weer zelf op (server gaat niet naar buiten)
   storage.js     localStorage (`hl:`-prefix), dirty-vlag per record
   api.js         fetch-wrapper + sync()
   audio.js       Web Audio-piepjes (vooraf ingepland), stille keep-alive,
@@ -139,6 +154,45 @@ hardlopen/frontend/js/
 - Media Session-handlers → bediening via vergrendelscherm/oordopjes.
 - **Nog niet op een echte iPhone getest** met scherm uit — dat is het eerste
   om te verifiëren bij klachten over gemiste signalen.
+
+## Loopdagboek en weekoverzicht (sinds 0.3.0)
+
+- Dagboekvelden staan in het history-record: `rpe` (1-10), `note`,
+  `painArea` (waarde uit `Stats.PAIN_AREAS`, nooit hernoemen) en `painLevel`;
+  `null` = niet ingevuld. Validatie in `Stats.cleanLog`, aangeroepen vanuit
+  `cleanHistory` (geldt dus voor sync, admin-API en beide opslagen).
+- "Gepland en gedaan" = een loopje met `trainingId` van die training op die
+  lokale dag. Daarom bewaart `planTraining` geplande dagen 8 weken terug.
+- Datums op de server altijd met tijdzone (`APP_TIMEZONE`, standaard
+  Europe/Amsterdam): de container draait in UTC.
+
+## Coach (sinds 0.4.0)
+
+- Derde synccollectie **`profile`**: één record met vast id `athlete`
+  (`validateBatch` dwingt dat af), velden in `PROFILE_INTS` + datums/naam in
+  `store.js`. Postgres-migratie 3 (tabel `profile`). Nieuwe collectie = ook
+  `api.js`, `storage.js`, snapshot/sync in beide stores en het admin-register.
+- Stappen hebben optioneel `target` (sleutel uit `Workout.TARGETS`, nooit
+  hernoemen); het tempo zelf volgt pas bij het lopen uit de VDOT van het
+  profiel.
+- Schema op maat = gewone trainingen met `planId` en één `plannedDates`;
+  ze staan niet bij "Mijn trainingen" maar wel in de planning. Verwijderen
+  gaat per `planId`.
+
+## Strava (sinds 0.5.0)
+
+- Collectie **`activities`** is `serverOnly`: alleen `strava.js` schrijft
+  (`store.putServer`), de gewone sync neemt ze niet aan, de snapshot geeft
+  ze wel mee. Id = `strava-<activiteit-id>`. Postgres-migratie 4.
+- Tokens (access/refresh, schoenen, lastSync) staan als AES-256-GCM-blob in
+  meta-sleutel `strava` (add-on: `/data/integrations.json`, Postgres:
+  `app_meta` `meta:strava`); sleutel = HMAC van de sessiesleutel. Nooit in
+  snapshot, export of admin-API.
+- Geen webhook: de browser roept `POST api/strava/sync` aan (hooguit eens
+  per uur, of met de knop). Koppelen werkt alleen via de tunnel (redirect
+  naar het publieke domein); `PUBLIC_URL` overschrijft de basis-URL.
+- Matchen app-loopje ↔ Strava gebeurt in de browser/export
+  (`Stats.combinedRuns`, ±20 min), niet in de opslag.
 
 ## Apple Watch en planning (proef sinds 0.1.6)
 
