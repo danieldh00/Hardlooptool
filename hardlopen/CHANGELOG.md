@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.7.0
+
+- **API-toegang beheren in de app**: *Instellingen → Koppelingen /
+  API-toegang*. Tokens voor je dashboard aanmaken (lezen of lezen en
+  schrijven), één keer tonen met kopieerknop, daarna alleen de hint
+  (…abcd) met laatst gebruikt en laatst gesynct; roteren en intrekken.
+  Geen `.env` of ssh meer nodig.
+- Beveiligd met een apart **beheerderswachtwoord** (eerste keer instellen
+  met de toegangscode); elke wijziging vraagt het opnieuw. Alleen hashes in
+  de database; alles komt in een auditlog dat je in de app ziet.
+- **Koppeling testen**: is de admin-API aan en bereikbaar, welke versie en
+  collecties publiceert hij en wanneer synchroniseerde het dashboard.
+- Admin-API-contract ongewijzigd (1.4.0). Tokens uit `ADMIN_TOKEN_READ` /
+  `ADMIN_TOKEN_WRITE` blijven als terugval werken.
+- Handleiding Cloudflare Access (service token + Service Auth) in
+  `docs/cloudflare-access-admin-api.md`.
+
 ## 0.5.2
 
 - **Coach volgens de Souplessemethode.** Je niveau geeft nu Souplesse-

@@ -11,6 +11,8 @@ const { loadOptions, loadOrCreateSecret } = require('./options');
 const { encodeWorkoutFile } = require('./workoutFile');
 const { findPreset, toWatchPlan } = require('../../frontend/js/workout');
 const { createAdminRouter } = require('./admin');
+const { createAccessStore } = require('./admin/accessStore');
+const { createManageRouter } = require('./admin/manage');
 const { buildExport, DEFAULT_TZ } = require('./exportXlsx');
 const { buildCalendar, calendarToken, tokenMatches } = require('./ics');
 const { createStrava } = require('./strava');
@@ -33,6 +35,7 @@ const APP_SHELL_FILES = [
   'js/api.js',
   'js/audio.js',
   'js/runner.js',
+  'js/access.js',
   'js/app.js',
   'manifest.webmanifest',
 ];
@@ -70,6 +73,7 @@ function createApp({
   adminTokenRead = '',
   adminTokenWrite = '',
   adminLimits,
+  accessLimits,
   auditFile = dataDir ? path.join(dataDir, 'admin-audit.jsonl') : null,
   log = console.log,
   warn = console.warn,
@@ -80,8 +84,11 @@ function createApp({
   fetchImpl = globalThis.fetch,
 }) {
   const auth = createAuth({ secret, getAccessCode: () => accessCode, trustIngress });
+  // API-toegang die in de app beheerd wordt (tokens, beheerderswachtwoord, audit).
+  const access = createAccessStore({ store, log });
   const appVersion = computeAppVersion();
   const app = express();
+  app.locals.access = access;
 
   app.disable('x-powered-by');
   // De admin-API parset zelf, ná de tokencontrole (zie admin/index.js).
@@ -197,6 +204,7 @@ function createApp({
   // Admin-API voor het dashboard: eigen auth (Bearer-token), eigen limieten.
   const admin = createAdminRouter({
     store,
+    access,
     readToken: adminTokenRead,
     writeToken: adminTokenWrite,
     auditFile,
@@ -206,6 +214,9 @@ function createApp({
     warn,
   });
   app.use('/api/admin/v1', admin.router);
+
+  // Beheer van die toegang vanuit de app: Instellingen > API-toegang.
+  app.use('/api/access', createManageRouter({ access, auth, secret, admin, limits: accessLimits }));
 
   app.use('/api', (req, res) => res.status(404).json({ error: 'not_found' }));
 
@@ -274,13 +285,20 @@ async function main() {
     console.warn(`Onbekende tijdzone APP_TIMEZONE=${timeZone}; ${DEFAULT_TZ} gebruikt.`);
     timeZone = DEFAULT_TZ;
   }
-  const server = createApp({ dataDir, auditFile, store, accessCode, secret, trustIngress, adminTokenRead, adminTokenWrite, timeZone, stravaClientId, stravaClientSecret }).listen(port, () => {
+  const app = createApp({ dataDir, auditFile, store, accessCode, secret, trustIngress, adminTokenRead, adminTokenWrite, timeZone, stravaClientId, stravaClientSecret });
+  const server = app.listen(port, () => {
     console.log(`Hardlopen luistert op poort ${port} (opslag: ${store.kind}, ingress: ${trustIngress ? 'aan' : 'uit'})`);
   });
 
   // Netjes afsluiten bij `docker stop`: lopende verzoeken afmaken, pool sluiten.
   const shutdown = () => {
-    server.close(() => store.close().finally(() => process.exit(0)));
+    server.close(() =>
+      app.locals.access
+        .flushUsage(true)
+        .catch(() => {})
+        .then(() => store.close())
+        .finally(() => process.exit(0)),
+    );
     setTimeout(() => process.exit(0), 5000).unref();
   };
   process.on('SIGTERM', shutdown);

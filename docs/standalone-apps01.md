@@ -249,9 +249,8 @@ niet vanzelf terug op de add-on; die zijn dan met de hand over te nemen.
 
 ## Admin-API (dashboard)
 
-Zet `ADMIN_TOKEN_READ` en/of `ADMIN_TOKEN_WRITE` in `.env` (minimaal 32
-tekens, `openssl rand -base64 36`) en `docker compose up -d`. Contract,
-Cloudflare Access-advies en versiebeleid: `hardlopen/DOCS.md`, sectie
-"Admin-API". De auditregels staan standalone in `docker compose logs app`
-(de container is alleen-lezen); wil je ook het jsonl-bestand, koppel dan een
-volume en zet `ADMIN_AUDIT_FILE=/pad/in/volume/admin-audit.jsonl`.
+Geen serverstap nodig: tokens maak, roteer en trek je in via de app,
+**Instellingen → Koppelingen / API-toegang** (zie `hardlopen/DOCS.md`,
+sectie "Admin-API"). `ADMIN_TOKEN_READ`/`ADMIN_TOKEN_WRITE` in `.env` werken
+nog als terugval maar mogen leeg blijven. Cloudflare Access op
+`/api/admin/*`: `docs/cloudflare-access-admin-api.md`.

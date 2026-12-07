@@ -210,37 +210,47 @@ dashboard op een andere server) de data kan **ophalen en beheren**,
 server-naar-server. Los van de app zelf: geen cookie, geen toegangscode,
 geen ingress — alleen een Bearer-token.
 
-### Instellen
+### Instellen (in de app)
 
-Vul onder **Configuratie** (standalone: in `.env`) een of beide tokens in:
+Alles gaat in de app, zonder serverstap: **Instellingen → Koppelingen /
+API-toegang**.
 
-| Optie (add-on) | Omgevingsvariabele (standalone/lokaal) | Rechten |
-|---|---|---|
-| `admin_token_read` | `ADMIN_TOKEN_READ` (of `ADMIN_TOKEN_READ_FILE`) | lezen |
-| `admin_token_write` | `ADMIN_TOKEN_WRITE` (of `ADMIN_TOKEN_WRITE_FILE`) | lezen + schrijven |
+1. De eerste keer stel je een **beheerderswachtwoord** in (min. 12 tekens),
+   bevestigd met de toegangscode. Daarna ontgrendel je het beheer met dat
+   wachtwoord (30 minuten); elke wijziging vraagt het opnieuw.
+2. **Token aanmaken**: naam (bv. "Dashboard") en scope *Lezen* of *Lezen en
+   schrijven*. Het token (`hlt_…`) wordt **één keer** getoond met een
+   kopieerknop; daarna zie je alleen de hint (`…abcd`), wanneer het laatst
+   gebruikt is en wanneer het dashboard laatst synchroniseerde.
+3. **Roteren** geeft een nieuw token met dezelfde naam en scope; het oude
+   werkt direct niet meer. **Intrekken** zet het token meteen uit.
+4. **Koppeling testen** laat zien of de API aan en bereikbaar is, welke
+   app- en contractversie en welke collecties hij publiceert, en wanneer het
+   dashboard voor het laatst gesynct heeft. Je kunt er ook een token plakken
+   om het te proberen.
 
-- Minimaal **32 tekens**, willekeurig: `openssl rand -base64 36`. Een korter
-  token wordt genegeerd (met een waarschuwing in de log bij het starten).
-- Geen enkel geldig token ingesteld = de API bestaat niet (alle paden onder
-  `/api/admin/` geven 404).
-- Gebruik voor een dashboard dat alleen toont het leestoken; geef het
-  schrijftoken alleen aan een systeem dat echt moet wijzigen.
-- Na wijzigen de add-on herstarten.
+De app bewaart van een token alleen een SHA-256-hash en van het wachtwoord
+een scrypt-hash. **Wachtwoord vergeten?** Reset met de toegangscode; alle
+tokens worden dan ingetrokken (maak daarna een nieuw token voor het
+dashboard). Zonder actief token bestaat de API niet (alle paden onder
+`/api/admin/` geven 404). Ontwerpkeuzes: `docs/adr/0001-api-toegang-in-de-app.md`.
+
+**Terugval (niet meer nodig):** tokens uit de serverconfiguratie werken nog
+naast die uit de app: `ADMIN_TOKEN_READ` / `ADMIN_TOKEN_WRITE` (of
+`*_FILE`), minimaal 32 tekens. Ze staan in de app als "terugval" vermeld.
 
 Het dashboard stuurt bij elk verzoek `Authorization: Bearer <token>` mee.
 Fout of ontbrekend token: `401 {"error":"unauthorized"}`; leestoken op een
-schrijfactie: `403 {"error":"forbidden"}`. Limieten per token: 120
+schrijfactie: `403 {"error":"forbidden"}`. Limieten per scope: 120
 leesverzoeken en 30 schrijfverzoeken per minuut (daarboven `429` met
 `Retry-After`).
 
 ### Extra laag: Cloudflare Access
 
-De admin-API komt ook via de tunnel binnen. Zet daarom in Cloudflare Zero
-Trust een **Access-applicatie** op `hardlopen.den-hollander.com/api/admin/*`
-met een policy *Service Auth* en een **service token** voor het dashboard;
-het dashboard stuurt dan naast de Bearer-header ook `CF-Access-Client-Id` en
-`CF-Access-Client-Secret` mee. Zet de applicatie **alleen** op
-`/api/admin/*`, anders blokkeert hij de PWA.
+Zet in Cloudflare Zero Trust een Access-applicatie **alleen** op
+`/api/admin/*` met een policy *Service Auth* en een service token voor het
+dashboard; het dashboard stuurt dan ook `CF-Access-Client-Id` en
+`CF-Access-Client-Secret` mee. Klikstappen: `docs/cloudflare-access-admin-api.md`.
 
 Dit is een extra laag: de app controleert de tokens zelf ook en is zonder
 Access net zo streng (vergelijking in constante tijd, geen cookie of ingress,
@@ -248,7 +258,7 @@ rate limit, auditlog).
 
 ### Contract (v1)
 
-Basis-URL: `https://hardlopen.den-hollander.com/api/admin/v1`. Alle
+Basis-URL: `https://<domein-van-de-app>/api/admin/v1` (staat ook in *Koppeling testen*). Alle
 antwoorden zijn JSON met `Cache-Control: no-store`; tijden in
 epoch-milliseconden, duren in seconden. Stuur een `X-Request-Id` mee om
 verzoeken terug te vinden in de auditlog (anders maakt de server er een).
@@ -315,13 +325,14 @@ Veldtypes: `text`, `textarea`, `number`, `integer`, `boolean`, `datetime`
 
 ### Auditlog
 
-Elke schrijfactie met een geldig token (ook geweigerde, bv. 403 of 412) komt
-als één JSON-regel in
-`/data/admin-audit.jsonl` (`ts`, `requestId`, `scope`, `method`,
-`collection`, `id`, `status`) — zonder inhoud en zonder token. Bij 5 MB wordt
-het bestand `admin-audit.jsonl.1` (één oud bestand). Daarnaast staat er een
-korte regel in de add-on-log. Standalone (alleen-lezen container) gaat de
-regel alleen naar de log (`docker compose logs app`), tenzij
-`ADMIN_AUDIT_FILE` naar een gekoppeld volume wijst.
-Verzoeken zonder geldig token (401) en verzoeken boven de rate limit (429)
-worden niet gelogd, zodat zo'n stroom de echte regels niet kan wegroteren.
+In de app: *API-toegang → Auditlog* (laatste 500 regels, bewaard in de
+database): wachtwoord ingesteld/gewijzigd/gereset, geweigerde pogingen,
+ontgrendelen, tokens aangemaakt/geroteerd/ingetrokken en elke schrijfactie
+via de API (met de naam van het token) — zonder inhoud, tokens of
+wachtwoorden. Daarnaast staat er een korte regel in de containerlog
+(`docker compose logs app`), en als `ADMIN_AUDIT_FILE` naar een gekoppeld
+volume wijst ook een JSON-regel per schrijfactie in dat bestand (`ts`,
+`requestId`, `scope`, `method`, `collection`, `id`, `status`; bij 5 MB
+geroteerd naar `.1`). Verzoeken zonder geldig token (401) en boven de rate
+limit (429) worden niet gelogd, zodat zo'n stroom de echte regels niet kan
+wegdrukken.

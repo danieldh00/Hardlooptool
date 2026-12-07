@@ -203,6 +203,10 @@
       case 'log':
         return renderLog(id);
       case 'settings':
+        if (id === 'api' || id === 'koppeling') {
+          cleanupView = () => AccessUi.leave();
+          return AccessUi.render(id, { app, esc, toast, formatDate, formatTime, loginRequired, isCurrent: () => location.hash.split('?')[0] === `#/settings/${id}` });
+        }
         return renderSettings();
       case 'login':
         return renderLogin();
@@ -1461,6 +1465,12 @@
         <button class="btn" data-act="test">🔊 Geluid testen</button>
         <h3>Strava</h3>
         <div class="strava-info"><p class="muted small">${loginRequired ? 'Log in om Strava te koppelen.' : 'Status ophalen…'}</p></div>
+        <h3>Koppelingen / API-toegang</h3>
+        <p class="muted small">Tokens voor je dashboard (admin-API) aanmaken, intrekken en roteren, en de koppeling testen. Vraagt het beheerderswachtwoord.</p>
+        <div class="actions">
+          <a class="btn" href="#/settings/api">🔑 API-toegang</a>
+          <a class="btn" href="#/settings/koppeling">🔌 Koppeling testen</a>
+        </div>
         <h3>Weer</h3>
         <p class="muted small">${s.weatherPlace ? `Weer voor <strong>${esc(s.weatherPlace.name)}</strong> bij je geplande trainingen.` : 'Nog geen plaats: kies er een om het weer bij je planning te zien.'} Bron: Open-Meteo.</p>
         <form class="weather-form plan-add">
