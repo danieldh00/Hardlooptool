@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const Workout = require('../../../frontend/js/workout');
+const Stats = require('../../../frontend/js/stats');
 const { httpError, changedAtOf, ID_RE } = require('../store');
 
 // Register van de collecties in de admin-API. Eén bron van waarheid:
@@ -10,7 +11,7 @@ const { httpError, changedAtOf, ID_RE } = require('../store');
 // (CONTRACT_VERSION 1.x.0). Een veld verwijderen, hernoemen of van type
 // veranderen = nieuwe major onder /api/admin/v2; v1 blijft dan een tijd
 // naast v2 bestaan.
-const CONTRACT_VERSION = '1.0.0';
+const CONTRACT_VERSION = '1.1.0';
 
 // Vaste lijst; uitbreiden = minor-versie.
 const FIELD_TYPES = ['text', 'textarea', 'number', 'integer', 'boolean', 'datetime', 'duration', 'enum', 'reference', 'json'];
@@ -250,6 +251,18 @@ const COLLECTIONS = [
         maxLength: 64,
         description: "Id uit trainings, of 'preset-<presetId>' voor een voorbeeld- of schematraining (zie programs)",
       },
+      // Loopdagboek (sinds contract 1.1.0); null = niet ingevuld.
+      { name: 'rpe', label: 'Inspanning (RPE)', type: 'integer', editable: true, min: 1, max: 10, description: 'Ervaren inspanning 1-10, of null' },
+      { name: 'note', label: 'Notitie', type: 'textarea', editable: true, maxLength: Stats.NOTE_LENGTH },
+      {
+        name: 'painArea',
+        label: 'Pijn',
+        type: 'enum',
+        editable: true,
+        options: Stats.PAIN_AREAS.map((a) => ({ value: a.value, label: a.label })),
+        description: 'Plek van pijn of klachten, of null (geen pijn)',
+      },
+      { name: 'painLevel', label: 'Pijnscore', type: 'integer', editable: true, min: 1, max: 10, description: 'Alleen met painArea; 1-10' },
     ],
     toItem: (r) => ({
       name: r.name,
@@ -258,6 +271,10 @@ const COLLECTIONS = [
       planned: r.planned,
       completed: r.completed,
       trainingId: r.trainingId,
+      rpe: r.rpe ?? null,
+      note: r.note ?? null,
+      painArea: r.painArea ?? null,
+      painLevel: r.painLevel ?? null,
     }),
   }),
 

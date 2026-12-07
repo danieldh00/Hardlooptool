@@ -60,6 +60,49 @@ De app luistert op poort 3200. In de Cloudflared-add-on staat daarvoor bij
   en pas de duur aan. Houd minstens één rustdag tussen de trainingen.
 - Onder **Voorbeelden** staan kant-en-klare schema's; "Kopiëren en
   aanpassen" maakt er een eigen training van.
+- **Loopscholing, kracht en mobiliteit**: de stapsoort **Oefening** is voor
+  alles wat geen hardlopen is. Bij de voorbeelden staan *Loopscholing (ABC)*,
+  *Kracht voor lopers* en *Mobiliteit na het lopen*, met uitleg per oefening.
+
+## Na het lopen: loopdagboek
+
+- Na elke training (vanaf 30 seconden) vraagt de app **hoe zwaar het
+  voelde** (RPE, 1 = heel licht tot 10 = maximaal), of je **pijn of
+  klachten** had (plek en score 1-10) en een korte **notitie**. Overslaan
+  mag; later invullen of aanpassen kan met ✎ in de geschiedenis.
+- **Weekoverzicht** (bovenaan Geschiedenis): per week de looptijd, het aantal
+  loopjes, hoeveel geplande trainingen je hebt gedaan, de gemiddelde RPE en
+  hoe vaak je pijn meldde. Meld je twee weken achter elkaar pijn, dan geeft
+  de app een rustadvies (geen diagnose).
+- Een geplande training telt als gedaan als je **die training op die dag**
+  loopt (bijv. via ▶ in de planning). Geplande dagen blijven 8 weken staan.
+
+## Exporteren naar Excel
+
+**Geschiedenis → 📊 Excel** (of Instellingen → Exporteren) downloadt een
+`.xlsx` met drie tabbladen: *Geschiedenis* (alle loopjes met RPE, pijn en
+notitie), *Planning* (met status gedaan/niet gedaan/gepland) en *Weken*.
+De app synchroniseert eerst, zodat alles erin staat. Tijden staan in de
+tijdzone `Europe/Amsterdam` (standalone aan te passen met `APP_TIMEZONE`).
+
+## Agenda en weer
+
+- **Agenda**: onder Instellingen → Agenda staat een link (`webcal://…`) om je
+  planning als agenda te abonneren in iPhone, Outlook of Google Agenda, of
+  als kalender in Home Assistant (integratie *Remote Calendar*). De agenda
+  wordt elk uur bijgewerkt; een gelopen training krijgt ✅. De link bevat een
+  geheim token: iedereen met de link ziet je planning (alleen-lezen). Een
+  nieuwe link maak je door de sessiesleutel te vernieuwen (add-on:
+  `/data/session-secret` verwijderen en herstarten; standalone:
+  `docker compose exec db psql -U hardlopen -c "DELETE FROM app_meta WHERE key = 'session_secret'"`
+  en `docker compose restart app`); daarmee log je ook op alle toestellen uit.
+  Via het Home Assistant-zijpaneel is de link niet te zien: een agenda-app
+  kan niet via Home Assistant inloggen, open de app daarvoor via de tunnel.
+- **Weer**: stel onder Instellingen → Weer een plaats in (of gebruik je
+  locatie, afgerond op ~1 km). De planning toont dan bij trainingen in de
+  komende 16 dagen de verwachting, en voor vandaag en morgen een
+  kledingadvies. Bron: [Open-Meteo](https://open-meteo.com) (gratis, zonder
+  account); je telefoon haalt het weer zelf op, de server niet.
 
 ## Tijdens het lopen
 
@@ -152,7 +195,8 @@ verzoeken terug te vinden in de auditlog (anders maakt de server er een).
 | `DELETE /{collectie}/{id}` + `If-Match` | write | verwijderen → 204 (tombstone) |
 
 Collecties in v1: `trainings` (trainingen), `history` (gelopen trainingen;
-handmatig toevoegen kan) en `programs` (de schema's met voortgang,
+handmatig toevoegen kan; sinds contract 1.1.0 met de dagboekvelden `rpe`,
+`note`, `painArea` en `painLevel`, `null` als niet ingevuld) en `programs` (de schema's met voortgang,
 alleen-lezen: schrijven geeft `405`).
 
 Elk item heeft `id`, `version` (= `updatedAt`), `updatedAt`, `changedAt` en de

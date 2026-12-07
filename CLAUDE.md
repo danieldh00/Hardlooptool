@@ -93,6 +93,10 @@ hardlopen/backend/src/
                  kolommen voor SQL), app_meta (schema_version, session_secret)
   options.js     /data/options.json + sessiesleutel
   rateLimit.js   in-memory (login: 10 per 15 min)
+  xlsx.js        minimale .xlsx-schrijver zonder dependency (zip via zlib)
+  exportXlsx.js  route api/export.xlsx: geschiedenis, planning, weken
+  ics.js         agenda-feed api/calendar/<token>.ics; token = HMAC van de
+                 sessiesleutel (link vernieuwen = sessiesleutel vernieuwen)
   workoutFile.js Apple `.workout`-bestand (WorkoutKit, ongedocumenteerde
                  protobuf) voor de Workout-app op de Watch; route
                  `api/watch/<id>.workout`
@@ -110,6 +114,10 @@ hardlopen/frontend/js/
                  validatie, flatten, tijdnotatie, voorbeeldschema's (PRESETS)
                  en meerweekse schema's (PROGRAMS: c25k = 0 naar 5 km,
                  souplesse5k = 5 km sneller volgens Klaas Lok)
+  stats.js       gedeeld (ook backend): loopdagboek (RPE, pijnplekken,
+                 cleanLog), datumhulp, weekoverzicht, reeks
+  weather.js     Open-Meteo-verwachting + kledingadvies; de browser haalt
+                 het weer zelf op (server gaat niet naar buiten)
   storage.js     localStorage (`hl:`-prefix), dirty-vlag per record
   api.js         fetch-wrapper + sync()
   audio.js       Web Audio-piepjes (vooraf ingepland), stille keep-alive,
@@ -137,6 +145,17 @@ hardlopen/frontend/js/
 - Media Session-handlers → bediening via vergrendelscherm/oordopjes.
 - **Nog niet op een echte iPhone getest** met scherm uit — dat is het eerste
   om te verifiëren bij klachten over gemiste signalen.
+
+## Loopdagboek en weekoverzicht (sinds 0.3.0)
+
+- Dagboekvelden staan in het history-record: `rpe` (1-10), `note`,
+  `painArea` (waarde uit `Stats.PAIN_AREAS`, nooit hernoemen) en `painLevel`;
+  `null` = niet ingevuld. Validatie in `Stats.cleanLog`, aangeroepen vanuit
+  `cleanHistory` (geldt dus voor sync, admin-API en beide opslagen).
+- "Gepland en gedaan" = een loopje met `trainingId` van die training op die
+  lokale dag. Daarom bewaart `planTraining` geplande dagen 8 weken terug.
+- Datums op de server altijd met tijdzone (`APP_TIMEZONE`, standaard
+  Europe/Amsterdam): de container draait in UTC.
 
 ## Apple Watch en planning (proef sinds 0.1.6)
 

@@ -8,6 +8,8 @@ const SHELL_FILES = [
   './index.html',
   './css/style.css',
   './js/workout.js',
+  './js/stats.js',
+  './js/weather.js',
   './js/storage.js',
   './js/api.js',
   './js/audio.js',

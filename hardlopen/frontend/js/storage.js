@@ -81,6 +81,7 @@ const Store = (() => {
     audioMode: 'background', // 'background' | 'mix'
     leadIn: 5,
     volume: 0.8,
+    weatherPlace: null, // { name, lat, lon } voor de weersverwachting bij de planning
   };
 
   return {

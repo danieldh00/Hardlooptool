@@ -18,6 +18,8 @@
     walk: { label: 'Wandelen', color: '#2563eb' },
     rest: { label: 'Rust', color: '#64748b' },
     cooldown: { label: 'Cooling-down', color: '#7c3aed' },
+    // Loopscholing, kracht en mobiliteit: geen hardlopen, wel een timer.
+    drill: { label: 'Oefening', color: '#db2777' },
   };
 
   const LIMITS = {
@@ -245,6 +247,14 @@
     return plan;
   }
 
+  // Korte opbouw zoals de Watch hem krijgt: "10:00 · 8 × (200 m + 1:00) · 5:00".
+  function outline(training) {
+    const goal = (s) => (s.distance ? formatDistance(s.distance) : formatDuration(s.duration));
+    return training.items
+      .map((item) => (item.type === 'repeat' ? `${item.times} × (${item.steps.map(goal).join(' + ')})` : goal(item)))
+      .join(' · ');
+  }
+
   const min = (m) => m * 60;
   const step = (kind, duration, label) => (label ? { type: 'step', kind, duration, label } : { type: 'step', kind, duration });
   const repeat = (times, steps) => ({ type: 'repeat', times, steps });
@@ -287,6 +297,80 @@
       name: 'Tempoloop 20 minuten',
       notes: 'Tempo: comfortabel zwaar, je kunt nog korte zinnen zeggen.',
       items: [step('warmup', min(10), 'Rustig inlopen'), step('run', min(20), 'Tempo'), step('cooldown', min(10), 'Rustig uitlopen')],
+    },
+    {
+      presetId: 'loopscholing-abc',
+      name: 'Loopscholing (ABC)',
+      notes:
+        'Techniekoefeningen voor een soepelere, efficiëntere pas, ook goed tegen blessures. Doe ze over 20 à 30 meter op een vlak stuk en wandel rustig terug. ' +
+        'Skippings: kleine, snelle pasjes op de voorvoet. Hakken billen: hielen richting billen, knieën wijzen naar beneden. Huppelpas: elke pas een sprongetje met kniehef en armzwaai. ' +
+        'Kniehef-loop: knieën tot heuphoogte, rechtop blijven. Kruispas: zijwaarts, been afwisselend voor en achter langs. Sluit af met versnellingen: in 20 seconden opbouwen tot hard maar ontspannen. ' +
+        'Twee keer per week voor een rustige loop of als losse training.',
+      items: [
+        step('warmup', min(5), 'Rustig inlopen'),
+        repeat(2, [
+          step('drill', 30, 'Skippings'),
+          step('walk', 30, 'Teruglopen'),
+          step('drill', 30, 'Hakken billen'),
+          step('walk', 30, 'Teruglopen'),
+          step('drill', 30, 'Huppelpas'),
+          step('walk', 30, 'Teruglopen'),
+          step('drill', 30, 'Kniehef-loop'),
+          step('walk', 30, 'Teruglopen'),
+          step('drill', 30, 'Kruispas'),
+          step('walk', 30, 'Teruglopen'),
+        ]),
+        repeat(4, [step('fast', 20, 'Versnelling'), step('walk', 40, 'Teruglopen')]),
+        step('cooldown', min(3), 'Uitwandelen'),
+      ],
+    },
+    {
+      presetId: 'kracht-lopers',
+      name: 'Kracht voor lopers',
+      notes:
+        'Drie rondes kracht zonder materiaal, voor sterkere kuiten, heupen en romp: dat vangt de belasting van het lopen op en verkleint de kans op blessures. ' +
+        'Kuitheffen: op een traptree, langzaam omhoog en omlaag. Squat: billen naar achteren, knieën boven de tenen. Lunges: afwisselend links en rechts, voorste knie boven de enkel. ' +
+        'Bruggetje: op je rug, heupen omhoog tot een rechte lijn. Plank en zijplank: lichaam recht, buik aangespannen. Rustig ademen, techniek gaat voor tempo. ' +
+        'Twee keer per week, niet op de dag voor een zware training.',
+      items: [
+        step('warmup', min(3), 'Losmaken'),
+        repeat(3, [
+          step('drill', 40, 'Kuitheffen'),
+          step('rest', 20),
+          step('drill', 40, 'Squat'),
+          step('rest', 20),
+          step('drill', 40, 'Lunges'),
+          step('rest', 20),
+          step('drill', 40, 'Bruggetje'),
+          step('rest', 20),
+          step('drill', 40, 'Plank'),
+          step('rest', 20),
+          step('drill', 30, 'Zijplank links'),
+          step('drill', 30, 'Zijplank rechts'),
+          step('rest', 30),
+        ]),
+        step('cooldown', min(2), 'Uitrekken'),
+      ],
+    },
+    {
+      presetId: 'mobiliteit-na',
+      name: 'Mobiliteit na het lopen',
+      notes:
+        'Tien minuten rustig rekken na een training. Houd elke houding vast zonder te veren en adem rustig door; rekken mag voelen, geen pijn doen. ' +
+        'Kuit: tegen een muur, achterste hiel aan de grond. Hamstring: hiel op een verhoging, rechte rug naar voren buigen. Heupbuiger: uitvalspas met de achterste knie op de grond. ' +
+        'Bil: op je rug, enkel over de andere knie (figuur 4).',
+      items: [
+        step('drill', min(1), 'Kuit links'),
+        step('drill', min(1), 'Kuit rechts'),
+        step('drill', min(1), 'Hamstring links'),
+        step('drill', min(1), 'Hamstring rechts'),
+        step('drill', min(1), 'Heupbuiger links'),
+        step('drill', min(1), 'Heupbuiger rechts'),
+        step('drill', min(1), 'Bil links'),
+        step('drill', min(1), 'Bil rechts'),
+        step('drill', min(1), 'Kat en koe'),
+        step('rest', min(1), 'Ontspannen ademen'),
+      ],
     },
   ];
 
@@ -464,5 +548,6 @@
     isDate,
     toWatchPlan,
     stepLabel,
+    outline,
   };
 });

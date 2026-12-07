@@ -134,6 +134,8 @@
       cleanupView();
       cleanupView = null;
     }
+    // Handlers van het vorige scherm weg, anders reageren ze op dit scherm.
+    app.onclick = app.onsubmit = app.onchange = app.oninput = null;
     const [, route, id] = (location.hash || '#/').split('/');
     document.querySelectorAll('.tabs a').forEach((a) => a.classList.toggle('active', a.dataset.route === (route || '')));
     document.body.classList.toggle('running', route === 'run');
@@ -148,6 +150,8 @@
         return renderPlan();
       case 'history':
         return renderHistory();
+      case 'log':
+        return renderLog(id);
       case 'settings':
         return renderSettings();
       case 'login':
@@ -633,8 +637,9 @@
       const lead = state.steps[0].kind === 'ready' ? state.steps[0].duration : 0;
       const elapsed = Math.max(0, raw - lead);
       const planned = state.steps.filter((s) => s.kind !== 'ready').reduce((sum, s) => sum + s.duration, 0);
+      let saved = null;
       if (elapsed >= 30) {
-        Store.history.put({ trainingId: state.trainingId, name: state.name, startedAt: state.startedAt, elapsed, planned, completed });
+        saved = Store.history.put({ trainingId: state.trainingId, name: state.name, startedAt: state.startedAt, elapsed, planned, completed });
         syncNow();
       }
       Store.saveActiveRun(null);
@@ -651,9 +656,11 @@
           <p class="big-total">${formatDuration(elapsed)}</p>
           <p class="muted">${esc(state.name)}${completed ? '' : ` — ${Math.round((elapsed / planned) * 100)}% van het schema`}</p>
           ${elapsed < 30 ? '<p class="muted small">Korter dan 30 seconden: niet in de geschiedenis gezet.</p>' : ''}
-          <a class="btn primary" href="#/">Naar overzicht</a>
+          ${saved ? logForm(saved, 'Hoe ging het?') : ''}
+          <a class="btn${saved ? '' : ' primary'}" href="#/">${saved ? 'Overslaan' : 'Naar overzicht'}</a>
           <a class="btn" href="#/history">Geschiedenis</a>
         </div>`;
+      if (saved) bindLogForm(saved.id, () => navigate('#/history'));
       document.querySelector('meta[name=theme-color]').setAttribute('content', '#0f172a');
     }
 
@@ -766,9 +773,10 @@
       }
     } else rec = Store.trainings.get(ref);
     if (!rec) return null;
-    const today = isoDay();
-    // Verlopen dagen meteen opruimen, zodat de lijst niet volloopt.
-    const dates = [...new Set([...(rec.plannedDates || []).filter((d) => d >= today), date])].sort();
+    // Dagen ouder dan 8 weken opruimen, zodat de lijst niet volloopt; de
+    // recente blijven staan voor het weekoverzicht (gepland vs. gedaan).
+    const keepFrom = Stats.addDays(isoDay(), -56);
+    const dates = [...new Set([...(rec.plannedDates || []).filter((d) => d >= keepFrom), date])].sort();
     const { dirty, ...clean } = rec; // eslint-disable-line no-unused-vars
     return Store.trainings.put({ ...clean, plannedDates: dates });
   }
@@ -804,7 +812,8 @@
               <div class="plan-info">
                 <span class="plan-day">${date === today ? 'Vandaag' : esc(formatDay(date))}</span>
                 <strong>${esc(t.name)}</strong>
-                <span class="muted small">${esc(watchSummary(t))}</span>
+                <span class="muted small">${esc(Workout.outline(t))}</span>
+                <span class="plan-weather small" data-weather="${esc(date)}"></span>
               </div>
               <div class="plan-actions">
                 ${watchLink(t.id, true)}
@@ -813,8 +822,11 @@
               </div>
             </li>`).join('')}
         </ul>
+        ${Store.settings().weatherPlace ? '' : '<p class="muted small">🌤️ Stel bij Instellingen een plaats in om het weer bij je trainingen te zien.</p>'}
         <p class="muted small">⌚ <strong>Naar Watch</strong> downloadt de training als Apple-workout. Open het bestand op je iPhone en bewaar het; daarna staat hij in de Workout-app op je Watch en blijft hij daar staan. Je kunt dus alles voor de komende weken in één keer klaarzetten. Stappen met een afstand eindigen op de Watch op afstand, de rest op tijd.</p>
       </section>`;
+
+    showWeather();
 
     app.onsubmit = (e) => {
       e.preventDefault();
@@ -839,29 +851,144 @@
     };
   }
 
-  // Korte opbouw zoals de Watch hem krijgt: "10 min · 8 × (200 m + 1:00) · 5 min".
-  function watchSummary(training) {
-    const goal = (s) => (s.distance ? formatDistance(s.distance) : formatDuration(s.duration));
-    return training.items
-      .map((item) => (item.type === 'repeat' ? `${item.times} × (${item.steps.map(goal).join(' + ')})` : goal(item)))
-      .join(' · ');
+  // Vult de weersverwachting in bij de geplande dagen (binnen 16 dagen).
+  async function showWeather() {
+    const place = Store.settings().weatherPlace;
+    const slots = [...app.querySelectorAll('[data-weather]')];
+    if (!place || slots.length === 0) return;
+    let days;
+    try {
+      days = await Weather.forecast(place);
+    } catch {
+      return; // geen bereik: dan zonder weer
+    }
+    const today = isoDay();
+    for (const el of slots) {
+      const day = days[el.dataset.weather];
+      if (!day || !el.isConnected) continue;
+      const w = Weather.describe(day.code);
+      const near = el.dataset.weather <= Stats.addDays(today, 1);
+      el.textContent = `${w.icon} ${day.tMax}°/${day.tMin}° · ${day.rain}% regen · ${day.wind} km/u${near ? ` — ${Weather.clothing(day)}` : ''}`;
+      el.title = w.text;
+    }
   }
 
   // ---------- geschiedenis ----------
 
-  function renderHistory() {
-    const items = Store.history.all().sort((a, b) => b.startedAt - a.startedAt);
-    const weekAgo = Date.now() - 7 * 24 * 3600 * 1000;
-    const thisWeek = items.filter((h) => h.startedAt >= weekAgo);
-    const weekTime = thisWeek.reduce((s, h) => s + h.elapsed, 0);
+  // Formulier voor het loopdagboek: gevoel (RPE), pijn en een notitie.
+  function logForm(h, title) {
+    const rpe = h.rpe || 0;
+    return `
+      <form class="card log-form" data-log="${esc(h.id)}">
+        <h3>${esc(title)}</h3>
+        <fieldset class="rpe">
+          <legend>Hoe zwaar voelde het? <span class="rpe-label muted small">${rpe ? esc(Stats.RPE_LABELS[rpe]) : 'Kies 1 (heel licht) tot 10 (maximaal)'}</span></legend>
+          <div class="rpe-grid">
+            ${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `
+              <label class="rpe-${n}"><input type="radio" name="rpe" value="${n}" ${n === rpe ? 'checked' : ''}><span>${n}</span></label>`).join('')}
+          </div>
+        </fieldset>
+        <label class="field">Pijn of klachten?
+          <select name="painArea">
+            <option value="">Nee, nergens last van</option>
+            ${Stats.PAIN_AREAS.map((a) => `<option value="${a.value}" ${a.value === h.painArea ? 'selected' : ''}>${esc(a.label)}</option>`).join('')}
+          </select>
+        </label>
+        <label class="field pain-level" ${h.painArea ? '' : 'hidden'}><span>Hoeveel last? <output>${h.painLevel || 3}</output>/10</span>
+          <input type="range" name="painLevel" min="1" max="10" step="1" value="${h.painLevel || 3}">
+        </label>
+        <label class="field">Notitie
+          <textarea name="note" rows="2" maxlength="${Stats.NOTE_LENGTH}" placeholder="Bijv. warm, zware benen, lekker ritme">${esc(h.note || '')}</textarea>
+        </label>
+        <button class="btn primary" type="submit">Opslaan</button>
+      </form>`;
+  }
+
+  function bindLogForm(id, done) {
+    app.onchange = app.oninput = (e) => {
+      const form = e.target.closest('form[data-log]');
+      if (!form) return;
+      if (e.target.name === 'painArea') form.querySelector('.pain-level').hidden = !e.target.value;
+      if (e.target.name === 'painLevel') form.querySelector('.pain-level output').textContent = e.target.value;
+      if (e.target.name === 'rpe') form.querySelector('.rpe-label').textContent = Stats.RPE_LABELS[e.target.value];
+    };
+    app.onsubmit = (e) => {
+      const form = e.target.closest('form[data-log]');
+      if (!form) return;
+      e.preventDefault();
+      const rec = Store.history.get(id);
+      if (!rec) return toast('Loopje niet gevonden');
+      const f = form.elements;
+      const painArea = f.painArea.value || null;
+      const { dirty, ...clean } = rec; // eslint-disable-line no-unused-vars
+      Store.history.put({
+        ...clean,
+        rpe: f.rpe.value ? Number(f.rpe.value) : null,
+        painArea,
+        painLevel: painArea ? Number(f.painLevel.value) : null,
+        note: f.note.value.trim().slice(0, Stats.NOTE_LENGTH) || null,
+      });
+      syncNow();
+      toast('Opgeslagen');
+      done();
+    };
+  }
+
+  function renderLog(id) {
+    const h = Store.history.get(id);
+    if (!h) {
+      app.innerHTML = '<p class="muted">Loopje niet gevonden.</p><a class="btn" href="#/history">Terug</a>';
+      return;
+    }
     app.innerHTML = `
       <section>
-        <h2>Geschiedenis</h2>
-        <div class="stats">
-          <div><strong>${thisWeek.length}</strong><span>trainingen afgelopen 7 dagen</span></div>
-          <div><strong>${formatDuration(weekTime)}</strong><span>getraind afgelopen 7 dagen</span></div>
-          <div><strong>${items.length}</strong><span>trainingen totaal</span></div>
+        <h2>${esc(h.name)}</h2>
+        <p class="muted">${formatDate(h.startedAt)}, ${formatTime(h.startedAt)} · ${formatDuration(h.elapsed)}</p>
+        ${logForm(h, 'Loopdagboek')}
+        <a class="btn" href="#/history">Terug</a>
+      </section>`;
+    bindLogForm(id, () => navigate('#/history'));
+  }
+
+  function weekOverview() {
+    const weeks = Stats.weekSummaries({ history: Store.history.all(), trainings: Store.trainings.all(), weeks: 6, today: isoDay() });
+    const streak = Stats.weekStreak({ history: Store.history.all(), today: isoDay() });
+    const max = Math.max(...weeks.map((w) => w.seconds), 1);
+    const label = (w, i) => (i === 0 ? 'Deze week' : i === 1 ? 'Vorige week' : `Week ${w.week}`);
+    return `
+      <div class="card weeks">
+        <div class="section-head">
+          <h3>Weekoverzicht</h3>
+          ${streak >= 2 ? `<span class="streak">🔥 ${streak} weken op rij</span>` : ''}
         </div>
+        ${weeks.map((w, i) => `
+          <div class="week-row${w.current ? ' current' : ''}">
+            <span class="week-label">${label(w, i)}</span>
+            <div class="week-bar"><span style="width:${(w.seconds / max) * 100}%"></span></div>
+            <span class="week-time">${w.seconds ? formatDuration(w.seconds) : '–'}</span>
+            <span class="week-meta muted small">
+              ${w.runs} loopje${w.runs === 1 ? '' : 's'}${w.planned ? ` · ${w.plannedDone}/${w.planned} gepland` : ''}${w.avgRpe ? ` · RPE ${String(w.avgRpe).replace('.', ',')}` : ''}${w.pain ? ` · ⚠️ ${w.pain}× pijn` : ''}
+            </span>
+          </div>`).join('')}
+        ${painWarning(weeks)}
+      </div>`;
+  }
+
+  // Twee weken achter elkaar pijn: een rustig advies, geen diagnose.
+  function painWarning(weeks) {
+    if (!(weeks[0].pain && weeks[1].pain)) return '';
+    return '<p class="warning small">⚠️ Je meldt al twee weken pijn. Neem een paar dagen rust of loop rustiger, en ga bij aanhoudende klachten naar een fysiotherapeut.</p>';
+  }
+
+  function renderHistory() {
+    const items = Store.history.all().sort((a, b) => b.startedAt - a.startedAt);
+    app.innerHTML = `
+      <section>
+        <div class="section-head">
+          <h2>Geschiedenis</h2>
+          <button class="btn small" data-act="export">📊 Excel</button>
+        </div>
+        ${weekOverview()}
         ${items.length === 0 ? '<p class="muted">Nog geen trainingen gelopen.</p>' : ''}
         <ul class="history">
           ${items.map((h) => `
@@ -869,21 +996,36 @@
               <div>
                 <strong>${h.completed ? '✅' : '⏹'} ${esc(h.name)}</strong>
                 <span class="muted">${formatDate(h.startedAt)}, ${formatTime(h.startedAt)}</span>
+                ${h.rpe || h.painArea ? `<span class="log-chips">
+                  ${h.rpe ? `<span class="chip rpe-chip rpe-${h.rpe}">RPE ${h.rpe}</span>` : ''}
+                  ${h.painArea ? `<span class="chip pain-chip">⚠️ ${esc(Stats.painLabel(h.painArea))} ${h.painLevel}/10</span>` : ''}
+                </span>` : ''}
+                ${h.note ? `<span class="log-note small">${esc(h.note)}</span>` : ''}
               </div>
               <div class="h-right">
                 <span>${formatDuration(h.elapsed)}${h.completed ? '' : ` / ${formatDuration(h.planned)}`}</span>
+                <a class="icon" href="#/log/${esc(h.id)}" aria-label="Gevoel en notitie" title="Gevoel en notitie">✎</a>
                 <button class="icon" data-del="${esc(h.id)}" aria-label="Verwijderen">✕</button>
               </div>
             </li>`).join('')}
         </ul>
       </section>`;
     app.onclick = (e) => {
+      if (e.target.closest('[data-act=export]')) return exportExcel();
       const btn = e.target.closest('[data-del]');
       if (!btn || !confirm('Deze training uit de geschiedenis verwijderen?')) return;
       Store.history.remove(btn.dataset.del);
       syncNow();
       renderHistory();
     };
+  }
+
+  // Eerst synchroniseren: de export komt van de server.
+  async function exportExcel() {
+    if (!online || loginRequired) return toast(loginRequired ? 'Log eerst in om te exporteren' : 'Geen verbinding met de server');
+    await syncNow();
+    if (!online || loginRequired) return toast('Synchroniseren mislukt, probeer het opnieuw');
+    location.href = 'api/export.xlsx';
   }
 
   // ---------- instellingen ----------
@@ -924,6 +1066,21 @@
         <label class="radio-row"><input type="radio" name="audioMode" value="mix" ${s.audioMode === 'mix' ? 'checked' : ''}>
           <span>Over mijn muziek heen<small>Scherm moet aan blijven; de app houdt het scherm wakker waar de browser dat toestaat.</small></span></label>
         <button class="btn" data-act="test">🔊 Geluid testen</button>
+        <h3>Weer</h3>
+        <p class="muted small">${s.weatherPlace ? `Weer voor <strong>${esc(s.weatherPlace.name)}</strong> bij je geplande trainingen.` : 'Nog geen plaats: kies er een om het weer bij je planning te zien.'} Bron: Open-Meteo.</p>
+        <form class="weather-form plan-add">
+          <input name="place" type="search" placeholder="Plaatsnaam" aria-label="Plaatsnaam" value="">
+          <button class="btn" type="submit">Zoeken</button>
+        </form>
+        <div class="actions">
+          <button class="btn" data-act="geo">📍 Mijn locatie</button>
+          ${s.weatherPlace ? '<button class="btn" data-act="noweather">Weer uit</button>' : ''}
+        </div>
+        <h3>Agenda</h3>
+        <p class="muted small">Abonneer je op je planning in de agenda van je telefoon of computer (of als kalender in Home Assistant). Wordt elk uur bijgewerkt.</p>
+        <div class="calendar-info"><p class="muted small">${loginRequired ? 'Log in om de agendalink te zien.' : 'Link ophalen…'}</p></div>
+        <h3>Exporteren</h3>
+        <button class="btn" data-act="export">📊 Geschiedenis en planning naar Excel</button>
         <h3>Account</h3>
         <p class="muted small">${loginRequired ? 'Niet ingelogd.' : online ? 'Verbonden met de server.' : 'Offline.'}
           ${Store.lastSync() ? `Laatst gesynchroniseerd: ${formatDate(Store.lastSync())} ${formatTime(Store.lastSync())}.` : ''}</p>
@@ -942,8 +1099,49 @@
       };
     }
 
+    app.onsubmit = async (e) => {
+      if (!e.target.closest('.weather-form')) return;
+      e.preventDefault();
+      const name = e.target.elements.place.value.trim();
+      if (!name) return;
+      try {
+        const place = await Weather.geocode(name);
+        if (!place) return toast('Plaats niet gevonden');
+        Weather.clearCache();
+        Store.saveSettings({ weatherPlace: place });
+        toast(`Weer voor ${place.name}`);
+        renderSettings();
+      } catch {
+        toast('Zoeken lukte niet (geen verbinding?)');
+      }
+    };
+
+    if (!loginRequired) {
+      fetch('api/calendar/info', { credentials: 'same-origin', cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+        .then(({ path }) => {
+          const box = app.querySelector('.calendar-info');
+          if (!box) return;
+          const url = new URL(path, location.href);
+          const ingress = location.pathname.includes('/hassio_ingress/');
+          box.innerHTML = ingress
+            ? '<p class="muted small">Open de app via de tunnel of de poort (niet via het Home Assistant-zijpaneel) om de agendalink te zien: een agenda-app kan niet via Home Assistant inloggen.</p>'
+            : `<input class="calendar-url" readonly value="${esc(url.href)}" aria-label="Agendalink">
+               <div class="actions">
+                 <a class="btn" href="${esc(url.href.replace(/^https?:/, 'webcal:'))}">📆 Abonneren</a>
+                 <button class="btn" data-act="copycal">Link kopiëren</button>
+               </div>
+               <p class="muted small">Houd deze link voor jezelf: iedereen met de link ziet je planning.</p>`;
+        })
+        .catch(() => {
+          const box = app.querySelector('.calendar-info');
+          if (box) box.innerHTML = '<p class="muted small">Agendalink niet beschikbaar (offline?).</p>';
+        });
+    }
+
     app.onchange = (e) => {
       const el = e.target;
+      if (el.name === 'place') return;
       if (el.name === 'audioMode') return Store.saveSettings({ audioMode: el.value });
       const key = el.dataset.key;
       if (!key) return;
@@ -953,6 +1151,33 @@
     app.onclick = async (e) => {
       const act = e.target.closest('[data-act]')?.dataset.act;
       if (act === 'test') Cues.test(Store.settings());
+      else if (act === 'export') exportExcel();
+      else if (act === 'noweather') {
+        Store.saveSettings({ weatherPlace: null });
+        Weather.clearCache();
+        renderSettings();
+      } else if (act === 'geo') {
+        if (!navigator.geolocation) return toast('Locatie wordt niet ondersteund');
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            Weather.clearCache();
+            Store.saveSettings({ weatherPlace: { name: 'mijn locatie', lat: Weather.round(pos.coords.latitude), lon: Weather.round(pos.coords.longitude) } });
+            toast('Locatie opgeslagen');
+            renderSettings();
+          },
+          () => toast('Geen toegang tot je locatie'),
+          { maximumAge: 3600000, timeout: 15000 }
+        );
+      } else if (act === 'copycal') {
+        const input = app.querySelector('.calendar-url');
+        try {
+          await navigator.clipboard.writeText(input.value);
+          toast('Link gekopieerd');
+        } catch {
+          input.select();
+          toast('Selecteer en kopieer de link');
+        }
+      }
       else if (act === 'sync') {
         await syncNow();
         toast(online && !loginRequired ? 'Gesynchroniseerd' : 'Synchroniseren lukte niet');

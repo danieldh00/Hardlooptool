@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { sanitizeTraining, cleanText } = require('../../frontend/js/workout');
+const { cleanLog } = require('../../frontend/js/stats');
 
 // Opslag als JSON-bestand in /data (de add-on-opslag die Supervisor
 // meeneemt in back-ups). Standalone met DATABASE_URL gaat dezelfde data naar
@@ -50,6 +51,13 @@ function cleanHistory(input) {
   if (!Number.isFinite(startedAt) || startedAt <= 0) throw badRequest('Ongeldige starttijd');
   if (!Number.isFinite(elapsed) || elapsed < 0 || elapsed > 24 * 3600) throw badRequest('Ongeldige duur');
   if (!Number.isFinite(planned) || planned < 0 || planned > 24 * 3600) throw badRequest('Ongeldige geplande duur');
+  // Loopdagboek (gevoel, pijn, notitie); null = niet ingevuld.
+  let log;
+  try {
+    log = cleanLog(input, cleanText);
+  } catch (err) {
+    throw badRequest(err.message);
+  }
   return {
     ...meta,
     trainingId: ID_RE.test(String(input.trainingId)) ? String(input.trainingId) : null,
@@ -58,6 +66,7 @@ function cleanHistory(input) {
     elapsed,
     planned,
     completed: Boolean(input.completed),
+    ...log,
   };
 }
 

@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.3.0
+
+- **Loopdagboek.** Na elke training vul je in hoe zwaar het voelde (RPE
+  1-10), of je ergens pijn had (plek en score) en een korte notitie. Later
+  aanpassen kan met ✎ in de geschiedenis.
+- **Weekoverzicht** bovenaan de geschiedenis: looptijd per week, geplande
+  trainingen gedaan, gemiddelde RPE, pijnmeldingen en het aantal weken op
+  rij dat je liep. Twee weken achter elkaar pijn geeft een rustadvies.
+  Geplande dagen blijven daarvoor 8 weken bewaard.
+- **Exporteren naar Excel**: geschiedenis, planning en weken in één
+  `.xlsx`-bestand.
+- **Agenda-abonnement** op je planning (iPhone, Outlook, Google, Home
+  Assistant), elk uur bijgewerkt.
+- **Weer bij je planning** via Open-Meteo, met kledingadvies voor vandaag en
+  morgen. Plaats instellen onder Instellingen → Weer.
+- **Loopscholing, kracht en mobiliteit**: nieuwe stapsoort *Oefening* en drie
+  nieuwe voorbeeldtrainingen (Loopscholing (ABC), Kracht voor lopers,
+  Mobiliteit na het lopen).
+- Admin-API: contract 1.1.0, `history` heeft de velden `rpe`, `note`,
+  `painArea` en `painLevel`.
+
 ## 0.2.1
 
 - **Proef: trainingen naar de Apple Watch.** Elke training heeft een knop
