@@ -1909,7 +1909,8 @@
     if (st.configured) {
       box.innerHTML = `
         <p class="small">Gekoppeld met <strong>${esc(st.mailbox)}</strong>. ${st.events} afspraak${st.events === 1 ? '' : 'en'} bijgehouden.
-          ${st.lastSync ? `Laatst bijgewerkt: ${formatDate(st.lastSync)} ${formatTime(st.lastSync)}.` : ''}</p>
+          ${st.lastSync ? `Laatst bijgewerkt: ${formatDate(st.lastSync)} ${formatTime(st.lastSync)}.` : ''}
+          ${st.secretExpires ? `Clientgeheim geldig tot ${esc(formatDay(st.secretExpires))}.` : ''}</p>
         ${st.lastError ? `<p class="error small">Laatste fout (${formatTime(st.lastError.at)}): ${esc(st.lastError.message)}</p>` : ''}
         <div class="actions">
           <button class="btn" data-act="graph-sync">🔄 Nu bijwerken</button>
@@ -1918,14 +1919,66 @@
       return;
     }
     box.innerHTML = `
-      <p class="muted small">Zet je geplande trainingen automatisch in een Microsoft 365-agenda, bijvoorbeeld jullie gezamenlijke. Nodig: een app-registratie met de machtiging Calendars.ReadWrite (zie de documentatie, stap voor stap).</p>
+      <p class="muted small">Zet je geplande trainingen automatisch in een Microsoft 365-agenda, bijvoorbeeld jullie gezamenlijke. Vul het e-mailadres van die agenda in en log in met een beheerder van jullie Microsoft 365; de app maakt dan zelf de koppeling aan.</p>
+      <form class="graph-auto">
+        <label class="field">E-mailadres van de agenda<input name="mailbox" type="email" autocomplete="off" required></label>
+        <button class="btn primary" type="submit">Inrichten met Microsoft</button>
+      </form>
+      <div class="graph-login card" hidden>
+        <p class="small">Open <a class="graph-link" target="_blank" rel="noopener">microsoft.com/devicelogin</a>, vul deze code in en log in als beheerder:</p>
+        <p class="graph-code"></p>
+        <div class="actions"><button class="btn small" type="button" data-act="graph-copy">Code kopiëren</button></div>
+      </div>
+      <p class="graph-state small muted"></p>
+      <details>
+        <summary class="small">Handmatig instellen</summary>
+        <p class="muted small">Met een eigen app-registratie met de machtiging Calendars.ReadWrite (zie de documentatie).</p>
       <form class="graph-form">
         <label class="field">Tenant (id of domein)<input name="tenantId" autocomplete="off" required placeholder="bijv. contoso.onmicrosoft.com"></label>
         <label class="field">Client-id<input name="clientId" autocomplete="off" required placeholder="00000000-0000-0000-0000-000000000000"></label>
         <label class="field">Clientgeheim<input name="clientSecret" type="password" autocomplete="off" required></label>
         <label class="field">E-mailadres van de agenda<input name="mailbox" type="email" autocomplete="off" required></label>
-        <button class="btn primary" type="submit">Koppelen</button>
-      </form>`;
+        <button class="btn" type="submit">Koppelen</button>
+      </form>
+      </details>`;
+  }
+
+  // Inloggen met een Microsoft-code; de server maakt daarna de
+  // app-registratie, het geheim en de machtiging aan.
+  async function startGraphSetup(form) {
+    const button = form.querySelector('button');
+    const login = app.querySelector('.graph-login');
+    const state = app.querySelector('.graph-state');
+    button.disabled = true;
+    let id = '';
+    try {
+      const s = await Api.post('api/agenda/setup', { mailbox: form.elements.mailbox.value });
+      id = s.id;
+      login.querySelector('.graph-link').href = s.verificationUri;
+      login.querySelector('.graph-code').textContent = s.userCode;
+      login.hidden = false;
+      state.textContent = 'Wachten op je inlog bij Microsoft…';
+      const deadline = Date.now() + s.expiresIn * 1000;
+      while (Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, s.interval * 1000));
+        if (!login.isConnected) return Api.post(`api/agenda/setup/${id}/cancel`).catch(() => {});
+        const r = await Api.post(`api/agenda/setup/${id}/poll`);
+        if (r.status === 'pending') continue;
+        if (r.status === 'done') {
+          toast(`Agenda gekoppeld${r.organization ? ` (${r.organization})` : ''}`);
+          return showGraphStatus();
+        }
+        throw new Error(r.message || 'De inlog is niet gelukt.');
+      }
+      throw new Error('De code is verlopen. Start opnieuw.');
+    } catch (err) {
+      if (login.isConnected) login.hidden = true;
+      state.textContent = err.message || 'Inrichten mislukt';
+      state.classList.add('error');
+      if (id) Api.post(`api/agenda/setup/${id}/cancel`).catch(() => {});
+    } finally {
+      button.disabled = false;
+    }
   }
 
   // ---------- instellingen ----------
@@ -2002,6 +2055,10 @@
     }
 
     app.onsubmit = async (e) => {
+      if (e.target.closest('.graph-auto')) {
+        e.preventDefault();
+        return startGraphSetup(e.target);
+      }
       if (e.target.closest('.graph-form')) {
         e.preventDefault();
         const f = e.target.elements;
@@ -2070,7 +2127,7 @@
         Api.post('api/push/prefs', { prefs: { [el.dataset.push]: value } }).catch(() => toast('Opslaan lukte niet (offline?)'));
         return;
       }
-      if (el.closest('.graph-form')) return;
+      if (el.closest('.graph-form') || el.closest('.graph-auto')) return;
       if (el.name === 'place') return;
       if (el.name === 'audioMode') return Store.saveSettings({ audioMode: el.value });
       const key = el.dataset.key;
@@ -2089,6 +2146,13 @@
           toast(r.sent ? 'Testmelding verstuurd' : 'Geen toestel bereikt');
         } catch {
           toast('Versturen lukte niet');
+        }
+      } else if (act === 'graph-copy') {
+        try {
+          await navigator.clipboard.writeText(app.querySelector('.graph-code').textContent);
+          toast('Code gekopieerd');
+        } catch {
+          toast('Kopiëren lukte niet');
         }
       } else if (act === 'graph-sync') {
         try {

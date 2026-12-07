@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.1
+
+- **Agendakoppeling automatisch inrichten**, net als in Aquatech: vul het
+  e-mailadres van de agenda in, log in met een Microsoft-code als beheerder,
+  en de app maakt zelf de app-registratie, de machtiging en het geheim aan.
+  Handmatig instellen kan nog onder *Handmatig instellen*.
+- Instellingen toont tot wanneer het clientgeheim geldig is.
+
 ## 0.7.0
 
 - **Pushmeldingen** (Instellingen → Meldingen): herinnering op een

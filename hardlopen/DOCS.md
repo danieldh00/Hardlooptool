@@ -174,7 +174,20 @@ synchroniseren, en elk kwartier); een gelopen training krijgt ✅. De app
 wijzigt alleen afspraken die hij zelf heeft gemaakt; afspraken uit het
 verleden blijven staan.
 
-Eenmalig instellen (beheerder van de Microsoft 365-tenant):
+**Automatisch instellen** (aanbevolen, zoals in Aquatech): Instellingen →
+*Gezamenlijke agenda* → e-mailadres van de agenda invullen → *Inrichten met
+Microsoft*. Open de getoonde link, vul de code in en log in met een
+**globale beheerder** van jullie Microsoft 365. De app maakt dan zelf de
+app-registratie *Hardlopen agenda* aan, met de toepassingsmachtiging
+Calendars.ReadWrite en een clientgeheim van 24 maanden. De inlog van de
+beheerder wordt alleen hiervoor gebruikt en niet bewaard. De machtiging
+geldt voor alle mailboxen in de tenant; beperken tot de gedeelde mailbox
+kan met stap 3 hieronder (alleen de PowerShell-regels; daarna in Entra de
+Graph-machtiging van de app weghalen). De eerste afspraken verschijnen na
+ongeveer een minuut. Opnieuw inrichten (bv. als het geheim bijna verloopt)
+maakt een nieuw geheim voor dezelfde app.
+
+Handmatig instellen (beheerder van de Microsoft 365-tenant):
 
 1. [Entra-beheercentrum](https://entra.microsoft.com) → *Identiteit →
    Toepassingen → App-registraties → Nieuwe registratie*. Naam bv.
