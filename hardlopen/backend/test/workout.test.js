@@ -90,14 +90,21 @@ test('schema "5 km sneller (Souplessemethode)": 8 weken × 2 geldige trainingen'
     assert.doesNotThrow(() => W.sanitizeTraining(t), t.name);
     assert.match(`preset-${t.presetId}`, /^[A-Za-z0-9_-]{6,64}$/);
     assert.ok(W.totalDuration(t) <= 90 * 60, `${t.name} blijft onder 1,5 uur`);
-    // Herstel na elk interval duurt even lang als het interval (Souplesse-kern).
-    for (const item of t.items.filter((i) => i.type === 'repeat' && i.steps[0].kind === 'fast' && i.steps[0].duration >= 60)) {
+    // Souplesse-kern: herstel over dezelfde afstand als het interval (200 m snel, 200 m herstel).
+    for (const item of t.items.filter((i) => i.type === 'repeat' && i.steps[0].kind === 'fast' && i.steps[0].distance)) {
       const [fast, ...rest] = item.steps;
-      assert.equal(rest.reduce((sum, s) => sum + s.duration, 0), fast.duration, t.name);
+      assert.equal(rest[rest.length - 1].distance, fast.distance, t.name);
+      assert.equal(rest.reduce((sum, s) => sum + s.duration, 0), W.souplesseRecoverySeconds(fast.distance), t.name);
+      assert.ok(rest.reduce((sum, s) => sum + s.duration, 0) > fast.duration, `${t.name}: herstel duurt langer dan het interval`);
     }
   }
-  // Week 1, training 1: 10 min inlopen, 8 × (1 min snel + 1 min herstel), 5 min uitlopen
-  assert.equal(W.totalDuration(program.trainings[0]), 600 + 8 * 120 + 300);
+  // Week 1, training 1: 10 min inlopen, 8 × (1 min snel + 200 m herstel = 1:45), 5 min uitlopen
+  assert.equal(W.souplesseRecoverySeconds(200), 105);
+  assert.equal(W.souplesseRecoverySeconds(400), 210);
+  assert.equal(W.souplesseRecoverySeconds(800), 420);
+  assert.equal(W.totalDuration(program.trainings[0]), 600 + 8 * (60 + 105) + 300);
+  // Oude trainingen houden hun oude herstel (even lang in tijd).
+  assert.equal(W.totalDuration(W.findPreset('sp5k-w1-t1')), 600 + 8 * 120 + 300);
 });
 
 test('afstand per stap en geplande dagen worden gevalideerd en bewaard', () => {

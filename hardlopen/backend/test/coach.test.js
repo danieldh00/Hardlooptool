@@ -84,7 +84,7 @@ test('belasting: sessie-RPE, ACWR en waarschuwingen', () => {
   assert.ok(rep.some((x) => /Kuit: 2×/.test(x.text)));
 });
 
-test('schema op maat volgt de Souplessemethode: 2× per week, herstel even lang, wedstrijd', () => {
+test('schema op maat volgt de Souplessemethode: 2× per week, herstel over dezelfde afstand, wedstrijd', () => {
   const weeks = Coach.generatePlan({ goalDistance: 10000, goalDate: '2027-03-21', startDate: '2026-12-08', vdot: 38.3, planId: 'plan-t' });
   assert.equal(weeks.length, 15);
   assert.deepEqual([...new Set(weeks.map((w) => w.phase))], ['base', 'build', 'peak', 'taper']);
@@ -104,10 +104,11 @@ test('schema op maat volgt de Souplessemethode: 2× per week, herstel even lang,
   assert.ok(!trainings.some((t) => /Lange duurloop|Drempel/.test(t.name)), 'geen lange langzame duurloop');
   for (const t of trainings) {
     assert.ok(Workout.totalDuration(t) <= 90 * 60 || /Wedstrijd/.test(t.name), `${t.name} max 1,5 uur`);
-    // Souplesse-kern: herstel even lang als het interval.
+    // Souplesse-kern: herstel over dezelfde afstand als het interval.
     for (const item of t.items.filter((i) => i.type === 'repeat' && i.steps[0].distance)) {
       const [fast, ...rest] = item.steps;
-      assert.equal(rest.reduce((sum, s) => sum + s.duration, 0), fast.duration, t.name);
+      assert.equal(rest[rest.length - 1].distance, fast.distance, t.name);
+      assert.equal(rest.reduce((sum, s) => sum + s.duration, 0), Workout.souplesseRecoverySeconds(fast.distance), t.name);
     }
   }
   // 400 m-tempo uit VDOT 38,3 (~51:50 op 10 km): tussen 10 en 5 km-tempo -> ~2 min per 400 m

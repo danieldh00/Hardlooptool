@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.1
+
+- **Souplesse-herstel over afstand**: in het schema *5 km sneller* en het
+  schema op maat is het herstel nu even lang in **afstand** als het interval
+  (200 m snel, 200 m herstel), zoals de Souplessemethode het voorschrijft,
+  in plaats van even lang in tijd. Eerst ~20 s wandelen, dan heel rustig
+  dribbelen. In tijd: 200 m ≈ 1:45, 400 m ≈ 3:30, 800 m ≈ 7:00. Op de
+  Watch is de dribbelstap een doel op afstand. Trainingen in het schema op
+  maat blijven onder 1,5 uur; je voortgang in het schema blijft staan.
+  Al gekopieerde of ingeplande trainingen veranderen niet vanzelf: maak het
+  schema op maat opnieuw of kopieer de training opnieuw.
+
 ## 0.9.0
 
 - **Analyse per loopje** (📊 in de geschiedenis): grafiek van tempo en

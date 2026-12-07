@@ -182,8 +182,8 @@
   //
   // Klaas Lok (Het duurloopmisverstand): geen lange langzame duurlopen, maar
   // extensieve intervallen over ~200, ~400 en ~800/1000 m, snel maar
-  // ontspannen, met herstel even lang als het interval (eerst ~20 s
-  // wandelen, dan dribbelen), plus een wisselduurloop. Max ~1,5 uur per keer.
+  // ontspannen, met herstel over dezelfde afstand als het interval (200 m
+  // snel, 200 m herstel: eerst ~20 s wandelen, dan dribbelen), plus een wisselduurloop. Max ~1,5 uur per keer.
   // 2 trainingen per week: korte intervallen (om de week 200/400 m) en een
   // lange training (om de week wisselduurloop / 800-1000 m-intervallen).
   // 3 per week: 200 m, 400 m en de lange training.
@@ -205,18 +205,18 @@
     return Math.max(30, Math.round((pace * meters) / 1000 / 5) * 5);
   }
 
-  function spRecovery(sec) {
-    if (sec <= 75) return [step('easy', sec, 'Herstel: eerst wandelen, dan dribbelen')];
-    return [step('walk', 20, 'Wandelen'), step('easy', sec - 20, 'Dribbelen')];
-  }
+  // Lok: hooguit ~1,5 uur per training (inclusief 15 min in- en uitlopen).
+  const SP_MAX_SECONDS = 90 * 60;
 
-  function spIntervals(times, meters, vdot) {
+  function spIntervals(wanted, meters, vdot) {
     const sec = intervalSeconds(meters, vdot);
+    const perRep = sec + Workout.souplesseRecoverySeconds(meters);
+    const times = Math.max(3, Math.min(wanted, Math.floor((SP_MAX_SECONDS - min(15)) / perRep)));
     const tempo = meters === 200 ? 'rond je 3 km-tempo' : meters === 400 ? 'tussen je 5 en 10 km-tempo' : 'rond je 10 km-tempo of iets rustiger';
     return {
       name: `${times} × ${meters} m souplesse`,
-      notes: `${times} × ~${meters} m snel maar ontspannen, ${tempo}. Herstel even lang: eerst ~20 s wandelen, dan dribbelen. Ontspannen schouders, losse armen, soepele pas; verzuren is niet de bedoeling.`,
-      items: [warmup(10), repeat(times, [{ ...step('fast', sec, `Snel & ontspannen (~${meters} m)`, SP_TARGET[meters]), distance: meters }, ...spRecovery(sec)]), cooldown(5)],
+      notes: `${times} × ~${meters} m snel maar ontspannen, ${tempo}. Herstel over dezelfde afstand (~${meters} m, ${Workout.formatDuration(Workout.souplesseRecoverySeconds(meters))}): eerst ~20 s wandelen, dan heel rustig dribbelen. Ontspannen schouders, losse armen, soepele pas; verzuren is niet de bedoeling.`,
+      items: [warmup(10), repeat(times, [{ ...step('fast', sec, `Snel & ontspannen (~${meters} m)`, SP_TARGET[meters]), distance: meters }, ...Workout.souplesseRecoverySteps(meters)]), cooldown(5)],
     };
   }
 
