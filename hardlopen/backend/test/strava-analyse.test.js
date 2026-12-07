@@ -11,6 +11,8 @@ const ADMIN = 'r'.repeat(40);
 // Nep-Strava met activiteiten, details, streams en webhook-abonnementen.
 function fakeStrava({ activities = [] } = {}) {
   const calls = [];
+  const gone = new Set();
+  const state = { revoked: false };
   const json = (body, status = 200) => ({ ok: status < 400, status, json: async () => body });
   const secs = Array.from({ length: 601 }, (_, i) => i);
   const impl = async (url, init = {}) => {
@@ -21,7 +23,7 @@ function fakeStrava({ activities = [] } = {}) {
       return json({ access_token: 'acc', refresh_token: 'ref', expires_at: Math.floor(Date.now() / 1000) + 21600, scope: 'read,activity:read_all', athlete: params.get('grant_type') === 'authorization_code' ? { id: 42, firstname: 'Test' } : undefined });
     }
     if (u.pathname === '/api/v3/athlete/activities') return json(Number(u.searchParams.get('page')) === 1 ? activities : []);
-    if (u.pathname === '/api/v3/athlete') return json({ shoes: [] });
+    if (u.pathname === '/api/v3/athlete') return state.revoked ? json({ message: 'Authorization Error' }, 401) : json({ shoes: [] });
     let m = /^\/api\/v3\/activities\/(\d+)\/streams$/.exec(u.pathname);
     if (m) {
       if (m[1] === '2') return json({ message: 'Not Found' }, 404);
@@ -29,12 +31,13 @@ function fakeStrava({ activities = [] } = {}) {
       return json({ time: { data: secs }, distance: { data: secs.map((s) => (s <= 300 ? 3 * s : 900 + 4 * (s - 300))) }, heartrate: { data: secs.map((s) => (s < 300 ? 140 : 165)) } });
     }
     m = /^\/api\/v3\/activities\/(\d+)$/.exec(u.pathname);
+    if (m && gone.has(m[1])) return json({ message: 'Not Found' }, 404);
     if (m) return json({ id: Number(m[1]), laps: [{ start_index: 0, end_index: 300, distance: 900, elapsed_time: 300 }, { start_index: 300, end_index: 600, distance: 1200, elapsed_time: 300 }] });
     if (u.pathname === '/api/v3/push_subscriptions' && init.method === 'POST') return json({ id: 777 });
     if (u.pathname.startsWith('/api/v3/push_subscriptions/') && init.method === 'DELETE') return { ok: true, status: 204, json: async () => ({}) };
     return json({}, 404);
   };
-  return { impl, calls };
+  return { impl, calls, gone, state };
 }
 
 const run = (id, over = {}) => ({
@@ -107,25 +110,45 @@ test('webhook: aanmelden met verificatietoken, meldingen alleen van het eigen ab
     assert.equal(on.status, 200);
     const sub = fake.calls.find((c) => c.url.endsWith('/push_subscriptions'));
     const params = new URLSearchParams(sub.init.body);
-    assert.equal(params.get('callback_url'), 'https://hardlopen.example.nl/api/strava/webhook');
     const token = params.get('verify_token');
     assert.ok(token.length >= 20);
+    assert.equal(params.get('callback_url'), `https://hardlopen.example.nl/api/strava/webhook/${token}`);
     assert.equal((await (await srv.get('/api/strava/status')).json()).webhook, true);
 
-    // Validatie door Strava (zonder cookie).
-    const ok = await fetch(`${srv.base}/api/strava/webhook?hub.mode=subscribe&hub.verify_token=${token}&hub.challenge=abc`);
+    // Validatie door Strava (zonder cookie), alleen op de geheime URL.
+    const ok = await fetch(`${srv.base}/api/strava/webhook/${token}?hub.mode=subscribe&hub.verify_token=${token}&hub.challenge=abc`);
     assert.deepEqual(await ok.json(), { 'hub.challenge': 'abc' });
-    const bad = await fetch(`${srv.base}/api/strava/webhook?hub.mode=subscribe&hub.verify_token=fout&hub.challenge=abc`);
+    const bad = await fetch(`${srv.base}/api/strava/webhook/${token}?hub.mode=subscribe&hub.verify_token=fout&hub.challenge=abc`);
     assert.equal(bad.status, 403);
+    const wrongPath = await fetch(`${srv.base}/api/strava/webhook/fout?hub.mode=subscribe&hub.verify_token=${token}&hub.challenge=abc`);
+    assert.equal(wrongPath.status, 403);
 
-    // Verwijderen van een ander abonnement doet niets, van het eigen wel.
-    const hook = (body) => fetch(`${srv.base}/api/strava/webhook`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    await hook({ object_type: 'activity', aspect_type: 'delete', object_id: 5, owner_id: 42, subscription_id: 1 });
-    let a = (await (await srv.get('/api/sync')).json()).activities.find((x) => x.id === 'strava-5');
-    assert.ok(!a.deleted);
-    await hook({ object_type: 'activity', aspect_type: 'delete', object_id: 5, owner_id: 42, subscription_id: 777 });
-    a = (await (await srv.get('/api/sync')).json()).activities.find((x) => x.id === 'strava-5');
-    assert.equal(a.deleted, true);
+    const hookAt = (path, body) => fetch(`${srv.base}/api/strava/webhook/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const hook = (body) => hookAt(token, body);
+    const activity5 = async () => (await (await srv.get('/api/sync')).json()).activities.find((x) => x.id === 'strava-5');
+    const del5 = { object_type: 'activity', aspect_type: 'delete', object_id: 5, owner_id: 42, subscription_id: 777 };
+
+    // Zonder geheime URL of van een ander abonnement: niets.
+    assert.equal((await hookAt('fout', del5)).status, 404);
+    await hook({ ...del5, subscription_id: 1 });
+    assert.ok(!(await activity5()).deleted);
+    // Eigen abonnement, maar Strava kent de activiteit nog: niet wegzetten.
+    await hook(del5);
+    assert.ok(!(await activity5()).deleted);
+    // Echt weg bij Strava: wel.
+    fake.gone.add('5');
+    await hook(del5);
+    assert.equal((await activity5()).deleted, true);
+
+    // Vervalste "toegang ingetrokken" laat de koppeling staan; een echte niet.
+    const deauth = { object_type: 'athlete', aspect_type: 'update', object_id: 42, owner_id: 42, subscription_id: 777, updates: { authorized: 'false' } };
+    await hook(deauth);
+    assert.equal((await (await srv.get('/api/strava/status')).json()).connected, true);
+    fake.state.revoked = true;
+    await hook(deauth);
+    assert.equal((await (await srv.get('/api/strava/status')).json()).connected, false);
+    fake.state.revoked = false;
+    await link(srv);
 
     // Uitzetten verwijdert het abonnement bij Strava.
     await srv.post('/api/strava/webhook/disable');

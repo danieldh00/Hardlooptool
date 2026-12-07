@@ -257,10 +257,11 @@ opgehaalde loopjes blijven staan. Draait de app achter een proxy die
 *Automatisch bijwerken* aan (via de tunnel, het moet een https-adres zijn).
 Strava meldt dan elk nieuw, gewijzigd of verwijderd loopje direct aan de
 app; die haalt het binnen een halve minuut op, ook als de app op je telefoon
-dicht is. Per Strava-API-app kan er één abonnement zijn. De route
-`api/strava/webhook` is zonder inlog bereikbaar, maar accepteert alleen het
-geheime verificatietoken (bij aanmelden) en meldingen van het eigen
-abonnement en de eigen atleet; een melding laat alleen ophalen inplannen.
+dicht is. Per Strava-API-app kan er één abonnement zijn. De
+callback-URL is zonder inlog bereikbaar, maar bevat een geheim token en
+accepteert alleen meldingen van het eigen abonnement en de eigen atleet.
+Een melding laat alleen ophalen inplannen; een verwijderd loopje of
+ingetrokken toegang wordt eerst bij Strava zelf gecontroleerd.
 
 ## Apple Health importeren
 

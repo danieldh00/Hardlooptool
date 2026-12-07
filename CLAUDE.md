@@ -273,10 +273,13 @@ hardlopen/frontend/js/
 - `Runner` houdt `marks` bij (`[wandklok, verstreken-ms, loopt]` bij start,
   pauze, hervatten, skip/vorige); `finish` zet `stepLog` (stappen + marks)
   in het history-record (`cleanStepLog`). De positie komt nooit uit de marks.
-- Strava-webhook: `GET/POST api/strava/webhook` zonder login; GET alleen met
-  `verifyToken` (HMAC van de sessiesleutel), POST alleen voor het eigen
-  abonnement-id (meta `strava_webhook`) en de eigen atleet; plant alleen een
-  sync in (20 s debounce) of zet een tombstone bij `delete`.
+- Strava-webhook: `GET/POST api/strava/webhook/<verifyToken>` zonder login
+  (geheime callback-URL; `verifyToken` = HMAC van de sessiesleutel), alleen
+  voor het eigen abonnement-id (meta `strava_webhook`) en de eigen atleet.
+  Strava ondertekent meldingen niet: een melding plant alleen een sync in
+  (20 s debounce); `delete` en `authorized:false` worden eerst bij Strava
+  gecontroleerd (404 op de activiteit, geweigerd token) voor de tombstone of
+  het vergeten van de koppeling.
 - Apple Health: `frontend/js/health.js` leest `export.zip` in de browser
   (eigen zip-lezer + `DecompressionStream`, ZIP64); alleen samenvattingen
   naar `POST api/activities/import` (id `health-<start in s, base36>`,
