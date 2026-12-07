@@ -55,9 +55,11 @@ curl -fsSL https://raw.githubusercontent.com/danieldh00/Hardlooptool/master/scri
 Docker (officiële apt-repo) als dat ontbreekt, haalt de repo op naar
 `/opt/hardlopen`, maakt `.env` aan met een willekeurig databasewachtwoord,
 vraagt de toegangscode (Enter = genereren), bouwt en start de containers,
-biedt de data-import uit de add-on aan (stap 2A) en zet een dagelijkse
-`pg_dump` in cron. Opnieuw draaien = bijwerken; een bestaande `.env` blijft
-staan. Zonder vragen, bv.:
+biedt de data-import uit de add-on aan (stap 2A), zet een dagelijkse
+`pg_dump` in cron en zet [automatisch bijwerken](#automatisch-bijwerken) aan.
+Draait er op dezelfde host een cloudflared-container, dan wordt de app ook aan
+diens Docker-netwerk gehangen (zie [Tunnel](#3-tunnel-omzetten)). Opnieuw
+draaien mag altijd; een bestaande `.env` blijft staan. Zonder vragen, bv.:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/danieldh00/Hardlooptool/master/scripts/install-standalone.sh \
@@ -65,7 +67,8 @@ curl -fsSL https://raw.githubusercontent.com/danieldh00/Hardlooptool/master/scri
 ```
 
 Alle opties staan bovenin het script (`BRANCH`, `INSTALL_DIR`, `ACCESS_CODE`,
-`APP_PORT`, `APP_BIND`, `BRON_URL`, `BRON_CODE`, `BACKUP_DIR`).
+`APP_PORT`, `APP_BIND`, `BRON_URL`, `BRON_CODE`, `BACKUP_DIR`, `AUTO_UPDATE`,
+`UPDATE_INTERVAL`, `NOTIFY_URL`, `TUNNEL_NETWORK`).
 
 ### Met de hand
 
@@ -139,11 +142,22 @@ geïnstalleerde PWA niet opnieuw op het beginscherm.
 
 - **Cloudflared-add-on in HA blijft de tunnel**: in `additional_hosts` de
   service wijzigen naar `http://<apps01-ip>:3200` en de add-on herstarten.
-- **cloudflared op apps01** (als je andere projecten daar al een tunnel
-  hebben): ingress-regel `hardlopen.den-hollander.com → http://<host>:3200`
-  (of `http://app:3200` als cloudflared op hetzelfde Docker-netwerk zit) en
-  de route uit de HA-add-on halen. Draait cloudflared op de host zelf, zet
-  dan `APP_BIND=127.0.0.1` in `.env`.
+- **cloudflared-container op apps01** (zoals nu: `aquatech-cloudflared`,
+  tunnel "apps01"): ingress-regel
+  `hardlopen.den-hollander.com → http://hardlopen-app-1:3200` en de route uit
+  de HA-add-on halen. Het installatie- en updatescript vinden de
+  cloudflared-container zelf en hangen de app aan diens netwerk via
+  `docker-compose.override.yml` (gemaakt door
+  [`scripts/tunnel-network.sh`](../scripts/tunnel-network.sh), staat in
+  `.gitignore`). Dat overleeft het herbouwen van beide stacks; een handmatige
+  `docker network connect` is niet meer nodig (mag blijven staan). Ander
+  netwerk forceren: `TUNNEL_NETWORK=<naam>` in
+  `/etc/default/hardlopen-update`; `TUNNEL_NETWORK=uit` = niet koppelen.
+  Containernaam (`hardlopen-app-1`) en eigen netwerk (`hardlopen_default`)
+  liggen vast via `name: hardlopen` in `docker-compose.yml`; de app is op het
+  tunnelnetwerk ook bereikbaar als `hardlopen`.
+- **cloudflared op de host zelf**: route naar `http://127.0.0.1:3200` en
+  `APP_BIND=127.0.0.1` in `.env`.
 
 ## 4. Afronden
 
@@ -154,11 +168,66 @@ geïnstalleerde PWA niet opnieuw op het beginscherm.
 3. Add-on **stoppen** en autostart uit. Nog niet verwijderen: verwijderen
    wist `/data`. Na een week zonder problemen kan hij weg.
 
+## Automatisch bijwerken
+
+De systemd-timer `hardlopen-update.timer` draait elk kwartier
+[`scripts/auto-update.sh`](../scripts/auto-update.sh). Een release (merge
+naar `master`) staat dus binnen ongeveer een kwartier op apps01, zonder
+handwerk. Per run:
+
+1. `git fetch` van `master`. Niets nieuw: alleen de tunnelkoppeling
+   controleren (cloudflared verhuisd → app opnieuw koppelen) en klaar.
+2. Alleen docs/scripts gewijzigd: uitchecken, app niet herstarten.
+3. Anders: `pg_dump` naar `/var/backups/hardlopen/voor-update-*.dump`
+   (laatste 10 blijven staan; mislukt de dump, dan geen update), huidige image
+   bewaren als `hardlopen:vorige`, nieuwe image bouwen met verse basisimage
+   (`--pull`) en starten.
+4. Controle: container healthy (`--wait`), draait echt op de nieuwe image en
+   `/api/health` geeft `ok: true` (database bereikbaar).
+5. Mislukt: terug naar de vorige commit en `hardlopen:vorige`. Heeft de nieuwe
+   versie de database al gemigreerd (`schema_version` gewijzigd), dan wordt
+   eerst de dump van stap 3 teruggezet. Die commit wordt daarna overgeslagen
+   tot er een nieuwere op `master` staat, dus geen herstart-lus.
+
+Een update herstart de app een paar seconden. Een lopende training loopt
+gewoon door: de telefoon houdt de toestand lokaal bij en synct daarna.
+
+Instellingen in `/etc/default/hardlopen-update` (aangemaakt door het
+installatiescript): `BRANCH`, `BACKUP_DIR`, `KEEP_BACKUPS`, `NOTIFY_URL`,
+`NOTIFY_SUCCESS`, `TUNNEL_NETWORK`. Met `NOTIFY_URL` krijg je een melding bij
+elke update en vooral als er iets misgaat, bv. een geheim
+[ntfy](https://ntfy.sh)-topic (`https://ntfy.sh/<lang-willekeurig-woord>`)
+of een Home Assistant-webhook (`http://<ha>:8123/api/webhook/<id>`).
+`NOTIFY_SUCCESS=0` = alleen bij fouten.
+
+```sh
+systemctl list-timers hardlopen-update.timer   # wanneer de volgende controle is
+journalctl -u hardlopen-update -n 50           # wat er gebeurde
+cat /var/lib/hardlopen-update/status           # laatste resultaat
+sudo /opt/hardlopen/scripts/auto-update.sh     # nu meteen controleren
+sudo FORCE=1 /opt/hardlopen/scripts/auto-update.sh  # eerder mislukte commit opnieuw proberen
+sudo systemctl disable --now hardlopen-update.timer  # automatisch bijwerken uit
+```
+
+Elk kwartier is in te stellen met `UPDATE_INTERVAL` bij het installatiescript
+(systemd `OnCalendar`, bv. `UPDATE_INTERVAL='*-*-* 04:00'` voor alleen 's
+nachts) of met `systemctl edit hardlopen-update.timer`.
+
+**Activeren op een bestaande installatie** (eenmalig, zodra deze wijziging op
+`master` staat): het installatiescript opnieuw draaien. Het houdt `.env` en de
+data, haalt `master` op, koppelt het tunnelnetwerk en zet de timer aan:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/danieldh00/Hardlooptool/master/scripts/install-standalone.sh \
+  | sudo NONINTERACTIVE=1 bash
+```
+
+Optioneel met melding: `sudo NONINTERACTIVE=1 NOTIFY_URL=https://ntfy.sh/<topic> bash`.
+
 ## Beheer
 
 ```sh
 cd /opt/hardlopen
-git pull && docker compose up -d --build --wait     # update (branch master)
 docker compose logs -f app                         # logs
 docker compose exec db psql -U hardlopen           # SQL, bv. loopjes per week:
 #   SELECT date_trunc('week', started_at) wk, count(*), sum(elapsed_s)/60 min
