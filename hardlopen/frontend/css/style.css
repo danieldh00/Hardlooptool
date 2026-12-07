@@ -315,3 +315,19 @@ a.icon { display: inline-flex; align-items: center; justify-content: center; tex
 .graph-login { margin: 8px 0; }
 .graph-code { font-size: 1.6rem; font-weight: 700; letter-spacing: .12em; font-variant-numeric: tabular-nums; margin: 4px 0 8px; }
 .graph-login[hidden] { display: none; }
+
+/* API-toegang (js/access.js) */
+.access-form { margin: 0 0 12px; }
+.access-details { margin: 12px 0; }
+.access-details summary { cursor: pointer; font-weight: 600; padding: 8px 0; }
+.token-reveal { border-color: var(--accent); }
+.token-row p { margin: 6px 0 0; }
+.access-table { width: 100%; border-collapse: collapse; font-size: .9rem; margin-bottom: 12px; }
+.access-table th, .access-table td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.access-table code, .token-row code { word-break: break-all; }
+.password-dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; width: min(92vw, 380px); }
+.password-dialog::backdrop { background: rgba(0, 0, 0, .55); }
+.password-dialog h3 { margin-top: 0; }
+
+/* Niet ingelogd: alleen het inlogscherm, geen navigatie. */
+body.locked .tabs { display: none; }

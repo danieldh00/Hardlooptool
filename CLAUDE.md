@@ -58,9 +58,14 @@ russisch.den-hollander.com). Deze add-on gebruikt **poort 3200**.
   als `DATABASE_URL` gezet is). Validatie en merge-regel staan in `store.js`
   en gelden voor beide. Schemawijziging = nieuwe genummerde migratie in
   `pgStore.js` (`SCHEMA_VERSION` ophogen), nooit een bestaande aanpassen.
-- **Admin-API (`/api/admin/v1`) alleen via Bearer-token** (`admin_token_read`
-  / `admin_token_write`, ≥ 32 tekens); nooit cookie, ingress of toegangscode
-  laten meetellen. Geen token = 404. Collecties alleen toevoegen/wijzigen in
+- **Admin-API (`/api/admin/v1`) alleen via Bearer-token**; nooit cookie,
+  ingress of toegangscode laten meetellen. Tokens beheert de gebruiker in de
+  app (`admin/accessStore.js` + `admin/manage.js`, routes `api/access/*`,
+  ADR `docs/adr/0001-api-toegang-in-de-app.md`): alleen SHA-256 in de opslag,
+  beheer achter beheerderswachtwoord (scrypt) met bevestiging per wijziging,
+  auditlog in meta `admin_audit`. `ADMIN_TOKEN_READ/WRITE` (≥ 32 tekens) zijn
+  alleen nog terugval. Geen actief token = 404. Hetzelfde wachtwoord is ook
+  een inlog (naast `ACCESS_CODE`); niet ingelogd = alleen het inlogscherm. Collecties alleen toevoegen/wijzigen in
   het register `backend/src/admin/collections.js`; `/meta` en `openapi.json`
   volgen daaruit. Veld/collectie erbij = minor (`CONTRACT_VERSION`), veld weg
   of hernoemd = `/api/admin/v2` naast v1. Schrijven via `store.upsert` /
@@ -108,7 +113,8 @@ hardlopen/backend/src/
   workoutFile.js Apple `.workout`-bestand (WorkoutKit, ongedocumenteerde
                  protobuf) voor de Workout-app op de Watch; route
                  `api/watch/<id>.workout`
-  admin/         admin-API: index.js (router, auth, limieten), tokens.js,
+  admin/         admin-API: index.js (router, auth, limieten), tokens.js (env-terugval),
+                 accessStore.js (tokens/wachtwoord/audit in meta), manage.js (api/access/*),
                  collections.js (register: velden + list/get/create/update/remove),
                  openapi.js (gegenereerd uit het register), audit.js (jsonl, rotatie 5 MB)
 hardlopen/backend/scripts/import-naar-postgres.js   add-on-data (bestand of API) → Postgres
@@ -140,6 +146,7 @@ hardlopen/frontend/js/
   audio.js       Web Audio-piepjes (vooraf ingepland), stille keep-alive,
                  spraak, trillen
   runner.js      loop-engine op wandklok, pauze/skip/vorige, cue-planning
+  access.js      Instellingen > API-toegang en Koppeling testen (#/settings/api|koppeling)
   app.js         router (#/...) en alle schermen
 ```
 
