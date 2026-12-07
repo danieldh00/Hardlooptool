@@ -313,7 +313,10 @@ API-toegang**.
 De app bewaart van een token alleen een SHA-256-hash en van het wachtwoord
 een scrypt-hash. **Wachtwoord vergeten?** Reset met de toegangscode; alle
 tokens worden dan ingetrokken (maak daarna een nieuw token voor het
-dashboard). Zonder actief token bestaat de API niet (alle paden onder
+dashboard). **Toegangscode uitgelekt?** Vervang dan de code én reset het
+wachtwoord: het wachtwoord blijft anders gewoon werken als inlog. In het
+auditlog (`Wachtwoord ingesteld/gereset`) zie je of iemand anders het heeft
+gezet. Zonder actief token bestaat de API niet (alle paden onder
 `/api/admin/` geven 404). Ontwerpkeuzes: `docs/adr/0001-api-toegang-in-de-app.md`.
 
 **Terugval (niet meer nodig):** tokens uit de serverconfiguratie werken nog
