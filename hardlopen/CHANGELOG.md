@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.5.2
+
+- **Coach volgens de Souplessemethode.** Je niveau geeft nu Souplesse-
+  tempo's (~200 m, ~400 m, ~800-1000 m) als doeltempo; de klassieke zones
+  staan ingeklapt eronder.
+- **Schema op maat = Souplesse**: standaard 2 trainingen per week (of 3),
+  korte intervallen en om de week een wisselduurloop of ~800-1000 m, met
+  herstel even lang als het interval en zonder lange langzame duurlopen.
+  Bestaande schema's in je planning blijven ongewijzigd.
+- Schema 5 km sneller: de nieuwe indeling van 2 per week heeft eigen
+  id's, zodat een eerder gelopen training niet als een andere training
+  wordt afgevinkt. Voortgang in het schema begint daardoor opnieuw; je
+  gelopen trainingen blijven in de geschiedenis.
+- Doeltempo per stap: nieuwe keuzes Souplesse ~200/400/800 m. Admin-API:
+  contract 1.4.0 (extra waarden voor `target`).
+
 ## 0.5.1
 
 - **Schema 5 km sneller (Souplessemethode): 2 trainingen per week** in

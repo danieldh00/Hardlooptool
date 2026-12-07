@@ -121,10 +121,10 @@ hardlopen/frontend/js/
                  souplesse5k = 5 km sneller volgens Klaas Lok)
   stats.js       gedeeld (ook backend): loopdagboek (RPE, pijnplekken,
                  cleanLog), datumhulp, weekoverzicht, reeks
-  zones.js       gedeeld: VDOT (Daniels/Gilbert), tempo per zone, voorspelling,
+  zones.js       gedeeld: VDOT (Daniels/Gilbert), Souplesse-tempo's, zones, voorspelling,
                  hartslagzones (Karvonen)
   coach.js       gedeeld: belasting (sessie-RPE, ACWR), waarschuwingen en de
-                 generator voor het schema op maat (generatePlan)
+                 Souplesse-generator voor het schema op maat (generatePlan)
   weather.js     Open-Meteo-verwachting + kledingadvies; de browser haalt
                  het weer zelf op (server gaat niet naar buiten)
   storage.js     localStorage (`hl:`-prefix), dirty-vlag per record
@@ -184,6 +184,11 @@ hardlopen/frontend/js/
 - Stappen hebben optioneel `target` (sleutel uit `Workout.TARGETS`, nooit
   hernoemen); het tempo zelf volgt pas bij het lopen uit de VDOT van het
   profiel.
+- Sinds 0.5.2 volgt de Coach de **Souplessemethode** (op verzoek van
+  Daniël): `Zones.souplessePaces` (sp200/sp400/sp800 uit voorspelde 3/5/10
+  km-tijden, ook in `trainingPaces`) en `generatePlan` bouwt 2-3 sessies per
+  week uit 200/400 m-intervallen, wisselduurloop en 800-1000 m; geen
+  Daniels-sessies meer. Herstel = intervalduur (test bewaakt dat).
 - Schema op maat = gewone trainingen met `planId` en één `plannedDates`;
   ze staan niet bij "Mijn trainingen" maar wel in de planning. Verwijderen
   gaat per `planId`.
@@ -229,14 +234,16 @@ hardlopen/frontend/js/
   voortgang van de gebruiker.
 - Schematrainingen hebben naast `notes` (volledige uitleg, op het
   startscherm) een korte `summary` voor de lijst in de schemakaart.
-- **souplesse5k** (`sp5k-w<week>-t<n>`) volgt de Souplessemethode uit *Het
+- **souplesse5k** (`sp5k2-w<week>-t<n>`, tot 0.5.1 `sp5k-…`) volgt de Souplessemethode uit *Het
   duurloopmisverstand* (Klaas Lok): extensieve intervallen ~200/400/800 m
   snel maar ontspannen, herstel even lang als het interval (eerst ~20 s
   wandelen, dan dribbelen), wisselduurloop i.p.v. lange duurloop, max ~1,5 u.
   Sinds 0.5.1 **2 trainingen per week** (op verzoek van Daniël): t1 = korte
   intervallen (om de week 200/400 m), t2 = wisselduurloop/800 m om de week.
-  De oude `sp5k-w*-t3` staan in `RETIRED_PRESETS` (vindbaar via
-  `findPreset`, telt mee in de presetId-test) zodat geschiedenis klopt.
+  Nieuwe indeling heeft eigen id's `sp5k2-w<week>-t<n>`; alle 24 oude
+  `sp5k-w*-t*` staan met hun **oude inhoud** in `RETIRED_PRESETS` (vindbaar
+  via `findPreset`, telt mee in de presetId-test). Een bestaande presetId
+  mag nooit naar een andere training gaan wijzen.
   Het boek zelf was niet in te zien; de opbouw is gebaseerd op beschrijvingen
   van de methode (tempo's: 200 m ≈ 3 km-tempo, 400 m ≈ 5–10 km-tempo,
   800/1000 m ≈ 10 km-tempo of iets rustiger). Afstanden zijn omgezet naar

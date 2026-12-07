@@ -177,35 +177,67 @@
   };
 
   // Welke sessies in een week, op volgorde van de loopdagen.
-  function weekPlan(days, phase, weekIndex) {
-    const q1 = phase === 'base' ? 'strides' : phase === 'peak' ? 'racepace' : 'intervals';
-    const q2 = phase === 'base' ? 'strides' : 'threshold';
-    // Bij 2-3 dagen wisselt de kwaliteitstraining per week.
-    const alt = weekIndex % 2 === 0 ? q1 : q2;
-    switch (days) {
-      case 2:
-        return [alt, 'long'];
-      case 3:
-        return [alt, 'easy', 'long'];
-      case 4:
-        return [q1, 'easy', q2, 'long'];
-      case 5:
-        return ['easy', q1, 'easy', q2, 'long'];
-      default:
-        return ['easy', q1, 'easy', q2, 'easy', 'long'];
-    }
+
+  // ---------- schema op maat volgens de Souplessemethode ----------
+  //
+  // Klaas Lok (Het duurloopmisverstand): geen lange langzame duurlopen, maar
+  // extensieve intervallen over ~200, ~400 en ~800/1000 m, snel maar
+  // ontspannen, met herstel even lang als het interval (eerst ~20 s
+  // wandelen, dan dribbelen), plus een wisselduurloop. Max ~1,5 uur per keer.
+  // 2 trainingen per week: korte intervallen (om de week 200/400 m) en een
+  // lange training (om de week wisselduurloop / 800-1000 m-intervallen).
+  // 3 per week: 200 m, 400 m en de lange training.
+
+  // Opbouw per doel: [start, top] aantal herhalingen of minuten.
+  const SOUPLESSE = {
+    5000: { r200: [8, 16], r400: [6, 10], long: 800, rLong: [4, 7], wissel: [30, 45] },
+    10000: { r200: [8, 16], r400: [6, 12], long: 1000, rLong: [4, 7], wissel: [35, 60] },
+    21098: { r200: [8, 14], r400: [6, 12], long: 1000, rLong: [5, 8], wissel: [40, 80] },
+  };
+  const SP_TARGET = { 200: 'sp200', 400: 'sp400', 800: 'sp800', 1000: 'sp800' };
+  // Zonder wedstrijdtijd: afgestemd op ~35 min op de 5 km (zoals het vaste schema).
+  const SP_DEFAULT_PACE = { 200: 300, 400: 300, 800: 300, 1000: 300 };
+
+  function intervalSeconds(meters, vdot) {
+    const paces = vdot && Zones.souplessePaces(vdot);
+    const range = paces && paces[SP_TARGET[meters]];
+    const pace = range ? (range[0] + range[1]) / 2 : SP_DEFAULT_PACE[meters];
+    return Math.max(30, Math.round((pace * meters) / 1000 / 5) * 5);
   }
 
-  // Aandeel van het weekvolume per sessiesoort (genormaliseerd per week).
-  const SHARE = { long: 0.34, intervals: 0.24, threshold: 0.24, racepace: 0.24, strides: 0.2, easy: 0.18 };
+  function spRecovery(sec) {
+    if (sec <= 75) return [step('easy', sec, 'Herstel: eerst wandelen, dan dribbelen')];
+    return [step('walk', 20, 'Wandelen'), step('easy', sec - 20, 'Dribbelen')];
+  }
+
+  function spIntervals(times, meters, vdot) {
+    const sec = intervalSeconds(meters, vdot);
+    const tempo = meters === 200 ? 'rond je 3 km-tempo' : meters === 400 ? 'tussen je 5 en 10 km-tempo' : 'rond je 10 km-tempo of iets rustiger';
+    return {
+      name: `${times} × ${meters} m souplesse`,
+      notes: `${times} × ~${meters} m snel maar ontspannen, ${tempo}. Herstel even lang: eerst ~20 s wandelen, dan dribbelen. Ontspannen schouders, losse armen, soepele pas; verzuren is niet de bedoeling.`,
+      items: [warmup(10), repeat(times, [{ ...step('fast', sec, `Snel & ontspannen (~${meters} m)`, SP_TARGET[meters]), distance: meters }, ...spRecovery(sec)]), cooldown(5)],
+    };
+  }
+
+  function spWissel(minutes) {
+    const blocks = Math.max(2, Math.round((minutes - 15) / 5));
+    return {
+      name: `Wisselduurloop ${15 + blocks * 5} min`,
+      notes: 'Rustige duurloop met elke 5 minuten een versnelling van 20 s (geen sprint, ontspannen blijven). Vervangt de lange langzame duurloop.',
+      items: [warmup(10), repeat(blocks, [step('easy', 280, 'Rustig lopen', 'easy'), step('fast', 20, 'Versnelling (geen sprint)', 'sp200')]), cooldown(5)],
+    };
+  }
+
+  const lerp = ([a, b], t) => Math.round(a + (b - a) * t);
 
   // Bouwt een schema van startDate tot de wedstrijd op goalDate.
-  // baseMinutes = huidige looptijd per week (gemiddelde laatste 4 weken).
-  function generatePlan({ goalDistance, goalDate, startDate, daysPerWeek = 3, weekdays, vdot = null, goalTime = null, baseMinutes = 90, planId }) {
+  // baseMinutes wordt niet meer gebruikt (Souplesse bouwt op herhalingen).
+  function generatePlan({ goalDistance, goalDate, startDate, daysPerWeek = 2, weekdays, vdot = null, goalTime = null, planId }) {
     const goal = Number(goalDistance);
     if (!GOALS[goal]) throw new Error('Kies 5 km, 10 km of halve marathon');
     if (!Workout.isDate(goalDate) || !Workout.isDate(startDate)) throw new Error('Ongeldige datum');
-    const days = Math.max(2, Math.min(6, Math.round(daysPerWeek)));
+    const days = Math.max(2, Math.min(3, Math.round(daysPerWeek) || 2));
     const runDays = (weekdays && weekdays.length === days ? weekdays : DEFAULT_DAYS[days]).slice().sort((a, b) => a - b);
     const firstMonday = Stats.weekStart(startDate);
     const raceMonday = Stats.weekStart(goalDate);
@@ -214,8 +246,7 @@
     if (weeks > 24) throw new Error('Kies een wedstrijd binnen 24 weken');
 
     const g = GOALS[goal];
-    const start = Math.max(60, Math.min(g.weekCap * 0.8, baseMinutes || 90));
-    const peak = Math.min(g.weekCap, Math.max(start * 1.35, start + 30));
+    const sp = SOUPLESSE[goal];
     const taperWeeks = goal === 21098 ? 2 : 1;
     const buildWeeks = weeks - taperWeeks;
     const raceSeconds = goalTime || (vdot ? Zones.predictTime(vdot, goal) : null) || { 5000: 30, 10000: 60, 21098: 130 }[goal] * 60;
@@ -223,35 +254,32 @@
     const out = [];
     for (let w = 0; w < weeks; w++) {
       const isTaper = w >= buildWeeks;
+      const isRaceWeek = w === weeks - 1;
       const recovery = !isTaper && w > 0 && (w + 1) % 4 === 0;
       const phase = isTaper ? 'taper' : w < Math.ceil(buildWeeks / 3) ? 'base' : w < Math.ceil((buildWeeks * 2) / 3) ? 'build' : 'peak';
       const progress = buildWeeks > 1 ? Math.min(1, w / (buildWeeks - 1)) : 1;
-      let weekMinutes = start + (peak - start) * progress;
-      if (recovery) weekMinutes *= 0.75;
-      if (isTaper) weekMinutes = peak * (w === weeks - 1 ? 0.5 : 0.75);
+      const scale = isTaper ? 0.6 : recovery ? 0.7 : 1;
+      const reps = (range) => Math.max(3, Math.round(lerp(range, progress) * scale));
+      const odd = w % 2 === 0;
+
+      const short200 = () => spIntervals(reps(sp.r200), 200, vdot);
+      const short400 = () => spIntervals(reps(sp.r400), 400, vdot);
+      const long = () => (odd ? spWissel(Math.round(lerp(sp.wissel, progress) * (isTaper ? 0.7 : recovery ? 0.8 : 1))) : spIntervals(reps(sp.rLong), sp.long, vdot));
+      let builders;
+      if (isRaceWeek) builders = [() => spIntervals(6, 200, vdot)];
+      else if (days === 3) builders = [short200, short400, long];
+      else builders = [odd ? short200 : short400, long];
 
       const monday = Stats.addDays(firstMonday, 7 * w);
-      let types = weekPlan(days, isTaper ? 'peak' : phase, w);
-      if (recovery) types = types.map((t) => (t === 'intervals' || t === 'threshold' || t === 'racepace' ? 'strides' : t));
-      // Wedstrijdweek: één korte prikkel op wedstrijdtempo, verder rustig.
-      if (w === weeks - 1) types = types.map((t, i) => (i === 0 && t !== 'long' ? 'racepace' : 'easy'));
-      const shareSum = types.reduce((s, t) => s + SHARE[t], 0);
-      const longRange = g.long;
-
       const sessions = [];
-      types.forEach((type, i) => {
+      builders.forEach((build, i) => {
         const date = Stats.addDays(monday, runDays[i]);
         if (date < startDate) return;
-        // In de wedstrijdweek alleen tot en met twee dagen voor de wedstrijd.
-        if (date >= goalDate || (w === weeks - 1 && date >= Stats.addDays(goalDate, -1))) return;
-        let minutes = (weekMinutes * SHARE[type]) / shareSum;
-        if (type === 'long') minutes = Math.min(longRange[1], Math.max(minutes, Math.min(longRange[0], weekMinutes * 0.4)));
-        if (w === weeks - 1) minutes = Math.min(minutes, 30);
-        minutes = Math.max(20, Math.round(minutes / 5) * 5);
-        const s = SESSIONS[type](minutes, { phase, goal, weekMinutes });
-        sessions.push({ date, type, ...s });
+        // Niet op of vlak voor de wedstrijd: tot en met twee dagen ervoor.
+        if (date >= Stats.addDays(goalDate, -1)) return;
+        sessions.push({ date, type: 'souplesse', ...build() });
       });
-      if (w === weeks - 1) sessions.push({ date: goalDate, type: 'race', ...SESSIONS.race(0, { goal, raceSeconds }) });
+      if (isRaceWeek) sessions.push({ date: goalDate, type: 'race', ...SESSIONS.race(0, { goal, raceSeconds }) });
 
       out.push({
         week: w + 1,

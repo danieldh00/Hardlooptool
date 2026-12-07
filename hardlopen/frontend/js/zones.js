@@ -58,11 +58,28 @@
   const paceAt = (vdot, fraction) => 60000 / speedForVo2(vdot * fraction);
 
   // Per zone [traagste, snelste] tempo in s/km.
+  // Souplessemethode (Klaas Lok): tempo's afgeleid van wedstrijdtempo's.
+  // [afstand traag, factor traag, afstand snel, factor snel]; tempo = voorspelde
+  // wedstrijdtijd per km op die afstand × factor.
+  const SOUPLESSE_ZONES = {
+    sp200: { label: 'Souplesse ~200 m', basis: [3000, 1.02, 3000, 0.99], use: 'Rond je 3 km-wedstrijdtempo: snel maar ontspannen, herstel even lang.' },
+    sp400: { label: 'Souplesse ~400 m', basis: [10000, 1.0, 5000, 1.0], use: 'Tussen je 10 en 5 km-wedstrijdtempo, ontspannen blijven.' },
+    sp800: { label: 'Souplesse ~800-1000 m', basis: [10000, 1.04, 10000, 1.0], use: 'Rond je 10 km-wedstrijdtempo of iets rustiger.' },
+  };
+
+  function souplessePaces(vdot) {
+    if (!vdot) return null;
+    const pace = (meters, factor) => Math.round((predictTime(vdot, meters) / meters) * 1000 * factor);
+    const out = {};
+    for (const [key, z] of Object.entries(SOUPLESSE_ZONES)) out[key] = [pace(z.basis[0], z.basis[1]), pace(z.basis[2], z.basis[3])];
+    return out;
+  }
+
   function trainingPaces(vdot) {
     if (!vdot) return null;
     const out = {};
     for (const [key, z] of Object.entries(PACE_ZONES)) out[key] = [Math.round(paceAt(vdot, z.range[0])), Math.round(paceAt(vdot, z.range[1]))];
-    return out;
+    return { ...out, ...souplessePaces(vdot) };
   }
 
   // Voorspelde tijd (s) op een afstand bij een VDOT (bisectie op vdotFromRace).
@@ -122,5 +139,5 @@
     return { slow, fast, mid: Math.round((slow + fast) / 2) };
   }
 
-  return { PACE_ZONES, RACE_DISTANCES, HR_ZONES, vdotFromRace, trainingPaces, predictTime, hrZones, formatPace, formatRange, spokenPace, targetPace };
+  return { PACE_ZONES, SOUPLESSE_ZONES, souplessePaces, RACE_DISTANCES, HR_ZONES, vdotFromRace, trainingPaces, predictTime, hrZones, formatPace, formatRange, spokenPace, targetPace };
 });

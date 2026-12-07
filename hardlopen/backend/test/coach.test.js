@@ -84,12 +84,13 @@ test('belasting: sessie-RPE, ACWR en waarschuwingen', () => {
   assert.ok(rep.some((x) => /Kuit: 2×/.test(x.text)));
 });
 
-test('schema op maat: fases, herstelweken, taper, wedstrijd en geldige trainingen', () => {
-  const weeks = Coach.generatePlan({ goalDistance: 10000, goalDate: '2027-03-21', startDate: '2026-12-08', daysPerWeek: 4, vdot: 38.3, baseMinutes: 100, planId: 'plan-t' });
+test('schema op maat volgt de Souplessemethode: 2× per week, herstel even lang, wedstrijd', () => {
+  const weeks = Coach.generatePlan({ goalDistance: 10000, goalDate: '2027-03-21', startDate: '2026-12-08', vdot: 38.3, planId: 'plan-t' });
   assert.equal(weeks.length, 15);
   assert.deepEqual([...new Set(weeks.map((w) => w.phase))], ['base', 'build', 'peak', 'taper']);
   assert.ok(weeks[3].recovery && weeks[7].recovery);
-  assert.ok(weeks[3].minutes < weeks[2].minutes);
+  assert.ok(weeks[3].minutes < weeks[1].minutes, 'herstelweek is lichter dan dezelfde soort week ervoor');
+  assert.ok(weeks.slice(0, -1).every((w) => w.sessions.length <= 2), 'standaard 2 trainingen per week');
   const last = weeks[weeks.length - 1];
   const race = last.sessions[last.sessions.length - 1];
   assert.equal(race.date, '2027-03-21');
@@ -98,17 +99,37 @@ test('schema op maat: fases, herstelweken, taper, wedstrijd en geldige traininge
   const trainings = Coach.planToTrainings(weeks);
   assert.ok(trainings.every((t) => t.planId === 'plan-t' && t.plannedDates.length === 1));
   assert.ok(trainings.every((t) => t.plannedDates[0] >= '2026-12-08'));
-  assert.ok(trainings.some((t) => Workout.flatten(t).some((s) => s.target === 'interval')));
-  assert.ok(trainings.some((t) => Workout.flatten(t).some((s) => s.target === 'threshold')));
-  // Elke week op de juiste dagen (4 dagen: di, do, za, zo)
-  const dows = new Set(trainings.slice(0, 8).map((t) => new Date(`${t.plannedDates[0]}T00:00:00Z`).getUTCDay()));
-  assert.deepEqual([...dows].sort(), [0, 2, 4, 6]);
+  for (const target of ['sp200', 'sp400', 'sp800']) assert.ok(trainings.some((t) => Workout.flatten(t).some((s) => s.target === target)), target);
+  assert.ok(trainings.some((t) => /Wisselduurloop/.test(t.name)));
+  assert.ok(!trainings.some((t) => /Lange duurloop|Drempel/.test(t.name)), 'geen lange langzame duurloop');
+  for (const t of trainings) {
+    assert.ok(Workout.totalDuration(t) <= 90 * 60 || /Wedstrijd/.test(t.name), `${t.name} max 1,5 uur`);
+    // Souplesse-kern: herstel even lang als het interval.
+    for (const item of t.items.filter((i) => i.type === 'repeat' && i.steps[0].distance)) {
+      const [fast, ...rest] = item.steps;
+      assert.equal(rest.reduce((sum, s) => sum + s.duration, 0), fast.duration, t.name);
+    }
+  }
+  // 400 m-tempo uit VDOT 38,3 (~51:50 op 10 km): tussen 10 en 5 km-tempo -> ~2 min per 400 m
+  const s400 = trainings.flatMap((t) => Workout.flatten(t)).find((s) => s.target === 'sp400');
+  assert.ok(s400.duration >= 110 && s400.duration <= 130, `400 m in ${s400.duration} s`);
+  // Standaard di + za
+  const dows = new Set(trainings.slice(0, 4).map((t) => new Date(`${t.plannedDates[0]}T00:00:00Z`).getUTCDay()));
+  assert.deepEqual([...dows].sort(), [2, 6]);
   assert.throws(() => Coach.generatePlan({ goalDistance: 10000, goalDate: '2026-12-20', startDate: '2026-12-08' }), /4 weken/);
   assert.throws(() => Coach.generatePlan({ goalDistance: 42195, goalDate: '2027-06-01', startDate: '2026-12-08' }), /halve marathon/);
   for (const g of [5000, 21098]) {
-    for (const days of [2, 3, 5, 6]) {
-      const t = Coach.planToTrainings(Coach.generatePlan({ goalDistance: g, goalDate: '2027-04-11', startDate: '2026-12-08', daysPerWeek: days, planId: 'p' }));
-      assert.ok(t.length > 0);
+    for (const days of [2, 3]) {
+      const w = Coach.generatePlan({ goalDistance: g, goalDate: '2027-04-11', startDate: '2026-12-08', daysPerWeek: days, planId: 'p' });
+      assert.ok(w.slice(0, -1).every((x) => x.sessions.length <= days));
+      assert.ok(Coach.planToTrainings(w).length > 0);
     }
   }
+});
+
+test('Souplesse-tempo\'s uit de VDOT', () => {
+  const p = Zones.souplessePaces(38.3);
+  assert.ok(p.sp200[1] < p.sp400[1] && p.sp400[1] < p.sp800[0], 'sneller naarmate korter');
+  assert.ok(Zones.trainingPaces(38.3).sp400, 'ook via trainingPaces (doeltempo per stap)');
+  assert.equal(Zones.souplessePaces(null), null);
 });
