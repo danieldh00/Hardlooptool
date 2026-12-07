@@ -105,7 +105,7 @@ Tabblad **🎯 Coach**:
 - **Schema op maat** volgens de Souplessemethode (5 km, 10 km, halve
   marathon; 4-24 weken vooruit, 2 of 3 dagen per week, standaard 2): korte
   intervallen (om de week ~200 en ~400 m) en om de week een wisselduurloop
-  of ~800-1000 m-intervallen, herstel even lang als het interval, geen lange
+  of ~800-1000 m-intervallen, herstel over dezelfde afstand als het interval (200 m snel, 200 m wandelen en dribbelen), geen lange
   langzame duurlopen en max ~1,5 uur. Het aantal herhalingen loopt op in
   fases (basis, opbouw, wedstrijdspecifiek, afbouwen), elke 4e week
   rustiger, in de wedstrijdweek alleen 6 × 200 m en de dag voor de

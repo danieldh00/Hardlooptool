@@ -470,33 +470,66 @@
   // "5 km sneller" volgens de Souplessemethode van Klaas Lok (boek "Het
   // duurloopmisverstand"): geen lange langzame duurlopen, maar extensieve
   // intervallen over ~200, ~400 en ~800/1000 m, snel maar ontspannen (op
-  // souplesse, onder de anaerobe drempel), met een herstel dat even lang duurt
-  // als het interval: ~20 s wandelen, dan dribbelen. De tweede training wisselt tussen ~800 m-intervallen (Lok
-  // adviseert 800 i.p.v. 1000 m bij een lagere snelheid) en een wisselduurloop
-  // (rustige duurloop met korte versnellingen).
+  // souplesse, onder de anaerobe drempel), met een herstel over dezelfde
+  // afstand als het interval (200 m snel, 200 m herstel): ~20 s wandelen aan
+  // het begin en eind, daartussen heel rustig dribbelen. De tweede training
+  // wisselt tussen ~800 m-intervallen (Lok adviseert 800 i.p.v. 1000 m bij een
+  // lagere snelheid) en een wisselduurloop (rustige duurloop met korte
+  // versnellingen).
   //
   // De app werkt met tijd, dus de afstanden zijn omgezet naar duur voor een
   // loper rond 35 min op de 5 km: 200 m ≈ 1 min, 400 m ≈ 2 min, 800 m ≈ 4 min.
+  // Het herstel rekent met gemiddeld 8:45 min/km (dribbelen met de
+  // wandelstukjes erbij): 200 m ≈ 1:45, 400 m ≈ 3:30, 800 m ≈ 7:00.
   const SP_FAST = 'Snel & ontspannen';
+  const SP_RECOVERY_PACE = 525; // seconden per km, dribbelen + wandelen
 
-  function souplesseRecovery(sec) {
-    // Herstel = intervalduur. Lok: ~20 s wandelen aan het begin (en eventueel
-    // aan het eind), daartussen dribbelen. Bij de korte 200 m-herstelpauze is
-    // dat één stap, anders krijg je elke minuut drie wissels met piepjes.
+  // Lok's tabel: bij 1000 m-intervallen 800 m herstel; tot en met 800 m is het
+  // herstel even ver als het interval.
+  const SP_MAX_RECOVERY_METERS = 800;
+
+  // Herstelafstand na een interval van `meters`.
+  function souplesseRecoveryMeters(meters) {
+    return Math.min(meters, SP_MAX_RECOVERY_METERS);
+  }
+
+  // Duur van het herstel na een interval van `meters` (afgerond op 5 s).
+  function souplesseRecoverySeconds(meters) {
+    return Math.round((souplesseRecoveryMeters(meters) * SP_RECOVERY_PACE) / 1000 / 5) * 5;
+  }
+
+  // Herstelstappen na een interval van `meters`: dezelfde afstand, eerst
+  // ~20 s wandelen, dan dribbelen. De dribbelstap krijgt de afstand mee voor
+  // de Watch (het wandelstukje komt daar bovenop). Bij 200 m is het één
+  // stap, anders krijg je bij elke herhaling drie wissels met piepjes.
+  function souplesseRecoverySteps(meters) {
+    const sec = souplesseRecoverySeconds(meters);
+    const distance = souplesseRecoveryMeters(meters);
+    if (distance <= 200) return [{ ...step('easy', sec, 'Herstel: eerst wandelen, dan dribbelen'), distance }];
+    return [step('walk', 20, 'Wandelen'), { ...step('easy', sec - 20, 'Dribbelen'), distance }];
+  }
+
+  // Herstel tot en met 0.9.0: even lang in tijd als het interval. Alleen nog
+  // voor de oude trainingen (RETIRED_PRESETS), die hun inhoud houden.
+  function legacyRecovery(sec) {
     if (sec <= 60) return [step('easy', sec, 'Herstel: eerst wandelen, dan dribbelen')];
     return [step('walk', 20, 'Wandelen'), step('easy', sec - 20, 'Dribbelen')];
   }
 
-  function souplesseIntervals(times, sec, meters) {
+  function souplesseIntervals(times, sec, meters, legacy = false) {
+    const recovery = legacy ? legacyRecovery(sec) : souplesseRecoverySteps(meters);
+    const recoveryText = legacy ? `${sec / 60} min herstel` : `${meters} m herstel`;
     return {
       items: [
         step('warmup', min(10), 'Rustig inlopen'),
-        repeat(times, [{ ...step('fast', sec, `${SP_FAST} (~${meters} m)`), distance: meters }, ...souplesseRecovery(sec)]),
+        repeat(times, [{ ...step('fast', sec, `${SP_FAST} (~${meters} m)`), distance: meters }, ...recovery]),
         step('cooldown', min(5), 'Rustig uitlopen'),
       ],
       title: `${times} × ${meters} m`,
-      summary: `${times} × ~${meters} m snel & ontspannen, ${sec / 60} min herstel`,
-      notes: `${times} × ~${meters} m (${sec / 60} min) snel maar ontspannen, ${meters === 200 ? 'rond je 3 km-tempo' : meters === 400 ? 'tussen je 5 en 10 km-tempo' : 'rond je 10 km-tempo of iets rustiger'}. Herstel even lang: eerst ~20 s wandelen, dan dribbelen. Ontspannen schouders, losse armen, soepele pas.`,
+      summary: `${times} × ~${meters} m snel & ontspannen, ${recoveryText}`,
+      notes: legacy
+        ? `${times} × ~${meters} m (${sec / 60} min) snel maar ontspannen, ${meters === 200 ? 'rond je 3 km-tempo' : meters === 400 ? 'tussen je 5 en 10 km-tempo' : 'rond je 10 km-tempo of iets rustiger'}. Herstel even lang: eerst ~20 s wandelen, dan dribbelen. Ontspannen schouders, losse armen, soepele pas.`
+        : `${times} × ~${meters} m (${sec / 60} min) snel maar ontspannen, ${meters === 200 ? 'rond je 3 km-tempo' : meters === 400 ? 'tussen je 5 en 10 km-tempo' : 'rond je 10 km-tempo of iets rustiger'}. Herstel over dezelfde afstand (~${souplesseRecoveryMeters(meters)} m, ${formatDuration(souplesseRecoverySeconds(meters))}): eerst ~20 s wandelen, dan heel rustig dribbelen. Ontspannen schouders, losse armen, soepele pas.`,
     };
   }
 
@@ -541,9 +574,9 @@
     };
   }
 
-  function souplesseLong(spec) {
+  function souplesseLong(spec, legacy = false) {
     if (spec[0] === 'wissel') return souplesseWisselduurloop(spec[1]);
-    if (spec[0] === '800') return souplesseIntervals(spec[1], 240, 800);
+    if (spec[0] === '800') return souplesseIntervals(spec[1], 240, 800, legacy);
     return {
       items: [step('warmup', min(10), 'Rustig inlopen'), step('run', min(40), '5 km testloop'), step('cooldown', min(5), 'Rustig uitlopen')],
       title: '5 km testloop',
@@ -572,7 +605,7 @@
     [10, 6, ['test']],
   ];
   const RETIRED_PRESETS = OLD_SP_WEEKS.flatMap(([n200, n400, third], w) =>
-    [souplesseIntervals(n200, 60, 200), souplesseIntervals(n400, 120, 400), souplesseLong(third)].map((built, t) => souplesseTraining(w + 1, t + 1, built, 'sp5k'))
+    [souplesseIntervals(n200, 60, 200, true), souplesseIntervals(n400, 120, 400, true), souplesseLong(third, true)].map((built, t) => souplesseTraining(w + 1, t + 1, built, 'sp5k'))
   );
 
   const PROGRAMS = [
@@ -585,7 +618,7 @@
     {
       id: 'souplesse5k',
       name: '5 km sneller (Souplessemethode)',
-      description: '8 weken, 2 trainingen per week, naar de Souplessemethode van Klaas Lok (Het duurloopmisverstand): korte intervallen snel maar ontspannen met even lang herstel, in plaats van lange langzame duurlopen. Duur van de intervallen is afgestemd op ongeveer 35 minuten op de 5 km; kopieer en pas aan (✎) als je sneller of langzamer bent. Houd minstens één rustdag tussen de trainingen.',
+      description: '8 weken, 2 trainingen per week, naar de Souplessemethode van Klaas Lok (Het duurloopmisverstand): korte intervallen snel maar ontspannen met herstel over dezelfde afstand (200 m snel, 200 m wandelen en dribbelen), in plaats van lange langzame duurlopen. Duur van de intervallen is afgestemd op ongeveer 35 minuten op de 5 km; kopieer en pas aan (✎) als je sneller of langzamer bent. Houd minstens één rustdag tussen de trainingen.',
       trainings: SOUPLESSE_TRAININGS,
     },
   ];
@@ -601,6 +634,9 @@
     LIMITS,
     PRESETS,
     PROGRAMS,
+    souplesseRecoveryMeters,
+    souplesseRecoverySeconds,
+    souplesseRecoverySteps,
     RETIRED_PRESETS,
     findPreset,
     sanitizeTraining,

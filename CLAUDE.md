@@ -203,7 +203,9 @@ hardlopen/frontend/js/
   Daniël): `Zones.souplessePaces` (sp200/sp400/sp800 uit voorspelde 3/5/10
   km-tijden, ook in `trainingPaces`) en `generatePlan` bouwt 2-3 sessies per
   week uit 200/400 m-intervallen, wisselduurloop en 800-1000 m; geen
-  Daniels-sessies meer. Herstel = intervalduur (test bewaakt dat).
+  Daniels-sessies meer. Herstel = dezelfde afstand als het interval, in tijd
+  via `Workout.souplesseRecoverySeconds` (8:45 min/km incl. wandelen;
+  bij 1000 m hooguit 800 m herstel, `souplesseRecoveryMeters`; test bewaakt dat); sessies blijven onder 1,5 uur.
 - Schema op maat = gewone trainingen met `planId` en één `plannedDates`;
   ze staan niet bij "Mijn trainingen" maar wel in de planning. Verwijderen
   gaat per `planId`.
@@ -322,8 +324,9 @@ hardlopen/frontend/js/
   startscherm) een korte `summary` voor de lijst in de schemakaart.
 - **souplesse5k** (`sp5k2-w<week>-t<n>`, tot 0.5.1 `sp5k-…`) volgt de Souplessemethode uit *Het
   duurloopmisverstand* (Klaas Lok): extensieve intervallen ~200/400/800 m
-  snel maar ontspannen, herstel even lang als het interval (eerst ~20 s
-  wandelen, dan dribbelen), wisselduurloop i.p.v. lange duurloop, max ~1,5 u.
+  snel maar ontspannen, herstel over dezelfde afstand (200 m snel, 200 m
+  herstel; ~20 s wandelen aan begin en eind, daartussen dribbelen; sinds
+  0.9.2, daarvoor even lang in tijd; bronnen in PR #19), wisselduurloop i.p.v. lange duurloop, max ~1,5 u.
   Sinds 0.5.1 **2 trainingen per week** (op verzoek van Daniël): t1 = korte
   intervallen (om de week 200/400 m), t2 = wisselduurloop/800 m om de week.
   Nieuwe indeling heeft eigen id's `sp5k2-w<week>-t<n>`; alle 24 oude
@@ -333,7 +336,7 @@ hardlopen/frontend/js/
   Het boek zelf was niet in te zien; de opbouw is gebaseerd op beschrijvingen
   van de methode (tempo's: 200 m ≈ 3 km-tempo, 400 m ≈ 5–10 km-tempo,
   800/1000 m ≈ 10 km-tempo of iets rustiger). Afstanden zijn omgezet naar
-  tijd voor een loper van ~35 min op 5 km. Herstel van 1 min is bewust één
+  tijd voor een loper van ~35 min op 5 km. Herstel na 200 m is bewust één
   stap: meer korte stappen geeft elke minuut een piep- en spraakconcert.
 
 ## Claude Code-automatisering (`.claude/`)

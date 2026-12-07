@@ -62,7 +62,7 @@
   // [afstand traag, factor traag, afstand snel, factor snel]; tempo = voorspelde
   // wedstrijdtijd per km op die afstand × factor.
   const SOUPLESSE_ZONES = {
-    sp200: { label: 'Souplesse ~200 m', basis: [3000, 1.02, 3000, 0.99], use: 'Rond je 3 km-wedstrijdtempo: snel maar ontspannen, herstel even lang.' },
+    sp200: { label: 'Souplesse ~200 m', basis: [3000, 1.02, 3000, 0.99], use: 'Rond je 3 km-wedstrijdtempo: snel maar ontspannen, herstel over dezelfde afstand.' },
     sp400: { label: 'Souplesse ~400 m', basis: [10000, 1.0, 5000, 1.0], use: 'Tussen je 10 en 5 km-wedstrijdtempo, ontspannen blijven.' },
     sp800: { label: 'Souplesse ~800-1000 m', basis: [10000, 1.04, 10000, 1.0], use: 'Rond je 10 km-wedstrijdtempo of iets rustiger.' },
   };
