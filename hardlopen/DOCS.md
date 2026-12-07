@@ -140,6 +140,74 @@ tijdzone `Europe/Amsterdam` (standalone aan te passen met `APP_TIMEZONE`).
   kledingadvies. Bron: [Open-Meteo](https://open-meteo.com) (gratis, zonder
   account); je telefoon haalt het weer zelf op, de server niet.
 
+## Weekplanning en meldingen
+
+- **Deze week** (Planning → *📅 Deze week kiezen*, of via de melding op
+  zondagavond): vink de dagen aan waarop je loopt en kies een tijd. De app
+  stelt de volgende trainingen uit het schema voor waar je mee bezig bent
+  (anders *5 km sneller*); per dag kun je een andere training kiezen. Is de
+  gezamenlijke agenda gekoppeld, dan zie je per dag de afspraken die er al
+  staan. Op zondag gaat het scherm over de komende week, anders over de
+  lopende; met ‹ › blader je.
+- **Meldingen** (Instellingen → Meldingen → *Meldingen aanzetten*, per
+  toestel):
+  - herinnering op een trainingsdag (standaard 08:00), met naam en tijd;
+  - zondagavond (standaard 19:00): *Welke dagen rennen jullie deze week?*,
+    tikken opent *Deze week*;
+  - waarschuwing als je belasting te snel oploopt (belasting deze week
+    > 1,3× je gemiddelde, of veel meer gepland dan je gewend bent), hooguit
+    eens per week per soort.
+  De server verstuurt de meldingen (Web Push, gratis), ook als de app dicht
+  is. Op iPhone werkt dat alleen als de app **op het beginscherm** staat
+  (iOS 16.4+): open de app daar en zet meldingen aan. Tijden en keuzes
+  gelden voor alle toestellen; een partner kan de app met dezelfde
+  toegangscode installeren en krijgt dan dezelfde meldingen.
+
+## Gezamenlijke agenda (Microsoft 365)
+
+Geplande trainingen komen automatisch als afspraak in een Microsoft
+365-agenda, bijvoorbeeld de agenda van een gedeeld account. Met een tijd
+wordt het een afspraak van de duur van de training (afgerond op een
+kwartier, *bezet*), zonder tijd een hele-dag-afspraak (*vrij*). Verplaatsen
+of uit de planning halen werkt de agenda bij (binnen een paar seconden na
+synchroniseren, en elk kwartier); een gelopen training krijgt ✅. De app
+wijzigt alleen afspraken die hij zelf heeft gemaakt; afspraken uit het
+verleden blijven staan.
+
+Eenmalig instellen (beheerder van de Microsoft 365-tenant):
+
+1. [Entra-beheercentrum](https://entra.microsoft.com) → *Identiteit →
+   Toepassingen → App-registraties → Nieuwe registratie*. Naam bv.
+   *Hardlopen agenda*, alleen deze organisatie, geen omleidings-URI.
+2. *Certificaten en geheimen → Nieuw clientgeheim* (24 maanden). Kopieer de
+   **waarde**. Noteer op *Overzicht* de **Toepassings-id (client)** en de
+   **Map-id (tenant)**.
+3. Toegang geven tot **alleen de gedeelde mailbox** (aanbevolen), in
+   Exchange Online PowerShell (`Install-Module ExchangeOnlineManagement`):
+   ```powershell
+   Connect-ExchangeOnline
+   # Object-id: Entra → Bedrijfstoepassingen → Hardlopen agenda → Object-id
+   New-ServicePrincipal -AppId <client-id> -ObjectId <object-id> -DisplayName "Hardlopen agenda"
+   New-ManagementScope -Name "Hardlopen agenda" -RecipientRestrictionFilter "PrimarySmtpAddress -eq '<gedeeld-adres>'"
+   New-ManagementRoleAssignment -App <client-id> -Role "Application Calendars.ReadWrite" -CustomResourceScope "Hardlopen agenda"
+   Test-ServicePrincipalAuthorization -Identity <client-id> -Resource <gedeeld-adres>
+   ```
+   Geef de app dan **geen** Graph-machtiging in Entra zelf: die geldt voor
+   alle mailboxen. (Snel maar ruimer: *API-machtigingen → Microsoft Graph →
+   Toepassingsmachtigingen → Calendars.ReadWrite → Beheerderstoestemming
+   verlenen*.)
+4. In de app: Instellingen → *Gezamenlijke agenda* → tenant, client-id,
+   clientgeheim en het e-mailadres van de agenda invullen → *Koppelen*. De app
+   test de verbinding meteen. Het geheim staat versleuteld in de database en
+   gaat nooit terug naar de browser. Liever op de server? Zet
+   `GRAPH_TENANT_ID`, `GRAPH_CLIENT_ID`, `GRAPH_CLIENT_SECRET`,
+   `GRAPH_MAILBOX` (en optioneel `GRAPH_CALENDAR_ID` voor een andere agenda
+   dan de standaardagenda) in `.env`; die gaan dan voor.
+
+Het clientgeheim verloopt na hooguit 24 maanden. Daarna staat onder
+Instellingen *Aanmelden bij Microsoft mislukt (7000222)*: maak een nieuw
+geheim, ontkoppel en koppel opnieuw (of pas `.env` aan).
+
 ## Strava en schoenen
 
 Hardlooptool kan je loopjes uit Strava ophalen (alleen lezen). Een loopje

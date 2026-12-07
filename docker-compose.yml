@@ -28,6 +28,11 @@ services:
       APP_TIMEZONE: ${APP_TIMEZONE:-Europe/Amsterdam}
       STRAVA_CLIENT_ID: ${STRAVA_CLIENT_ID:-}
       STRAVA_CLIENT_SECRET: ${STRAVA_CLIENT_SECRET:-}
+      GRAPH_TENANT_ID: ${GRAPH_TENANT_ID:-}
+      GRAPH_CLIENT_ID: ${GRAPH_CLIENT_ID:-}
+      GRAPH_CLIENT_SECRET: ${GRAPH_CLIENT_SECRET:-}
+      GRAPH_MAILBOX: ${GRAPH_MAILBOX:-}
+      GRAPH_CALENDAR_ID: ${GRAPH_CALENDAR_ID:-}
       DATABASE_URL: postgres://${POSTGRES_USER:-hardlopen}:${POSTGRES_PASSWORD:?Zet POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-hardlopen}
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3200/api/health"]

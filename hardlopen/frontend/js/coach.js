@@ -51,18 +51,18 @@
     const day = today || Stats.dayOf(Date.now(), timeZone);
     const out = [];
     const load = loadSummary({ history, today: day, timeZone });
-    if (load.status === 'hoog') out.push({ level: 'hoog', text: `Je belasting van de afgelopen week is ${String(load.ratio).replace('.', ',')}× je gemiddelde: een grote sprong vergroot de kans op blessures. Plan een paar rustige dagen.` });
-    else if (load.status === 'opletten') out.push({ level: 'opletten', text: `Je bouwt snel op (belasting ${String(load.ratio).replace('.', ',')}× je gemiddelde). Houd de komende dagen rustig.` });
+    if (load.status === 'hoog') out.push({ code: 'load', level: 'hoog', text: `Je belasting van de afgelopen week is ${String(load.ratio).replace('.', ',')}× je gemiddelde: een grote sprong vergroot de kans op blessures. Plan een paar rustige dagen.` });
+    else if (load.status === 'opletten') out.push({ code: 'load', level: 'opletten', text: `Je bouwt snel op (belasting ${String(load.ratio).replace('.', ',')}× je gemiddelde). Houd de komende dagen rustig.` });
 
     const runs = history.filter((h) => !h.deleted).map((h) => ({ ...h, day: Stats.dayOf(h.startedAt, timeZone) }));
     const recentPain = runs.filter((h) => h.painArea && h.day >= Stats.addDays(day, -13));
     const severe = recentPain.filter((h) => h.painLevel >= 5 && h.day >= Stats.addDays(day, -6));
-    if (severe.length) out.push({ level: 'hoog', text: `Je meldde flinke pijn (${Stats.painLabel(severe[0].painArea).toLowerCase()}, ${severe[0].painLevel}/10). Niet doorlopen op pijn: rust, en ga bij aanhoudende klachten naar een fysiotherapeut.` });
+    if (severe.length) out.push({ code: 'pain', level: 'hoog', text: `Je meldde flinke pijn (${Stats.painLabel(severe[0].painArea).toLowerCase()}, ${severe[0].painLevel}/10). Niet doorlopen op pijn: rust, en ga bij aanhoudende klachten naar een fysiotherapeut.` });
     else {
       const byArea = {};
       for (const h of recentPain) byArea[h.painArea] = (byArea[h.painArea] || 0) + 1;
       const repeated = Object.entries(byArea).find(([, n]) => n >= 2);
-      if (repeated) out.push({ level: 'opletten', text: `${Stats.painLabel(repeated[0])}: ${repeated[1]}× pijn in twee weken. Loop rustiger of korter en houd het in de gaten.` });
+      if (repeated) out.push({ code: 'pain', level: 'opletten', text: `${Stats.painLabel(repeated[0])}: ${repeated[1]}× pijn in twee weken. Loop rustiger of korter en houd het in de gaten.` });
     }
 
     // Geplande looptijd komende 7 dagen vs. gemiddelde van de vorige 3 weken.
@@ -71,7 +71,7 @@
       .filter((t) => !t.deleted)
       .reduce((s, t) => s + (t.plannedDates || []).filter((d) => d >= day && d <= Stats.addDays(day, 6)).length * Workout.totalDuration(t), 0);
     if (past >= 30 * 60 && ahead > past * 1.3) {
-      out.push({ level: 'opletten', text: `De komende 7 dagen staat ${Math.round(ahead / 60)} min gepland, ${Math.round((ahead / past - 1) * 100)}% meer dan je gemiddelde week. Meer dan 10-30% erbij per week is riskant.` });
+      out.push({ code: 'planned', level: 'opletten', text: `De komende 7 dagen staat ${Math.round(ahead / 60)} min gepland, ${Math.round((ahead / past - 1) * 100)}% meer dan je gemiddelde week. Meer dan 10-30% erbij per week is riskant.` });
     }
     return out;
   }

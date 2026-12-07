@@ -15,7 +15,9 @@ const { createAccessStore } = require('./admin/accessStore');
 const { createManageRouter } = require('./admin/manage');
 const { buildExport, DEFAULT_TZ } = require('./exportXlsx');
 const { buildCalendar, calendarToken, tokenMatches } = require('./ics');
-const { createStrava } = require('./strava');
+const { createStrava, requireJson } = require('./strava');
+const { createNotifier } = require('./notify');
+const { createGraph } = require('./graph');
 
 const FRONTEND_DIR = path.join(__dirname, '..', '..', 'frontend');
 
@@ -31,6 +33,7 @@ const APP_SHELL_FILES = [
   'js/weather.js',
   'js/zones.js',
   'js/coach.js',
+  'js/progress.js',
   'js/storage.js',
   'js/api.js',
   'js/audio.js',
@@ -82,6 +85,7 @@ function createApp({
   stravaClientSecret = '',
   publicUrl = process.env.PUBLIC_URL || '',
   fetchImpl = globalThis.fetch,
+  graphEnv = process.env,
 }) {
   const auth = createAuth({ secret, getAccessCode: () => accessCode, trustIngress });
   // API-toegang die in de app beheerd wordt (tokens, beheerderswachtwoord, audit).
@@ -147,9 +151,18 @@ function createApp({
     res.json(await store.snapshot());
   }));
 
+  // Meldingen en de gedeelde agenda (Microsoft Graph).
+  const notifier = createNotifier({ store, secret, timeZone, publicUrl, fetchImpl, warn });
+  const graph = createGraph({ store, secret, timeZone, fetchImpl, warn, env: graphEnv });
+  app.locals.notifier = notifier;
+  app.locals.graph = graph;
+
   app.post('/api/sync', auth.requireAccess, apiLimiter, wrap(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.json(await store.sync(req.body || {}));
+    const result = await store.sync(req.body || {});
+    // Planning gewijzigd: de agenda volgt (alleen als er iets binnenkwam).
+    if ((req.body?.trainings || []).length || (req.body?.history || []).length) graph.schedule();
+    res.json(result);
   }));
 
   // Training als Apple `.workout`-bestand: openen op de iPhone zet hem in de
@@ -204,6 +217,9 @@ function createApp({
     limiter: apiLimiter,
     wrap,
   });
+
+  notifier.mount(app, { auth: auth.requireAccess, limiter: apiLimiter, wrap, requireJson });
+  graph.mount(app, { auth: auth.requireAccess, limiter: apiLimiter, wrap, requireJson });
 
   // 503 als de database weg is, zodat de Docker-healthcheck het ziet.
   app.get('/api/health', wrap(async (req, res) => {
@@ -300,8 +316,20 @@ async function main() {
     console.log(`Hardlopen luistert op poort ${port} (opslag: ${store.kind}, ingress: ${trustIngress ? 'aan' : 'uit'})`);
   });
 
+  // Meldingen: elke minuut kijken of er iets verstuurd moet worden.
+  // Agenda: elk kwartier gelijktrekken (ook zonder sync, bv. omdat een dag
+  // voorbij is of iemand een afspraak met de hand verwijderde).
+  const { notifier, graph } = app.locals;
+  const quietly = (label) => (err) => console.warn(`${label}: ${err.message}`);
+  const timers = [
+    setInterval(() => notifier.tick().catch(quietly('Meldingen controleren mislukt')), 60 * 1000),
+    setInterval(() => graph.sync().catch(quietly('Agenda bijwerken mislukt')), 15 * 60 * 1000),
+  ];
+  setTimeout(() => graph.sync().catch(quietly('Agenda bijwerken mislukt')), 20 * 1000).unref();
+
   // Netjes afsluiten bij `docker stop`: lopende verzoeken afmaken, pool sluiten.
   const shutdown = () => {
+    timers.forEach(clearInterval);
     server.close(() =>
       app.locals.access
         .flushUsage(true)

@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.7.0
+## 0.8.0
 
 - **Afgeschermd**: zonder inlog toont de app alleen nog het inlogscherm
   (geen trainingen, schema's of navigatie). Je gegevens zelf gingen al
@@ -22,6 +22,39 @@
   `ADMIN_TOKEN_WRITE` blijven als terugval werken.
 - Handleiding Cloudflare Access (service token + Service Auth) in
   `docs/cloudflare-access-admin-api.md`.
+
+## 0.7.0
+
+- **Pushmeldingen** (Instellingen → Meldingen): herinnering op een
+  trainingsdag, en een waarschuwing als je belasting te snel oploopt. De
+  server verstuurt ze, ook als de app dicht is. Op iPhone: app op het
+  beginscherm, iOS 16.4+.
+- **Zondagavond: welke dagen rennen jullie deze week?** De melding opent het
+  nieuwe scherm *Deze week*: dagen aanvinken, tijd kiezen, en de app vult de
+  volgende trainingen uit je schema in.
+- **Gezamenlijke agenda via Microsoft 365**: geplande trainingen komen
+  automatisch als afspraak in jullie agenda en lopen mee met de planning.
+  *Deze week* toont per dag de afspraken die er al staan. Eenmalig een
+  app-registratie nodig, zie de documentatie.
+- Een geplande dag kan een tijdstip hebben (planning en agenda).
+
+## 0.6.0
+
+- **Progressie** (Geschiedenis → 📈 Progressie): voorspelde 5 km- en
+  10 km-tijd uit je beste prestatie van de laatste 12 weken (of je
+  wedstrijdtijd uit het profiel), persoonlijke records op 1, 3, 5 en 10 km
+  en de halve marathon, en je tempo bij dezelfde hartslag per maand, met
+  grafieken.
+- Bij een loopje kun je nu **afstand en gemiddelde hartslag** invullen
+  (direct na het lopen of via ✎ in de geschiedenis). De geschiedenis toont
+  afstand, tempo en hartslag; het weekoverzicht telt de kilometers mee.
+- **Loopje toevoegen** zonder de app, bijvoorbeeld een wedstrijd of
+  parkrun.
+- Tempo bij gelijke hartslag telt alleen gelijkmatige loopjes; intervallen
+  met snelle stukken of wandelpauzes niet.
+- Excel-export: afstand, tempo en hartslag in Geschiedenis, nieuwe bladen
+  Records en Progressie. Admin-API: contract 1.5.0 (velden `distance`,
+  `avgHr` in history).
 
 ## 0.5.2
 

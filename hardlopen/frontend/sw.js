@@ -12,6 +12,7 @@ const SHELL_FILES = [
   './js/weather.js',
   './js/zones.js',
   './js/coach.js',
+  './js/progress.js',
   './js/storage.js',
   './js/api.js',
   './js/audio.js',
@@ -64,5 +65,38 @@ self.addEventListener('fetch', (event) => {
       .catch(() =>
         caches.match(event.request, { ignoreSearch: true }).then((hit) => hit || (event.request.mode === 'navigate' ? caches.match('./index.html') : undefined))
       )
+  );
+});
+
+// Pushmeldingen van de server (herinneringen, weekplanning, belasting).
+// De inhoud is JSON: { title, body, url, tag }; `url` is relatief (#/...).
+self.addEventListener('push', (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { body: event.data ? event.data.text() : '' };
+  }
+  event.waitUntil(
+    self.registration.showNotification(data.title || 'Hardlopen', {
+      body: data.body || '',
+      tag: data.tag || undefined,
+      icon: './icons/icon-192.png',
+      badge: './icons/favicon.png',
+      data: { url: data.url || './' },
+    })
+  );
+});
+
+// Tik op een melding: open (of focus) de app op het juiste scherm.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.url || './', self.registration.scope).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      const open = list.find((c) => c.url.startsWith(self.registration.scope));
+      if (open) return open.focus().then((c) => (c && 'navigate' in c ? c.navigate(target) : c));
+      return self.clients.openWindow(target);
+    })
   );
 });
