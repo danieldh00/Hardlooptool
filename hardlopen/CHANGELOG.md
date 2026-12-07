@@ -2,6 +2,12 @@
 
 ## 0.7.0
 
+- **Afgeschermd**: zonder inlog toont de app alleen nog het inlogscherm
+  (geen trainingen, schema's of navigatie). Je gegevens zelf gingen al
+  alleen na inloggen over de lijn; nu is ook de app zelf dicht.
+- **Inloggen met je eigen wachtwoord**: stel het in onder *Instellingen →
+  Wachtwoord* (eerste keer bevestigen met de toegangscode). De toegangscode
+  blijft ook werken.
 - **API-toegang beheren in de app**: *Instellingen → Koppelingen /
   API-toegang*. Tokens voor je dashboard aanmaken (lezen of lezen en
   schrijven), één keer tonen met kopieerknop, daarna alleen de hint

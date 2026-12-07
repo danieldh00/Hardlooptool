@@ -215,3 +215,21 @@ test('access: te veel wachtwoordpogingen geeft 429', () =>
     for (let i = 0; i < 4; i += 1) codes.push((await call('/api/access/unlock', { method: 'POST', body: { password: 'fout fout fout' } })).status);
     assert.deepEqual(codes, [401, 401, 429, 429]);
   }));
+
+test('access: inloggen met het zelf ingestelde wachtwoord (naast de toegangscode)', () =>
+  withServer({}, async ({ call, base }) => {
+    await loginAndSetPassword(call);
+    const tryLogin = (code) => fetch(`${base}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) });
+    const ok = await tryLogin(PASSWORD);
+    assert.equal(ok.status, 200);
+    const cookie = ok.headers.get('set-cookie').split(';')[0];
+    const sync = await fetch(`${base}/api/sync`, { headers: { Cookie: cookie } });
+    assert.equal(sync.status, 200);
+    assert.equal((await tryLogin('geheim')).status, 200);
+    assert.equal((await tryLogin('verkeerd wachtwoord')).status, 401);
+    // Zonder inlog geen data.
+    assert.equal((await fetch(`${base}/api/sync`)).status, 401);
+    const audit = await (await call('/api/access/audit')).json();
+    assert.ok(audit.items.some((e) => e.action === 'login' && e.actor === 'wachtwoord'));
+    assert.ok(audit.items.some((e) => e.action === 'login_rejected'));
+  }));

@@ -34,9 +34,13 @@ wil de koppeling met zijn dashboard volledig visueel kunnen beheren.
    nooit stil een werkend token bemachtigen, en is er geen ssh nodig.
 5. **Terugval:** tokens uit env/secret blijven werken naast de tokens uit de
    app. De admin-API bestaat (anders 404) zodra er één actief token is.
-6. **Auditlog** in de opslag (zichtbaar in de app) én als regel in de
+6. **Hetzelfde wachtwoord is ook een inlog** (op verzoek van Daniël): het
+   inlogscherm accepteert de toegangscode of het wachtwoord en geeft dezelfde
+   sessie-cookie. Zonder inlog toont de app alleen het inlogscherm (behalve
+   een training die al loopt). Beheer blijft apart ontgrendelen.
+7. **Auditlog** in de opslag (zichtbaar in de app) én als regel in de
    containerlog: wachtwoord ingesteld/gewijzigd/gereset, geweigerde
-   pogingen, ontgrendelen, token aangemaakt/geroteerd/ingetrokken en elke
+   pogingen, in- en uitloggen (geslaagd/geweigerd), ontgrendelen, token aangemaakt/geroteerd/ingetrokken en elke
    schrijfactie via de API (met tokennaam). Nooit tokens of wachtwoorden.
 
 Het contract van `/api/admin/v1` verandert niet (blijft 1.4.0).

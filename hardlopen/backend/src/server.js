@@ -116,16 +116,26 @@ function createApp({
     res.json({ authenticated: auth.isAuthenticated(req), configured: Boolean(accessCode), version: appVersion });
   });
 
-  app.post('/api/auth/login', loginLimiter, (req, res) => {
+  // Inloggen met de toegangscode of met het zelf ingestelde wachtwoord
+  // (Instellingen > API-toegang; scrypt-hash in de opslag).
+  app.post('/api/auth/login', loginLimiter, wrap(async (req, res) => {
     if (!accessCode) {
-      return res.status(409).json({ error: 'not_configured', message: 'Er is nog geen toegangscode ingesteld (add-on-configuratie in Home Assistant of ACCESS_CODE op de server).' });
+      return res.status(409).json({ error: 'not_configured', message: 'Er is nog geen toegangscode ingesteld (ACCESS_CODE op de server).' });
     }
-    if (!auth.checkCode(String(req.body?.code ?? ''))) {
-      return res.status(401).json({ error: 'wrong_code', message: 'Onjuiste toegangscode.' });
+    const given = String(req.body?.code ?? '');
+    let via = null;
+    // Een kapotte auditregel of wachtwoordopslag mag inloggen met de code niet blokkeren.
+    const note = (entry) => access.audit(entry).catch((err) => warn(`Auditregel niet opgeslagen: ${err.message}`));
+    if (auth.checkCode(given)) via = 'toegangscode';
+    else if (await access.checkPassword(given).catch(() => false)) via = 'wachtwoord';
+    if (!via) {
+      await note({ action: 'login_rejected', actor: 'onbekend' });
+      return res.status(401).json({ error: 'wrong_code', message: 'Onjuiste toegangscode of wachtwoord.' });
     }
+    await note({ action: 'login', actor: via });
     auth.setCookie(req, res);
     res.json({ ok: true });
-  });
+  }));
 
   app.post('/api/auth/logout', (req, res) => {
     auth.clearCookie(res);

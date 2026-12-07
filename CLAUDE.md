@@ -64,7 +64,8 @@ russisch.den-hollander.com). Deze add-on gebruikt **poort 3200**.
   ADR `docs/adr/0001-api-toegang-in-de-app.md`): alleen SHA-256 in de opslag,
   beheer achter beheerderswachtwoord (scrypt) met bevestiging per wijziging,
   auditlog in meta `admin_audit`. `ADMIN_TOKEN_READ/WRITE` (≥ 32 tekens) zijn
-  alleen nog terugval. Geen actief token = 404. Collecties alleen toevoegen/wijzigen in
+  alleen nog terugval. Geen actief token = 404. Hetzelfde wachtwoord is ook
+  een inlog (naast `ACCESS_CODE`); niet ingelogd = alleen het inlogscherm. Collecties alleen toevoegen/wijzigen in
   het register `backend/src/admin/collections.js`; `/meta` en `openapi.json`
   volgen daaruit. Veld/collectie erbij = minor (`CONTRACT_VERSION`), veld weg
   of hernoemd = `/api/admin/v2` naast v1. Schrijven via `store.upsert` /

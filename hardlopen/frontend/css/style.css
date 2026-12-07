@@ -292,3 +292,6 @@ a.icon { display: inline-flex; align-items: center; justify-content: center; tex
 .password-dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; width: min(92vw, 380px); }
 .password-dialog::backdrop { background: rgba(0, 0, 0, .55); }
 .password-dialog h3 { margin-top: 0; }
+
+/* Niet ingelogd: alleen het inlogscherm, geen navigatie. */
+body.locked .tabs { display: none; }

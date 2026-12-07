@@ -8,9 +8,11 @@ const AccessUi = (() => {
 
   const SCOPE_LABEL = { read: 'Lezen', write: 'Lezen en schrijven' };
   const ACTION_LABEL = {
-    password_set: 'Beheerderswachtwoord ingesteld',
-    password_changed: 'Beheerderswachtwoord gewijzigd',
-    password_reset: 'Beheerderswachtwoord gereset met toegangscode',
+    password_set: 'Wachtwoord ingesteld',
+    password_changed: 'Wachtwoord gewijzigd',
+    password_reset: 'Wachtwoord gereset met toegangscode',
+    login: 'Ingelogd',
+    login_rejected: 'Inloggen mislukt',
     password_rejected: 'Onjuist wachtwoord of toegangscode',
     unlocked: 'Beheer ontgrendeld',
     token_created: 'Token aangemaakt',
@@ -30,7 +32,7 @@ const AccessUi = (() => {
         dlg.innerHTML = `
           <form method="dialog">
             <h3></h3>
-            <label class="field">Beheerderswachtwoord
+            <label class="field">Wachtwoord
               <input type="password" name="password" autocomplete="current-password" required>
             </label>
             <div class="actions">
@@ -71,12 +73,12 @@ const AccessUi = (() => {
   function setupForm() {
     return `
       <div class="card">
-        <h3>Beheerderswachtwoord instellen</h3>
-        <p class="muted small">Eenmalig. Hiermee open je dit beheer en bevestig je elke wijziging. Bevestig met de toegangscode van de app.</p>
+        <h3>Wachtwoord instellen</h3>
+        <p class="muted small">Eenmalig. Met dit wachtwoord log je voortaan in op elk toestel, open je dit beheer en bevestig je elke wijziging. Bevestig met de toegangscode van de app.</p>
         <form class="access-form" data-form="setup">
           <label class="field">Toegangscode van de app
             <input type="password" name="accessCode" autocomplete="off" required></label>
-          <label class="field">Nieuw beheerderswachtwoord (min. 12 tekens)
+          <label class="field">Nieuw wachtwoord (min. 12 tekens)
             <input type="password" name="newPassword" autocomplete="new-password" minlength="12" required></label>
           <label class="field">Herhaal wachtwoord
             <input type="password" name="repeat" autocomplete="new-password" minlength="12" required></label>
@@ -90,7 +92,7 @@ const AccessUi = (() => {
       <div class="card">
         <h3>Beheer ontgrendelen</h3>
         <form class="access-form" data-form="unlock">
-          <label class="field">Beheerderswachtwoord
+          <label class="field">Wachtwoord
             <input type="password" name="password" autocomplete="current-password" required></label>
           <button class="btn primary" type="submit">Ontgrendelen</button>
         </form>
@@ -100,7 +102,7 @@ const AccessUi = (() => {
           <form class="access-form" data-form="reset">
             <label class="field">Toegangscode van de app
               <input type="password" name="accessCode" autocomplete="off" required></label>
-            <label class="field">Nieuw beheerderswachtwoord (min. 12 tekens)
+            <label class="field">Nieuw wachtwoord (min. 12 tekens)
               <input type="password" name="newPassword" autocomplete="new-password" minlength="12" required></label>
             <label class="field">Herhaal wachtwoord
               <input type="password" name="repeat" autocomplete="new-password" minlength="12" required></label>
@@ -205,7 +207,7 @@ const AccessUi = (() => {
         <details class="access-details"><summary>Auditlog (laatste ${audit.items.length})</summary>
           ${audit.items.length ? audit.items.map((e) => `<p class="small"><span class="muted">${when(e.ts, ctx)}</span> · ${esc(ACTION_LABEL[e.action] || e.action)}${e.target ? ` · ${esc(e.target)}` : ''}${e.status ? ` · ${esc(e.status)}` : ''}<br><span class="muted">${esc(e.actor || '')}</span></p>`).join('') : '<p class="muted small">Nog leeg.</p>'}
         </details>
-        <details class="access-details"><summary>Beheerderswachtwoord wijzigen</summary>
+        <details class="access-details"><summary>Wachtwoord wijzigen</summary>
           <form class="access-form" data-form="change">
             <label class="field">Huidig wachtwoord
               <input type="password" name="password" autocomplete="current-password" required></label>
@@ -333,7 +335,7 @@ const AccessUi = (() => {
         if ((kind === 'setup' || kind === 'reset' || kind === 'change') && v.newPassword !== v.repeat) return toast('De wachtwoorden zijn niet gelijk');
         if (kind === 'setup') {
           await Api.post('api/access/password', { accessCode: v.accessCode, newPassword: v.newPassword });
-          toast('Beheerderswachtwoord ingesteld');
+          toast('Wachtwoord ingesteld: je kunt er voortaan mee inloggen');
         } else if (kind === 'reset') {
           if (!confirm('Alle API-tokens worden ingetrokken. Doorgaan?')) return;
           const r = await Api.post('api/access/password', { reset: true, accessCode: v.accessCode, newPassword: v.newPassword });
