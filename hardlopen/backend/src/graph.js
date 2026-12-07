@@ -75,7 +75,14 @@ function wallPlus(day, time, minutes) {
 }
 
 // Gewenste afspraken (sleutel `trainingId|dag`) binnen het venster.
-function desiredEvents(snapshot, { today, timeZone }) {
+const escapeHtml = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+// Link naar het startscherm van de training in de app.
+function trainingLink(appUrl, id) {
+  return `${appUrl}/#/run/${encodeURIComponent(id)}`;
+}
+
+function desiredEvents(snapshot, { today, timeZone, appUrl = '' }) {
   const from = Stats.addDays(today, -PAST_DAYS);
   const to = Stats.addDays(today, AHEAD_DAYS);
   const tz = WINDOWS_TZ[timeZone] || timeZone;
@@ -88,10 +95,19 @@ function desiredEvents(snapshot, { today, timeZone }) {
       const key = `${t.id}|${day}`;
       const time = t.plannedTimes?.[day] || null;
       const minutes = Math.max(30, Math.ceil(Workout.totalDuration(t) / 60 / 15) * 15);
-      const body = [`Duur: ${Workout.formatDuration(Workout.totalDuration(t))}`, `Opbouw: ${Workout.outline(t)}`, t.notes || '', '', MARKER].join('\n');
+      const lines = [`Duur: ${Workout.formatDuration(Workout.totalDuration(t))}`, `Opbouw: ${Workout.outline(t)}`, t.notes || ''];
+      const body = appUrl
+        ? {
+            contentType: 'html',
+            content: `<p><a href="${escapeHtml(trainingLink(appUrl, t.id))}">▶ Training openen in Hardlopen</a></p>${lines
+              .filter(Boolean)
+              .map((l) => `<p>${escapeHtml(l).replace(/\n/g, '<br>')}</p>`)
+              .join('')}<p><small>${MARKER}</small></p>`,
+          }
+        : { contentType: 'text', content: [...lines, '', MARKER].join('\n') };
       const event = {
         subject: `${done.has(key) ? '✅' : '🏃'} Hardlopen: ${t.name}`,
-        body: { contentType: 'text', content: body },
+        body,
         start: { dateTime: time ? wallPlus(day, time, 0) : `${day}T00:00:00`, timeZone: tz },
         end: { dateTime: time ? wallPlus(day, time, minutes) : `${Stats.addDays(day, 1)}T00:00:00`, timeZone: tz },
         isAllDay: !time,
@@ -104,7 +120,7 @@ function desiredEvents(snapshot, { today, timeZone }) {
   return out;
 }
 
-function createGraph({ store, secret, timeZone, fetchImpl = globalThis.fetch, now = () => Date.now(), warn = console.warn, env = process.env, setup = createGraphSetup({ fetchImpl, now }) }) {
+function createGraph({ store, secret, timeZone, publicUrl = '', fetchImpl = globalThis.fetch, now = () => Date.now(), warn = console.warn, env = process.env, setup = createGraphSetup({ fetchImpl, now }) }) {
   let envConfig = null;
   try {
     envConfig = configFromEnv(env);
@@ -112,6 +128,14 @@ function createGraph({ store, secret, timeZone, fetchImpl = globalThis.fetch, no
     warn(`Graph-instellingen in de omgeving ongeldig: ${err.message}`);
   }
   let token = null; // { value, expiresAt, for }
+  // Adres van de app voor de link in de afspraak: PUBLIC_URL, anders het
+  // https-adres waarop de app het laatst (ingelogd) gebruikt werd.
+  let learnedUrl = '';
+  function learnUrl(req) {
+    if (publicUrl) return;
+    const host = String(req.headers.host || '');
+    if (req.headers['x-forwarded-proto'] === 'https' && /^[a-z0-9.-]+(:\d{1,5})?$/i.test(host)) learnedUrl = `https://${host.toLowerCase()}`;
+  }
 
   let queue = Promise.resolve();
   function serial(fn) {
@@ -179,7 +203,9 @@ function createGraph({ store, secret, timeZone, fetchImpl = globalThis.fetch, no
     const state = await loadState();
     const today = localParts(now(), timeZone).day;
     const from = Stats.addDays(today, -PAST_DAYS);
-    const desired = desiredEvents(await store.snapshot(), { today, timeZone });
+    if (learnedUrl) state.appUrl = learnedUrl;
+    const appUrl = publicUrl ? publicUrl.replace(/\/+$/, '') : state.appUrl || '';
+    const desired = desiredEvents(await store.snapshot(), { today, timeZone, appUrl });
     const counts = { created: 0, updated: 0, deleted: 0 };
     let changes = 0;
     try {
@@ -367,6 +393,7 @@ function createGraph({ store, secret, timeZone, fetchImpl = globalThis.fetch, no
     });
 
     app.get('/api/agenda/status', auth, limiter, wrap(async (req, res) => {
+      learnUrl(req);
       res.setHeader('Cache-Control', 'no-store');
       res.json(await status());
     }));
@@ -394,7 +421,7 @@ function createGraph({ store, secret, timeZone, fetchImpl = globalThis.fetch, no
     }));
   }
 
-  return { mount, sync, schedule, week, status, configure, disconnect, getConfig };
+  return { mount, sync, schedule, week, status, configure, disconnect, getConfig, learnUrl };
 }
 
-module.exports = { createGraph, desiredEvents, cleanConfig, configFromEnv, MARKER };
+module.exports = { createGraph, desiredEvents, trainingLink, cleanConfig, configFromEnv, MARKER };

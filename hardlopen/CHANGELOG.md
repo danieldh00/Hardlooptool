@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.3
+
+- Elke afspraak in de gezamenlijke agenda heeft nu een link **▶ Training openen in Hardlopen**, die meteen het startscherm van die training opent. Bestaande afspraken krijgen de link bij de volgende ronde (binnen een kwartier).
+
 ## 0.9.2
 
 - **Souplesse-herstel over afstand**: in het schema *5 km sneller* en het

@@ -156,7 +156,7 @@ function createApp({
 
   // Meldingen en de gedeelde agenda (Microsoft Graph).
   const notifier = createNotifier({ store, secret, timeZone, publicUrl, fetchImpl, warn });
-  const graph = createGraph({ store, secret, timeZone, fetchImpl, warn, env: graphEnv });
+  const graph = createGraph({ store, secret, timeZone, publicUrl, fetchImpl, warn, env: graphEnv });
   app.locals.notifier = notifier;
   app.locals.graph = graph;
 
@@ -164,6 +164,7 @@ function createApp({
     res.setHeader('Cache-Control', 'no-store');
     const result = await store.sync(req.body || {});
     // Planning gewijzigd: de agenda volgt (alleen als er iets binnenkwam).
+    graph.learnUrl(req);
     if ((req.body?.trainings || []).length || (req.body?.history || []).length) graph.schedule();
     res.json(result);
   }));
