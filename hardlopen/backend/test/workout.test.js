@@ -81,6 +81,9 @@ test('schema "5 km sneller (Souplessemethode)": 8 weken × 2 geldige trainingen'
   assert.deepEqual([...new Set(program.trainings.map((t) => t.session))], [1, 2]);
   // Oude derde trainingen blijven vindbaar (geschiedenis, kopieën).
   assert.equal(W.findPreset('sp5k-w2-t3').name, 'Week 2 – Training 3: 4 × 800 m');
+  // Oude id's houden hun oude inhoud (voortgang), nieuwe indeling heeft eigen id's.
+  assert.equal(W.findPreset('sp5k-w1-t2').name, 'Week 1 – Training 2: 6 × 400 m');
+  assert.ok(program.trainings.every((t) => t.presetId.startsWith('sp5k2-')));
   const all = W.PROGRAMS.flatMap((p) => p.trainings).map((t) => t.presetId);
   assert.equal(new Set(all).size, all.length, 'presetIds uniek over alle schema\'s');
   for (const t of program.trainings) {
@@ -146,7 +149,7 @@ test('toWatchPlan: warming-up/cooling-down aan de randen, afstand voor tijd, soo
 });
 
 test('souplesse-intervallen hebben een afstand voor de Watch; presetId en duur blijven gelijk', () => {
-  const t = W.findPreset('sp5k-w2-t1');
+  const t = W.findPreset('sp5k2-w2-t1');
   const fast = t.items[1].steps[0];
   assert.equal(fast.distance, 400);
   assert.equal(fast.duration, 120);

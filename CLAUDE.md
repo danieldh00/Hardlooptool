@@ -234,14 +234,16 @@ hardlopen/frontend/js/
   voortgang van de gebruiker.
 - Schematrainingen hebben naast `notes` (volledige uitleg, op het
   startscherm) een korte `summary` voor de lijst in de schemakaart.
-- **souplesse5k** (`sp5k-w<week>-t<n>`) volgt de Souplessemethode uit *Het
+- **souplesse5k** (`sp5k2-w<week>-t<n>`, tot 0.5.1 `sp5k-…`) volgt de Souplessemethode uit *Het
   duurloopmisverstand* (Klaas Lok): extensieve intervallen ~200/400/800 m
   snel maar ontspannen, herstel even lang als het interval (eerst ~20 s
   wandelen, dan dribbelen), wisselduurloop i.p.v. lange duurloop, max ~1,5 u.
   Sinds 0.5.1 **2 trainingen per week** (op verzoek van Daniël): t1 = korte
   intervallen (om de week 200/400 m), t2 = wisselduurloop/800 m om de week.
-  De oude `sp5k-w*-t3` staan in `RETIRED_PRESETS` (vindbaar via
-  `findPreset`, telt mee in de presetId-test) zodat geschiedenis klopt.
+  Nieuwe indeling heeft eigen id's `sp5k2-w<week>-t<n>`; alle 24 oude
+  `sp5k-w*-t*` staan met hun **oude inhoud** in `RETIRED_PRESETS` (vindbaar
+  via `findPreset`, telt mee in de presetId-test). Een bestaande presetId
+  mag nooit naar een andere training gaan wijzen.
   Het boek zelf was niet in te zien; de opbouw is gebaseerd op beschrijvingen
   van de methode (tempo's: 200 m ≈ 3 km-tempo, 400 m ≈ 5–10 km-tempo,
   800/1000 m ≈ 10 km-tempo of iets rustiger). Afstanden zijn omgezet naar

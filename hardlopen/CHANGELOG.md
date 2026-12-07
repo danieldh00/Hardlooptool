@@ -9,6 +9,10 @@
   korte intervallen en om de week een wisselduurloop of ~800-1000 m, met
   herstel even lang als het interval en zonder lange langzame duurlopen.
   Bestaande schema's in je planning blijven ongewijzigd.
+- Schema 5 km sneller: de nieuwe indeling van 2 per week heeft eigen
+  id's, zodat een eerder gelopen training niet als een andere training
+  wordt afgevinkt. Voortgang in het schema begint daardoor opnieuw; je
+  gelopen trainingen blijven in de geschiedenis.
 - Doeltempo per stap: nieuwe keuzes Souplesse ~200/400/800 m. Admin-API:
   contract 1.4.0 (extra waarden voor `target`).
 

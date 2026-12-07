@@ -514,9 +514,9 @@
     [[10, 200], ['test']],
   ];
 
-  function souplesseTraining(week, session, built) {
+  function souplesseTraining(week, session, built, prefix = 'sp5k2') {
     return {
-      presetId: `sp5k-w${week}-t${session}`,
+      presetId: `${prefix}-w${week}-t${session}`,
       week,
       session,
       name: `Week ${week} – Training ${session}: ${built.title}`,
@@ -542,11 +542,23 @@
     return [souplesseIntervals(times, meters / 200 * 60, meters), souplesseLong(long)].map((built, t) => souplesseTraining(week, t + 1, built));
   });
 
-  // Oude derde training per week (schema had tot 0.5.0 drie trainingen per
-  // week). Niet meer in het schema, maar de presetIds blijven vindbaar zodat
-  // geschiedenis en gekopieerde trainingen blijven kloppen.
-  const OLD_THIRD = [['wissel', 30], ['800', 4], ['wissel', 35], ['800', 5], ['wissel', 40], ['800', 6], ['wissel', 40], ['test']];
-  const RETIRED_PRESETS = OLD_THIRD.map((spec, w) => souplesseTraining(w + 1, 3, souplesseLong(spec)));
+  // Indeling tot en met 0.5.1: drie trainingen per week, id's sp5k-w<week>-t<n>.
+  // Nieuwe indeling heeft eigen id's (sp5k2-…): een bestaande presetId mag
+  // nooit naar een andere training gaan wijzen, anders klopt de voortgang
+  // niet meer. De oude trainingen blijven met hun oude inhoud vindbaar.
+  const OLD_SP_WEEKS = [
+    [8, 6, ['wissel', 30]],
+    [10, 7, ['800', 4]],
+    [10, 8, ['wissel', 35]],
+    [12, 8, ['800', 5]],
+    [12, 9, ['wissel', 40]],
+    [14, 10, ['800', 6]],
+    [15, 10, ['wissel', 40]],
+    [10, 6, ['test']],
+  ];
+  const RETIRED_PRESETS = OLD_SP_WEEKS.flatMap(([n200, n400, third], w) =>
+    [souplesseIntervals(n200, 60, 200), souplesseIntervals(n400, 120, 400), souplesseLong(third)].map((built, t) => souplesseTraining(w + 1, t + 1, built, 'sp5k'))
+  );
 
   const PROGRAMS = [
     {
