@@ -116,6 +116,10 @@ hardlopen/frontend/js/
                  souplesse5k = 5 km sneller volgens Klaas Lok)
   stats.js       gedeeld (ook backend): loopdagboek (RPE, pijnplekken,
                  cleanLog), datumhulp, weekoverzicht, reeks
+  zones.js       gedeeld: VDOT (Daniels/Gilbert), tempo per zone, voorspelling,
+                 hartslagzones (Karvonen)
+  coach.js       gedeeld: belasting (sessie-RPE, ACWR), waarschuwingen en de
+                 generator voor het schema op maat (generatePlan)
   weather.js     Open-Meteo-verwachting + kledingadvies; de browser haalt
                  het weer zelf op (server gaat niet naar buiten)
   storage.js     localStorage (`hl:`-prefix), dirty-vlag per record
@@ -156,6 +160,19 @@ hardlopen/frontend/js/
   lokale dag. Daarom bewaart `planTraining` geplande dagen 8 weken terug.
 - Datums op de server altijd met tijdzone (`APP_TIMEZONE`, standaard
   Europe/Amsterdam): de container draait in UTC.
+
+## Coach (sinds 0.4.0)
+
+- Derde synccollectie **`profile`**: één record met vast id `athlete`
+  (`validateBatch` dwingt dat af), velden in `PROFILE_INTS` + datums/naam in
+  `store.js`. Postgres-migratie 3 (tabel `profile`). Nieuwe collectie = ook
+  `api.js`, `storage.js`, snapshot/sync in beide stores en het admin-register.
+- Stappen hebben optioneel `target` (sleutel uit `Workout.TARGETS`, nooit
+  hernoemen); het tempo zelf volgt pas bij het lopen uit de VDOT van het
+  profiel.
+- Schema op maat = gewone trainingen met `planId` en één `plannedDates`;
+  ze staan niet bij "Mijn trainingen" maar wel in de planning. Verwijderen
+  gaat per `planId`.
 
 ## Apple Watch en planning (proef sinds 0.1.6)
 

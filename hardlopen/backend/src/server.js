@@ -26,6 +26,8 @@ const APP_SHELL_FILES = [
   'js/workout.js',
   'js/stats.js',
   'js/weather.js',
+  'js/zones.js',
+  'js/coach.js',
   'js/storage.js',
   'js/api.js',
   'js/audio.js',

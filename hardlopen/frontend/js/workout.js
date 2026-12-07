@@ -22,6 +22,18 @@
     drill: { label: 'Oefening', color: '#db2777' },
   };
 
+  // Optioneel doeltempo per stap, als trainingszone naar Jack Daniels. De
+  // tempo's zelf volgen uit je VDOT (zones.js en je profiel); in de training
+  // staat alleen de zone, zodat hij meeschaalt als je fitter wordt.
+  // Sleutels nooit hernoemen: ze staan in opgeslagen trainingen.
+  const TARGETS = {
+    easy: { label: 'Rustig (E)', short: 'E' },
+    marathon: { label: 'Marathontempo (M)', short: 'M' },
+    threshold: { label: 'Drempeltempo (T)', short: 'T' },
+    interval: { label: 'Intervaltempo (I)', short: 'I' },
+    repetition: { label: 'Snelheid (R)', short: 'R' },
+  };
+
   const LIMITS = {
     nameLength: 80,
     labelLength: 40,
@@ -82,6 +94,10 @@
       }
       out.distance = distance;
     }
+    if (step.target != null && step.target !== '') {
+      if (!Object.prototype.hasOwnProperty.call(TARGETS, step.target)) throw invalid(`Onbekend doeltempo: ${step.target}`);
+      out.target = step.target;
+    }
     const label = cleanText(step.label, LIMITS.labelLength);
     if (label) out.label = label;
     return out;
@@ -135,6 +151,9 @@
     // Kopie van een voorbeeld-/schematraining (gemaakt bij het inplannen):
     // zo krijgt hetzelfde voorbeeld niet bij elke geplande dag een nieuwe kopie.
     if (typeof input.fromPreset === 'string' && /^[A-Za-z0-9-]{1,40}$/.test(input.fromPreset)) training.fromPreset = input.fromPreset;
+    // Hoort bij een gegenereerd schema op maat (coach.js): zo kan het schema
+    // als geheel worden getoond en verwijderd.
+    if (typeof input.planId === 'string' && /^[A-Za-z0-9-]{1,40}$/.test(input.planId)) training.planId = input.planId;
     const plannedDates = cleanDates(input.plannedDates);
     if (plannedDates.length) training.plannedDates = plannedDates;
     if (totalDuration(training) > LIMITS.maxTotal) throw invalid(`Een training duurt maximaal ${LIMITS.maxTotal / 3600} uur`);
@@ -145,6 +164,13 @@
     return step.label || KINDS[step.kind].label;
   }
 
+  // Doeltempo en afstand alleen meenemen als ze er zijn.
+  function withExtras(out, step) {
+    if (step.target) out.target = step.target;
+    if (step.distance) out.distance = step.distance;
+    return out;
+  }
+
   // De platte lijst die het loopscherm afspeelt. `rep`/`reps` zijn alleen
   // gezet voor stappen uit een herhaalblok ("ronde 3 van 8").
   function flatten(training) {
@@ -153,11 +179,11 @@
       if (item.type === 'repeat') {
         for (let rep = 1; rep <= item.times; rep++) {
           for (const step of item.steps) {
-            out.push({ kind: step.kind, label: stepLabel(step), duration: step.duration, rep, reps: item.times });
+            out.push(withExtras({ kind: step.kind, label: stepLabel(step), duration: step.duration, rep, reps: item.times }, step));
           }
         }
       } else {
-        out.push({ kind: item.kind, label: stepLabel(item), duration: item.duration });
+        out.push(withExtras({ kind: item.kind, label: stepLabel(item), duration: item.duration }, item));
       }
     }
     return out;
@@ -532,6 +558,7 @@
 
   return {
     KINDS,
+    TARGETS,
     LIMITS,
     PRESETS,
     PROGRAMS,

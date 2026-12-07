@@ -87,6 +87,7 @@ const Store = (() => {
   return {
     trainings: collection('trainings'),
     history: collection('history'),
+    profile: collection('profile'),
     newId,
     settings() {
       return { ...DEFAULT_SETTINGS, ...read('settings', {}) };

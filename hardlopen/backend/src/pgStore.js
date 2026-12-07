@@ -1,6 +1,6 @@
 const crypto = require('crypto');
 const { Pool } = require('pg');
-const { validateBatch, badRequest, collectionDef, prepareUpsert, prepareRemove, MAX_TRAININGS, MAX_HISTORY } = require('./store');
+const { validateBatch, badRequest, collectionDef, prepareUpsert, prepareRemove, MAX_TRAININGS, MAX_HISTORY, STORE_COLLECTIONS } = require('./store');
 
 // PostgreSQL-opslag voor de standalone-installatie (DATABASE_URL gezet).
 // Zelfde interface en merge-regels als de JSON-opslag in store.js:
@@ -10,7 +10,7 @@ const { validateBatch, badRequest, collectionDef, prepareUpsert, prepareRemove, 
 // De losse kolommen ernaast zijn er om met gewone SQL te kunnen kijken en
 // rapporteren (bv. loopjes per week); de app leest ze niet.
 
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 // Willekeurig, vast getal voor pg_advisory_lock: serialiseert migraties en
 // syncs, zodat twee toestellen die tegelijk syncen elkaar niet in de weg zitten.
 const LOCK_KEY = 4_826_731;
@@ -53,6 +53,16 @@ const MIGRATIONS = {
     ALTER TABLE history ALTER COLUMN changed_at SET NOT NULL;
     CREATE INDEX IF NOT EXISTS trainings_changed_idx ON trainings (changed_at, id);
     CREATE INDEX IF NOT EXISTS history_changed_idx ON history (changed_at, id);
+  `,
+  // Profiel van de loper (zones, doel), één record.
+  3: `
+    CREATE TABLE IF NOT EXISTS profile (
+      id         text PRIMARY KEY,
+      updated_at bigint  NOT NULL,
+      changed_at bigint  NOT NULL,
+      deleted    boolean NOT NULL DEFAULT false,
+      record     jsonb   NOT NULL
+    );
   `,
 };
 
@@ -127,7 +137,15 @@ const UPSERT_HISTORY = `
     planned_s = EXCLUDED.planned_s, completed = EXCLUDED.completed, record = EXCLUDED.record
   WHERE history.updated_at < EXCLUDED.updated_at`;
 
-const UPSERT = { trainings: UPSERT_TRAININGS, history: UPSERT_HISTORY };
+const UPSERT_PROFILE = `
+  INSERT INTO profile (id, updated_at, changed_at, deleted, record)
+  SELECT r->>'id', (r->>'updatedAt')::bigint, (r->>'changedAt')::bigint, COALESCE((r->>'deleted')::boolean, false), r
+  FROM jsonb_array_elements($1::jsonb) AS r
+  ON CONFLICT (id) DO UPDATE SET
+    updated_at = EXCLUDED.updated_at, changed_at = EXCLUDED.changed_at, deleted = EXCLUDED.deleted, record = EXCLUDED.record
+  WHERE profile.updated_at < EXCLUDED.updated_at`;
+
+const UPSERT = { trainings: UPSERT_TRAININGS, history: UPSERT_HISTORY, profile: UPSERT_PROFILE };
 
 async function createPgStore(connectionString, { pool: givenPool, wait = true } = {}) {
   const pool = givenPool || new Pool({ connectionString, max: 5 });
@@ -137,15 +155,16 @@ async function createPgStore(connectionString, { pool: givenPool, wait = true } 
   await migrate(pool);
 
   async function snapshotWith(q) {
-    const [t, h] = await Promise.all([
+    const [t, h, p] = await Promise.all([
       q.query('SELECT record FROM trainings ORDER BY id'),
       q.query('SELECT record FROM history ORDER BY id'),
+      q.query('SELECT record FROM profile ORDER BY id'),
     ]);
-    return { trainings: t.rows.map((r) => r.record), history: h.rows.map((r) => r.record), serverTime: Date.now() };
+    return { trainings: t.rows.map((r) => r.record), history: h.rows.map((r) => r.record), profile: p.rows.map((r) => r.record), serverTime: Date.now() };
   }
 
   async function sync(body) {
-    const { trainings, history } = validateBatch(body);
+    const { trainings, history, profile } = validateBatch(body);
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
@@ -153,10 +172,11 @@ async function createPgStore(connectionString, { pool: givenPool, wait = true } 
       const stamp = await stamper(client);
       if (trainings.length) await client.query(UPSERT_TRAININGS, [JSON.stringify(trainings.map(stamp))]);
       if (history.length) await client.query(UPSERT_HISTORY, [JSON.stringify(history.map(stamp))]);
+      if (profile.length) await client.query(UPSERT_PROFILE, [JSON.stringify(profile.map(stamp))]);
       const { rows } = await client.query(
-        'SELECT (SELECT count(*) FROM trainings)::int AS t, (SELECT count(*) FROM history)::int AS h',
+        'SELECT (SELECT count(*) FROM trainings)::int AS t, (SELECT count(*) FROM history)::int AS h, (SELECT count(*) FROM profile)::int AS p',
       );
-      if (rows[0].t > MAX_TRAININGS || rows[0].h > MAX_HISTORY) throw badRequest('Maximum aantal records bereikt');
+      if (rows[0].t > MAX_TRAININGS || rows[0].h > MAX_HISTORY || rows[0].p > STORE_COLLECTIONS.profile.limit) throw badRequest('Maximum aantal records bereikt');
       await client.query('COMMIT');
     } catch (err) {
       await client.query('ROLLBACK').catch(() => {});
@@ -171,7 +191,7 @@ async function createPgStore(connectionString, { pool: givenPool, wait = true } 
   // oplopende changedAt geeft (zie store.js).
   async function stamper(client) {
     const { rows } = await client.query(
-      'SELECT GREATEST((SELECT max(changed_at) FROM trainings), (SELECT max(changed_at) FROM history), 0)::bigint AS last',
+      'SELECT GREATEST((SELECT max(changed_at) FROM trainings), (SELECT max(changed_at) FROM history), (SELECT max(changed_at) FROM profile), 0)::bigint AS last',
     );
     let last = Number(rows[0].last);
     return (record) => {

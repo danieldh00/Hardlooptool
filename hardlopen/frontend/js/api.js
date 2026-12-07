@@ -39,10 +39,12 @@ const Api = (() => {
       const payload = {
         trainings: Store.trainings.dirty().map(stripDirty),
         history: Store.history.dirty().map(stripDirty),
+        profile: Store.profile.dirty().map(stripDirty),
       };
       const result = await request('api/sync', { method: 'POST', body: payload });
       Store.trainings.applyServer(result.trainings);
       Store.history.applyServer(result.history);
+      Store.profile.applyServer(result.profile || []);
       Store.setLastSync(Date.now());
       return result;
     })().finally(() => {

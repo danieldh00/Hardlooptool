@@ -77,6 +77,38 @@ De app luistert op poort 3200. In de Cloudflared-add-on staat daarvoor bij
 - Een geplande training telt als gedaan als je **die training op die dag**
   loopt (bijv. via ▶ in de planning). Geplande dagen blijven 8 weken staan.
 
+## Coach: niveau, doel en schema op maat
+
+Tabblad **🎯 Coach**:
+
+- **Mijn niveau**: vul een recente wedstrijd of tijdrit in (liefst 5 of
+  10 km, voluit gelopen). De app berekent je **VDOT** (Jack Daniels) en
+  daaruit je tempo per zone: Rustig (E), Marathon (M), Drempel (T),
+  Interval (I) en Snelheid (R), plus voorspelde tijden op 5 km tot
+  marathon. Met maximale en rusthartslag krijg je ook hartslagzones
+  (Karvonen). Is je racetijd ouder dan 4 maanden, dan vraagt de app om een
+  nieuwe tijdrit.
+- **Doeltempo per stap**: in de editor kies je per stap 🎯 een zone. Tijdens
+  het lopen staat het tempo onder de stap en noemt de stem het mee ("tempo 4
+  minuut 50 per kilometer"). De training bewaart alleen de zone, dus de
+  tempo's schuiven mee als je een snellere tijd invult.
+- **Wedstrijddoel**: naam, afstand, datum en eventueel een streeftijd. Op het
+  startscherm staat een aftelkaart met je voorspelde tijd; in de laatste
+  twee weken een tip over afbouwen.
+- **Belasting**: per loopje RPE × minuten. De verhouding van de afgelopen
+  week tot je gemiddelde van 4 weken (ACWR) staat ook in het weekoverzicht.
+  Boven 1,3 of bij pijn (ernstig, of twee keer op dezelfde plek) toont de
+  app een waarschuwing op het startscherm, de planning en de Coach-pagina;
+  ook als je de komende week veel meer hebt gepland dan je gewend bent.
+  Loopjes zonder RPE tellen als 5.
+- **Schema op maat** (5 km, 10 km, halve marathon; 4-24 weken vooruit, 2-6
+  dagen per week): opbouw in fases (basis, opbouw, wedstrijdspecifiek,
+  afbouwen), elke 4e week rustiger, in de wedstrijdweek alleen korte
+  prikkels en de dag voor de wedstrijd rust. Startpunt is je huidige
+  looptijd per week. Bekijk eerst het **Voorbeeld**; **Inplannen** zet
+  alle trainingen in je planning (niet bij "Mijn trainingen"). Onder *Mijn
+  schema's* zie je de voortgang en kun je een schema weer verwijderen.
+
 ## Exporteren naar Excel
 
 **Geschiedenis → 📊 Excel** (of Instellingen → Exporteren) downloadt een
@@ -196,7 +228,9 @@ verzoeken terug te vinden in de auditlog (anders maakt de server er een).
 
 Collecties in v1: `trainings` (trainingen), `history` (gelopen trainingen;
 handmatig toevoegen kan; sinds contract 1.1.0 met de dagboekvelden `rpe`,
-`note`, `painArea` en `painLevel`, `null` als niet ingevuld) en `programs` (de schema's met voortgang,
+`note`, `painArea` en `painLevel`, `null` als niet ingevuld), `profile`
+(sinds 1.2.0: het profiel van de loper, één item met id `athlete`; alleen
+lezen en wijzigen, met berekende `vdot`) en `programs` (de schema's met voortgang,
 alleen-lezen: schrijven geeft `405`).
 
 Elk item heeft `id`, `version` (= `updatedAt`), `updatedAt`, `changedAt` en de

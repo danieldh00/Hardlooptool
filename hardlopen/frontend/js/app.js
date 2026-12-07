@@ -1,7 +1,7 @@
 // Router + alle schermen. Hash-routes (#/...) zodat de app onder elk
 // basispad werkt: onder Ingress, via de tunnel en als geïnstalleerde PWA.
 (() => {
-  const { KINDS, PRESETS, PROGRAMS, findPreset, flatten, totalDuration, formatDuration, formatSpoken, formatDistance, sanitizeTraining } = Workout;
+  const { KINDS, TARGETS, PRESETS, PROGRAMS, findPreset, flatten, totalDuration, formatDuration, formatSpoken, formatDistance, sanitizeTraining } = Workout;
   const app = document.getElementById('app');
   const READY = { label: 'Klaar voor de start', color: '#475569' };
 
@@ -29,7 +29,7 @@
 
   function setStatus() {
     const bar = document.getElementById('status');
-    const pending = Store.trainings.dirty().length + Store.history.dirty().length;
+    const pending = Store.trainings.dirty().length + Store.history.dirty().length + Store.profile.dirty().length;
     if (!online) {
       bar.textContent = pending ? `Offline — ${pending} wijziging(en) worden later bewaard` : 'Offline — alles werkt gewoon door';
       bar.hidden = false;
@@ -52,6 +52,33 @@
     }
     setStatus();
   }
+
+  // ---------- profiel (zones, doel) ----------
+
+  const PROFILE_ID = 'athlete';
+
+  function profile() {
+    return Store.profile.get(PROFILE_ID) || {};
+  }
+
+  function saveProfile(patch) {
+    const { dirty, ...cur } = profile(); // eslint-disable-line no-unused-vars
+    return Store.profile.put({ ...cur, ...patch, id: PROFILE_ID });
+  }
+
+  function currentVdot() {
+    const p = profile();
+    return p.raceDistance && p.raceTime ? Zones.vdotFromRace(p.raceDistance, p.raceTime) : null;
+  }
+
+  // "I 4:45–4:55 /km" of alleen de zone als er nog geen racetijd is.
+  function targetText(target, vdot) {
+    if (!target || !TARGETS[target]) return '';
+    const paces = vdot && Zones.trainingPaces(vdot);
+    return paces ? `${TARGETS[target].short} · ${Zones.formatRange(paces[target])}` : TARGETS[target].label;
+  }
+
+  const ownTrainings = () => Store.trainings.all().filter((t) => !t.planId);
 
   // Timeline-strookje: elke stap een gekleurd blokje naar rato van de duur.
   function strip(steps) {
@@ -148,6 +175,8 @@
         return renderRun(id);
       case 'plan':
         return renderPlan();
+      case 'coach':
+        return renderCoach();
       case 'history':
         return renderHistory();
       case 'log':
@@ -164,9 +193,11 @@
   // ---------- overzicht ----------
 
   function renderHome() {
-    const trainings = Store.trainings.all().sort((a, b) => a.name.localeCompare(b.name, 'nl'));
+    const trainings = ownTrainings().sort((a, b) => a.name.localeCompare(b.name, 'nl'));
     const active = Store.activeRun();
     app.innerHTML = `
+      ${goalCard()}
+      ${warningsHtml()}
       ${active && !active.finished ? `
         <a class="resume card" href="#/run/active">
           <strong>▶ Training bezig: ${esc(active.name)}</strong>
@@ -306,6 +337,12 @@
               <input data-field="sec" type="number" inputmode="numeric" min="0" max="59" value="${s}" aria-label="Seconden"><span>s</span>
             </div>
           </div>
+          <label class="step-watch">🎯 Tempo
+            <select data-field="target" aria-label="Doeltempo">
+              <option value="">geen</option>
+              ${Object.entries(TARGETS).map(([k, v]) => `<option value="${k}" ${k === step.target ? 'selected' : ''}>${esc(v.label)}</option>`).join('')}
+            </select>
+          </label>
           <label class="step-watch">⌚ Afstand
             <input data-field="dist" type="number" inputmode="numeric" min="0" max="100000" step="10" placeholder="op tijd" value="${step.distance || ''}" aria-label="Afstand in meters voor de Apple Watch"><span>m</span>
           </label>
@@ -396,6 +433,9 @@
       const dist = Math.round(Number(stepEl.querySelector('[data-field=dist]').value) || 0);
       if (dist > 0) step.distance = dist;
       else delete step.distance;
+      const tgt = stepEl.querySelector('[data-field=target]').value;
+      if (tgt) step.target = tgt;
+      else delete step.target;
       const label = stepEl.querySelector('[data-field=label]').value.trim();
       if (label) step.label = label;
       else delete step.label;
@@ -547,6 +587,7 @@
         <div class="now">
           <div class="now-label"></div>
           <div class="now-rep"></div>
+          <div class="now-target"></div>
           <div class="now-time"></div>
           <div class="step-progress"><span></span></div>
         </div>
@@ -564,11 +605,12 @@
 
     const $ = (sel) => app.querySelector(sel);
     const els = {
-      now: $('.now'), label: $('.now-label'), rep: $('.now-rep'), time: $('.now-time'), stepBar: $('.step-progress span'),
+      now: $('.now'), label: $('.now-label'), rep: $('.now-rep'), target: $('.now-target'), time: $('.now-time'), stepBar: $('.step-progress span'),
       next: $('.next'), totalBar: $('.total-progress span'), elapsed: $('.t-elapsed'), remaining: $('.t-remaining'),
       count: $('.run-count'), toggle: $('.toggle'),
     };
     const realSteps = state.steps.filter((s) => s.kind !== 'ready').length;
+    const vdot = currentVdot();
 
     function persist(next) {
       state = next;
@@ -585,7 +627,8 @@
       const rep = s.rep ? `, ronde ${s.rep} van ${s.reps}` : '';
       // Alleen de resterende tijd noemen als we niet precies aan het begin zitten.
       const secs = Math.round(pos.stepRemainingMs / 1000);
-      Cues.speak(`${s.label}, ${formatSpoken(secs)}${rep}`);
+      const pace = s.target && Zones.targetPace(vdot, s.target);
+      Cues.speak(`${s.label}, ${formatSpoken(secs)}${rep}${pace ? `, tempo ${Zones.spokenPace(pace.mid)}` : ''}`);
     }
 
     function tick(force) {
@@ -606,6 +649,7 @@
         document.querySelector('meta[name=theme-color]').setAttribute('content', info.color);
         els.label.textContent = s.label;
         els.rep.textContent = s.rep ? `Ronde ${s.rep} van ${s.reps}` : '';
+        els.target.textContent = targetText(s.target, vdot) ? `🎯 ${targetText(s.target, vdot)}` : '';
         const next = state.steps[pos.index + 1];
         els.next.innerHTML = next
           ? `Straks: <i style="background:${kindInfo(next.kind).color}"></i><strong>${esc(next.label)}</strong> ${formatDuration(next.duration)}`
@@ -783,8 +827,9 @@
 
   function renderPlan() {
     const today = isoDay();
-    const own = Store.trainings.all().sort((a, b) => a.name.localeCompare(b.name, 'nl'));
-    const rows = own
+    const all = Store.trainings.all().sort((a, b) => a.name.localeCompare(b.name, 'nl'));
+    const own = all.filter((t) => !t.planId);
+    const rows = all
       .flatMap((t) => upcoming(t).map((date) => ({ date, t })))
       .sort((a, b) => a.date.localeCompare(b.date) || a.t.name.localeCompare(b.t.name, 'nl'));
     const option = (value, label) => `<option value="${esc(value)}">${esc(label)}</option>`;
@@ -792,6 +837,7 @@
     app.innerHTML = `
       <section>
         <h2>Planning</h2>
+        ${warningsHtml()}
         <form class="card plan-form">
           <select name="training" aria-label="Training" required>
             <option value="">Kies een training…</option>
@@ -970,6 +1016,7 @@
               ${w.runs} loopje${w.runs === 1 ? '' : 's'}${w.planned ? ` · ${w.plannedDone}/${w.planned} gepland` : ''}${w.avgRpe ? ` · RPE ${String(w.avgRpe).replace('.', ',')}` : ''}${w.pain ? ` · ⚠️ ${w.pain}× pijn` : ''}
             </span>
           </div>`).join('')}
+        ${loadLine()}
         ${painWarning(weeks)}
       </div>`;
   }
@@ -1026,6 +1073,248 @@
     await syncNow();
     if (!online || loginRequired) return toast('Synchroniseren mislukt, probeer het opnieuw');
     location.href = 'api/export.xlsx';
+  }
+
+  // ---------- coach: niveau, doel, belasting, schema op maat ----------
+
+  function loadLine() {
+    const l = Coach.loadSummary({ history: Store.history.all(), today: isoDay() });
+    if (l.ratio === null) return `<p class="muted small">Belasting: ${l.acute} deze week (sessie-RPE × minuten). Na 3 weken lopen zie je hier of je niet te snel opbouwt.</p>`;
+    const label = { laag: 'rustig aan', goed: 'goed opgebouwd', opletten: 'snel opgebouwd', hoog: 'te snel opgebouwd' }[l.status];
+    return `<p class="small load-${l.status}">Belasting deze week ${l.acute} · gemiddeld ${l.chronic} · verhouding <strong>${String(l.ratio).replace('.', ',')}</strong> (${label})${l.unrated ? ` · ${l.unrated} loopje(s) zonder RPE geteld als ${Coach.DEFAULT_RPE}` : ''}</p>`;
+  }
+
+  function warningsHtml() {
+    const list = Coach.warnings({ history: Store.history.all(), trainings: Store.trainings.all(), today: isoDay() });
+    return list.map((w) => `<p class="warning small">⚠️ ${esc(w.text)}</p>`).join('');
+  }
+
+  function daysUntil(iso) {
+    return Math.round((Date.parse(iso) - Date.parse(isoDay())) / 86400000);
+  }
+
+  function goalCard() {
+    const p = profile();
+    if (!p.goalDate || daysUntil(p.goalDate) < 0) return '';
+    const vdot = currentVdot();
+    const days = daysUntil(p.goalDate);
+    const dist = p.goalDistance ? Workout.formatDistance(p.goalDistance) : '';
+    const pred = vdot && p.goalDistance ? Zones.predictTime(vdot, p.goalDistance) : null;
+    const taper = days <= 14 && days > 0 ? '<p class="muted small">Laatste twee weken: minder kilometers, wel korte stukjes op tempo. Je wordt nu niet fitter, wel uitgeruster.</p>' : '';
+    return `
+      <a class="card goal" href="#/coach">
+        <strong>🎯 ${esc(p.goalName || `Doel: ${dist}`)}</strong>
+        <span>${days === 0 ? 'Vandaag!' : `Nog ${days} dag${days === 1 ? '' : 'en'}`} · ${esc(formatDay(p.goalDate))}${dist && p.goalName ? ` · ${dist}` : ''}</span>
+        ${pred ? `<span class="muted small">Voorspelling: ${formatDuration(pred)}${p.goalTime ? ` · doel ${formatDuration(p.goalTime)}` : ''}</span>` : ''}
+        ${taper}
+      </a>`;
+  }
+
+  // Gemiddelde looptijd per week over de laatste 4 weken (minuten).
+  function recentWeekMinutes() {
+    const from = Stats.addDays(isoDay(), -28);
+    const secs = Store.history.all().filter((h) => Stats.dayOf(h.startedAt) >= from).reduce((s, h) => s + (h.elapsed || 0), 0);
+    return Math.round(secs / 60 / 4);
+  }
+
+  function plansList() {
+    const groups = {};
+    for (const t of Store.trainings.all().filter((x) => x.planId)) (groups[t.planId] = groups[t.planId] || []).push(t);
+    const done = new Set(Store.history.all().map((h) => `${h.trainingId}|${Stats.dayOf(h.startedAt)}`));
+    return Object.entries(groups).map(([id, list]) => {
+      const dates = list.flatMap((t) => (t.plannedDates || []).map((d) => ({ d, t }))).sort((a, b) => a.d.localeCompare(b.d));
+      const finished = dates.filter(({ d, t }) => done.has(`${t.id}|${d}`)).length;
+      const next = dates.find(({ d }) => d >= isoDay());
+      return { id, name: list[0].name.split(':')[0].replace(/ wk \d+$/, ''), count: dates.length, finished, first: dates[0]?.d, last: dates[dates.length - 1]?.d, next };
+    });
+  }
+
+  function timeInput(name, seconds, label) {
+    return `<label class="field">${label}<input name="${name}" type="text" inputmode="numeric" placeholder="u:mm:ss of mm:ss" value="${seconds ? formatDuration(seconds) : ''}"></label>`;
+  }
+
+  function renderCoach() {
+    const p = profile();
+    const vdot = currentVdot();
+    const paces = vdot && Zones.trainingPaces(vdot);
+    const hr = Zones.hrZones(p.maxHr, p.restHr);
+    const distOptions = (selected, list) => list.map((d) => `<option value="${d.meters}" ${d.meters === selected ? 'selected' : ''}>${esc(d.label)}</option>`).join('');
+    const goalDistances = Zones.RACE_DISTANCES.filter((d) => d.meters >= 5000);
+    const plans = plansList();
+    const g = p.goalDistance && Coach.GOALS[p.goalDistance] ? p.goalDistance : 5000;
+    const tomorrow = Stats.addDays(isoDay(), 1);
+    app.innerHTML = `
+      <section class="coach">
+        <h2>Coach</h2>
+        ${warningsHtml()}
+
+        <form class="card" data-form="level">
+          <h3>Mijn niveau</h3>
+          <p class="muted small">Vul een recente wedstrijd of tijdrit in (voluit gelopen, liefst 5 of 10 km). Daaruit volgen je trainingstempo's (VDOT, naar Jack Daniels).</p>
+          <label class="field">Afstand
+            <select name="raceDistance"><option value="">Kies…</option>${distOptions(p.raceDistance, Zones.RACE_DISTANCES)}</select>
+          </label>
+          ${timeInput('raceTime', p.raceTime, 'Tijd')}
+          <label class="field">Datum <input name="raceDate" type="date" max="${isoDay()}" value="${esc(p.raceDate || '')}"></label>
+          <div class="plan-add">
+            <label class="field">Max. hartslag <input name="maxHr" type="number" inputmode="numeric" min="120" max="230" value="${p.maxHr || ''}"></label>
+            <label class="field">Rusthartslag <input name="restHr" type="number" inputmode="numeric" min="30" max="110" value="${p.restHr || ''}"></label>
+          </div>
+          <button class="btn primary" type="submit">Opslaan</button>
+        </form>
+
+        ${vdot ? `
+          <div class="card">
+            <h3>Jouw tempo's <span class="muted small">VDOT ${String(vdot).replace('.', ',')}</span></h3>
+            ${p.raceDate && daysUntil(p.raceDate) < -120 ? '<p class="warning small">Je racetijd is ouder dan 4 maanden: loop een nieuwe tijdrit voor actuele tempo\'s.</p>' : ''}
+            <table class="zones">
+              ${Object.entries(Zones.PACE_ZONES).map(([k, z]) => `<tr><th>${esc(z.label)}</th><td>${Zones.formatRange(paces[k])}</td></tr><tr class="zone-use"><td colspan="2">${esc(z.use)}</td></tr>`).join('')}
+            </table>
+            <h4>Voorspelde wedstrijdtijden</h4>
+            <table class="zones">
+              ${Zones.RACE_DISTANCES.filter((d) => d.meters >= 5000).map((d) => `<tr><th>${esc(d.label)}</th><td>${formatDuration(Zones.predictTime(vdot, d.meters))}</td></tr>`).join('')}
+            </table>
+            <p class="muted small">Stappen met een doeltempo (🎯 in de editor) tonen en noemen dit tempo tijdens het lopen.</p>
+          </div>` : ''}
+        ${hr ? `
+          <div class="card">
+            <h3>Hartslagzones <span class="muted small">Karvonen</span></h3>
+            <table class="zones">${hr.map((z) => `<tr><th>${esc(z.label)}</th><td>${z.bpm[0]}–${z.bpm[1]} spm</td></tr>`).join('')}</table>
+          </div>` : ''}
+
+        <form class="card" data-form="goal">
+          <h3>Wedstrijddoel</h3>
+          <label class="field">Naam <input name="goalName" type="text" maxlength="60" placeholder="Bijv. Singelloop Utrecht" value="${esc(p.goalName || '')}"></label>
+          <label class="field">Afstand <select name="goalDistance"><option value="">Kies…</option>${distOptions(p.goalDistance, goalDistances)}</select></label>
+          <label class="field">Datum <input name="goalDate" type="date" min="${isoDay()}" value="${esc(p.goalDate || '')}"></label>
+          ${timeInput('goalTime', p.goalTime, 'Streeftijd (optioneel)')}
+          ${p.goalDistance && p.goalTime ? `<p class="muted small">Daarvoor heb je VDOT ${String(Zones.vdotFromRace(p.goalDistance, p.goalTime)).replace('.', ',')} nodig${vdot ? `; nu ${String(vdot).replace('.', ',')}` : ''}.</p>` : ''}
+          <button class="btn primary" type="submit">Opslaan</button>
+        </form>
+
+        <div class="card">
+          <h3>Belasting</h3>
+          ${loadLine()}
+          <p class="muted small">Belasting = RPE × minuten per loopje. De verhouding vergelijkt de afgelopen week met je gemiddelde van 4 weken: tussen 0,8 en 1,3 is veilig opbouwen, boven 1,5 neemt de kans op blessures duidelijk toe.</p>
+        </div>
+
+        <form class="card" data-form="plan">
+          <h3>Schema op maat</h3>
+          <p class="muted small">Een schema naar je wedstrijd: opbouw in fases, elke 4e week rustiger, en afbouwen voor de wedstrijd. De trainingen komen in je planning, met doeltempo's uit je niveau.</p>
+          <label class="field">Doel <select name="goalDistance">${Object.entries(Coach.GOALS).map(([m, x]) => `<option value="${m}" ${Number(m) === g ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select></label>
+          <label class="field">Wedstrijddatum <input name="goalDate" type="date" min="${Stats.addDays(isoDay(), 28)}" value="${esc(p.goalDate && daysUntil(p.goalDate) >= 28 ? p.goalDate : '')}" required></label>
+          <label class="field">Beginnen op <input name="startDate" type="date" min="${isoDay()}" value="${tomorrow}" required></label>
+          <label class="field">Dagen per week <select name="days">${[2, 3, 4, 5, 6].map((n) => `<option value="${n}" ${n === (p.daysPerWeek || 3) ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+          <label class="field">Huidige looptijd per week (min) <input name="baseMinutes" type="number" inputmode="numeric" min="30" max="600" value="${Math.max(60, recentWeekMinutes() || 90)}"></label>
+          ${vdot ? '' : '<p class="muted small">Tip: vul eerst je niveau in, dan krijgen de stappen echte tempo\'s.</p>'}
+          <div class="actions">
+            <button class="btn" type="submit" data-mode="preview">Voorbeeld</button>
+            <button class="btn primary" type="submit" data-mode="create">Inplannen</button>
+          </div>
+          <div class="plan-preview"></div>
+        </form>
+
+        ${plans.length ? `
+          <div class="card">
+            <h3>Mijn schema's</h3>
+            ${plans.map((x) => `
+              <div class="plan-row">
+                <div>
+                  <strong>${esc(x.name)}</strong>
+                  <span class="muted small">${x.finished}/${x.count} gedaan · ${esc(formatDay(x.first))} – ${esc(formatDay(x.last))}${x.next ? ` · volgende: ${esc(formatDay(x.next.d))}` : ''}</span>
+                </div>
+                <button class="btn small danger" data-delplan="${esc(x.id)}">Verwijderen</button>
+              </div>`).join('')}
+          </div>` : ''}
+      </section>`;
+
+    app.onsubmit = (e) => {
+      e.preventDefault();
+      const form = e.target;
+      const f = form.elements;
+      const kind = form.dataset.form;
+      try {
+        if (kind === 'level') {
+          const raceTime = f.raceTime.value.trim() ? Workout.parseDuration(f.raceTime.value) : null;
+          if (raceTime !== null && !(raceTime >= 60)) return toast('Tijd als mm:ss of u:mm:ss');
+          saveProfile({
+            raceDistance: f.raceDistance.value ? Number(f.raceDistance.value) : null,
+            raceTime,
+            raceDate: f.raceDate.value || null,
+            maxHr: f.maxHr.value ? Number(f.maxHr.value) : null,
+            restHr: f.restHr.value ? Number(f.restHr.value) : null,
+          });
+        } else if (kind === 'goal') {
+          const goalTime = f.goalTime.value.trim() ? Workout.parseDuration(f.goalTime.value) : null;
+          if (goalTime !== null && !(goalTime >= 60)) return toast('Streeftijd als mm:ss of u:mm:ss');
+          saveProfile({
+            goalName: f.goalName.value.trim() || null,
+            goalDistance: f.goalDistance.value ? Number(f.goalDistance.value) : null,
+            goalDate: f.goalDate.value || null,
+            goalTime,
+          });
+        } else if (kind === 'plan') {
+          return planSubmit(form, e.submitter?.dataset.mode || 'preview');
+        }
+        syncNow();
+        toast('Opgeslagen');
+        renderCoach();
+      } catch (err) {
+        toast(err.message);
+      }
+    };
+
+    app.onclick = (e) => {
+      const del = e.target.closest('[data-delplan]');
+      if (!del) return;
+      const list = Store.trainings.all().filter((t) => t.planId === del.dataset.delplan);
+      if (!confirm(`Dit schema (${list.length} trainingen) uit je planning verwijderen? Je geschiedenis blijft staan.`)) return;
+      for (const t of list) Store.trainings.remove(t.id);
+      syncNow();
+      renderCoach();
+    };
+  }
+
+  function planSubmit(form, mode) {
+    const f = form.elements;
+    const opts = {
+      goalDistance: Number(f.goalDistance.value),
+      goalDate: f.goalDate.value,
+      startDate: f.startDate.value,
+      daysPerWeek: Number(f.days.value),
+      baseMinutes: Number(f.baseMinutes.value) || 90,
+      vdot: currentVdot(),
+      goalTime: profile().goalDistance === Number(f.goalDistance.value) ? profile().goalTime : null,
+      planId: `plan-${Store.newId().slice(0, 12)}`,
+    };
+    let weeks;
+    try {
+      weeks = Coach.generatePlan(opts);
+    } catch (err) {
+      return toast(err.message);
+    }
+    if (mode === 'create') {
+      const trainings = Coach.planToTrainings(weeks);
+      for (const t of trainings) Store.trainings.put(t);
+      saveProfile({ daysPerWeek: opts.daysPerWeek });
+      syncNow();
+      toast(`${trainings.length} trainingen ingepland`);
+      return navigate('#/plan');
+    }
+    const vdot = currentVdot();
+    form.querySelector('.plan-preview').innerHTML = `
+      ${weeks.map((w) => `
+        <details class="plan-week">
+          <summary><strong>Week ${w.week}</strong> · ${esc(Coach.PHASE_LABELS[w.phase])}${w.recovery ? ' · herstelweek' : ''} · ${w.minutes} min</summary>
+          ${w.sessions.map((x) => `
+            <div class="plan-session">
+              <span class="plan-day">${esc(formatDay(x.date))}</span>
+              <strong>${esc(x.name.split(': ').slice(1).join(': '))}</strong>
+              <span class="muted small">${esc(Workout.outline(x))}</span>
+              ${[...new Set(Workout.flatten(x).map((s) => s.target).filter(Boolean))].map((t) => `<span class="chip">${esc(targetText(t, vdot))}</span>`).join(' ')}
+            </div>`).join('')}
+        </details>`).join('')}
+      <p class="muted small">${weeks.reduce((n, w) => n + w.sessions.length, 0)} trainingen. Tevreden? Tik op Inplannen.</p>`;
   }
 
   // ---------- instellingen ----------

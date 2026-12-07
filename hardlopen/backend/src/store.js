@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { sanitizeTraining, cleanText } = require('../../frontend/js/workout');
+const { sanitizeTraining, cleanText, isDate } = require('../../frontend/js/workout');
 const { cleanLog } = require('../../frontend/js/stats');
 
 // Opslag als JSON-bestand in /data (de add-on-opslag die Supervisor
@@ -16,6 +16,9 @@ const { cleanLog } = require('../../frontend/js/stats');
 const ID_RE = /^[A-Za-z0-9_-]{6,64}$/;
 const MAX_TRAININGS = 500;
 const MAX_HISTORY = 5000;
+const MAX_PROFILE = 1;
+// Het profiel is één record met een vast id.
+const PROFILE_ID = 'athlete';
 
 function badRequest(message) {
   const err = new Error(message);
@@ -70,11 +73,49 @@ function cleanHistory(input) {
   };
 }
 
+// Profiel van de loper (sinds 0.5): racetijd voor de zones (VDOT),
+// hartslag, wedstrijddoel en voorkeuren voor het schema op maat. Elk veld is
+// optioneel (null = niet ingevuld).
+const PROFILE_INTS = {
+  raceDistance: [400, 100000],
+  raceTime: [60, 24 * 3600],
+  maxHr: [120, 230],
+  restHr: [30, 110],
+  goalDistance: [400, 100000],
+  goalTime: [60, 24 * 3600],
+  daysPerWeek: [2, 6],
+};
+
+function cleanProfile(input) {
+  const meta = checkMeta(input);
+  if (input.deleted) return { ...meta, deleted: true };
+  const out = { ...meta };
+  for (const [key, [min, max]] of Object.entries(PROFILE_INTS)) {
+    const v = input[key];
+    if (v === null || v === undefined || v === '') {
+      out[key] = null;
+      continue;
+    }
+    const n = Number(v);
+    if (!Number.isInteger(n) || n < min || n > max) throw badRequest(`Ongeldige waarde voor ${key}`);
+    out[key] = n;
+  }
+  for (const key of ['raceDate', 'goalDate']) {
+    const v = input[key];
+    if (v === null || v === undefined || v === '') out[key] = null;
+    else if (isDate(v)) out[key] = v;
+    else throw badRequest(`Ongeldige datum voor ${key}`);
+  }
+  out.goalName = cleanText(input.goalName, 60) || null;
+  return out;
+}
+
 // Per opslagcollectie: hoe een record wordt opgeschoond en hoeveel er mogen
 // zijn. Gedeeld door de JSON- en de Postgres-opslag en door de admin-API.
 const STORE_COLLECTIONS = {
   trainings: { clean: cleanTraining, limit: MAX_TRAININGS },
   history: { clean: cleanHistory, limit: MAX_HISTORY },
+  profile: { clean: cleanProfile, limit: MAX_PROFILE },
 };
 
 function httpError(status, code, message, extra = {}) {
@@ -139,12 +180,12 @@ function compareChanged(a, b) {
 
 function createStore(dataDir) {
   const file = path.join(dataDir, 'hardlopen.json');
-  let state = { trainings: {}, history: {} };
+  let state = { trainings: {}, history: {}, profile: {} };
   let lastChange = 0;
 
   try {
     const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
-    state = { trainings: parsed.trainings || {}, history: parsed.history || {} };
+    state = { trainings: parsed.trainings || {}, history: parsed.history || {}, profile: parsed.profile || {} };
   } catch (err) {
     if (err.code !== 'ENOENT') {
       // Kapot bestand niet stil overschrijven: apart zetten voor handmatig herstel.
@@ -190,10 +231,11 @@ function createStore(dataDir) {
   // batch laat de opslag ongewijzigd.
   // Zelfde interface als pgStore: alles async.
   async function sync(body) {
-    const { trainings, history } = validateBatch(body);
+    const { trainings, history, profile } = validateBatch(body);
     const changedT = mergeInto(state.trainings, trainings, MAX_TRAININGS);
     const changedH = mergeInto(state.history, history, MAX_HISTORY);
-    if (changedT || changedH) persist();
+    const changedP = mergeInto(state.profile, profile, MAX_PROFILE);
+    if (changedT || changedH || changedP) persist();
     return snapshot();
   }
 
@@ -201,6 +243,7 @@ function createStore(dataDir) {
     return {
       trainings: Object.values(state.trainings),
       history: Object.values(state.history),
+      profile: Object.values(state.profile),
       serverTime: Date.now(),
     };
   }
@@ -254,10 +297,12 @@ function createStore(dataDir) {
 
 // Valideert een hele batch vooraf: één ongeldig record laat de opslag
 // ongewijzigd. Geeft de opgeschoonde records terug.
-function validateBatch({ trainings = [], history = [] } = {}) {
-  if (!Array.isArray(trainings) || !Array.isArray(history)) throw badRequest('Ongeldig verzoek');
-  if (trainings.length > MAX_TRAININGS || history.length > MAX_HISTORY) throw badRequest('Te veel records in één keer');
-  return { trainings: dedupe(trainings.map(cleanTraining)), history: dedupe(history.map(cleanHistory)) };
+function validateBatch({ trainings = [], history = [], profile = [] } = {}) {
+  if (!Array.isArray(trainings) || !Array.isArray(history) || !Array.isArray(profile)) throw badRequest('Ongeldig verzoek');
+  if (trainings.length > MAX_TRAININGS || history.length > MAX_HISTORY || profile.length > 5) throw badRequest('Te veel records in één keer');
+  // Profiel altijd onder het vaste id, wat de client ook stuurt.
+  const profiles = dedupe(profile.map((p) => cleanProfile({ ...p, id: PROFILE_ID })));
+  return { trainings: dedupe(trainings.map(cleanTraining)), history: dedupe(history.map(cleanHistory)), profile: profiles };
 }
 
 // Hetzelfde id twee keer in één batch: alleen de nieuwste (hoogste
@@ -276,6 +321,9 @@ module.exports = {
   createStore,
   cleanTraining,
   cleanHistory,
+  cleanProfile,
+  PROFILE_ID,
+  PROFILE_INTS,
   validateBatch,
   badRequest,
   httpError,

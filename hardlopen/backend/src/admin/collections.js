@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const Workout = require('../../../frontend/js/workout');
 const Stats = require('../../../frontend/js/stats');
+const Zones = require('../../../frontend/js/zones');
 const { httpError, changedAtOf, ID_RE } = require('../store');
 
 // Register van de collecties in de admin-API. Eén bron van waarheid:
@@ -11,7 +12,7 @@ const { httpError, changedAtOf, ID_RE } = require('../store');
 // (CONTRACT_VERSION 1.x.0). Een veld verwijderen, hernoemen of van type
 // veranderen = nieuwe major onder /api/admin/v2; v1 blijft dan een tijd
 // naast v2 bestaan.
-const CONTRACT_VERSION = '1.1.0';
+const CONTRACT_VERSION = '1.2.0';
 
 // Vaste lijst; uitbreiden = minor-versie.
 const FIELD_TYPES = ['text', 'textarea', 'number', 'integer', 'boolean', 'datetime', 'duration', 'enum', 'reference', 'json'];
@@ -32,6 +33,7 @@ function trainingItemsSchema() {
       kind: { type: 'string', enum: Object.keys(Workout.KINDS), description: 'Soort stap' },
       duration: { type: 'integer', minimum: LIMITS.minStep, maximum: LIMITS.maxStep, description: 'Duur in seconden' },
       label: { type: 'string', maxLength: LIMITS.labelLength },
+      target: { type: 'string', enum: Object.keys(Workout.TARGETS), description: 'Optioneel doeltempo (trainingszone)' },
     },
   };
   if (LIMITS.minDistance) {
@@ -275,6 +277,33 @@ const COLLECTIONS = [
       note: r.note ?? null,
       painArea: r.painArea ?? null,
       painLevel: r.painLevel ?? null,
+    }),
+  }),
+
+  // Profiel van de loper (sinds contract 1.2.0): één record met id 'athlete'.
+  storeCollection({
+    name: 'profile',
+    label: 'Profiel',
+    // Het profiel ontstaat in de app (id 'athlete'); via de API alleen wijzigen.
+    creatable: false,
+    deletable: false,
+    titleField: 'goalName',
+    fields: [
+      { name: 'raceDistance', label: 'Wedstrijdafstand (m)', type: 'integer', editable: true, min: 400, max: 100000, description: 'Recente wedstrijd/tijdrit voor de zones (VDOT)' },
+      { name: 'raceTime', label: 'Wedstrijdtijd', type: 'duration', editable: true, min: 60, max: 24 * 3600 },
+      { name: 'raceDate', label: 'Wedstrijddatum', type: 'text', editable: true, maxLength: 10, description: 'JJJJ-MM-DD' },
+      { name: 'maxHr', label: 'Max. hartslag', type: 'integer', editable: true, min: 120, max: 230 },
+      { name: 'restHr', label: 'Rusthartslag', type: 'integer', editable: true, min: 30, max: 110 },
+      { name: 'goalName', label: 'Doel', type: 'text', editable: true, maxLength: 60 },
+      { name: 'goalDistance', label: 'Doelafstand (m)', type: 'integer', editable: true, min: 400, max: 100000 },
+      { name: 'goalDate', label: 'Doeldatum', type: 'text', editable: true, maxLength: 10, description: 'JJJJ-MM-DD' },
+      { name: 'goalTime', label: 'Streeftijd', type: 'duration', editable: true, min: 60, max: 24 * 3600 },
+      { name: 'daysPerWeek', label: 'Loopdagen per week', type: 'integer', editable: true, min: 2, max: 6 },
+      { name: 'vdot', label: 'VDOT', type: 'number', editable: false, description: 'Berekend uit raceDistance en raceTime' },
+    ],
+    toItem: (r) => ({
+      ...Object.fromEntries(['raceDistance', 'raceTime', 'raceDate', 'maxHr', 'restHr', 'goalName', 'goalDistance', 'goalDate', 'goalTime', 'daysPerWeek'].map((k) => [k, r[k] ?? null])),
+      vdot: r.raceDistance && r.raceTime ? Zones.vdotFromRace(r.raceDistance, r.raceTime) : null,
     }),
   }),
 

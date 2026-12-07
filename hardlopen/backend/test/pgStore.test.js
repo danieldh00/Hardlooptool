@@ -15,7 +15,7 @@ const opts = { skip: url ? false : 'TEST_DATABASE_URL niet gezet', concurrency: 
 
 async function reset() {
   const pool = new Pool({ connectionString: url });
-  await pool.query('DROP TABLE IF EXISTS trainings, history, app_meta');
+  await pool.query('DROP TABLE IF EXISTS trainings, history, profile, app_meta');
   await pool.end();
 }
 
