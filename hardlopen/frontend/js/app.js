@@ -1609,7 +1609,7 @@
               ${Object.entries(Zones.SOUPLESSE_ZONES).map(([k, z]) => `<tr><th>${esc(z.label)}</th><td>${Zones.formatRange(paces[k])}</td></tr><tr class="zone-use"><td colspan="2">${esc(z.use)}</td></tr>`).join('')}
               <tr><th>${esc(Zones.PACE_ZONES.easy.label)}</th><td>${Zones.formatRange(paces.easy)}</td></tr><tr class="zone-use"><td colspan="2">Inlopen, uitlopen, dribbelen en de wisselduurloop.</td></tr>
             </table>
-            <p class="muted small">Souplesse: snel maar ontspannen, herstel even lang als het interval (eerst ~20 s wandelen, dan dribbelen). Verzuren is niet de bedoeling.</p>
+            <p class="muted small">Souplesse: snel maar ontspannen, herstel over dezelfde afstand (200 m snel, 200 m herstel: eerst ~20 s wandelen, dan dribbelen). Verzuren is niet de bedoeling.</p>
             <details><summary class="muted small">Klassieke zones (Daniels)</summary>
               <table class="zones">
                 ${Object.entries(Zones.PACE_ZONES).map(([k, z]) => `<tr><th>${esc(z.label)}</th><td>${Zones.formatRange(paces[k])}</td></tr>`).join('')}
