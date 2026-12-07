@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.9.1
+## 0.9.2
 
 - **Souplesse-herstel over afstand**: in het schema *5 km sneller* en het
   schema op maat is het herstel nu even lang in **afstand** als het interval
@@ -13,6 +13,13 @@
   maat blijven onder 1,5 uur; je voortgang in het schema blijft staan.
   Al gekopieerde of ingeplande trainingen veranderen niet vanzelf: maak het
   schema op maat opnieuw of kopieer de training opnieuw.
+
+## 0.9.1
+
+- **Hersteld**: de app bleef hangen op "Laden…" sinds 0.9.0 door een
+  syntaxfout in `app.js` (de Apple Health-import stond midden in een andere
+  functie). Een nieuwe test controleert nu dat elk frontend-script geldig
+  JavaScript is, zodat dit niet meer door CI komt.
 
 ## 0.9.0
 

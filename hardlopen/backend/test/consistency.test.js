@@ -21,6 +21,14 @@ test('elk js-bestand staat in index.html, APP_SHELL_FILES en SHELL_FILES', () =>
   assert.deepEqual(inSw, onDisk, 'SHELL_FILES (sw.js) wijkt af van frontend/js/');
 });
 
+test('elk frontend-script is geldig JavaScript (anders blijft de app op "Laden…" hangen)', () => {
+  const vm = require('vm');
+  const files = [...fs.readdirSync(path.join(FRONTEND, 'js')).filter((f) => f.endsWith('.js')).map((f) => `js/${f}`), 'sw.js'];
+  for (const file of files) {
+    assert.doesNotThrow(() => new vm.Script(read(file), { filename: file }), `${file} bevat een syntaxfout`);
+  }
+});
+
 test('presetIds zijn uniek en bestaande presetIds verdwijnen nooit', () => {
   // Uit een schema gehaalde trainingen staan in RETIRED_PRESETS en blijven vindbaar.
   const ids = [...PRESETS.map((p) => p.presetId), ...PROGRAMS.flatMap((p) => p.trainings.map((t) => t.presetId)), ...RETIRED_PRESETS.map((t) => t.presetId)];

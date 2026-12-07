@@ -2145,6 +2145,8 @@
     } finally {
       button.disabled = false;
     }
+  }
+
   // Apple Health-export inlezen (in de browser) en de samenvattingen in
   // stukken naar de server sturen.
   async function importHealth(input) {

@@ -326,7 +326,7 @@ hardlopen/frontend/js/
   duurloopmisverstand* (Klaas Lok): extensieve intervallen ~200/400/800 m
   snel maar ontspannen, herstel over dezelfde afstand (200 m snel, 200 m
   herstel; ~20 s wandelen aan begin en eind, daartussen dribbelen; sinds
-  0.9.1, daarvoor even lang in tijd; bronnen in de PR van 0.9.1), wisselduurloop i.p.v. lange duurloop, max ~1,5 u.
+  0.9.2, daarvoor even lang in tijd; bronnen in PR #19), wisselduurloop i.p.v. lange duurloop, max ~1,5 u.
   Sinds 0.5.1 **2 trainingen per week** (op verzoek van Daniël): t1 = korte
   intervallen (om de week 200/400 m), t2 = wisselduurloop/800 m om de week.
   Nieuwe indeling heeft eigen id's `sp5k2-w<week>-t<n>`; alle 24 oude
