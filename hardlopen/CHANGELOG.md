@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.1
+
+- **Hersteld**: de app bleef hangen op "Laden…" sinds 0.9.0 door een
+  syntaxfout in `app.js` (de Apple Health-import stond midden in een andere
+  functie). Een nieuwe test controleert nu dat elk frontend-script geldig
+  JavaScript is, zodat dit niet meer door CI komt.
+
 ## 0.9.0
 
 - **Analyse per loopje** (📊 in de geschiedenis): grafiek van tempo en
