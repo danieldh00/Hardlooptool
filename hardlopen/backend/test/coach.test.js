@@ -107,7 +107,7 @@ test('schema op maat volgt de Souplessemethode: 2× per week, herstel over dezel
     // Souplesse-kern: herstel over dezelfde afstand als het interval.
     for (const item of t.items.filter((i) => i.type === 'repeat' && i.steps[0].distance)) {
       const [fast, ...rest] = item.steps;
-      assert.equal(rest[rest.length - 1].distance, fast.distance, t.name);
+      assert.equal(rest[rest.length - 1].distance, Math.min(fast.distance, 800), t.name);
       assert.equal(rest.reduce((sum, s) => sum + s.duration, 0), Workout.souplesseRecoverySeconds(fast.distance), t.name);
     }
   }

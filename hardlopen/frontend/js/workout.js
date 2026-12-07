@@ -484,9 +484,18 @@
   const SP_FAST = 'Snel & ontspannen';
   const SP_RECOVERY_PACE = 525; // seconden per km, dribbelen + wandelen
 
-  // Duur van het herstel over `meters` (afgerond op 5 s).
+  // Lok's tabel: bij 1000 m-intervallen 800 m herstel; tot en met 800 m is het
+  // herstel even ver als het interval.
+  const SP_MAX_RECOVERY_METERS = 800;
+
+  // Herstelafstand na een interval van `meters`.
+  function souplesseRecoveryMeters(meters) {
+    return Math.min(meters, SP_MAX_RECOVERY_METERS);
+  }
+
+  // Duur van het herstel na een interval van `meters` (afgerond op 5 s).
   function souplesseRecoverySeconds(meters) {
-    return Math.round((meters * SP_RECOVERY_PACE) / 1000 / 5) * 5;
+    return Math.round((souplesseRecoveryMeters(meters) * SP_RECOVERY_PACE) / 1000 / 5) * 5;
   }
 
   // Herstelstappen na een interval van `meters`: dezelfde afstand, eerst
@@ -495,8 +504,9 @@
   // stap, anders krijg je bij elke herhaling drie wissels met piepjes.
   function souplesseRecoverySteps(meters) {
     const sec = souplesseRecoverySeconds(meters);
-    if (meters <= 200) return [{ ...step('easy', sec, 'Herstel: eerst wandelen, dan dribbelen'), distance: meters }];
-    return [step('walk', 20, 'Wandelen'), { ...step('easy', sec - 20, 'Dribbelen'), distance: meters }];
+    const distance = souplesseRecoveryMeters(meters);
+    if (distance <= 200) return [{ ...step('easy', sec, 'Herstel: eerst wandelen, dan dribbelen'), distance }];
+    return [step('walk', 20, 'Wandelen'), { ...step('easy', sec - 20, 'Dribbelen'), distance }];
   }
 
   // Herstel tot en met 0.9.0: even lang in tijd als het interval. Alleen nog
@@ -519,7 +529,7 @@
       summary: `${times} × ~${meters} m snel & ontspannen, ${recoveryText}`,
       notes: legacy
         ? `${times} × ~${meters} m (${sec / 60} min) snel maar ontspannen, ${meters === 200 ? 'rond je 3 km-tempo' : meters === 400 ? 'tussen je 5 en 10 km-tempo' : 'rond je 10 km-tempo of iets rustiger'}. Herstel even lang: eerst ~20 s wandelen, dan dribbelen. Ontspannen schouders, losse armen, soepele pas.`
-        : `${times} × ~${meters} m (${sec / 60} min) snel maar ontspannen, ${meters === 200 ? 'rond je 3 km-tempo' : meters === 400 ? 'tussen je 5 en 10 km-tempo' : 'rond je 10 km-tempo of iets rustiger'}. Herstel over dezelfde afstand (~${meters} m, ${formatDuration(souplesseRecoverySeconds(meters))}): eerst ~20 s wandelen, dan heel rustig dribbelen. Ontspannen schouders, losse armen, soepele pas.`,
+        : `${times} × ~${meters} m (${sec / 60} min) snel maar ontspannen, ${meters === 200 ? 'rond je 3 km-tempo' : meters === 400 ? 'tussen je 5 en 10 km-tempo' : 'rond je 10 km-tempo of iets rustiger'}. Herstel over dezelfde afstand (~${souplesseRecoveryMeters(meters)} m, ${formatDuration(souplesseRecoverySeconds(meters))}): eerst ~20 s wandelen, dan heel rustig dribbelen. Ontspannen schouders, losse armen, soepele pas.`,
     };
   }
 
@@ -624,6 +634,7 @@
     LIMITS,
     PRESETS,
     PROGRAMS,
+    souplesseRecoveryMeters,
     souplesseRecoverySeconds,
     souplesseRecoverySteps,
     RETIRED_PRESETS,

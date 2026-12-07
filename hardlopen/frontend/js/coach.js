@@ -215,7 +215,7 @@
     const tempo = meters === 200 ? 'rond je 3 km-tempo' : meters === 400 ? 'tussen je 5 en 10 km-tempo' : 'rond je 10 km-tempo of iets rustiger';
     return {
       name: `${times} × ${meters} m souplesse`,
-      notes: `${times} × ~${meters} m snel maar ontspannen, ${tempo}. Herstel over dezelfde afstand (~${meters} m, ${Workout.formatDuration(Workout.souplesseRecoverySeconds(meters))}): eerst ~20 s wandelen, dan heel rustig dribbelen. Ontspannen schouders, losse armen, soepele pas; verzuren is niet de bedoeling.`,
+      notes: `${times} × ~${meters} m snel maar ontspannen, ${tempo}. Herstel ~${Workout.souplesseRecoveryMeters(meters)} m (${meters === 1000 ? 'bij 1000 m 800 m, zoals Lok' : 'even ver als het interval'}, ${Workout.formatDuration(Workout.souplesseRecoverySeconds(meters))}): eerst ~20 s wandelen, dan heel rustig dribbelen. Ontspannen schouders, losse armen, soepele pas; verzuren is niet de bedoeling.`,
       items: [warmup(10), repeat(times, [{ ...step('fast', sec, `Snel & ontspannen (~${meters} m)`, SP_TARGET[meters]), distance: meters }, ...Workout.souplesseRecoverySteps(meters)]), cooldown(5)],
     };
   }

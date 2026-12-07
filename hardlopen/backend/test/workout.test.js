@@ -102,6 +102,9 @@ test('schema "5 km sneller (Souplessemethode)": 8 weken × 2 geldige trainingen'
   assert.equal(W.souplesseRecoverySeconds(200), 105);
   assert.equal(W.souplesseRecoverySeconds(400), 210);
   assert.equal(W.souplesseRecoverySeconds(800), 420);
+  // Lok: 1000 m-intervallen met 800 m herstel.
+  assert.equal(W.souplesseRecoveryMeters(1000), 800);
+  assert.equal(W.souplesseRecoverySeconds(1000), 420);
   assert.equal(W.totalDuration(program.trainings[0]), 600 + 8 * (60 + 105) + 300);
   // Oude trainingen houden hun oude herstel (even lang in tijd).
   assert.equal(W.totalDuration(W.findPreset('sp5k-w1-t1')), 600 + 8 * 120 + 300);

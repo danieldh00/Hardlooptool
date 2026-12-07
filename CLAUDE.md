@@ -204,8 +204,8 @@ hardlopen/frontend/js/
   km-tijden, ook in `trainingPaces`) en `generatePlan` bouwt 2-3 sessies per
   week uit 200/400 m-intervallen, wisselduurloop en 800-1000 m; geen
   Daniels-sessies meer. Herstel = dezelfde afstand als het interval, in tijd
-  via `Workout.souplesseRecoverySeconds` (8:45 min/km incl. wandelen; test
-  bewaakt dat); sessies blijven onder 1,5 uur.
+  via `Workout.souplesseRecoverySeconds` (8:45 min/km incl. wandelen;
+  bij 1000 m hooguit 800 m herstel, `souplesseRecoveryMeters`; test bewaakt dat); sessies blijven onder 1,5 uur.
 - Schema op maat = gewone trainingen met `planId` en één `plannedDates`;
   ze staan niet bij "Mijn trainingen" maar wel in de planning. Verwijderen
   gaat per `planId`.
