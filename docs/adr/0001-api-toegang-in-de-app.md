@@ -30,8 +30,11 @@ wil de koppeling met zijn dashboard volledig visueel kunnen beheren.
    (`SameSite=Strict`, `Path=/api/access`, gebonden aan de wachtwoordhash).
    **Elke wijziging vraagt het wachtwoord opnieuw.** Pogingen: 10 per 15 min.
 4. **Wachtwoord vergeten** = reset met de toegangscode, waarbij **alle
-   tokens worden ingetrokken**. Zo kan iemand met alleen de toegangscode
-   nooit stil een werkend token bemachtigen, en is er geen ssh nodig.
+   tokens worden ingetrokken**. Geen ssh nodig. Bewust geaccepteerd risico:
+   wie de toegangscode heeft, kan zo het wachtwoord overnemen en een nieuw
+   token maken. Dat gebeurt nooit stil (het dashboard valt uit, auditlog), en
+   de toegangscode geeft via de sync al volledige toegang tot de data. Houd
+   de toegangscode dus even geheim als het wachtwoord.
 5. **Terugval:** tokens uit env/secret blijven werken naast de tokens uit de
    app. De admin-API bestaat (anders 404) zodra er één actief token is.
 6. **Hetzelfde wachtwoord is ook een inlog** (op verzoek van Daniël): het

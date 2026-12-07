@@ -104,8 +104,11 @@ function createManageRouter({ access, auth, secret, admin, now = Date.now, limit
   }));
 
   // Wachtwoord instellen (eerste keer, met toegangscode), wijzigen (met het
-  // huidige wachtwoord) of resetten (met toegangscode; trekt dan alle tokens
-  // in, zodat iemand met alleen de toegangscode niet stilletjes bij de API kan).
+  // huidige wachtwoord) of resetten (met toegangscode). Bewuste keuze (ADR
+  // 0001): wie de toegangscode heeft kan zo het wachtwoord overnemen en een
+  // nieuw token maken. Dat is niet stil: alle bestaande tokens worden
+  // ingetrokken (het dashboard valt uit) en het staat in het auditlog. De
+  // toegangscode geeft via /api/sync toch al volledige toegang tot de data.
   router.post('/password', wrap(async (req, res) => {
     const { newPassword, accessCode, reset } = req.body || {};
     const current = await access.passwordHash();
