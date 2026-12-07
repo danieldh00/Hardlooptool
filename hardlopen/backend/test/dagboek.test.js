@@ -103,7 +103,7 @@ test('export: geschiedenis, planning met status en weken', () => {
   };
   const [hist, plan, weeks] = buildExportSheets(snapshot, { today: '2026-12-10' });
   assert.equal(hist.rows.length, 1);
-  assert.deepEqual(hist.rows[0].slice(5), [6, 'Pittig', 'Kuit', 2, 'Wind']);
+  assert.deepEqual(hist.rows[0].slice(5, 10), [6, 'Pittig', 'Kuit', 2, 'Wind']);
   assert.deepEqual(plan.rows.map((r) => r[4]), ['Gedaan', 'Niet gedaan', 'Gepland']);
   assert.ok(weeks.rows.length >= 1);
   assert.ok(buildExport(snapshot).length > 1000);

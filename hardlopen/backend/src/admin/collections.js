@@ -12,7 +12,7 @@ const { httpError, changedAtOf, ID_RE } = require('../store');
 // (CONTRACT_VERSION 1.x.0). Een veld verwijderen, hernoemen of van type
 // veranderen = nieuwe major onder /api/admin/v2; v1 blijft dan een tijd
 // naast v2 bestaan.
-const CONTRACT_VERSION = '1.4.0';
+const CONTRACT_VERSION = '1.5.0';
 
 // Vaste lijst; uitbreiden = minor-versie.
 const FIELD_TYPES = ['text', 'textarea', 'number', 'integer', 'boolean', 'datetime', 'duration', 'enum', 'reference', 'json'];
@@ -265,6 +265,9 @@ const COLLECTIONS = [
         description: 'Plek van pijn of klachten, of null (geen pijn)',
       },
       { name: 'painLevel', label: 'Pijnscore', type: 'integer', editable: true, min: 1, max: 10, description: 'Alleen met painArea; 1-10' },
+      // Progressie (sinds contract 1.5.0); null = niet ingevuld.
+      { name: 'distance', label: 'Afstand (m)', type: 'integer', editable: true, min: 100, max: 200000, description: 'Gelopen afstand in meters, of null' },
+      { name: 'avgHr', label: 'Gem. hartslag', type: 'integer', editable: true, min: 60, max: 230, description: 'Gemiddelde hartslag (slagen/min), of null' },
     ],
     toItem: (r) => ({
       name: r.name,
@@ -277,6 +280,8 @@ const COLLECTIONS = [
       note: r.note ?? null,
       painArea: r.painArea ?? null,
       painLevel: r.painLevel ?? null,
+      distance: r.distance ?? null,
+      avgHr: r.avgHr ?? null,
     }),
   }),
 

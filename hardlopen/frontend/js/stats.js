@@ -145,11 +145,12 @@
     const usedIds = new Set([...matches.values()].map((a) => a.id));
     const runs = history.filter((h) => !h.deleted).map((h) => {
       const a = matches.get(h.id);
-      return a ? { ...h, distance: a.distance, activity: a } : h;
+      // Handmatig ingevulde afstand/hartslag gaat voor: die is bewust gezet.
+      return a ? { ...h, distance: h.distance || a.distance, avgHr: h.avgHr || a.avgHr || null, activity: a } : h;
     });
     for (const a of activities) {
       if (a.deleted || usedIds.has(a.id)) continue;
-      runs.push({ id: a.id, name: a.name, startedAt: a.startedAt, elapsed: a.movingTime || a.elapsedTime || 0, distance: a.distance, activity: a, fromStrava: true, completed: true });
+      runs.push({ id: a.id, name: a.name, startedAt: a.startedAt, elapsed: a.movingTime || a.elapsedTime || 0, distance: a.distance, avgHr: a.avgHr || null, activity: a, fromStrava: true, completed: true });
     }
     return runs;
   }

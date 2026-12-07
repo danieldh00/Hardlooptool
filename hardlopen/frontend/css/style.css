@@ -293,3 +293,22 @@ a.icon { display: inline-flex; align-items: center; justify-content: center; tex
 .week-pick input[type=time] { width: 8.5em; flex: none; }
 .field.inline { flex-direction: row; align-items: center; gap: 8px; margin: 0 0 8px 34px; }
 .field.inline input { width: 8.5em; }
+
+/* Progressie (sinds 0.6) */
+.head-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.field-row .field { min-width: 0; }
+.good { color: var(--accent); }
+.prediction .big-total { margin: 4px 0 6px; }
+.chart { width: 100%; height: auto; display: block; margin-top: 8px; }
+.chart .line { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.chart .dot { fill: var(--accent); stroke: var(--panel); stroke-width: 1.5; }
+.chart .grid { stroke: var(--line); stroke-dasharray: 3 4; }
+.chart .axis { fill: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+.records { list-style: none; margin: 0; padding: 0; }
+.records li { display: grid; grid-template-columns: 7.5em 1fr; gap: 2px 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.records li:last-child { border-bottom: 0; }
+.records .rec-dist { font-weight: 600; }
+.records .rec-time { font-weight: 700; font-variant-numeric: tabular-nums; }
+.records .small { grid-column: 2; }
+.new-chip { color: var(--accent-text); background: var(--accent); margin-left: 6px; }

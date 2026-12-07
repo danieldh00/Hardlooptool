@@ -1,5 +1,6 @@
 const Workout = require('../../frontend/js/workout');
 const Stats = require('../../frontend/js/stats');
+const Progress = require('../../frontend/js/progress');
 const { writeXlsx, wallClockMs, dayMs } = require('./xlsx');
 
 // Excel-export van geschiedenis, planning en weekoverzicht (route
@@ -29,6 +30,9 @@ function buildExportSheets(snapshot, { timeZone = DEFAULT_TZ, today } = {}) {
       { header: 'Pijn', width: 18 },
       { header: 'Pijnscore (1-10)', type: 'integer', width: 15 },
       { header: 'Notitie', width: 50 },
+      { header: 'Afstand (km)', type: 'number', width: 12 },
+      { header: 'Tempo (/km)', type: 'duration', width: 11 },
+      { header: 'Gem. hartslag', type: 'integer', width: 13 },
     ],
     rows: history.map((h) => [
       wallClockMs(h.startedAt, timeZone),
@@ -41,6 +45,9 @@ function buildExportSheets(snapshot, { timeZone = DEFAULT_TZ, today } = {}) {
       h.painArea ? Stats.painLabel(h.painArea) : null,
       h.painLevel ?? null,
       h.note || null,
+      h.distance ? Math.round(h.distance / 10) / 100 : null,
+      h.distance && h.elapsed ? Math.round(Stats.paceOf(h.distance, h.elapsed)) : null,
+      h.avgHr ?? null,
     ]),
   };
 
@@ -83,7 +90,7 @@ function buildExportSheets(snapshot, { timeZone = DEFAULT_TZ, today } = {}) {
     rows: weeks.map((w) => [dayMs(w.start), w.week, w.runs, w.seconds, w.km, w.planned, w.plannedDone, w.avgRpe, w.pain]),
   };
 
-  const sheets = [historySheet, planSheet, weekSheet];
+  const sheets = [historySheet, planSheet, weekSheet, ...progressSheets(runs, { trainings, profile: (snapshot.profile || []).find((p) => !p.deleted) || {}, timeZone, today: day })];
   if (activities.length) {
     sheets.push({
       name: 'Strava',
@@ -110,6 +117,42 @@ function buildExportSheets(snapshot, { timeZone = DEFAULT_TZ, today } = {}) {
     });
   }
   return sheets;
+}
+
+// Records en de maandtrend (tempo bij gelijke hartslag, beste VDOT). Alleen
+// als er loopjes met afstand zijn.
+function progressSheets(runs, { trainings, profile, timeZone, today }) {
+  const now = Date.parse(`${today}T12:00:00Z`);
+  const sum = Progress.summary(runs, { profile, timeZone, now, months: 12, isSteady: Progress.steadyFilter(trainings, Workout.findPreset) });
+  if (!sum.counted) return [];
+  const monthMs = (month) => dayMs(`${month}-01`);
+  const vdotByMonth = new Map(sum.vdotTrend.map((v) => [v.month, v]));
+  return [
+    {
+      name: 'Records',
+      columns: [
+        { header: 'Afstand', width: 16 },
+        { header: 'Tijd', type: 'duration', width: 10 },
+        { header: 'Tempo (/km)', type: 'duration', width: 11 },
+        { header: 'Datum', type: 'datetime', width: 17 },
+        { header: 'Loopje', width: 34 },
+        { header: 'Gelopen afstand (km)', type: 'number', width: 19 },
+        { header: 'Precies deze afstand', type: 'bool', width: 19 },
+      ],
+      rows: sum.records.map((r) => [r.label, r.time, r.pace, wallClockMs(r.run.startedAt, timeZone), r.run.name, Math.round(r.run.meters / 10) / 100, r.exact]),
+    },
+    {
+      name: 'Progressie',
+      columns: [
+        { header: 'Maand', type: 'date', width: 12 },
+        { header: `Tempo bij ${sum.trend.refHr} bpm (/km)`, type: 'duration', width: 22 },
+        { header: 'Loopjes met hartslag', type: 'integer', width: 19 },
+        { header: 'Beste VDOT', type: 'number', width: 11 },
+        { header: 'Voorspelde 5 km', type: 'duration', width: 15 },
+      ],
+      rows: sum.trend.series.map((s) => [monthMs(s.month), s.pace, s.runs, vdotByMonth.get(s.month)?.vdot ?? null, vdotByMonth.get(s.month)?.time5k ?? null]),
+    },
+  ];
 }
 
 function buildExport(snapshot, opts) {

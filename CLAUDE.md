@@ -129,6 +129,9 @@ hardlopen/frontend/js/
                  hartslagzones (Karvonen)
   coach.js       gedeeld: belasting (sessie-RPE, ACWR), waarschuwingen en de
                  Souplesse-generator voor het schema op maat (generatePlan)
+  progress.js    gedeeld (ook backend): records, tempo bij gelijke hartslag
+                 (HR-reserve, alleen gelijkmatige loopjes), voorspelde 5 km
+                 uit beste VDOT van 12 weken; voor scherm #/progress en export
   weather.js     Open-Meteo-verwachting + kledingadvies; de browser haalt
                  het weer zelf op (server gaat niet naar buiten)
   storage.js     localStorage (`hl:`-prefix), dirty-vlag per record
@@ -196,6 +199,16 @@ hardlopen/frontend/js/
 - Schema op maat = gewone trainingen met `planId` en één `plannedDates`;
   ze staan niet bij "Mijn trainingen" maar wel in de planning. Verwijderen
   gaat per `planId`.
+
+## Progressie (sinds 0.6.0)
+
+- History-records hebben optioneel `distance` (m) en `avgHr`, handmatig
+  (loopdagboek of `#/log/new`) of van het horloge. Bij een gematchte
+  Strava-activiteit gaat de handmatige waarde voor (`Stats.combinedRuns`).
+- Zonder streams is een record het snelste gemiddelde tempo over een loop
+  van minstens die afstand (`exact` als de afstand binnen 2% ligt). Komt er
+  een koppeling met per-seconde data, vervang dan alleen `Progress.records`
+  door echte best efforts; schermen en export blijven gelijk.
 
 ## Strava (sinds 0.5.0)
 
