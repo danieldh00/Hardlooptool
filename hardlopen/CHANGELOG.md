@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.6.0
+
+- **Pushmeldingen** (Instellingen → Meldingen): herinnering op een
+  trainingsdag, en een waarschuwing als je belasting te snel oploopt. De
+  server verstuurt ze, ook als de app dicht is. Op iPhone: app op het
+  beginscherm, iOS 16.4+.
+- **Zondagavond: welke dagen rennen jullie deze week?** De melding opent het
+  nieuwe scherm *Deze week*: dagen aanvinken, tijd kiezen, en de app vult de
+  volgende trainingen uit je schema in.
+- **Gezamenlijke agenda via Microsoft 365**: geplande trainingen komen
+  automatisch als afspraak in jullie agenda en lopen mee met de planning.
+  *Deze week* toont per dag de afspraken die er al staan. Eenmalig een
+  app-registratie nodig, zie de documentatie.
+- Een geplande dag kan een tijdstip hebben (planning en agenda).
+
 ## 0.5.2
 
 - **Coach volgens de Souplessemethode.** Je niveau geeft nu Souplesse-

@@ -100,6 +100,10 @@ hardlopen/backend/src/
                  sessiesleutel (link vernieuwen = sessiesleutel vernieuwen)
   strava.js      Strava-OAuth (alleen lezen), routes api/strava/*, tokens
                  versleuteld via store.getMeta/setMeta, import naar `activities`
+  notify.js      pushmeldingen: abonnementen, voorkeuren, planner (elke minuut)
+  webpush.js     Web Push zonder dependency (RFC 8291 aes128gcm + VAPID ES256)
+  graph.js       Microsoft Graph: planning -> gedeelde agenda, weekoverzicht
+  zonedTime.js   lokale tijd/dag/weekdag in APP_TIMEZONE
   workoutFile.js Apple `.workout`-bestand (WorkoutKit, ongedocumenteerde
                  protobuf) voor de Workout-app op de Watch; route
                  `api/watch/<id>.workout`
@@ -207,6 +211,30 @@ hardlopen/frontend/js/
   naar het publieke domein); `PUBLIC_URL` overschrijft de basis-URL.
 - Matchen app-loopje ↔ Strava gebeurt in de browser/export
   (`Stats.combinedRuns`, ±20 min), niet in de opslag.
+
+## Meldingen, weekplanning en gedeelde agenda (sinds 0.6.0)
+
+- **Web Push** eigen implementatie (`webpush.js`, geen `web-push`-package).
+  VAPID-sleutels, abonnementen, voorkeuren en "al verstuurd" staan
+  versleuteld in meta-sleutel `push` (niet in snapshot/admin-API). De
+  planner (`notify.tick`, elke minuut vanuit `main()`) markeert vóór het
+  versturen, zodat een fout bij de pushdienst geen spam geeft. 404/410 =
+  abonnement weg. iOS: alleen als beginschermapp.
+- Meldingen: trainingsdag (prefs.dayTime), zondag (prefs.weeklyTime) →
+  `#/week`, belasting via `Coach.warnings` met `code` `load`/`planned`
+  (hooguit eens per 7 dagen per code).
+- **`plannedTimes`** in het trainingsrecord: `{ 'JJJJ-MM-DD': 'UU:MM' }`,
+  alleen voor dagen in `plannedDates` (`cleanTimes` in workout.js). Niet in
+  de admin-API (die behoudt onbekende velden bij update).
+- **Microsoft Graph** (`graph.js`): app-only (client credentials),
+  config uit `GRAPH_*` of versleuteld in meta `graph-config` (via
+  Instellingen); mapping `trainingId|dag` → event-id in meta `graph`. Alleen
+  eigen afspraken worden gewijzigd/verwijderd; venster -7 t/m +120 dagen.
+  Sync na elke `POST api/sync` met trainingen/history (debounce 5 s) en elk
+  kwartier. Daniëls gezamenlijke agenda = standaardagenda van het gedeelde
+  M365-account (adres alleen in de instellingen, niet in de repo).
+- Scherm `#/week`: op zondag de komende week, anders de lopende; stelt
+  volgende schematrainingen voor (`suggestionQueue`).
 
 ## Apple Watch en planning (proef sinds 0.1.6)
 

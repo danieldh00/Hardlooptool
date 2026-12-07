@@ -138,6 +138,19 @@
     return dates.sort();
   }
 
+  // Optioneel tijdstip per geplande dag ({ 'JJJJ-MM-DD': 'UU:MM' }), voor de
+  // afspraak in de gedeelde agenda. Tijden van dagen die niet (meer) gepland
+  // staan vallen weg; ongeldige tijden ook (geen fout: het is bijzaak).
+  function cleanTimes(input, dates) {
+    const out = {};
+    if (!input || typeof input !== 'object' || Array.isArray(input)) return out;
+    for (const day of dates) {
+      const time = input[day];
+      if (typeof time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(time)) out[day] = time;
+    }
+    return out;
+  }
+
   // Maakt van willekeurige (client-)invoer een geldige training of gooit een
   // Error met status 400. Laat id/updatedAt/deleted ongemoeid: dat is de
   // taak van de opslaglaag.
@@ -159,6 +172,8 @@
     if (typeof input.planId === 'string' && /^[A-Za-z0-9-]{1,40}$/.test(input.planId)) training.planId = input.planId;
     const plannedDates = cleanDates(input.plannedDates);
     if (plannedDates.length) training.plannedDates = plannedDates;
+    const plannedTimes = cleanTimes(input.plannedTimes, plannedDates);
+    if (Object.keys(plannedTimes).length) training.plannedTimes = plannedTimes;
     if (totalDuration(training) > LIMITS.maxTotal) throw invalid(`Een training duurt maximaal ${LIMITS.maxTotal / 3600} uur`);
     return training;
   }

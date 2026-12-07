@@ -156,3 +156,15 @@ test('souplesse-intervallen hebben een afstand voor de Watch; presetId en duur b
   assert.doesNotThrow(() => W.sanitizeTraining(t));
   for (const p of [...W.PRESETS, ...W.PROGRAMS.flatMap((x) => x.trainings)]) assert.ok(W.toWatchPlan(p).blocks.length > 0, p.presetId);
 });
+
+test('plannedTimes: alleen geldige tijden bij geplande dagen', () => {
+  const t = W.sanitizeTraining({
+    name: 'Test',
+    items: [{ type: 'step', kind: 'run', duration: 60 }],
+    plannedDates: ['2026-12-08', '2026-12-10'],
+    plannedTimes: { '2026-12-08': '19:00', '2026-12-10': '25:00', '2026-12-11': '07:00' },
+  });
+  assert.deepEqual(t.plannedTimes, { '2026-12-08': '19:00' });
+  const none = W.sanitizeTraining({ name: 'Test', items: [{ type: 'step', kind: 'run', duration: 60 }], plannedTimes: ['19:00'] });
+  assert.equal(none.plannedTimes, undefined);
+});

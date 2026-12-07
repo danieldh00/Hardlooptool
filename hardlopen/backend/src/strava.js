@@ -272,4 +272,4 @@ function createStrava({ store, secret, clientId, clientSecret, publicUrl = '', f
   return { mount, status, sync, disconnect, exchangeCode, freshTokens, authorizeUrl, configured };
 }
 
-module.exports = { createStrava, encrypt, decrypt, toActivity, RUN_TYPES };
+module.exports = { createStrava, encrypt, decrypt, toActivity, requireJson, RUN_TYPES };

@@ -196,6 +196,8 @@
         return renderRun(id);
       case 'plan':
         return renderPlan();
+      case 'week':
+        return renderWeek(new URLSearchParams(query).get('start'));
       case 'coach':
         return renderCoach();
       case 'history':
@@ -825,7 +827,7 @@
   // Plant een training op een dag. Een voorbeeld-/schematraining wordt
   // eerst gekopieerd naar een eigen training (één kopie per voorbeeld, te
   // herkennen aan `fromPreset`), want de planning staat in het trainingsrecord.
-  function planTraining(ref, date) {
+  function planTraining(ref, date, time) {
     let rec;
     if (ref.startsWith('preset:')) {
       const presetId = ref.slice(7);
@@ -842,8 +844,22 @@
     // recente blijven staan voor het weekoverzicht (gepland vs. gedaan).
     const keepFrom = Stats.addDays(isoDay(), -56);
     const dates = [...new Set([...(rec.plannedDates || []).filter((d) => d >= keepFrom), date])].sort();
-    const { dirty, ...clean } = rec; // eslint-disable-line no-unused-vars
-    return Store.trainings.put({ ...clean, plannedDates: dates });
+    // Tijdstip (voor de gedeelde agenda) alleen bij de dagen die blijven.
+    const times = Object.fromEntries(Object.entries(rec.plannedTimes || {}).filter(([d]) => dates.includes(d) && d !== date));
+    if (time !== undefined && time) times[date] = time;
+    else if (time === undefined && rec.plannedTimes?.[date]) times[date] = rec.plannedTimes[date];
+    const { dirty, plannedTimes, ...clean } = rec; // eslint-disable-line no-unused-vars
+    return Store.trainings.put({ ...clean, plannedDates: dates, ...(Object.keys(times).length ? { plannedTimes: times } : {}) });
+  }
+
+  // Haalt een training op één dag uit de planning (met het tijdstip).
+  function unplanTraining(id, date) {
+    const rec = Store.trainings.get(id);
+    if (!rec) return null;
+    const times = { ...(rec.plannedTimes || {}) };
+    delete times[date];
+    const { dirty, plannedTimes, ...clean } = rec; // eslint-disable-line no-unused-vars
+    return Store.trainings.put({ ...clean, plannedDates: (rec.plannedDates || []).filter((d) => d !== date), ...(Object.keys(times).length ? { plannedTimes: times } : {}) });
   }
 
   function renderPlan() {
@@ -857,7 +873,10 @@
 
     app.innerHTML = `
       <section>
-        <h2>Planning</h2>
+        <div class="section-head">
+          <h2>Planning</h2>
+          <a class="btn small" href="#/week">📅 Deze week kiezen</a>
+        </div>
         ${warningsHtml()}
         <form class="card plan-form">
           <select name="training" aria-label="Training" required>
@@ -877,7 +896,7 @@
           ${rows.map(({ date, t }) => `
             <li>
               <div class="plan-info">
-                <span class="plan-day">${date === today ? 'Vandaag' : esc(formatDay(date))}</span>
+                <span class="plan-day">${date === today ? 'Vandaag' : esc(formatDay(date))}${t.plannedTimes?.[date] ? ` · ${esc(t.plannedTimes[date])}` : ''}</span>
                 <strong>${esc(t.name)}</strong>
                 <span class="muted small">${esc(Workout.outline(t))}</span>
                 <span class="plan-weather small" data-weather="${esc(date)}"></span>
@@ -909,10 +928,7 @@
     app.onclick = (e) => {
       const btn = e.target.closest('[data-unplan]');
       if (!btn) return;
-      const rec = Store.trainings.get(btn.dataset.unplan);
-      if (!rec) return;
-      const { dirty, ...clean } = rec; // eslint-disable-line no-unused-vars
-      Store.trainings.put({ ...clean, plannedDates: (rec.plannedDates || []).filter((d) => d !== btn.dataset.date) });
+      if (!unplanTraining(btn.dataset.unplan, btn.dataset.date)) return;
       syncNow();
       renderPlan();
     };
@@ -937,6 +953,177 @@
       const near = el.dataset.weather <= Stats.addDays(today, 1);
       el.textContent = `${w.icon} ${day.tMax}°/${day.tMin}° · ${day.rain}% regen · ${day.wind} km/u${near ? ` — ${Weather.clothing(day)}` : ''}`;
       el.title = w.text;
+    }
+  }
+
+  // ---------- deze week ----------
+
+  // Week om te plannen: op zondag de komende week, anders de lopende.
+  function planningWeekStart(today = isoDay()) {
+    const dow = new Date(`${today}T00:00:00Z`).getUTCDay();
+    return dow === 0 ? Stats.addDays(today, 1) : Stats.weekStart(today);
+  }
+
+  // Volgende trainingen om voor te stellen: uit het schema waar je mee bezig
+  // bent (anders Souplesse), zonder wat al gedaan of vooruit gepland is.
+  function suggestionQueue() {
+    const done = completedPresetIds();
+    const plannedPresets = new Set(Store.trainings.all().filter((t) => t.fromPreset && upcoming(t).length).map((t) => t.fromPreset));
+    const started = PROGRAMS.filter((p) => p.trainings.some((t) => done.has(presetTrainingId(t.presetId))) && p.trainings.some((t) => !done.has(presetTrainingId(t.presetId))));
+    const program = started[started.length - 1] || PROGRAMS.find((p) => p.id === 'souplesse5k') || PROGRAMS[0];
+    return program.trainings.filter((t) => !done.has(presetTrainingId(t.presetId)) && !plannedPresets.has(t.presetId)).map((t) => `preset:${t.presetId}`);
+  }
+
+  function trainingOptions(selected) {
+    const all = Store.trainings.all().filter((t) => !t.planId || (t.plannedDates || []).length).sort((a, b) => a.name.localeCompare(b.name, 'nl'));
+    const option = (value, label) => `<option value="${esc(value)}" ${value === selected ? 'selected' : ''}>${esc(label)}</option>`;
+    const own = all.filter((t) => !t.fromPreset);
+    return `
+      ${own.length ? `<optgroup label="Mijn trainingen">${own.map((t) => option(t.id, t.name)).join('')}</optgroup>` : ''}
+      ${PROGRAMS.map((p) => `<optgroup label="Schema: ${esc(p.name)}">${p.trainings.map((t) => option(`preset:${t.presetId}`, t.name)).join('')}</optgroup>`).join('')}
+      <optgroup label="Voorbeelden">${PRESETS.map((t) => option(`preset:${t.presetId}`, t.name)).join('')}</optgroup>`;
+  }
+
+  // Referentie voor het keuzemenu: een kopie van een voorbeeld telt als dat voorbeeld.
+  const refOf = (t) => (t.fromPreset ? `preset:${t.fromPreset}` : t.id);
+
+  function renderWeek(startParam) {
+    const today = isoDay();
+    const start = Workout.isDate(startParam || '') ? Stats.weekStart(startParam) : planningWeekStart(today);
+    const days = [0, 1, 2, 3, 4, 5, 6].map((n) => Stats.addDays(start, n));
+    const s = Store.settings();
+    const defaultTime = s.runTime || '19:00';
+    const queue = suggestionQueue();
+    const planned = (day) => Store.trainings.all().filter((t) => (t.plannedDates || []).includes(day));
+    const weekNo = Stats.isoWeek(start);
+
+    app.innerHTML = `
+      <section>
+        <div class="section-head">
+          <h2>Week ${weekNo}</h2>
+          <div class="actions">
+            <a class="btn small" href="#/week?start=${Stats.addDays(start, -7)}" aria-label="Vorige week">‹</a>
+            <a class="btn small" href="#/week?start=${Stats.addDays(start, 7)}" aria-label="Volgende week">›</a>
+          </div>
+        </div>
+        <p class="muted small">${esc(formatDay(start))} t/m ${esc(formatDay(days[6]))}. Vink de dagen aan waarop jullie rennen; de Souplessemethode gaat uit van 2 keer per week. Kies een tijd voor de gezamenlijke agenda (leeg = hele dag).</p>
+        ${warningsHtml()}
+        <form class="week-form">
+          <ul class="week-days">
+            ${days.map((day) => {
+              const existing = planned(day);
+              const past = day < today;
+              const first = existing[0];
+              const checked = Boolean(first);
+              const ref = first ? refOf(first) : '';
+              const time = first ? first.plannedTimes?.[day] || '' : defaultTime;
+              return `
+                <li class="card week-day ${past ? 'past' : ''}" data-day="${day}" data-had="${first ? esc(first.id) : ''}">
+                  <label class="toggle-row"><input type="checkbox" name="run-${day}" ${checked ? 'checked' : ''} ${past ? 'disabled' : ''}>
+                    <span><strong>${day === today ? 'Vandaag' : esc(formatDay(day))}</strong>${existing.length > 1 ? `<small>Ook gepland: ${existing.slice(1).map((t) => esc(t.name)).join(', ')}</small>` : ''}</span></label>
+                  <div class="week-agenda small muted" data-agenda="${day}"></div>
+                  <div class="week-pick" ${checked ? '' : 'hidden'}>
+                    <select name="training-${day}" aria-label="Training op ${esc(formatDay(day))}" ${past ? 'disabled' : ''}>
+                      <option value="">Kies een training…</option>
+                      ${trainingOptions(ref)}
+                    </select>
+                    <input type="time" name="time-${day}" value="${esc(time)}" aria-label="Tijd" ${past ? 'disabled' : ''}>
+                  </div>
+                </li>`;
+            }).join('')}
+          </ul>
+          <button class="btn primary" type="submit">Opslaan</button>
+        </form>
+        <div class="agenda-note muted small"></div>
+      </section>`;
+
+    // Suggesties schuiven door: een aangevinkte dag pakt de eerstvolgende
+    // training uit het schema die nog niet op een andere dag gekozen is.
+    function refreshSuggestions() {
+      const taken = new Set();
+      for (const li of app.querySelectorAll('.week-day')) {
+        const box = li.querySelector('input[type=checkbox]');
+        const select = li.querySelector('select');
+        if (box.checked && select.value) taken.add(select.value);
+      }
+      for (const li of app.querySelectorAll('.week-day')) {
+        const box = li.querySelector('input[type=checkbox]');
+        const select = li.querySelector('select');
+        li.querySelector('.week-pick').hidden = !box.checked;
+        if (box.checked && !select.value) {
+          const next = queue.find((r) => !taken.has(r));
+          if (next) {
+            select.value = next;
+            taken.add(next);
+          }
+        }
+      }
+    }
+
+    app.onchange = (e) => {
+      if (e.target.type === 'checkbox') {
+        const select = e.target.closest('.week-day').querySelector('select');
+        if (!e.target.checked) select.value = '';
+        refreshSuggestions();
+      }
+    };
+
+    app.onsubmit = (e) => {
+      e.preventDefault();
+      let changed = 0;
+      let lastTime = null;
+      for (const li of app.querySelectorAll('.week-day')) {
+        const day = li.dataset.day;
+        if (day < today) continue;
+        const f = e.target.elements;
+        const on = f[`run-${day}`].checked;
+        const ref = f[`training-${day}`].value;
+        const time = f[`time-${day}`].value || '';
+        const had = li.dataset.had ? Store.trainings.get(li.dataset.had) : null;
+        const same = had && on && ref === refOf(had);
+        if (had && !same) {
+          unplanTraining(had.id, day);
+          changed++;
+        }
+        if (on && ref) {
+          if (same && (had.plannedTimes?.[day] || '') === time) continue;
+          planTraining(same ? had.id : ref, day, time || null);
+          if (time) lastTime = time;
+          changed++;
+        }
+      }
+      if (lastTime) Store.saveSettings({ runTime: lastTime });
+      if (!changed) return toast('Niets gewijzigd');
+      syncNow();
+      toast('Week ingepland');
+      navigate('#/plan');
+    };
+
+    showWeekAgenda(start);
+  }
+
+  // Afspraken uit de gezamenlijke agenda bij de dagen (als die gekoppeld is).
+  async function showWeekAgenda(start) {
+    if (loginRequired || !online) return;
+    let data;
+    try {
+      data = await Api.get(`api/agenda/week?start=${start}`);
+    } catch (err) {
+      const note = app.querySelector('.agenda-note');
+      if (note) note.textContent = `Gezamenlijke agenda niet beschikbaar${err.message ? `: ${err.message}` : ''}.`;
+      return;
+    }
+    if (!data.configured) {
+      const note = app.querySelector('.agenda-note');
+      if (note) note.innerHTML = 'Koppel bij <a href="#/settings">Instellingen</a> de gezamenlijke agenda om hier jullie afspraken te zien.';
+      return;
+    }
+    for (const el of app.querySelectorAll('[data-agenda]')) {
+      const day = el.dataset.agenda;
+      const items = data.events.filter((ev) => !ev.ours && ev.day <= day && (ev.allDay ? ev.endDay > day : ev.day === day));
+      el.innerHTML = items.length
+        ? items.map((ev) => `<div class="${ev.free ? 'free' : ''}">${ev.allDay ? 'Hele dag' : `${esc(ev.start)}–${esc(ev.end)}`} · ${esc(ev.subject)}</div>`).join('')
+        : '<div>Geen afspraken</div>';
     }
   }
 
@@ -1421,6 +1608,112 @@
          <a class="btn strava-btn" href="api/strava/connect">Koppelen met Strava</a>`;
   }
 
+  // ---------- meldingen en gezamenlijke agenda (instellingen) ----------
+
+  function base64UrlToBytes(text) {
+    const b64 = text.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (text.length % 4)) % 4);
+    return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  }
+
+  const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+
+  async function currentPushSubscription() {
+    if (!pushSupported()) return null;
+    const reg = await navigator.serviceWorker.getRegistration();
+    return reg ? reg.pushManager.getSubscription() : null;
+  }
+
+  async function enablePush() {
+    if (!pushSupported()) return toast('Meldingen werken hier niet. Op iPhone: zet de app eerst op je beginscherm en open hem daar.');
+    // Toestemming direct in de klik vragen (iOS eist een gebruikersactie).
+    const permission = await Notification.requestPermission();
+    if (permission !== 'granted') return toast('Geen toestemming voor meldingen');
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const { publicKey } = await Api.get('api/push/config');
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64UrlToBytes(publicKey) });
+      await Api.post('api/push/subscribe', { subscription: sub.toJSON() });
+      toast('Meldingen staan aan op dit toestel');
+    } catch (err) {
+      toast(`Meldingen aanzetten lukte niet${err.message ? `: ${err.message}` : ''}`);
+    }
+  }
+
+  async function disablePush() {
+    const sub = await currentPushSubscription();
+    if (!sub) return;
+    try {
+      await Api.post('api/push/unsubscribe', { endpoint: sub.endpoint });
+    } catch {
+      /* server niet bereikbaar: lokaal toch uitzetten */
+    }
+    await sub.unsubscribe().catch(() => {});
+    toast('Meldingen uit op dit toestel');
+  }
+
+  async function showPushStatus() {
+    const box = app.querySelector('.push-info');
+    if (!box) return;
+    let cfg;
+    try {
+      cfg = await Api.get('api/push/config');
+    } catch {
+      box.innerHTML = '<p class="muted small">Status niet beschikbaar (offline?).</p>';
+      return;
+    }
+    const sub = await currentPushSubscription().catch(() => null);
+    const p = cfg.prefs;
+    const toggle = (key, label, timeKey, hint) => `
+      <label class="toggle-row"><input type="checkbox" data-push="${key}" ${p[key] ? 'checked' : ''}>
+        <span>${label}${hint ? `<small>${hint}</small>` : ''}</span></label>
+      ${timeKey ? `<label class="field inline">Om <input type="time" data-push="${timeKey}" value="${esc(p[timeKey])}"></label>` : ''}`;
+    if (!box.isConnected) return;
+    box.innerHTML = `
+      <p class="small">${sub ? '✅ Meldingen staan aan op dit toestel.' : 'Meldingen staan uit op dit toestel.'} ${cfg.devices ? `${cfg.devices} toestel${cfg.devices === 1 ? '' : 'len'} ontvangt meldingen.` : ''}</p>
+      <div class="actions">
+        ${sub ? '<button class="btn" data-act="push-test">Testmelding</button><button class="btn" data-act="push-off">Uitzetten</button>' : '<button class="btn primary" data-act="push-on">🔔 Meldingen aanzetten</button>'}
+      </div>
+      ${pushSupported() ? '' : '<p class="muted small">Op iPhone werken meldingen alleen als de app op je beginscherm staat (Deel → Zet op beginscherm), vanaf iOS 16.4.</p>'}
+      ${toggle('trainingDay', 'Herinnering op een trainingsdag', 'dayTime')}
+      ${toggle('weekly', 'Zondagavond: welke dagen rennen we deze week?', 'weeklyTime')}
+      ${toggle('load', 'Waarschuwing als je belasting te snel oploopt', null, 'Gecontroleerd bij de dagelijkse herinnering, hooguit eens per week per soort')}
+      <p class="muted small">Deze keuzes gelden voor alle toestellen.</p>`;
+  }
+
+  async function showGraphStatus() {
+    const box = app.querySelector('.graph-info');
+    if (!box) return;
+    let st;
+    try {
+      st = await Api.get('api/agenda/status');
+    } catch {
+      box.innerHTML = '<p class="muted small">Status niet beschikbaar (offline?).</p>';
+      return;
+    }
+    if (!box.isConnected) return;
+    if (st.configured) {
+      box.innerHTML = `
+        <p class="small">Gekoppeld met <strong>${esc(st.mailbox)}</strong>. ${st.events} afspraak${st.events === 1 ? '' : 'en'} bijgehouden.
+          ${st.lastSync ? `Laatst bijgewerkt: ${formatDate(st.lastSync)} ${formatTime(st.lastSync)}.` : ''}</p>
+        ${st.lastError ? `<p class="error small">Laatste fout (${formatTime(st.lastError.at)}): ${esc(st.lastError.message)}</p>` : ''}
+        <div class="actions">
+          <button class="btn" data-act="graph-sync">🔄 Nu bijwerken</button>
+          ${st.source === 'app' ? '<button class="btn" data-act="graph-off">Ontkoppelen</button>' : ''}
+        </div>`;
+      return;
+    }
+    box.innerHTML = `
+      <p class="muted small">Zet je geplande trainingen automatisch in een Microsoft 365-agenda, bijvoorbeeld jullie gezamenlijke. Nodig: een app-registratie met de machtiging Calendars.ReadWrite (zie de documentatie, stap voor stap).</p>
+      <form class="graph-form">
+        <label class="field">Tenant (id of domein)<input name="tenantId" autocomplete="off" required placeholder="bijv. contoso.onmicrosoft.com"></label>
+        <label class="field">Client-id<input name="clientId" autocomplete="off" required placeholder="00000000-0000-0000-0000-000000000000"></label>
+        <label class="field">Clientgeheim<input name="clientSecret" type="password" autocomplete="off" required></label>
+        <label class="field">E-mailadres van de agenda<input name="mailbox" type="email" autocomplete="off" required></label>
+        <button class="btn primary" type="submit">Koppelen</button>
+      </form>`;
+  }
+
   // ---------- instellingen ----------
 
   function renderSettings() {
@@ -1474,6 +1767,10 @@
         <h3>Agenda</h3>
         <p class="muted small">Abonneer je op je planning in de agenda van je telefoon of computer (of als kalender in Home Assistant). Wordt elk uur bijgewerkt.</p>
         <div class="calendar-info"><p class="muted small">${loginRequired ? 'Log in om de agendalink te zien.' : 'Link ophalen…'}</p></div>
+        <h3>Meldingen</h3>
+        <div class="push-info"><p class="muted small">${loginRequired ? 'Log in om meldingen te krijgen.' : 'Status ophalen…'}</p></div>
+        <h3>Gezamenlijke agenda (Microsoft 365)</h3>
+        <div class="graph-info"><p class="muted small">${loginRequired ? 'Log in om de agenda te koppelen.' : 'Status ophalen…'}</p></div>
         <h3>Exporteren</h3>
         <button class="btn" data-act="export">📊 Geschiedenis en planning naar Excel</button>
         ${loginRequired ? `<h3>Account</h3>
@@ -1491,6 +1788,21 @@
     }
 
     app.onsubmit = async (e) => {
+      if (e.target.closest('.graph-form')) {
+        e.preventDefault();
+        const f = e.target.elements;
+        const button = e.target.querySelector('button');
+        button.disabled = true;
+        try {
+          const r = await Api.post('api/agenda/config', { tenantId: f.tenantId.value, clientId: f.clientId.value, clientSecret: f.clientSecret.value, mailbox: f.mailbox.value });
+          toast(`Gekoppeld${r.calendar ? ` met agenda "${r.calendar}"` : ''}`);
+          showGraphStatus();
+        } catch (err) {
+          toast(err.message || 'Koppelen mislukt');
+          button.disabled = false;
+        }
+        return;
+      }
       if (!e.target.closest('.weather-form')) return;
       e.preventDefault();
       const name = e.target.elements.place.value.trim();
@@ -1507,7 +1819,11 @@
       }
     };
 
-    if (!loginRequired) showStravaStatus();
+    if (!loginRequired) {
+      showStravaStatus();
+      showPushStatus();
+      showGraphStatus();
+    }
 
     if (!loginRequired) {
       fetch('api/calendar/info', { credentials: 'same-origin', cache: 'no-store' })
@@ -1534,6 +1850,13 @@
 
     app.onchange = (e) => {
       const el = e.target;
+      if (el.dataset.push) {
+        const value = el.type === 'checkbox' ? el.checked : el.value;
+        if (el.type === 'time' && !value) return;
+        Api.post('api/push/prefs', { prefs: { [el.dataset.push]: value } }).catch(() => toast('Opslaan lukte niet (offline?)'));
+        return;
+      }
+      if (el.closest('.graph-form')) return;
       if (el.name === 'place') return;
       if (el.name === 'audioMode') return Store.saveSettings({ audioMode: el.value });
       const key = el.dataset.key;
@@ -1544,6 +1867,33 @@
     app.onclick = async (e) => {
       const act = e.target.closest('[data-act]')?.dataset.act;
       if (act === 'test') Cues.test(Store.settings());
+      else if (act === 'push-on') enablePush().then(showPushStatus);
+      else if (act === 'push-off') disablePush().then(showPushStatus);
+      else if (act === 'push-test') {
+        try {
+          const r = await Api.post('api/push/test');
+          toast(r.sent ? 'Testmelding verstuurd' : 'Geen toestel bereikt');
+        } catch {
+          toast('Versturen lukte niet');
+        }
+      } else if (act === 'graph-sync') {
+        try {
+          const r = await Api.post('api/agenda/sync');
+          toast(`Agenda bijgewerkt (${r.created || 0} nieuw, ${r.updated || 0} gewijzigd, ${r.deleted || 0} weg)`);
+        } catch (err) {
+          toast(err.message || 'Bijwerken lukte niet');
+        }
+        showGraphStatus();
+      } else if (act === 'graph-off') {
+        if (!confirm('Agenda ontkoppelen? Toekomstige trainingsafspraken worden uit de agenda gehaald.')) return;
+        try {
+          await Api.post('api/agenda/disconnect');
+          toast('Agenda ontkoppeld');
+        } catch {
+          toast('Ontkoppelen lukte niet');
+        }
+        showGraphStatus();
+      }
       else if (act === 'export') exportExcel();
       else if (act === 'strava-sync') stravaSync(true).then(() => renderSettings());
       else if (act === 'strava-off') {
