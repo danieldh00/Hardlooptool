@@ -212,7 +212,7 @@ hardlopen/frontend/js/
 - Matchen app-loopje ↔ Strava gebeurt in de browser/export
   (`Stats.combinedRuns`, ±20 min), niet in de opslag.
 
-## Meldingen, weekplanning en gedeelde agenda (sinds 0.6.0)
+## Meldingen, weekplanning en gedeelde agenda (sinds 0.7.0)
 
 - **Web Push** eigen implementatie (`webpush.js`, geen `web-push`-package).
   VAPID-sleutels, abonnementen, voorkeuren en "al verstuurd" staan

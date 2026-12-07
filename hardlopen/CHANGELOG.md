@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.0
+## 0.7.0
 
 - **Pushmeldingen** (Instellingen → Meldingen): herinnering op een
   trainingsdag, en een waarschuwing als je belasting te snel oploopt. De
