@@ -280,6 +280,20 @@ a.icon { display: inline-flex; align-items: center; justify-content: center; tex
 .shoes li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .strava-run strong { font-weight: 600; }
 
+/* Deze week: dagen kiezen voor de planning */
+.week-days { list-style: none; padding: 0; margin: 12px 0; display: flex; flex-direction: column; gap: 8px; }
+.week-day { padding: 10px 12px; }
+.week-day.past { opacity: .55; }
+.week-day .toggle-row { padding: 2px 0; }
+.week-agenda { margin: 2px 0 0 34px; }
+.week-agenda .free { opacity: .7; }
+.week-pick[hidden] { display: none; }
+.week-pick { display: flex; gap: 8px; margin: 8px 0 0 34px; }
+.week-pick select { flex: 1; min-width: 0; }
+.week-pick input[type=time] { width: 8.5em; flex: none; }
+.field.inline { flex-direction: row; align-items: center; gap: 8px; margin: 0 0 8px 34px; }
+.field.inline input { width: 8.5em; }
+
 /* Progressie (sinds 0.6) */
 .head-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
