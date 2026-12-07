@@ -201,7 +201,9 @@
       case 'history':
         return renderHistory();
       case 'log':
-        return renderLog(id);
+        return id === 'new' ? renderAddRun() : renderLog(id);
+      case 'progress':
+        return renderProgress();
       case 'settings':
         return renderSettings();
       case 'login':
@@ -967,8 +969,38 @@
         <label class="field">Notitie
           <textarea name="note" rows="2" maxlength="${Stats.NOTE_LENGTH}" placeholder="Bijv. warm, zware benen, lekker ritme">${esc(h.note || '')}</textarea>
         </label>
+        ${runDataFields(h)}
         <button class="btn primary" type="submit">Opslaan</button>
       </form>`;
+  }
+
+  // Afstand en gemiddelde hartslag (van je horloge) voor de progressie.
+  function runDataFields(h) {
+    return `
+        <div class="field-row">
+          <label class="field">Afstand (km)
+            <input name="distance" type="text" inputmode="decimal" placeholder="bijv. 5,2" value="${h.distance ? String(Math.round(h.distance / 10) / 100).replace('.', ',') : ''}">
+          </label>
+          <label class="field">Gem. hartslag
+            <input name="avgHr" type="number" inputmode="numeric" min="60" max="230" placeholder="bijv. 148" value="${h.avgHr || ''}">
+          </label>
+        </div>
+        <p class="muted small">Optioneel, van je horloge. Hiermee zie je records, je voorspelde 5 km-tijd en je tempo bij gelijke hartslag onder <a href="#/progress">Progressie</a>.</p>`;
+  }
+
+  // "5,2" -> 5200 m; leeg -> null; onzin -> undefined.
+  function parseKm(value) {
+    const v = String(value || '').trim().replace(',', '.');
+    if (!v) return null;
+    const km = Number(v);
+    return Number.isFinite(km) && km >= 0.1 && km <= 200 ? Math.round(km * 1000) : undefined;
+  }
+
+  function parseHr(value) {
+    const v = String(value || '').trim();
+    if (!v) return null;
+    const n = Number(v);
+    return Number.isInteger(n) && n >= 60 && n <= 230 ? n : undefined;
   }
 
   function bindLogForm(id, done) {
@@ -987,6 +1019,10 @@
       if (!rec) return toast('Loopje niet gevonden');
       const f = form.elements;
       const painArea = f.painArea.value || null;
+      const distance = parseKm(f.distance.value);
+      const avgHr = parseHr(f.avgHr.value);
+      if (distance === undefined) return toast('Afstand tussen 0,1 en 200 km');
+      if (avgHr === undefined) return toast('Hartslag tussen 60 en 230');
       const { dirty, ...clean } = rec; // eslint-disable-line no-unused-vars
       Store.history.put({
         ...clean,
@@ -994,6 +1030,8 @@
         painArea,
         painLevel: painArea ? Number(f.painLevel.value) : null,
         note: f.note.value.trim().slice(0, Stats.NOTE_LENGTH) || null,
+        distance,
+        avgHr,
       });
       syncNow();
       toast('Opgeslagen');
@@ -1057,6 +1095,10 @@
           <h2>Geschiedenis</h2>
           <button class="btn small" data-act="export">📊 Excel</button>
         </div>
+        <div class="head-actions">
+          <a class="btn small" href="#/progress">📈 Progressie</a>
+          <a class="btn small" href="#/log/new">＋ Loopje toevoegen</a>
+        </div>
         ${weekOverview()}
         ${items.length === 0 ? '<p class="muted">Nog geen trainingen gelopen.</p>' : ''}
         <ul class="history">
@@ -1077,7 +1119,7 @@
                   ${h.rpe ? `<span class="chip rpe-chip rpe-${h.rpe}">RPE ${h.rpe}</span>` : ''}
                   ${h.painArea ? `<span class="chip pain-chip">⚠️ ${esc(Stats.painLabel(h.painArea))} ${h.painLevel}/10</span>` : ''}
                 </span>` : ''}
-                ${h.activity ? `<span class="small">🟧 ${esc(activityLine(h.activity))}</span>` : ''}
+                ${h.activity ? `<span class="small">🟧 ${esc(activityLine(h.activity))}</span>` : runLine(h) ? `<span class="small">${esc(runLine(h))}</span>` : ''}
                 ${h.note ? `<span class="log-note small">${esc(h.note)}</span>` : ''}
               </div>
               <div class="h-right">
@@ -1096,6 +1138,178 @@
       syncNow();
       renderHistory();
     };
+  }
+
+  // "5,2 km · 5:31 /km · ♥ 148" uit de handmatige gegevens.
+  function runLine(h) {
+    const parts = [];
+    if (h.distance) parts.push(Workout.formatDistance(h.distance));
+    if (h.distance && h.elapsed) parts.push(`${Zones.formatPace(Stats.paceOf(h.distance, h.elapsed))} /km`);
+    if (h.avgHr) parts.push(`♥ ${h.avgHr}`);
+    return parts.join(' · ');
+  }
+
+  // Een loopje toevoegen dat niet met de app ging (wedstrijd, losse run).
+  function renderAddRun() {
+    const now = new Date();
+    app.innerHTML = `
+      <section>
+        <h2>Loopje toevoegen</h2>
+        <p class="muted small">Voor een wedstrijd of een loopje zonder de app. Telt mee voor je weekoverzicht, belasting en progressie.</p>
+        <form class="card log-form" data-add>
+          <label class="field">Naam
+            <input name="name" type="text" maxlength="80" placeholder="Bijv. parkrun" value="Loopje">
+          </label>
+          <div class="field-row">
+            <label class="field">Datum<input name="day" type="date" value="${isoDay(now)}" max="${isoDay(now)}" required></label>
+            <label class="field">Starttijd<input name="time" type="time" value="${String(now.getHours()).padStart(2, '0')}:00" required></label>
+          </div>
+          ${timeInput('elapsed', 0, 'Tijd')}
+          ${runDataFields({})}
+          <fieldset class="rpe">
+            <legend>Hoe zwaar voelde het? <span class="muted small">optioneel</span></legend>
+            <div class="rpe-grid">
+              ${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<label class="rpe-${n}"><input type="radio" name="rpe" value="${n}"><span>${n}</span></label>`).join('')}
+            </div>
+          </fieldset>
+          <button class="btn primary" type="submit">Toevoegen</button>
+        </form>
+        <a class="btn" href="#/history">Annuleren</a>
+      </section>`;
+    app.onsubmit = (e) => {
+      const form = e.target.closest('form[data-add]');
+      if (!form) return;
+      e.preventDefault();
+      const f = form.elements;
+      const elapsed = f.elapsed.value.trim() ? Workout.parseDuration(f.elapsed.value) : null;
+      if (!elapsed) return toast('Vul de tijd in, bijv. 27:30');
+      const distance = parseKm(f.distance.value);
+      const avgHr = parseHr(f.avgHr.value);
+      if (distance === undefined) return toast('Afstand tussen 0,1 en 200 km');
+      if (avgHr === undefined) return toast('Hartslag tussen 60 en 230');
+      const [y, m, d] = f.day.value.split('-').map(Number);
+      const [hh, mm] = (f.time.value || '12:00').split(':').map(Number);
+      const startedAt = new Date(y, m - 1, d, hh, mm).getTime();
+      if (!Number.isFinite(startedAt) || startedAt > Date.now() + 60000) return toast('Kies een datum in het verleden');
+      Store.history.put({
+        trainingId: null,
+        name: f.name.value.trim().slice(0, 80) || 'Loopje',
+        startedAt,
+        elapsed,
+        planned: elapsed,
+        completed: true,
+        rpe: f.rpe.value ? Number(f.rpe.value) : null,
+        note: null,
+        painArea: null,
+        painLevel: null,
+        distance,
+        avgHr,
+      });
+      syncNow();
+      toast('Toegevoegd');
+      navigate('#/history');
+    };
+  }
+
+  // ---------- progressie: records, tempo bij gelijke hartslag, voorspelling ----------
+
+  const MONTHS = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+  const monthLabel = (key) => MONTHS[Number(key.slice(5)) - 1];
+
+  // Eenvoudige lijngrafiek (SVG) met één waarde per maand. `invert` = lager
+  // is beter (tempo): dan staat sneller bovenaan.
+  function lineChart(points, { format, invert = false, label }) {
+    const vals = points.map((p) => p.value).filter((v) => v !== null);
+    if (vals.length < 2) return '<p class="muted small">Nog te weinig maanden met gegevens voor een grafiek.</p>';
+    const W = 320;
+    const H = 140;
+    const pad = { l: 44, r: 10, t: 12, b: 24 };
+    let lo = Math.min(...vals);
+    let hi = Math.max(...vals);
+    if (hi - lo < 1e-9) {
+      lo -= 1;
+      hi += 1;
+    }
+    const span = hi - lo;
+    lo -= span * 0.15;
+    hi += span * 0.15;
+    const x = (i) => pad.l + (i * (W - pad.l - pad.r)) / Math.max(points.length - 1, 1);
+    const y = (v) => {
+      const f = (v - lo) / (hi - lo);
+      return pad.t + (invert ? f : 1 - f) * (H - pad.t - pad.b);
+    };
+    const coords = points.map((p, i) => (p.value === null ? null : [x(i), y(p.value)])).filter(Boolean);
+    const path = coords.map(([cx, cy], i) => `${i ? 'L' : 'M'}${cx.toFixed(1)},${cy.toFixed(1)}`).join(' ');
+    const best = invert ? Math.min(...vals) : Math.max(...vals);
+    const worst = invert ? Math.max(...vals) : Math.min(...vals);
+    return `
+      <svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">
+        <line class="grid" x1="${pad.l}" x2="${W - pad.r}" y1="${y(best).toFixed(1)}" y2="${y(best).toFixed(1)}"/>
+        <line class="grid" x1="${pad.l}" x2="${W - pad.r}" y1="${y(worst).toFixed(1)}" y2="${y(worst).toFixed(1)}"/>
+        <text class="axis" x="${pad.l - 6}" y="${(y(best) + 4).toFixed(1)}" text-anchor="end">${esc(format(best))}</text>
+        <text class="axis" x="${pad.l - 6}" y="${(y(worst) + 4).toFixed(1)}" text-anchor="end">${esc(format(worst))}</text>
+        <path class="line" d="${path}"/>
+        ${coords.map(([cx, cy]) => `<circle class="dot" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="3.5"/>`).join('')}
+        ${points.map((p, i) => `<text class="axis" x="${x(i).toFixed(1)}" y="${H - 6}" text-anchor="middle">${monthLabel(p.month)}</text>`).join('')}
+      </svg>`;
+  }
+
+  function renderProgress() {
+    const runs = allRuns();
+    const p = profile();
+    const sum = Progress.summary(runs, { profile: p, months: 6, isSteady: Progress.steadyFilter(Store.trainings.all(), Workout.findPreset) });
+    const pred = sum.prediction;
+    const source = !pred
+      ? ''
+      : pred.source === 'profile'
+        ? `op basis van je wedstrijdtijd uit je profiel (${Workout.formatDistance(pred.race.meters)} in ${formatDuration(pred.race.seconds)})`
+        : `op basis van ${esc(pred.run.name)} op ${formatDate(pred.run.startedAt)} (${Workout.formatDistance(Math.round(pred.run.meters))} in ${formatDuration(pred.run.seconds)})`;
+    const t = sum.trend;
+    const changeText = t.change === null ? '' : t.change < 0
+      ? `<p class="good small">↗ ${Math.abs(t.change)} s/km sneller bij dezelfde hartslag dan in ${monthLabel(t.series.find((s) => s.pace !== null).month)}.</p>`
+      : t.change > 0
+        ? `<p class="muted small">↘ ${t.change} s/km trager bij dezelfde hartslag dan in ${monthLabel(t.series.find((s) => s.pace !== null).month)}. Vaak tijdelijk: warm weer, vermoeidheid of een drukke week.</p>`
+        : '<p class="muted small">Gelijk gebleven.</p>';
+    app.innerHTML = `
+      <section>
+        <div class="section-head">
+          <h2>Progressie</h2>
+          <a class="btn small" href="#/history">Geschiedenis</a>
+        </div>
+        ${sum.counted === 0 ? `
+          <div class="card">
+            <h3>Nog geen gegevens</h3>
+            <p class="small">Vul bij een loopje de <strong>afstand</strong> en je <strong>gemiddelde hartslag</strong> in (✎ in de geschiedenis, of direct na het lopen). Staat het niet in de app, voeg het dan toe met <a href="#/log/new">＋ Loopje</a>.</p>
+            <p class="muted small">Zodra er een automatische koppeling met je horloge is, komen deze gegevens vanzelf binnen.</p>
+          </div>` : ''}
+        <div class="card prediction">
+          <h3>Voorspelde 5 km</h3>
+          ${pred ? `
+            <p class="big-total">${formatDuration(pred.time)}</p>
+            <p class="muted small">VDOT ${String(pred.vdot).replace('.', ',')}, ${source}. 10 km: ${formatDuration(Zones.predictTime(pred.vdot, 10000))}.</p>
+            ${pred.source === 'run' ? '<p class="muted small">Een training is geen wedstrijd: de echte 5 km-tijd ligt meestal iets sneller.</p>' : ''}` : '<p class="muted small">Nog geen loopje met afstand in de laatste 12 weken, en geen wedstrijdtijd in je profiel (Coach).</p>'}
+          ${lineChart(sum.vdotTrend.map((v) => ({ month: v.month, value: v.time5k })), { format: formatDuration, invert: true, label: 'Voorspelde 5 km-tijd per maand' })}
+        </div>
+        <div class="card">
+          <h3>Persoonlijke records</h3>
+          ${sum.records.length ? `
+            <ul class="records">
+              ${sum.records.map((r) => `
+                <li>
+                  <span class="rec-dist">${esc(r.label)}</span>
+                  <span class="rec-time">${r.exact ? '' : '≤ '}${formatDuration(r.time)}${r.recent ? ' <span class="chip new-chip">nieuw</span>' : ''}</span>
+                  <span class="muted small">${Zones.formatPace(r.pace)} /km · ${formatDate(r.run.startedAt)}${r.exact ? '' : ` · uit ${Workout.formatDistance(Math.round(r.run.meters))}`}</span>
+                </li>`).join('')}
+            </ul>
+            <p class="muted small">≤ = snelste gemiddelde tempo over een langere loop; je liep die afstand dus minstens zo snel.</p>` : '<p class="muted small">Nog geen loopjes van minstens 1 km met afstand.</p>'}
+        </div>
+        <div class="card">
+          <h3>Tempo bij ${t.refHr} bpm</h3>
+          <p class="muted small">Je tempo omgerekend naar dezelfde hartslag (${p.maxHr ? '70% van je hartslagreserve' : 'stel je max- en rusthartslag in bij Coach voor een persoonlijke waarde'}). Gaat de lijn omhoog, dan loop je sneller bij dezelfde inspanning. Alleen rustige, gelijkmatige loopjes tellen mee.</p>
+          ${sum.withHr ? lineChart(t.series.map((s) => ({ month: s.month, value: s.pace })), { format: Zones.formatPace, invert: true, label: `Tempo bij ${t.refHr} bpm per maand` }) : '<p class="muted small">Nog geen loopjes met gemiddelde hartslag.</p>'}
+          ${changeText}
+        </div>
+      </section>`;
   }
 
   // Eerst synchroniseren: de export komt van de server.
