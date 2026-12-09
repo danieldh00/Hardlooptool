@@ -120,6 +120,13 @@ function cleanProfile(input) {
     else throw badRequest(`Ongeldige datum voor ${key}`);
   }
   out.goalName = cleanText(input.goalName, 60) || null;
+  // Schema dat de loper nu volgt (sinds 0.10): id uit PROGRAMS, 'custom'
+  // (schema op maat) of null (geen keuze: alles tonen). Alleen de vorm wordt
+  // gecontroleerd, zodat een later verdwenen schema de sync niet breekt.
+  const program = input.activeProgram;
+  if (program === null || program === undefined || program === '') out.activeProgram = null;
+  else if (typeof program === 'string' && /^[a-z0-9][a-z0-9-]{0,39}$/.test(program)) out.activeProgram = program;
+  else throw badRequest('Ongeldige waarde voor activeProgram');
   return out;
 }
 

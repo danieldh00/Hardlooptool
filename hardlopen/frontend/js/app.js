@@ -67,6 +67,31 @@
     return Store.profile.put({ ...cur, ...patch, id: PROFILE_ID });
   }
 
+  // ---------- actief schema ----------
+  // Het schema dat de loper nu volgt staat in het profiel (activeProgram):
+  // een id uit PROGRAMS, 'custom' (schema op maat van de Coach) of niets.
+  // Met een keuze tonen overzicht, planning en weekplanning alleen dat
+  // schema; de rest staat ingeklapt onder "Andere schema's".
+  const CUSTOM_PROGRAM = 'custom';
+
+  function activeProgramId() {
+    const id = profile().activeProgram;
+    return id === CUSTOM_PROGRAM || PROGRAMS.some((p) => p.id === id) ? id : null;
+  }
+
+  function setActiveProgram(id) {
+    saveProfile({ activeProgram: id || null });
+    syncNow();
+  }
+
+  // Schema's voor de keuzelijsten: alleen het actieve (geen bij schema op
+  // maat), plus het schema van een al gekozen training zodat die zichtbaar blijft.
+  function visiblePrograms(selected) {
+    const active = activeProgramId();
+    if (!active) return PROGRAMS;
+    return PROGRAMS.filter((p) => p.id === active || (selected && p.trainings.some((t) => `preset:${t.presetId}` === selected)));
+  }
+
   function currentVdot() {
     const p = profile();
     return p.raceDistance && p.raceTime ? Zones.vdotFromRace(p.raceDistance, p.raceTime) : null;
@@ -232,6 +257,18 @@
   function renderHome() {
     const trainings = ownTrainings().sort((a, b) => a.name.localeCompare(b.name, 'nl'));
     const active = Store.activeRun();
+    const followed = activeProgramId();
+    const hasCustom = plansList().length > 0;
+    const others = PROGRAMS.filter((p) => p.id !== followed);
+    const showCustomOther = hasCustom && followed !== CUSTOM_PROGRAM;
+    const otherHtml = `
+      ${others.map((p) => programCard(p)).join('')}
+      ${showCustomOther ? customPlanCard(false) : ''}
+      <section>
+        <h2>Voorbeelden</h2>
+        ${PRESETS.map((p) => trainingCard(p, true)).join('')}
+      </section>`;
+    const otherCount = others.length + (showCustomOther ? 1 : 0);
     app.innerHTML = `
       ${goalCard()}
       ${warningsHtml()}
@@ -240,6 +277,8 @@
           <strong>▶ Training bezig: ${esc(active.name)}</strong>
           <span>Tik om verder te gaan</span>
         </a>` : ''}
+      ${followed === CUSTOM_PROGRAM ? customPlanCard(true) : ''}
+      ${followed && followed !== CUSTOM_PROGRAM ? programCard(PROGRAMS.find((p) => p.id === followed), true) : ''}
       <section>
         <div class="section-head">
           <h2>Mijn trainingen</h2>
@@ -248,13 +287,22 @@
         ${trainings.length === 0 ? '<p class="muted">Nog geen eigen trainingen. Maak er een of begin met een voorbeeld hieronder.</p>' : ''}
         ${trainings.map((t) => trainingCard(t, false)).join('')}
       </section>
-      ${PROGRAMS.map(programCard).join('')}
-      <section>
-        <h2>Voorbeelden</h2>
-        ${PRESETS.map((p) => trainingCard(p, true)).join('')}
-      </section>`;
+      ${followed ? `
+        <details class="other-programs">
+          <summary><strong>Andere schema's en voorbeelden</strong> <span class="muted small">${otherCount} schema${otherCount === 1 ? '' : "'s"} · ${PRESETS.length} voorbeelden</span></summary>
+          ${otherHtml}
+        </details>` : `
+        <p class="card muted small">⭐ Volg je een schema? Tik bij dat schema op <strong>Dit schema volgen</strong>: dan staat alleen dat schema hier en in de planning, en klappen de andere in.</p>
+        ${otherHtml}`}`;
 
     app.onclick = (e) => {
+      const follow = e.target.closest('[data-follow]');
+      if (follow) {
+        setActiveProgram(follow.dataset.follow);
+        toast(follow.dataset.follow ? 'Dit schema volg je nu' : 'Je volgt geen schema meer');
+        window.scrollTo(0, 0);
+        return renderHome();
+      }
       const btn = e.target.closest('[data-copy]');
       if (!btn) return;
       const { presetId, week, session, ...rest } = findPreset(btn.dataset.copy); // eslint-disable-line no-unused-vars
@@ -274,7 +322,7 @@
     return new Set(Store.history.all().filter((h) => h.completed && h.trainingId).map((h) => h.trainingId));
   }
 
-  function programCard(program) {
+  function programCard(program, followed = false) {
     const done = completedPresetIds();
     const isDone = (t) => done.has(presetTrainingId(t.presetId));
     const count = program.trainings.filter(isDone).length;
@@ -282,7 +330,10 @@
     const weeks = [...new Set(program.trainings.map((t) => t.week))];
     return `
       <section>
-        <h2>Schema: ${esc(program.name)}</h2>
+        <div class="section-head">
+          <h2>${followed ? '⭐ Mijn schema' : 'Schema'}: ${esc(program.name)}</h2>
+          ${followButton(program.id, followed)}
+        </div>
         <article class="card program">
           <p class="notes">${esc(program.description)}</p>
           <div class="program-progress"><span style="width:${(count / program.trainings.length) * 100}%"></span></div>
@@ -310,6 +361,40 @@
                   <a class="btn small" href="#/run/${encodeURIComponent(`preset:${t.presetId}`)}">▶</a>
                 </div>`).join('')}`).join('')}
           </details>
+        </article>
+      </section>`;
+  }
+
+  function followButton(id, followed) {
+    return followed
+      ? '<button class="btn small" data-follow="">Niet meer volgen</button>'
+      : `<button class="btn small" data-follow="${esc(id)}">⭐ Dit schema volgen</button>`;
+  }
+
+  // Kaart voor het schema op maat (Coach): voortgang en de volgende training.
+  function customPlanCard(followed) {
+    const plans = plansList();
+    const plan = plans.find((x) => x.next) || plans[plans.length - 1];
+    return `
+      <section>
+        <div class="section-head">
+          <h2>${followed ? '⭐ Mijn schema' : 'Schema'}: op maat</h2>
+          ${followButton(CUSTOM_PROGRAM, followed)}
+        </div>
+        <article class="card program">
+          ${plan ? `
+            <p class="notes">${esc(plan.name)} · ${esc(formatDay(plan.first))} t/m ${esc(formatDay(plan.last))}</p>
+            <div class="program-progress"><span style="width:${plan.count ? (plan.finished / plan.count) * 100 : 0}%"></span></div>
+            <p class="muted small">${plan.finished} van ${plan.count} trainingen gedaan</p>
+            ${plan.next ? `
+              <div class="program-next">
+                <div>
+                  <strong>Volgende: ${esc(plan.next.t.name)}</strong>
+                  <span class="muted small">${esc(plan.next.d === isoDay() ? 'Vandaag' : formatDay(plan.next.d))} · ${esc(Workout.outline(plan.next.t))}</span>
+                </div>
+                <a class="btn primary" href="#/run/${encodeURIComponent(plan.next.t.id)}">▶ Start</a>
+              </div>` : '<p><strong>🎉 Schema afgerond!</strong></p>'}` : '<p class="muted">Nog geen schema op maat. Maak er een bij de Coach.</p>'}
+          <div class="actions"><a class="btn small" href="#/coach">Naar de Coach</a> <a class="btn small" href="#/plan">Planning</a></div>
         </article>
       </section>`;
   }
@@ -896,7 +981,7 @@
           <select name="training" aria-label="Training" required>
             <option value="">Kies een training…</option>
             ${own.length ? `<optgroup label="Mijn trainingen">${own.map((t) => option(t.id, t.name)).join('')}</optgroup>` : ''}
-            ${PROGRAMS.map((p) => `<optgroup label="Schema: ${esc(p.name)}">${p.trainings.map((t) => option(`preset:${t.presetId}`, t.name)).join('')}</optgroup>`).join('')}
+            ${visiblePrograms().map((p) => `<optgroup label="Schema: ${esc(p.name)}">${p.trainings.map((t) => option(`preset:${t.presetId}`, t.name)).join('')}</optgroup>`).join('')}
             <optgroup label="Voorbeelden">${PRESETS.map((t) => option(`preset:${t.presetId}`, t.name)).join('')}</optgroup>
           </select>
           <div class="plan-add">
@@ -978,13 +1063,16 @@
     return dow === 0 ? Stats.addDays(today, 1) : Stats.weekStart(today);
   }
 
-  // Volgende trainingen om voor te stellen: uit het schema waar je mee bezig
-  // bent (anders Souplesse), zonder wat al gedaan of vooruit gepland is.
+  // Volgende trainingen om voor te stellen: uit het schema dat je volgt
+  // (zonder keuze: waar je mee bezig bent, anders Souplesse), zonder wat al
+  // gedaan of vooruit gepland is. Het schema op maat staat al op datum.
   function suggestionQueue() {
+    const followed = activeProgramId();
+    if (followed === CUSTOM_PROGRAM) return [];
     const done = completedPresetIds();
     const plannedPresets = new Set(Store.trainings.all().filter((t) => t.fromPreset && upcoming(t).length).map((t) => t.fromPreset));
     const started = PROGRAMS.filter((p) => p.trainings.some((t) => done.has(presetTrainingId(t.presetId))) && p.trainings.some((t) => !done.has(presetTrainingId(t.presetId))));
-    const program = started[started.length - 1] || PROGRAMS.find((p) => p.id === 'souplesse5k') || PROGRAMS[0];
+    const program = PROGRAMS.find((p) => p.id === followed) || started[started.length - 1] || PROGRAMS.find((p) => p.id === 'souplesse5k') || PROGRAMS[0];
     return program.trainings.filter((t) => !done.has(presetTrainingId(t.presetId)) && !plannedPresets.has(t.presetId)).map((t) => `preset:${t.presetId}`);
   }
 
@@ -994,7 +1082,7 @@
     const own = all.filter((t) => !t.fromPreset);
     return `
       ${own.length ? `<optgroup label="Mijn trainingen">${own.map((t) => option(t.id, t.name)).join('')}</optgroup>` : ''}
-      ${PROGRAMS.map((p) => `<optgroup label="Schema: ${esc(p.name)}">${p.trainings.map((t) => option(`preset:${t.presetId}`, t.name)).join('')}</optgroup>`).join('')}
+      ${visiblePrograms(selected).map((p) => `<optgroup label="Schema: ${esc(p.name)}">${p.trainings.map((t) => option(`preset:${t.presetId}`, t.name)).join('')}</optgroup>`).join('')}
       <optgroup label="Voorbeelden">${PRESETS.map((t) => option(`preset:${t.presetId}`, t.name)).join('')}</optgroup>`;
   }
 
@@ -1750,7 +1838,7 @@
     if (mode === 'create') {
       const trainings = Coach.planToTrainings(weeks);
       for (const t of trainings) Store.trainings.put(t);
-      saveProfile({ daysPerWeek: opts.daysPerWeek });
+      saveProfile({ daysPerWeek: opts.daysPerWeek, activeProgram: CUSTOM_PROGRAM });
       syncNow();
       toast(`${trainings.length} trainingen ingepland`);
       return navigate('#/plan');

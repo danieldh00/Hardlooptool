@@ -319,6 +319,12 @@ hardlopen/frontend/js/
 
 ## Schema's (PROGRAMS)
 
+- **Actief schema** (sinds 0.10.0): profielveld `activeProgram` = id uit
+  `PROGRAMS`, `'custom'` (schema op maat) of `null` (alles tonen). Met een
+  keuze tonen overzicht, `#/plan` en `#/week` alleen dat schema
+  (`visiblePrograms`, `suggestionQueue`); de rest staat ingeklapt. Backend
+  controleert alleen de vorm, zodat een verdwenen schema de sync niet breekt.
+
 - Voortgang zit niet in een apart record: een loopje van een voorbeeld- of
   schematraining krijgt in de geschiedenis `trainingId = 'preset-<presetId>'`
   en `completed: true` bij afronden. Het schema telt die. **Hernoem daarom

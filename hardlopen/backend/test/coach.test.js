@@ -45,6 +45,11 @@ test('profiel: validatie, vast id en opslag via sync', async () => {
   assert.equal(p.goalName, 'Singelloop');
   assert.throws(() => cleanProfile({ id: 'athlete', updatedAt: Date.now(), raceTime: 10 }), /raceTime/);
   assert.throws(() => cleanProfile({ id: 'athlete', updatedAt: Date.now(), goalDate: '2027-02-30' }), /goalDate/);
+  assert.equal(p.activeProgram, null);
+  assert.equal(cleanProfile({ id: 'athlete', updatedAt: Date.now(), activeProgram: 'souplesse5k' }).activeProgram, 'souplesse5k');
+  assert.equal(cleanProfile({ id: 'athlete', updatedAt: Date.now(), activeProgram: 'custom' }).activeProgram, 'custom');
+  assert.throws(() => cleanProfile({ id: 'athlete', updatedAt: Date.now(), activeProgram: '<script>' }), /activeProgram/);
+  assert.throws(() => cleanProfile({ id: 'athlete', updatedAt: Date.now(), activeProgram: 42 }), /activeProgram/);
   assert.equal(validateBatch({ profile: [{ id: 'iets-anders', updatedAt: Date.now() }] }).profile[0].id, 'athlete');
 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hardlopen-test-'));

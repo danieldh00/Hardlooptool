@@ -121,7 +121,7 @@ test('admin: X-Request-Id terug, anders zelf gegenereerd; Cache-Control no-store
 test('admin: /meta en openapi.json zijn consistent', () =>
   withServer({}, async ({ api }) => {
     const meta = await (await api('/meta', { token: READ })).json();
-    assert.equal(meta.contractVersion, '1.6.0');
+    assert.equal(meta.contractVersion, '1.7.0');
     assert.equal(meta.app, 'hardlopen');
     assert.match(meta.appVersion, /^\d+\.\d+\.\d+$/);
     assert.ok(Math.abs(meta.serverTime - Date.now()) < 5000);

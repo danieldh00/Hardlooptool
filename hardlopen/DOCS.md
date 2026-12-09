@@ -411,7 +411,8 @@ Collecties in v1: `trainings` (trainingen), `history` (gelopen trainingen;
 handmatig toevoegen kan; sinds contract 1.1.0 met de dagboekvelden `rpe`,
 `note`, `painArea` en `painLevel`, `null` als niet ingevuld), `profile`
 (sinds 1.2.0: het profiel van de loper, één item met id `athlete`; alleen
-lezen en wijzigen, met berekende `vdot`), `activities` (sinds 1.3.0: uit
+lezen en wijzigen, met berekende `vdot`; sinds 1.7.0 met `activeProgram`,
+het schema dat de loper volgt), `activities` (sinds 1.3.0: uit
 Strava opgehaalde loopjes, alleen-lezen; sinds 1.6.0 met `source` en
 `bestEfforts`) en `programs` (de schema's met voortgang,
 alleen-lezen: schrijven geeft `405`).
