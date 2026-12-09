@@ -1910,21 +1910,12 @@
     return { training, trainingId: training.fromPreset ? presetTrainingId(training.fromPreset) : training.id };
   }
 
-  // Voorstel: een ingeplande kopie van het gevolgde schema, anders de
-  // eerstvolgende niet-gedane training van dat schema, anders wat die dag
-  // gepland stond.
+  // Voorstel volgens Stats.suggestLink (dezelfde regel als het automatisch
+  // koppelen op de server); zonder voorstel 'Geen training'.
   function defaultLinkChoice(groups, day) {
-    const program = PROGRAMS.find((p) => p.id === activeProgramId());
-    const plannedThatDay = trainingsPlannedOn(day);
-    if (program) {
-      const inProgram = new Set(program.trainings.map((t) => t.presetId));
-      const copy = plannedThatDay.find((t) => t.fromPreset && inProgram.has(t.fromPreset));
-      if (copy) return `p:${copy.fromPreset}`;
-      const done = completedPresetIds();
-      const next = program.trainings.find((t) => !done.has(presetTrainingId(t.presetId)));
-      if (next) return `p:${next.presetId}`;
-    }
-    if (plannedThatDay.length) return `t:${plannedThatDay[0].id}`;
+    const pick = Stats.suggestLink({ day, trainings: Store.trainings.all(), history: Store.history.all(), programs: PROGRAMS, activeProgram: activeProgramId() });
+    if (pick?.presetId) return `p:${pick.presetId}`;
+    if (pick?.trainingId) return `t:${pick.trainingId}`;
     return groups.length ? 'none' : null;
   }
 
@@ -2027,7 +2018,7 @@
             ${choice && choice !== 'none' ? '<button class="btn primary small" data-act="link">✓ Koppelen en afvinken</button><p class="muted small">Koppelen zet dit loopje bij de training: die telt dan als gedaan in je schema en planning.</p>' : ''}
           </div>` : ''}
         ${linkedByHand ? `
-          <p class="an-linked small">🔗 Met de hand gekoppeld aan deze training. <button class="btn small" data-act="unlink">Ontkoppelen</button></p>` : ''}
+          <p class="an-linked small">🔗 Gekoppeld aan deze training. <button class="btn small" data-act="unlink">Ontkoppelen</button></p>` : ''}
         ${result ? `
           <div class="card an-steps">
             <h3>Plan en werkelijk</h3>
@@ -2123,7 +2114,8 @@
       if (!st.connected) return;
       const r = await Api.post('api/strava/sync');
       await syncNow();
-      if (force) toast(r.imported ? `${r.imported} loopje(s) van Strava bijgewerkt` : 'Strava: niets nieuws');
+      if (r.linked) toast(`${r.linked} Strava-loopje(s) gekoppeld aan je training`);
+      else if (force) toast(r.imported ? `${r.imported} loopje(s) van Strava bijgewerkt` : 'Strava: niets nieuws');
       if (location.hash.startsWith('#/history')) renderHistory();
     } catch (err) {
       if (force) toast(err.message || 'Strava ophalen mislukt');

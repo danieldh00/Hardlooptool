@@ -15,6 +15,7 @@ const { createAccessStore } = require('./admin/accessStore');
 const { createManageRouter } = require('./admin/manage');
 const { buildExport, DEFAULT_TZ } = require('./exportXlsx');
 const { buildCalendar, calendarToken, tokenMatches } = require('./ics');
+const { autoLink } = require('./autoLink');
 const { createStrava, requireJson, SAME_RUN_MS } = require('./strava');
 const { createNotifier } = require('./notify');
 const { createGraph } = require('./graph');
@@ -224,7 +225,7 @@ function createApp({
   }));
 
   // Strava: alleen lezen, tokens versleuteld in de opslag.
-  createStrava({ store, secret, clientId: stravaClientId, clientSecret: stravaClientSecret, publicUrl, fetchImpl, warn }).mount(app, {
+  createStrava({ store, secret, clientId: stravaClientId, clientSecret: stravaClientSecret, publicUrl, fetchImpl, warn, afterSync: () => autoLink({ store, timeZone, warn }) }).mount(app, {
     auth: auth.requireAccess,
     limiter: apiLimiter,
     wrap,

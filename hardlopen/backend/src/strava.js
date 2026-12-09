@@ -110,7 +110,7 @@ function cleanCredentials(input) {
   return { clientId, clientSecret };
 }
 
-function createStrava({ store, secret, clientId: envClientId, clientSecret: envClientSecret, publicUrl = '', fetchImpl = globalThis.fetch, now = () => Date.now(), warn = console.warn }) {
+function createStrava({ store, secret, clientId: envClientId, clientSecret: envClientSecret, publicUrl = '', fetchImpl = globalThis.fetch, now = () => Date.now(), warn = console.warn, afterSync = null }) {
   const envCredentials = envClientId && envClientSecret ? { clientId: String(envClientId), clientSecret: String(envClientSecret) } : null;
 
   // Client-id en -secret: uit de serverconfiguratie (env) of anders uit
@@ -264,7 +264,17 @@ function createStrava({ store, secret, clientId: envClientId, clientSecret: envC
       // Limiet bereikt of Strava even weg: volgende keer verder.
       warn(`Details ophalen uit Strava gestopt: ${err.message}`);
     }
-    return { imported, detailed, lastSync: startedAt, shoes };
+    // Nieuwe loopjes automatisch aan de voorgestelde training koppelen
+    // (autoLink.js, via server.js). Een fout mag de sync niet breken.
+    let linked = 0;
+    if (afterSync) {
+      try {
+        linked = (await afterSync()) || 0;
+      } catch (err) {
+        warn(`Na de Strava-sync: ${err.message}`);
+      }
+    }
+    return { imported, detailed, linked, lastSync: startedAt, shoes };
   }
 
   // Rondes en per-seconde data van één activiteit ophalen en opslaan, met

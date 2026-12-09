@@ -167,6 +167,29 @@
     return runs;
   }
 
+  // Welke training hoort bij een los loopje op `day` ('JJJJ-MM-DD')? Zelfde
+  // regel voor het voorstel in het analysescherm en het automatisch
+  // koppelen (sinds 0.12): eerst een ingeplande kopie van het gevolgde
+  // schema, dan de eerstvolgende niet-gedane training van dat schema, dan
+  // een training die die dag gepland stond en nog niet gedaan is.
+  // Geeft { presetId } of { trainingId } of null.
+  function suggestLink({ day, trainings = [], history = [], programs = [], activeProgram = null, timeZone } = {}) {
+    const live = history.filter((h) => !h.deleted);
+    const done = new Set(live.filter((h) => h.completed && h.trainingId).map((h) => h.trainingId));
+    const doneThatDay = new Set(live.filter((h) => h.trainingId && dayOf(h.startedAt, timeZone) === day).map((h) => h.trainingId));
+    const plannedThatDay = trainings.filter((t) => !t.deleted && (t.plannedDates || []).includes(day));
+    const program = programs.find((p) => p.id === activeProgram);
+    if (program) {
+      const inProgram = new Set(program.trainings.map((t) => t.presetId));
+      const copy = plannedThatDay.find((t) => t.fromPreset && inProgram.has(t.fromPreset) && !done.has(`preset-${t.fromPreset}`));
+      if (copy) return { presetId: copy.fromPreset };
+      const next = program.trainings.find((t) => !done.has(`preset-${t.presetId}`));
+      if (next) return { presetId: next.presetId };
+    }
+    const planned = plannedThatDay.find((t) => !doneThatDay.has(t.id) && !(t.fromPreset && doneThatDay.has(`preset-${t.fromPreset}`)));
+    return planned ? { trainingId: planned.id } : null;
+  }
+
   // Tempo in s/km uit afstand (m) en tijd (s).
   const paceOf = (meters, seconds) => (meters > 0 && seconds > 0 ? (seconds / meters) * 1000 : null);
 
@@ -223,5 +246,5 @@
     return streak;
   }
 
-  return { RPE_LABELS, PAIN_AREAS, NOTE_LENGTH, painLabel, cleanLog, matchActivities, combinedRuns, paceOf, dayOf, addDays, weekStart, isoWeek, weekSummaries, weekStreak };
+  return { RPE_LABELS, PAIN_AREAS, NOTE_LENGTH, painLabel, cleanLog, matchActivities, combinedRuns, suggestLink, paceOf, dayOf, addDays, weekStart, isoWeek, weekSummaries, weekStreak };
 });
