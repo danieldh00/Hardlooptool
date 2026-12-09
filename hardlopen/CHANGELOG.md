@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.0
+
+- **Kies welk schema je volgt**: tik bij een schema op **⭐ Dit schema volgen**. Dan staat alleen dat schema bovenaan het overzicht, en klappen de andere schema's en de voorbeelden in onder *Andere schema's en voorbeelden*. In de planning en bij *Deze week kiezen* zie je alleen nog de trainingen van dat schema, en de weekplanning stelt de volgende trainingen daaruit voor. Wisselen of stoppen kan altijd met één tik (*Niet meer volgen*). Een schema op maat van de Coach wordt automatisch het schema dat je volgt. De keuze staat in je profiel en geldt dus op al je toestellen.
+- Admin-API: contract 1.7.0, veld `activeProgram` in `profile`.
+
 ## 0.9.4
 
 - **Strava instellen in de app**: Client ID en Client Secret van je Strava-API-app vul je nu in bij Instellingen → Strava, in plaats van in de serverconfiguratie. Het secret wordt versleuteld in de database bewaard en nooit meer getoond. `STRAVA_CLIENT_ID`/`STRAVA_CLIENT_SECRET` werken nog als terugval. De verouderde verwijzing naar de add-on-opties is weg.

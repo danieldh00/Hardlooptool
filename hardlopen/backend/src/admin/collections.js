@@ -12,7 +12,7 @@ const { httpError, changedAtOf, ID_RE } = require('../store');
 // (CONTRACT_VERSION 1.x.0). Een veld verwijderen, hernoemen of van type
 // veranderen = nieuwe major onder /api/admin/v2; v1 blijft dan een tijd
 // naast v2 bestaan.
-const CONTRACT_VERSION = '1.6.0';
+const CONTRACT_VERSION = '1.7.0';
 
 // Vaste lijst; uitbreiden = minor-versie.
 const FIELD_TYPES = ['text', 'textarea', 'number', 'integer', 'boolean', 'datetime', 'duration', 'enum', 'reference', 'json'];
@@ -305,10 +305,11 @@ const COLLECTIONS = [
       { name: 'goalDate', label: 'Doeldatum', type: 'text', editable: true, maxLength: 10, description: 'JJJJ-MM-DD' },
       { name: 'goalTime', label: 'Streeftijd', type: 'duration', editable: true, min: 60, max: 24 * 3600 },
       { name: 'daysPerWeek', label: 'Loopdagen per week', type: 'integer', editable: true, min: 2, max: 6 },
+      { name: 'activeProgram', label: 'Actief schema', type: 'text', editable: true, maxLength: 40, description: "Sinds contract 1.7.0: id van het schema dat de loper volgt (bv. 'souplesse5k'), 'custom' = schema op maat, null = geen keuze" },
       { name: 'vdot', label: 'VDOT', type: 'number', editable: false, description: 'Berekend uit raceDistance en raceTime' },
     ],
     toItem: (r) => ({
-      ...Object.fromEntries(['raceDistance', 'raceTime', 'raceDate', 'maxHr', 'restHr', 'goalName', 'goalDistance', 'goalDate', 'goalTime', 'daysPerWeek'].map((k) => [k, r[k] ?? null])),
+      ...Object.fromEntries(['raceDistance', 'raceTime', 'raceDate', 'maxHr', 'restHr', 'goalName', 'goalDistance', 'goalDate', 'goalTime', 'daysPerWeek', 'activeProgram'].map((k) => [k, r[k] ?? null])),
       vdot: r.raceDistance && r.raceTime ? Zones.vdotFromRace(r.raceDistance, r.raceTime) : null,
     }),
   }),

@@ -68,7 +68,10 @@ main { max-width: 640px; margin: 0 auto; padding: 0 16px; }
 .resume { border-color: var(--accent); background: #14532d; margin-top: 16px; }
 .resume span { display: block; font-size: .9rem; color: #bbf7d0; }
 
-.section-head { display: flex; align-items: center; justify-content: space-between; }
+.section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.other-programs { margin-top: 16px; }
+.other-programs > summary { cursor: pointer; padding: 12px 0; }
+.other-programs > summary .muted { margin-left: 4px; }
 
 .training-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; }
 .training-head .total { font-variant-numeric: tabular-nums; color: var(--muted); font-weight: 600; }
