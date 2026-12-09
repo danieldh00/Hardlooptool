@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.0
+
+- **Strava-loopjes worden automatisch gekoppeld**: komt er een nieuw loopje binnen van Strava (via de webhook of bij het openen van de app) dat niet met de timer in de app ging, dan zet de server het meteen bij de voorgestelde training en vinkt die af in je schema. Het voorstel is hetzelfde als in het analysescherm: eerst een ingeplande training van het schema dat je volgt, dan de eerstvolgende die nog niet gedaan is, en zonder gevolgd schema de training die die dag gepland stond. Alleen loopjes van de laatste drie dagen, zodat oude loopjes je schema niet afvinken. Verkeerde training? Open het loopje en tik op **Ontkoppelen**: dan blijft het los en koppelt de app het niet opnieuw. Daarna kun je het met de hand aan een andere training koppelen.
+
 ## 0.11.0
 
 - **Strava-loopje aan een training koppelen**: open een Strava-loopje (🔗 of 📊 in de geschiedenis), kies de training en tik op **✓ Koppelen en afvinken**. De training telt dan als gedaan in je schema (*x van 16 trainingen gedaan*), in het weekoverzicht en bij de planning, en de analyse gebruikt die training als plan. De keuzelijst stelt zelf een training voor: een ingeplande training van het schema dat je volgt, anders de eerstvolgende die nog niet gedaan is. Ook trainingen die die dag gepland stonden en je eigen trainingen staan erin. Verkeerd gekozen? **Ontkoppelen** zet het loopje weer los; het Strava-loopje zelf blijft staan.

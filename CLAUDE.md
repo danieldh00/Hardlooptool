@@ -242,6 +242,12 @@ hardlopen/frontend/js/
   gekoppeld worden: dat maakt een history-record met `trainingId`,
   `completed: true` en `activityId` (vaste koppeling, gaat in
   `matchActivities` vóór de tijdmatch). Ontkoppelen = dat record verwijderen.
+  Sinds 0.12 doet de server dat ook automatisch na elke Strava-sync
+  (`backend/src/autoLink.js`, `afterSync` in `createStrava`): alleen
+  Strava-loopjes van de laatste 3 dagen zonder match, keuze via
+  `Stats.suggestLink` (dezelfde regel als het voorstel in het
+  analysescherm), vast id `auto-<activiteit>` zodat de tombstone na
+  ontkoppelen een nieuwe koppeling tegenhoudt.
 
 ## Meldingen, weekplanning en gedeelde agenda (sinds 0.7.0)
 

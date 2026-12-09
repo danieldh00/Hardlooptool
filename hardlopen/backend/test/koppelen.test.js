@@ -39,3 +39,60 @@ test('weekoverzicht: ingeplande schemakopie is gedaan met een loopje van het voo
   assert.equal(week.planned, 1);
   assert.equal(week.plannedDone, 1);
 });
+
+// ---------- automatisch koppelen (0.12) ----------
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { planAutoLinks, autoLink, autoLinkId } = require('../src/autoLink');
+const { createStore } = require('../src/store');
+
+const TZ = 'Europe/Amsterdam';
+const now = day + 2 * 3600_000;
+const snap = (over = {}) => ({ trainings: [], history: [], profile: [{ id: 'athlete', activeProgram: 'souplesse5k' }], activities: [activity()], ...over });
+
+test('suggestLink: eerstvolgende niet-gedane schematraining', () => {
+  const pick = Stats.suggestLink({ day: '2026-12-08', programs: require('../../frontend/js/workout').PROGRAMS, activeProgram: 'souplesse5k', history: [run({ trainingId: 'preset-sp5k2-w1-t1' })] });
+  assert.deepEqual(pick, { presetId: 'sp5k2-w1-t2' });
+});
+
+test('suggestLink: zonder schema de training die die dag gepland stond', () => {
+  const trainings = [{ id: 'plan123456', plannedDates: ['2026-12-08'] }];
+  assert.deepEqual(Stats.suggestLink({ day: '2026-12-08', trainings, timeZone: TZ }), { trainingId: 'plan123456' });
+  assert.equal(Stats.suggestLink({ day: '2026-12-09', trainings, timeZone: TZ }), null);
+});
+
+test('planAutoLinks koppelt een nieuw los loopje aan de volgende schematraining', () => {
+  const [rec] = planAutoLinks({ snapshot: snap(), now, timeZone: TZ });
+  assert.equal(rec.id, autoLinkId('strava-1001'));
+  assert.equal(rec.trainingId, 'preset-sp5k2-w1-t1');
+  assert.equal(rec.activityId, 'strava-1001');
+  assert.equal(rec.completed, true);
+  assert.ok(rec.planned > 0);
+});
+
+test('planAutoLinks slaat over: oud loopje, al gematcht, ontkoppeld, Health, niets voor te stellen', () => {
+  assert.equal(planAutoLinks({ snapshot: snap(), now: day + 5 * 86400000, timeZone: TZ }).length, 0);
+  assert.equal(planAutoLinks({ snapshot: snap({ history: [run({ startedAt: day + 60_000 })] }), now, timeZone: TZ }).length, 0);
+  assert.equal(planAutoLinks({ snapshot: snap(), now, timeZone: TZ, existingIds: new Set([autoLinkId('strava-1001')]) }).length, 0);
+  assert.equal(planAutoLinks({ snapshot: snap({ activities: [activity({ id: 'health-abcdef', source: 'health' })] }), now, timeZone: TZ }).length, 0);
+  assert.equal(planAutoLinks({ snapshot: snap({ profile: [] }), now, timeZone: TZ }).length, 0);
+});
+
+test('twee loopjes op een rij krijgen twee verschillende schematrainingen', () => {
+  const recs = planAutoLinks({ snapshot: snap({ activities: [activity(), activity({ id: 'strava-1002', startedAt: day + 3600_000 * 1.5 })] }), now, timeZone: TZ });
+  assert.deepEqual(recs.map((r) => r.trainingId), ['preset-sp5k2-w1-t1', 'preset-sp5k2-w1-t2']);
+});
+
+test('autoLink schrijft in de opslag en koppelt na ontkoppelen niet opnieuw', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hl-auto-'));
+  const store = createStore(dir);
+  await store.sync({ profile: [{ id: 'athlete', updatedAt: 1, activeProgram: 'souplesse5k' }] });
+  await store.putServer('activities', [{ ...activity(), updatedAt: 1, name: 'Namiddagloop', sport: 'Run' }]);
+  assert.equal(await autoLink({ store, timeZone: TZ, now }), 1);
+  const rec = await store.get('history', autoLinkId('strava-1001'));
+  assert.equal(rec.trainingId, 'preset-sp5k2-w1-t1');
+  assert.equal(await autoLink({ store, timeZone: TZ, now }), 0);
+  await store.sync({ history: [{ id: rec.id, deleted: true, updatedAt: rec.updatedAt + 1 }] }); // Ontkoppelen in de app
+  assert.equal(await autoLink({ store, timeZone: TZ, now }), 0);
+});
