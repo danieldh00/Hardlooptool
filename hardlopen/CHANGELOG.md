@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.0
+
+- **Strava-loopje aan een training koppelen**: open een Strava-loopje (🔗 of 📊 in de geschiedenis), kies de training en tik op **✓ Koppelen en afvinken**. De training telt dan als gedaan in je schema (*x van 16 trainingen gedaan*), in het weekoverzicht en bij de planning, en de analyse gebruikt die training als plan. De keuzelijst stelt zelf een training voor: een ingeplande training van het schema dat je volgt, anders de eerstvolgende die nog niet gedaan is. Ook trainingen die die dag gepland stonden en je eigen trainingen staan erin. Verkeerd gekozen? **Ontkoppelen** zet het loopje weer los; het Strava-loopje zelf blijft staan.
+- Weekoverzicht: een ingeplande training uit een schema telt nu ook als gedaan als het loopje bij het schema zelf hoort.
+- Admin-API: contract 1.8.0, veld `activityId` in `history` (alleen lezen).
+
 ## 0.10.0
 
 - **Kies welk schema je volgt**: tik bij een schema op **⭐ Dit schema volgen**. Dan staat alleen dat schema bovenaan het overzicht, en klappen de andere schema's en de voorbeelden in onder *Andere schema's en voorbeelden*. In de planning en bij *Deze week kiezen* zie je alleen nog de trainingen van dat schema, en de weekplanning stelt de volgende trainingen daaruit voor. Wisselen of stoppen kan altijd met één tik (*Niet meer volgen*). Een schema op maat van de Coach wordt automatisch het schema dat je volgt. De keuze staat in je profiel en geldt dus op al je toestellen.

@@ -76,6 +76,9 @@ function cleanHistory(input) {
     avgHr: optionalInt(input.avgHr, 60, 230, 'gemiddelde hartslag'),
     // Analyse (sinds 0.9): echte stapgrenzen uit de app.
     stepLog: cleanStepLog(input.stepLog),
+    // Sinds 0.11: vaste koppeling met een activiteit (Strava/Health), als
+    // een loopje met de hand aan een training is gekoppeld.
+    activityId: ID_RE.test(String(input.activityId ?? '')) ? String(input.activityId) : null,
   };
 }
 

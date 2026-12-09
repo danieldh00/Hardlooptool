@@ -327,7 +327,12 @@ a.icon { display: inline-flex; align-items: center; justify-content: center; tex
 .an-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .75rem; margin-top: 6px; }
 .an-legend b { display: inline-block; width: 10px; height: 3px; margin-right: 4px; vertical-align: middle; }
 .an-choose { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; }
-.an-choose select { flex: 1; }
+.an-choose select { flex: 1; min-width: 0; }
+.an-link { display: grid; gap: 8px; }
+.an-link .an-choose { margin: 0; }
+.an-link .btn { justify-self: start; }
+.an-link p { margin: 0; }
+.an-linked { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; }
 .an-steps table, .analysis table { width: 100%; border-collapse: collapse; font-size: .85rem; }
 .analysis th { text-align: left; color: var(--muted); font-weight: 500; padding: 4px 2px; }
 .analysis td { padding: 5px 2px; border-top: 1px solid var(--line); vertical-align: top; }

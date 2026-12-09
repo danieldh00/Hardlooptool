@@ -237,7 +237,11 @@ hardlopen/frontend/js/
   per uur, of met de knop), sinds 0.9 ook via de webhook. Koppelen werkt alleen via de tunnel (redirect
   naar het publieke domein); `PUBLIC_URL` overschrijft de basis-URL.
 - Matchen app-loopje ↔ Strava gebeurt in de browser/export
-  (`Stats.combinedRuns`, ±20 min), niet in de opslag.
+  (`Stats.combinedRuns`, ±20 min), niet in de opslag. Sinds 0.11 kan een
+  los Strava-loopje in het analysescherm met de hand aan een training
+  gekoppeld worden: dat maakt een history-record met `trainingId`,
+  `completed: true` en `activityId` (vaste koppeling, gaat in
+  `matchActivities` vóór de tijdmatch). Ontkoppelen = dat record verwijderen.
 
 ## Meldingen, weekplanning en gedeelde agenda (sinds 0.7.0)
 
