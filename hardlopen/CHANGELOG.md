@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4
+
+- **Strava instellen in de app**: Client ID en Client Secret van je Strava-API-app vul je nu in bij Instellingen → Strava, in plaats van in de serverconfiguratie. Het secret wordt versleuteld in de database bewaard en nooit meer getoond. `STRAVA_CLIENT_ID`/`STRAVA_CLIENT_SECRET` werken nog als terugval. De verouderde verwijzing naar de add-on-opties is weg.
+
 ## 0.9.3
 
 - Elke afspraak in de gezamenlijke agenda heeft nu een link **▶ Training openen in Hardlopen**, die meteen het startscherm van die training opent. Bestaande afspraken krijgen de link bij de volgende ronde (binnen een kwartier).
