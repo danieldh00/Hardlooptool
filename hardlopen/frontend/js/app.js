@@ -1396,7 +1396,7 @@
                 <span class="muted">${formatDate(h.startedAt)}, ${formatTime(h.startedAt)} · ${h.activity.source === 'health' ? 'Apple Health' : 'Strava'}</span>
                 <span class="small">${esc(activityLine(h.activity))}</span>
               </div>
-              <div class="h-right"><span>${formatDuration(h.elapsed)}</span>${h.activity.source === 'health' ? '' : `<a class="icon" href="#/analyse/${esc(h.id)}" aria-label="Analyse" title="Analyse">📊</a>`}</div>
+              <div class="h-right"><span>${formatDuration(h.elapsed)}</span><a class="icon" href="#/analyse/${esc(h.id)}" aria-label="Aan training koppelen" title="Aan training koppelen">🔗</a>${h.activity.source === 'health' ? '' : `<a class="icon" href="#/analyse/${esc(h.id)}" aria-label="Analyse" title="Analyse">📊</a>`}</div>
             </li>` : `
             <li>
               <div>
@@ -1878,6 +1878,56 @@
     return Store.trainings.all().filter((t) => !t.deleted && (t.plannedDates || []).includes(day));
   }
 
+  // Keuzes om een Strava-loopje aan een training te koppelen: wat er die
+  // dag gepland stond, de trainingen van het gevolgde schema (gedaan met ✓)
+  // en de eigen trainingen. Waarde 't:<id>' = trainingsrecord, 'p:<presetId>'
+  // = voorbeeld/schematraining.
+  function linkChoices(day) {
+    const groups = [];
+    const plannedThatDay = trainingsPlannedOn(day);
+    if (plannedThatDay.length) groups.push({ label: `Gepland op ${formatDay(day)}`, items: plannedThatDay.map((t) => ({ value: `t:${t.id}`, label: t.name })) });
+    const program = PROGRAMS.find((p) => p.id === activeProgramId());
+    if (program) {
+      const done = completedPresetIds();
+      groups.push({ label: `Mijn schema: ${program.name}`, items: program.trainings.map((t) => ({ value: `p:${t.presetId}`, label: `${done.has(presetTrainingId(t.presetId)) ? '✓ ' : ''}${t.name}` })) });
+    }
+    const plannedIds = new Set(plannedThatDay.map((t) => t.id));
+    const own = ownTrainings().filter((t) => !plannedIds.has(t.id)).sort((a, b) => a.name.localeCompare(b.name, 'nl'));
+    if (own.length) groups.push({ label: 'Mijn trainingen', items: own.map((t) => ({ value: `t:${t.id}`, label: t.name })) });
+    return groups;
+  }
+
+  // Keuze -> training plus het trainingId voor de geschiedenis (een
+  // schematraining en een ingeplande kopie ervan tellen als 'preset-<id>').
+  function resolveLinkChoice(value) {
+    if (!value || value === 'none') return null;
+    if (value.startsWith('p:')) {
+      const training = findPreset(value.slice(2));
+      return training ? { training, trainingId: presetTrainingId(training.presetId) } : null;
+    }
+    const training = Store.trainings.get(value.slice(2));
+    if (!training) return null;
+    return { training, trainingId: training.fromPreset ? presetTrainingId(training.fromPreset) : training.id };
+  }
+
+  // Voorstel: een ingeplande kopie van het gevolgde schema, anders de
+  // eerstvolgende niet-gedane training van dat schema, anders wat die dag
+  // gepland stond.
+  function defaultLinkChoice(groups, day) {
+    const program = PROGRAMS.find((p) => p.id === activeProgramId());
+    const plannedThatDay = trainingsPlannedOn(day);
+    if (program) {
+      const inProgram = new Set(program.trainings.map((t) => t.presetId));
+      const copy = plannedThatDay.find((t) => t.fromPreset && inProgram.has(t.fromPreset));
+      if (copy) return `p:${copy.fromPreset}`;
+      const done = completedPresetIds();
+      const next = program.trainings.find((t) => !done.has(presetTrainingId(t.presetId)));
+      if (next) return `p:${next.presetId}`;
+    }
+    if (plannedThatDay.length) return `t:${plannedThatDay[0].id}`;
+    return groups.length ? 'none' : null;
+  }
+
   function verdictText(seg) {
     if (!seg.verdict) return '';
     return { ok: '✓', slow: 'te traag', fast: 'te snel' }[seg.verdict];
@@ -1941,15 +1991,18 @@
     const streams = detail.streams;
     const laps = detail.activity?.laps || null;
     const day = isoDay(new Date(run.startedAt));
-    const options = trainingsPlannedOn(day);
     const own = plannedStepsFor(run);
+    // Een Strava-loopje zonder training kun je hier koppelen; dan telt het
+    // als gedaan in schema, weekoverzicht en planning (sinds 0.11).
+    const groups = own ? [] : linkChoices(day);
+    const linkedByHand = !run.fromStrava && run.activityId && !run.stepLog;
     const vdot = currentVdot();
     const targetFor = (step) => (step.target && vdot ? Zones.targetPace(vdot, step.target) : null);
 
     const draw = (choice) => {
       let plan = own;
       if (!plan && choice && choice !== 'none') {
-        const t = Store.trainings.get(choice);
+        const t = resolveLinkChoice(choice)?.training;
         if (t) plan = { steps: flatten(t), label: t.name };
       }
       const result = streams && plan
@@ -1963,13 +2016,18 @@
       app.querySelector('.analysis').innerHTML = `${head}
         ${!streams ? '<div class="card"><p class="small">Strava heeft geen per-seconde data van dit loopje (handmatig ingevoerd of zonder GPS).</p></div>' : `
         <div class="card an-chart-card">${analysisChart(streams, segs)}</div>`}
-        ${!own && options.length ? `
-          <label class="an-choose small">Plan van die dag:
-            <select name="plan">
-              ${options.map((t) => `<option value="${esc(t.id)}"${t.id === choice ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}
-              <option value="none"${choice === 'none' ? ' selected' : ''}>Geen plan</option>
-            </select>
-          </label>` : ''}
+        ${!own && groups.length ? `
+          <div class="card an-link">
+            <label class="an-choose small">Training:
+              <select name="plan">
+                ${groups.map((g) => `<optgroup label="${esc(g.label)}">${g.items.map((o) => `<option value="${esc(o.value)}"${o.value === choice ? ' selected' : ''}>${esc(o.label)}</option>`).join('')}</optgroup>`).join('')}
+                <option value="none"${choice === 'none' ? ' selected' : ''}>Geen training</option>
+              </select>
+            </label>
+            ${choice && choice !== 'none' ? '<button class="btn primary small" data-act="link">✓ Koppelen en afvinken</button><p class="muted small">Koppelen zet dit loopje bij de training: die telt dan als gedaan in je schema en planning.</p>' : ''}
+          </div>` : ''}
+        ${linkedByHand ? `
+          <p class="an-linked small">🔗 Met de hand gekoppeld aan deze training. <button class="btn small" data-act="unlink">Ontkoppelen</button></p>` : ''}
         ${result ? `
           <div class="card an-steps">
             <h3>Plan en werkelijk</h3>
@@ -2001,12 +2059,39 @@
           </div>` : ''}`;
     };
 
-    let choice = options[0]?.id || null;
+    let choice = defaultLinkChoice(groups, day);
     draw(choice);
     app.onchange = (e) => {
       if (e.target.name !== 'plan') return;
       choice = e.target.value;
       draw(choice);
+    };
+    app.onclick = (e) => {
+      if (e.target.closest('[data-act=link]')) {
+        const picked = resolveLinkChoice(choice);
+        if (!picked) return;
+        const saved = Store.history.put({
+          trainingId: picked.trainingId,
+          name: picked.training.name,
+          startedAt: activity.startedAt,
+          elapsed: Math.min(24 * 3600, Math.round(activity.movingTime || activity.elapsedTime || 0)),
+          planned: totalDuration(picked.training),
+          completed: true,
+          distance: activity.distance ? Math.round(activity.distance) : null,
+          avgHr: activity.avgHr ? Math.round(activity.avgHr) : null,
+          activityId: activity.id,
+        });
+        syncNow();
+        toast('Gekoppeld: de training telt als gedaan');
+        return navigate(`#/analyse/${encodeURIComponent(saved.id)}`);
+      }
+      if (e.target.closest('[data-act=unlink]')) {
+        if (!confirm('Koppeling met deze training weghalen? Het Strava-loopje blijft gewoon staan.')) return;
+        Store.history.remove(run.id);
+        syncNow();
+        toast('Ontkoppeld');
+        navigate(`#/analyse/${encodeURIComponent(activity.id)}`);
+      }
     };
   }
 

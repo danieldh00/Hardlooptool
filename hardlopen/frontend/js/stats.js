@@ -114,16 +114,28 @@
 
   // ---------- Strava-activiteiten ----------
 
-  // Koppelt loopjes uit de app aan Strava-activiteiten: dezelfde loop als de
-  // start binnen 20 minuten ligt (de Watch start meestal iets eerder of
+  // Koppelt loopjes uit de app aan Strava-activiteiten. Eerst de vaste
+  // koppelingen (`activityId`, sinds 0.11: een Strava-loopje dat je met de
+  // hand aan een training koppelde), daarna automatisch: dezelfde loop als
+  // de start binnen 20 minuten ligt (de Watch start meestal iets eerder of
   // later dan de timer). Geeft Map historyId -> activiteit.
   const MATCH_MS = 20 * 60 * 1000;
 
   function matchActivities(history = [], activities = []) {
     const free = activities.filter((a) => !a.deleted).slice().sort((a, b) => a.startedAt - b.startedAt);
+    const byId = new Map(free.map((a) => [a.id, a]));
     const used = new Set();
     const out = new Map();
-    for (const h of history.filter((x) => !x.deleted).slice().sort((a, b) => a.startedAt - b.startedAt)) {
+    const live = history.filter((x) => !x.deleted);
+    for (const h of live) {
+      const a = h.activityId ? byId.get(h.activityId) : null;
+      if (a && !used.has(a.id)) {
+        used.add(a.id);
+        out.set(h.id, a);
+      }
+    }
+    for (const h of live.slice().sort((a, b) => a.startedAt - b.startedAt)) {
+      if (out.has(h.id)) continue;
       let best = null;
       for (const a of free) {
         if (used.has(a.id)) continue;
@@ -167,7 +179,10 @@
     const current = weekStart(today || dayOf(Date.now(), timeZone));
     const runs = history.filter((h) => !h.deleted).map((h) => ({ ...h, day: dayOf(h.startedAt, timeZone) }));
     const doneKeys = new Set(runs.map((h) => `${h.trainingId}|${h.day}`));
-    const planned = trainings.filter((t) => !t.deleted).flatMap((t) => (t.plannedDates || []).map((day) => ({ day, done: doneKeys.has(`${t.id}|${day}`) })));
+    // Een ingeplande schematraining (kopie met fromPreset) is gedaan als er
+    // een loopje van die kopie óf van het voorbeeld zelf ('preset-<id>') is.
+    const isDone = (t, day) => doneKeys.has(`${t.id}|${day}`) || Boolean(t.fromPreset && doneKeys.has(`preset-${t.fromPreset}|${day}`));
+    const planned = trainings.filter((t) => !t.deleted).flatMap((t) => (t.plannedDates || []).map((day) => ({ day, done: isDone(t, day) })));
 
     const out = [];
     for (let i = 0; i < weeks; i++) {

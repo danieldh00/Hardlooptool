@@ -12,7 +12,7 @@ const { httpError, changedAtOf, ID_RE } = require('../store');
 // (CONTRACT_VERSION 1.x.0). Een veld verwijderen, hernoemen of van type
 // veranderen = nieuwe major onder /api/admin/v2; v1 blijft dan een tijd
 // naast v2 bestaan.
-const CONTRACT_VERSION = '1.7.0';
+const CONTRACT_VERSION = '1.8.0';
 
 // Vaste lijst; uitbreiden = minor-versie.
 const FIELD_TYPES = ['text', 'textarea', 'number', 'integer', 'boolean', 'datetime', 'duration', 'enum', 'reference', 'json'];
@@ -269,6 +269,8 @@ const COLLECTIONS = [
       // Progressie (sinds contract 1.5.0); null = niet ingevuld.
       { name: 'distance', label: 'Afstand (m)', type: 'integer', editable: true, min: 100, max: 200000, description: 'Gelopen afstand in meters, of null' },
       { name: 'avgHr', label: 'Gem. hartslag', type: 'integer', editable: true, min: 60, max: 230, description: 'Gemiddelde hartslag (slagen/min), of null' },
+      // Sinds contract 1.8.0: met de hand gekoppelde activiteit.
+      { name: 'activityId', label: 'Gekoppelde activiteit', type: 'text', editable: false, description: "Id uit activities (bijv. 'strava-123') als het loopje met de hand aan een training is gekoppeld, anders null" },
     ],
     toItem: (r) => ({
       name: r.name,
@@ -283,6 +285,7 @@ const COLLECTIONS = [
       painLevel: r.painLevel ?? null,
       distance: r.distance ?? null,
       avgHr: r.avgHr ?? null,
+      activityId: r.activityId ?? null,
     }),
   }),
 
