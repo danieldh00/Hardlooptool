@@ -229,6 +229,10 @@ hardlopen/frontend/js/
   meta-sleutel `strava` (add-on: `/data/integrations.json`, Postgres:
   `app_meta` `meta:strava`); sleutel = HMAC van de sessiesleutel. Nooit in
   snapshot, export of admin-API.
+- Client-id/-secret (sinds 0.9.4) in Instellingen → Strava: versleuteld in meta
+  `strava-config` (`POST api/strava/config`, `…/config/remove`); het secret gaat
+  nooit naar de browser. `STRAVA_CLIENT_ID/SECRET` gaan voor als terugval.
+  Een andere app instellen of wissen kan pas na ontkoppelen.
 - Ophalen: de browser roept `POST api/strava/sync` aan (hooguit eens
   per uur, of met de knop), sinds 0.9 ook via de webhook. Koppelen werkt alleen via de tunnel (redirect
   naar het publieke domein); `PUBLIC_URL` overschrijft de basis-URL.

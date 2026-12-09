@@ -111,6 +111,62 @@ test('zonder client-id: status niet geconfigureerd en koppelen geweigerd', async
   }
 });
 
+test('client-id en -secret instellen via Instellingen: versleuteld opgeslagen, wijzigen en wissen', async () => {
+  const fake = fakeStrava();
+  const srv = await start({ stravaClientId: '', stravaClientSecret: '', fetchImpl: fake.impl });
+  try {
+    const cookie = await login(srv.base);
+    const post = (p, body) => fetch(`${srv.base}${p}`, { method: 'POST', headers: { cookie, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const status = async () => (await fetch(`${srv.base}/api/strava/status`, { headers: { cookie } })).json();
+    const secretValue = 'ab12'.repeat(10);
+
+    assert.equal((await post('/api/strava/config', { clientId: 'abc', clientSecret: secretValue })).status, 400);
+    assert.equal((await post('/api/strava/config', { clientId: '555', clientSecret: 'geen-hex' })).status, 400);
+    assert.equal((await post('/api/strava/config', { clientId: '555', clientSecret: '' })).status, 400);
+    const unauth = await fetch(`${srv.base}/api/strava/config`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clientId: '555', clientSecret: secretValue }) });
+    assert.equal(unauth.status, 401);
+
+    assert.equal((await post('/api/strava/config', { clientId: '555', clientSecret: secretValue })).status, 200);
+    let st = await status();
+    assert.equal(st.configured, true);
+    assert.equal(st.source, 'app');
+    assert.equal(st.clientId, '555');
+    assert.ok(!JSON.stringify(st).includes(secretValue), 'secret gaat nooit naar de browser');
+    assert.ok(!fs.readFileSync(path.join(srv.dataDir, 'integrations.json'), 'utf8').includes(secretValue), 'secret staat versleuteld');
+
+    // Koppelen gebruikt de ingestelde app; leeg secret houdt het bewaarde.
+    const { res, state, stateCookie } = await connect(srv, cookie);
+    assert.equal(new URL(res.headers.get('location')).searchParams.get('client_id'), '555');
+    assert.equal((await post('/api/strava/config', { clientId: '555', clientSecret: '' })).status, 200);
+    await fetch(`${srv.base}/api/strava/callback?state=${state}&code=abc&scope=read,activity:read_all`, { headers: { cookie: `${cookie}; ${stateCookie}` }, redirect: 'manual' });
+    const tokenCall = fake.calls.find((call) => call.url.includes('/oauth/token'));
+    assert.equal(new URLSearchParams(tokenCall.init.body).get('client_secret'), secretValue);
+
+    // Gekoppeld: andere app instellen of wissen kan pas na ontkoppelen.
+    assert.equal((await post('/api/strava/config', { clientId: '666', clientSecret: secretValue })).status, 409);
+    assert.equal((await post('/api/strava/config/remove', {})).status, 409);
+    await post('/api/strava/disconnect', {});
+    assert.equal((await post('/api/strava/config/remove', {})).status, 200);
+    st = await status();
+    assert.equal(st.configured, false);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('client-id uit de serverconfiguratie gaat voor en is in de app niet te wijzigen', async () => {
+  const srv = await start();
+  try {
+    const cookie = await login(srv.base);
+    const st = await (await fetch(`${srv.base}/api/strava/status`, { headers: { cookie } })).json();
+    assert.equal(st.source, 'env');
+    const res = await fetch(`${srv.base}/api/strava/config`, { method: 'POST', headers: { cookie, 'Content-Type': 'application/json' }, body: JSON.stringify({ clientId: '555', clientSecret: 'ab12'.repeat(10) }) });
+    assert.equal(res.status, 409);
+  } finally {
+    await srv.close();
+  }
+});
+
 test('koppelen: redirect naar Strava met state-cookie en juiste redirect_uri', async () => {
   const srv = await start({ publicUrl: 'https://hardlopen.example.nl/' });
   try {

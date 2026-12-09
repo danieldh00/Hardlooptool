@@ -237,12 +237,15 @@ vervangen.
    Naam en website mag je zelf kiezen; zet **Authorization Callback Domain**
    op het domein van de app, bijvoorbeeld `hardlopen.den-hollander.com`
    (zonder `https://`).
-2. Neem **Client ID** en **Client Secret** over: in de add-on-opties
-   `strava_client_id` en `strava_client_secret`, standalone
-   `STRAVA_CLIENT_ID` en `STRAVA_CLIENT_SECRET` in `.env`. Herstart de app.
-3. Open de app **via de tunnel** (niet via het Home Assistant-zijpaneel:
-   Strava stuurt je terug naar het publieke domein) en kies Instellingen →
-   Strava → *Koppel met Strava*.
+2. Vul **Client ID** en **Client Secret** in de app in: Instellingen →
+   Strava. Het secret wordt versleuteld (met de sessiesleutel) in de
+   database bewaard en gaat nooit terug naar de browser; laat je het veld
+   later leeg, dan blijft het bewaarde staan. Een andere API-app instellen
+   kan pas na ontkoppelen. `STRAVA_CLIENT_ID` en `STRAVA_CLIENT_SECRET` in
+   `.env` werken nog als terugval en gaan dan voor (de app toont ze niet
+   als formulier).
+3. Kies daarna Instellingen → Strava → *Koppelen met Strava*, via het
+   publieke adres (Strava stuurt je terug naar dat domein).
 
 De eerste keer haalt de app een jaar terug op; daarna bij openen hooguit
 eens per uur, of met *Nu ophalen*. Alleen hardloopactiviteiten (Run,
