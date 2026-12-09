@@ -1967,15 +1967,26 @@
     const box = app.querySelector('.strava-info');
     if (!box) return;
     if (!st) return (box.innerHTML = '<p class="muted small">Status niet beschikbaar (offline?).</p>');
+    const domain = esc(location.hostname);
+    // Formulier voor client-id en -secret (opgeslagen op de server, versleuteld).
+    const form = (current) => `
+      <form class="strava-form">
+        <label class="field">Client ID<input name="clientId" inputmode="numeric" autocomplete="off" required value="${esc(current || '')}" placeholder="bijv. 123456"></label>
+        <label class="field">Client Secret<input name="clientSecret" type="password" autocomplete="off" ${current ? 'placeholder="Leeg laten = huidige houden"' : 'required'}></label>
+        <div class="actions"><button class="btn primary" type="submit">Opslaan</button>${current ? '<button class="btn" type="button" data-act="strava-config-remove">Verwijderen</button>' : ''}</div>
+      </form>`;
     if (!st.configured) {
-      box.innerHTML = '<p class="muted small">Nog niet ingesteld: maak een gratis API-app op strava.com/settings/api en vul client-id en -secret in bij de add-on-opties (of STRAVA_CLIENT_ID/SECRET). Zie de documentatie.</p>';
+      box.innerHTML = `
+        <p class="muted small">Nog niet ingesteld. Maak een gratis API-app op <a href="https://www.strava.com/settings/api" target="_blank" rel="noopener">strava.com/settings/api</a> met als <em>Authorization Callback Domain</em> <code>${domain}</code>, en vul hieronder Client ID en Client Secret in. Het secret wordt versleuteld op de server bewaard.</p>
+        ${form('')}`;
       return;
     }
-    if (location.pathname.includes('/hassio_ingress/')) {
-      box.innerHTML = '<p class="muted small">Koppelen kan alleen via de tunnel of de poort, niet via het Home Assistant-zijpaneel.</p>';
-      return;
-    }
-    box.innerHTML = st.connected
+    const appInfo = st.source === 'env'
+      ? '<p class="muted small">API-app ingesteld via de serverconfiguratie (STRAVA_CLIENT_ID/SECRET).</p>'
+      : `<details class="strava-app"><summary class="small">API-app: client-id ${esc(st.clientId)}</summary>
+           ${st.connected ? '<p class="muted small">Ontkoppel eerst om een andere API-app in te stellen. Een nieuw secret van dezelfde app kun je wel opslaan.</p>' : ''}
+           ${form(st.clientId)}</details>`;
+    box.innerHTML = (st.connected
       ? `<p class="small">Gekoppeld${st.athlete ? ` als <strong>${esc(st.athlete)}</strong>` : ''}. ${st.lastSync ? `Laatst opgehaald: ${formatDate(st.lastSync)} ${formatTime(st.lastSync)}.` : ''}</p>
          ${shoesHtml(st.shoes)}
          <div class="actions">
@@ -1983,9 +1994,23 @@
            <button class="btn" data-act="strava-off">Ontkoppelen</button>
          </div>
          <label class="toggle-row"><input type="checkbox" data-act="strava-hook" ${st.webhook ? 'checked' : ''}>
-           <span>Automatisch bijwerken<small>Strava meldt een nieuw loopje meteen aan de app (webhook), ook als de app dicht is. Aanzetten kan alleen via het publieke adres (tunnel).</small></span></label>`
+           <span>Automatisch bijwerken<small>Strava meldt een nieuw loopje meteen aan de app (webhook), ook als de app dicht is. Aanzetten kan alleen via het publieke https-adres.</small></span></label>`
       : `<p class="muted small">Haal je loopjes (afstand, tempo, hartslag) en schoenen op uit Strava. Alleen lezen.</p>
-         <a class="btn strava-btn" href="api/strava/connect">Koppelen met Strava</a>`;
+         <a class="btn strava-btn" href="api/strava/connect">Koppelen met Strava</a>`) + appInfo;
+  }
+
+  // Client-id en -secret opslaan vanuit het Strava-formulier.
+  async function saveStravaConfig(formEl) {
+    const button = formEl.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      await Api.post('api/strava/config', { clientId: formEl.elements.clientId.value, clientSecret: formEl.elements.clientSecret.value });
+      toast('Strava-instellingen opgeslagen');
+      showStravaStatus();
+    } catch (err) {
+      toast(err.message || 'Opslaan mislukt');
+      button.disabled = false;
+    }
   }
 
   // ---------- meldingen en gezamenlijke agenda (instellingen) ----------
@@ -2279,6 +2304,10 @@
         e.preventDefault();
         return startGraphSetup(e.target);
       }
+      if (e.target.closest('.strava-form')) {
+        e.preventDefault();
+        return saveStravaConfig(e.target);
+      }
       if (e.target.closest('.graph-form')) {
         e.preventDefault();
         const f = e.target.elements;
@@ -2347,7 +2376,7 @@
         Api.post('api/push/prefs', { prefs: { [el.dataset.push]: value } }).catch(() => toast('Opslaan lukte niet (offline?)'));
         return;
       }
-      if (el.closest('.graph-form') || el.closest('.graph-auto')) return;
+      if (el.closest('.graph-form') || el.closest('.graph-auto') || el.closest('.strava-form')) return;
       if (el.name === 'place') return;
       if (el.name === 'health') return importHealth(el);
       if (el.name === 'audioMode') return Store.saveSettings({ audioMode: el.value });
@@ -2403,6 +2432,16 @@
         } catch (err) {
           e.target.checked = !on;
           toast(err.message || 'Lukte niet');
+        }
+      }
+      else if (act === 'strava-config-remove') {
+        if (!confirm('Client-id en -secret van Strava verwijderen?')) return;
+        try {
+          await Api.post('api/strava/config/remove');
+          toast('Strava-instellingen verwijderd');
+          showStravaStatus();
+        } catch (err) {
+          toast(err.message || 'Verwijderen mislukt');
         }
       }
       else if (act === 'strava-off') {

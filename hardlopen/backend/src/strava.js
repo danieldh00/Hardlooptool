@@ -13,8 +13,9 @@ const { remoteIp } = require('./auth');
 //
 // Instellen: maak op https://www.strava.com/settings/api een eigen API-app
 // met als "Authorization Callback Domain" het domein van de app, en vul
-// client-id en -secret in (add-on-opties strava_client_id/_secret of
-// STRAVA_CLIENT_ID/STRAVA_CLIENT_SECRET).
+// client-id en -secret in via Instellingen → Strava (versleuteld in meta
+// `strava-config`). STRAVA_CLIENT_ID/STRAVA_CLIENT_SECRET in `.env` gaan voor,
+// als terugval voor een serverconfiguratie.
 
 const AUTHORIZE_URL = 'https://www.strava.com/oauth/authorize';
 const TOKEN_URL = 'https://www.strava.com/oauth/token';
@@ -97,8 +98,34 @@ function requireJson(req, res, next) {
   next();
 }
 
-function createStrava({ store, secret, clientId, clientSecret, publicUrl = '', fetchImpl = globalThis.fetch, now = () => Date.now(), warn = console.warn }) {
-  const configured = Boolean(clientId && clientSecret);
+const notConfigured = () => Object.assign(new Error('Strava is nog niet ingesteld: vul client-id en -secret in bij Instellingen → Strava.'), { status: 409, code: 'not_configured' });
+const httpError = (status, code, message) => Object.assign(new Error(message), { status, code });
+
+// Client-id is een getal, het secret 40 hextekens (ruimer toegestaan).
+function cleanCredentials(input) {
+  const clientId = String(input?.clientId ?? '').trim();
+  const clientSecret = String(input?.clientSecret ?? '').trim();
+  if (!/^\d{1,12}$/.test(clientId)) throw httpError(400, 'invalid_request', 'Client-id is een getal, zoals Strava het toont.');
+  if (clientSecret && !/^[0-9a-f]{20,80}$/i.test(clientSecret)) throw httpError(400, 'invalid_request', 'Client-secret bestaat uit letters a-f en cijfers (40 tekens).');
+  return { clientId, clientSecret };
+}
+
+function createStrava({ store, secret, clientId: envClientId, clientSecret: envClientSecret, publicUrl = '', fetchImpl = globalThis.fetch, now = () => Date.now(), warn = console.warn }) {
+  const envCredentials = envClientId && envClientSecret ? { clientId: String(envClientId), clientSecret: String(envClientSecret) } : null;
+
+  // Client-id en -secret: uit de serverconfiguratie (env) of anders uit
+  // Instellingen (versleuteld in meta `strava-config`).
+  async function credentials() {
+    if (envCredentials) return { ...envCredentials, source: 'env' };
+    const stored = decrypt(secret, await store.getMeta('strava-config'));
+    return stored?.clientId && stored?.clientSecret ? { clientId: stored.clientId, clientSecret: stored.clientSecret, source: 'app' } : null;
+  }
+
+  async function requireCredentials() {
+    const found = await credentials();
+    if (!found) throw notConfigured();
+    return found;
+  }
 
   async function loadTokens() {
     return decrypt(secret, await store.getMeta('strava'));
@@ -118,12 +145,13 @@ function createStrava({ store, secret, clientId, clientSecret, publicUrl = '', f
 
   const redirectUri = (req) => `${baseUrl(req)}/api/strava/callback`;
 
-  function authorizeUrl(req, state) {
+  function authorizeUrl(req, state, { clientId }) {
     const q = new URLSearchParams({ client_id: clientId, response_type: 'code', redirect_uri: redirectUri(req), approval_prompt: 'auto', scope: SCOPE, state });
     return `${AUTHORIZE_URL}?${q}`;
   }
 
   async function tokenRequest(params) {
+    const { clientId, clientSecret } = await requireCredentials();
     const res = await fetchImpl(TOKEN_URL, {
       method: 'POST',
       signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -346,7 +374,7 @@ function createStrava({ store, secret, clientId, clientSecret, publicUrl = '', f
   }
 
   async function enableWebhook(req) {
-    if (!configured) throw Object.assign(new Error('Strava is niet ingesteld'), { status: 409, code: 'not_configured' });
+    const { clientId, clientSecret } = await requireCredentials();
     await freshTokens();
     const callback = `${baseUrl(req)}/api/strava/webhook/${verifyToken}`;
     if (!callback.startsWith('https://')) throw Object.assign(new Error('Automatisch bijwerken kan alleen via het publieke https-adres van de app (de tunnel), niet via Home Assistant.'), { status: 409, code: 'needs_https' });
@@ -370,7 +398,9 @@ function createStrava({ store, secret, clientId, clientSecret, publicUrl = '', f
 
   async function disableWebhook() {
     const info = await webhookInfo();
-    if (info && configured) {
+    const creds = info ? await credentials() : null;
+    if (info && creds) {
+      const { clientId, clientSecret } = creds;
       try {
         const q = new URLSearchParams({ client_id: clientId, client_secret: clientSecret });
         await fetchImpl(`${API}/push_subscriptions/${encodeURIComponent(info.id)}?${q}`, { method: 'DELETE', signal: AbortSignal.timeout(TIMEOUT_MS) });
@@ -383,8 +413,11 @@ function createStrava({ store, secret, clientId, clientSecret, publicUrl = '', f
 
   async function status() {
     const tokens = await loadTokens();
+    const creds = await credentials();
     return {
-      configured,
+      configured: Boolean(creds),
+      source: creds?.source || null,
+      clientId: creds?.clientId || null,
       connected: Boolean(tokens?.refreshToken),
       athlete: tokens?.athlete?.name || null,
       lastSync: tokens?.lastSync || null,
@@ -395,6 +428,34 @@ function createStrava({ store, secret, clientId, clientSecret, publicUrl = '', f
 
   function disconnect() {
     return serial(doDisconnect);
+  }
+
+  // Client-id en -secret opslaan vanuit Instellingen. Een leeg secret houdt
+  // het bewaarde (bij dezelfde client-id). Een andere API-app kan pas na
+  // ontkoppelen: de tokens horen bij de app waarmee gekoppeld is.
+  function configure(input) {
+    return serial(async () => {
+      if (envCredentials) throw httpError(409, 'env_config', 'Strava staat in de serverconfiguratie (STRAVA_CLIENT_ID/SECRET) en kan hier niet gewijzigd worden.');
+      const next = cleanCredentials(input);
+      const current = await credentials();
+      if (!next.clientSecret) {
+        if (current?.clientId !== next.clientId) throw httpError(400, 'invalid_request', 'Vul het client-secret in.');
+        next.clientSecret = current.clientSecret;
+      }
+      const tokens = await loadTokens();
+      if (tokens?.refreshToken && current && current.clientId !== next.clientId) throw httpError(409, 'connected', 'Ontkoppel Strava eerst; daarna kun je een andere API-app instellen.');
+      await store.setMeta('strava-config', encrypt(secret, next));
+      return { clientId: next.clientId };
+    });
+  }
+
+  // Ingestelde client-id en -secret wissen (alleen als er niet gekoppeld is).
+  function removeConfig() {
+    return serial(async () => {
+      if (envCredentials) throw httpError(409, 'env_config', 'Strava staat in de serverconfiguratie (STRAVA_CLIENT_ID/SECRET); haal het daar weg.');
+      if ((await loadTokens())?.refreshToken) throw httpError(409, 'connected', 'Ontkoppel Strava eerst.');
+      await store.setMeta('strava-config', null);
+    });
   }
 
   async function doDisconnect() {
@@ -420,13 +481,23 @@ function createStrava({ store, secret, clientId, clientSecret, publicUrl = '', f
 
     // Start van de koppeling: browser gaat naar Strava. `state` staat ook
     // in een kortlevend cookie, tegen CSRF op de callback.
-    app.get('/api/strava/connect', auth, limiter, (req, res) => {
-      if (!configured) return res.status(409).json({ error: 'not_configured', message: 'Vul eerst strava_client_id en strava_client_secret in.' });
+    app.post('/api/strava/config', auth, limiter, requireJson, wrap(async (req, res) => {
+      res.json(await configure(req.body || {}));
+    }));
+
+    app.post('/api/strava/config/remove', auth, limiter, requireJson, wrap(async (req, res) => {
+      await removeConfig();
+      res.json({ ok: true });
+    }));
+
+    app.get('/api/strava/connect', auth, limiter, wrap(async (req, res) => {
+      const creds = await credentials();
+      if (!creds) return res.status(409).json({ error: 'not_configured', message: notConfigured().message });
       const state = crypto.randomBytes(16).toString('base64url');
       const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
       res.setHeader('Set-Cookie', `${STATE_COOKIE}=${state}; Path=/; Max-Age=600; HttpOnly; SameSite=Lax${secure}`);
-      res.redirect(302, authorizeUrl(req, state));
-    });
+      res.redirect(302, authorizeUrl(req, state, creds));
+    }));
 
     app.get('/api/strava/callback', auth, limiter, wrap(async (req, res) => {
       const expected = parseCookies(req.headers.cookie)[STATE_COOKIE] || '';
@@ -497,7 +568,7 @@ function createStrava({ store, secret, clientId, clientSecret, publicUrl = '', f
     }));
   }
 
-  return { mount, status, sync, disconnect, exchangeCode, freshTokens, authorizeUrl, configured, detail, handleEvent, verifyToken };
+  return { mount, status, sync, disconnect, exchangeCode, freshTokens, authorizeUrl, configure, removeConfig, credentials, detail, handleEvent, verifyToken };
 }
 
 module.exports = { createStrava, encrypt, decrypt, toActivity, keepDetail, requireJson, RUN_TYPES, SAME_RUN_MS };
