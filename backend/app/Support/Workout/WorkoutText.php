@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Domains\Calendar;
+namespace App\Support\Workout;
 
 /**
  * Duration and outline of a training as text, ported 1-to-1 from totalDuration, formatDuration, formatDistance

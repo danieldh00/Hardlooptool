@@ -3,7 +3,7 @@
 namespace Tests\Unit\Calendar;
 
 use App\Domains\Calendar\EventPlanner;
-use App\Domains\Calendar\WorkoutText;
+use App\Support\Workout\WorkoutText;
 use PHPUnit\Framework\TestCase;
 
 final class EventPlannerTest extends TestCase

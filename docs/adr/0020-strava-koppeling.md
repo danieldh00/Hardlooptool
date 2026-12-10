@@ -33,3 +33,11 @@ Zelfde patroon in `app/Domains/Calendar`: instellingen versleuteld in `integrati
 app-only Graph (client credentials) op één mailbox, `EventPlanner` is een 1-op-1 port van `desiredEvents` (zelfde
 onderwerp, tijden, hash). Routes behouden hun oude paden (`/api/agenda/*`). Elke 15 minuten via de scheduler
 (`SyncCalendarJob`); alleen eigen afspraken worden gewijzigd of verwijderd. Automatisch inrichten (device code) volgt apart.
+
+## Push
+
+`app/Domains/Push`: versturen met `minishlink/web-push` (RFC 8291 en VAPID) in plaats van de eigen implementatie; toegestaan door
+Daniël (antwoord 7). Abonnementen in `push_subscriptions` (migratie 0015, versleuteld, hooguit 10), VAPID-sleutels, voorkeuren en
+"al verstuurd" versleuteld in `integrations` (`push`). `DueMessages` en `LoadWarnings` zijn 1-op-1 ports van `dueMessages` en
+`warnings` uit de oude app. `SendDuePushJob` draait elke minuut en markeert vóór het versturen.
+De VAPID-sleutels zijn nieuw: toestellen moeten zich na de overstap opnieuw aanmelden.

@@ -2,6 +2,7 @@
 
 namespace App\Domains\Calendar;
 
+use App\Support\Workout\WorkoutText;
 use Carbon\CarbonImmutable;
 
 /**
