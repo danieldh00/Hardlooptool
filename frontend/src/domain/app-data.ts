@@ -139,3 +139,68 @@ export function copyPreset(presetId: string): string | null {
   const { presetId: _presetId, week: _week, session: _session, ...rest } = found
   return Store.trainings.put(JSON.parse(JSON.stringify(rest)) as Workout.Training).id
 }
+
+/** Programmes for the pickers: only the followed one (none = all), plus the programme of an already chosen training. */
+export function visiblePrograms(selected?: string): Program[] {
+  const active = activeProgramId()
+  if (!active) return Workout.PROGRAMS
+  return Workout.PROGRAMS.filter((program) => program.id === active || (selected !== undefined && program.trainings.some((training) => `preset:${training.presetId}` === selected)))
+}
+
+/**
+ * Plans a training (own id, or `preset:<presetId>` which first becomes an own copy) on a day, optionally with a time.
+ * Returns the saved record, or null when the training is unknown.
+ */
+export function planTraining(ref: string, date: string, time?: string): TrainingRecord | null {
+  let record: TrainingRecord | null | undefined
+  if (ref.startsWith('preset:')) {
+    const presetId = ref.slice(7)
+    record = Store.trainings.all().find((training) => training.fromPreset === presetId)
+    if (!record) {
+      const preset = Workout.findPreset(presetId)
+      if (!preset) return null
+      const { presetId: _presetId, week: _week, session: _session, summary: _summary, ...rest } = preset
+      record = { ...(JSON.parse(JSON.stringify(rest)) as Workout.Training), fromPreset: presetId } as TrainingRecord
+    }
+  } else record = Store.trainings.get(ref)
+  if (!record) return null
+  // Days older than 8 weeks are dropped; recent ones stay for the week overview (planned vs. done).
+  const keepFrom = Stats.addDays(isoDay(), -56)
+  const dates = [...new Set([...(record.plannedDates ?? []).filter((day) => day >= keepFrom), date])].sort()
+  // The time (for the shared calendar) only stays for the days that stay.
+  const times = Object.fromEntries(Object.entries(record.plannedTimes ?? {}).filter(([day]) => dates.includes(day) && day !== date))
+  if (time) times[date] = time
+  else if (time === undefined && record.plannedTimes?.[date]) times[date] = record.plannedTimes[date]
+  const { dirty: _dirty, plannedTimes: _times, ...clean } = record as TrainingRecord & { dirty?: boolean }
+  return Store.trainings.put({ ...clean, plannedDates: dates, ...(Object.keys(times).length ? { plannedTimes: times } : {}) })
+}
+
+/** Removes a training from the planning on one day (with its time). */
+export function unplanTraining(id: string, date: string): TrainingRecord | null {
+  const record = Store.trainings.get(id)
+  if (!record) return null
+  const times = Object.fromEntries(Object.entries(record.plannedTimes ?? {}).filter(([day]) => day !== date))
+  const { dirty: _dirty, plannedTimes: _times, ...clean } = record as TrainingRecord & { dirty?: boolean }
+  return Store.trainings.put({ ...clean, plannedDates: (record.plannedDates ?? []).filter((day) => day !== date), ...(Object.keys(times).length ? { plannedTimes: times } : {}) })
+}
+
+/** "5.2 km · 5:31 /km · ♥ 152" from a matched or imported activity. */
+export function activityLine(activity: { distance: number; movingTime: number; avgHr?: number | null; elevation?: number | null }): string {
+  const parts: string[] = []
+  if (activity.distance) parts.push(Workout.formatDistance(Math.round(activity.distance)))
+  const pace = Stats.paceOf(activity.distance, activity.movingTime)
+  if (pace) parts.push(`${Zones.formatPace(pace)} /km`)
+  if (activity.avgHr) parts.push(`♥ ${String(Math.round(activity.avgHr))}`)
+  if (activity.elevation && activity.elevation >= 20) parts.push(`↗ ${String(Math.round(activity.elevation))} m`)
+  return parts.join(' · ')
+}
+
+/** "5.2 km · 5:31 /km · ♥ 148" from the manually entered data of a run. */
+export function runLine(run: { distance?: number | null; elapsed: number; avgHr?: number | null }): string {
+  const parts: string[] = []
+  if (run.distance) parts.push(Workout.formatDistance(run.distance))
+  const pace = Stats.paceOf(run.distance, run.elapsed)
+  if (pace) parts.push(`${Zones.formatPace(pace)} /km`)
+  if (run.avgHr) parts.push(`♥ ${String(run.avgHr)}`)
+  return parts.join(' · ')
+}

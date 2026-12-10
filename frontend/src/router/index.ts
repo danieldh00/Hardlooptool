@@ -12,6 +12,8 @@ const router = createRouter({
     { path: '/', name: 'home', component: () => import('@/views/HomeView.vue') },
     { path: '/edit/:id?', name: 'edit', component: () => import('@/views/EditorView.vue') },
     { path: '/run/:id', name: 'run', component: () => import('@/views/RunView.vue') },
+    { path: '/plan', name: 'plan', component: () => import('@/views/PlanView.vue') },
+    { path: '/history', name: 'history', component: () => import('@/views/HistoryView.vue') },
     { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue'), meta: { public: true } },
   ],
 })

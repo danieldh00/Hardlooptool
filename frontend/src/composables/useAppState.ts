@@ -9,6 +9,8 @@ import { track } from '@/domain/storage'
  * by the API client (it sends the user to the sign-in page); other API errors keep the app "online".
  */
 export const online = ref(true)
+/** Current online state (a function, so a check after an `await` is not narrowed away). */
+export const isOnline = (): boolean => online.value
 export const statusText = ref('')
 const toastText = ref('')
 const toastVisible = ref(false)

@@ -231,7 +231,7 @@ interface WeekSummary {
   pain: number
 }
 
-function weekSummaries({ history = [], trainings = [], weeks = 6, today, timeZone }: { history?: HistoryRecord[]; trainings?: TrainingRecord[]; weeks?: number; today?: string; timeZone?: string } = {}): WeekSummary[] {
+function weekSummaries({ history = [], trainings = [], weeks = 6, today, timeZone }: { history?: Run[]; trainings?: TrainingRecord[]; weeks?: number; today?: string; timeZone?: string } = {}): WeekSummary[] {
   const current = weekStart(today || dayOf(Date.now(), timeZone));
   const runs = history.filter((h) => !h.deleted).map((h) => ({ ...h, day: dayOf(h.startedAt, timeZone) }));
   const doneKeys = new Set(runs.map((h) => `${h.trainingId}|${h.day}`));
@@ -267,7 +267,7 @@ function weekSummaries({ history = [], trainings = [], weeks = 6, today, timeZon
 
 // Aantal weken op rij met minstens één loopje, tot en met deze week. Een
 // week zonder loopje die nog bezig is breekt de reeks niet.
-function weekStreak({ history = [], today, timeZone }: { history?: HistoryRecord[]; today?: string; timeZone?: string } = {}): number {
+function weekStreak({ history = [], today, timeZone }: { history?: Run[]; today?: string; timeZone?: string } = {}): number {
   const weeksWithRuns = new Set(history.filter((h) => !h.deleted).map((h) => weekStart(dayOf(h.startedAt, timeZone))));
   let week = weekStart(today || dayOf(Date.now(), timeZone));
   if (!weeksWithRuns.has(week)) week = addDays(week, -7);
