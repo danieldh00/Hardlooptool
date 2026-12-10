@@ -1,0 +1,34 @@
+# Build context is the repo root; only backend/ and frontend/ sources are needed.
+.git
+.github
+.claude
+.githooks
+docs
+changes
+scripts
+ops/servertaken
+ops/systemd
+**/.env
+**/.env.*
+!**/.env.example
+backend/vendor
+backend/storage/logs/*
+backend/storage/framework/cache/data/*
+backend/storage/framework/sessions/*
+backend/storage/framework/views/*
+backend/bootstrap/cache/*.php
+frontend/node_modules
+frontend/dist
+frontend/coverage
+**/.DS_Store
+# Tests and dev tooling never ship in the images (smaller image, smaller Trivy surface).
+**/CLAUDE.md
+backend/tests
+backend/phpunit.xml
+backend/phpstan.neon
+backend/pint.json
+frontend/e2e
+frontend/**/__tests__
+frontend/playwright.config.ts
+frontend/vitest.config.ts
+frontend/eslint.config.ts

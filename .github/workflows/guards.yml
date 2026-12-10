@@ -1,0 +1,46 @@
+# Claude Code guardrails and the other-project-names check. Job name `guards` is a required check.
+# Actions pinned to a full commit SHA.
+name: Guards
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: guards-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  guards:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: Guardrail tests (PreToolUse, PostToolUse, pre-push)
+        run: node --test ".claude/hooks/**/*.test.mjs"
+      - name: Hook scripts parse
+        run: bash -n .claude/hooks/session-start.sh && sh -n .githooks/pre-push
+      - name: Server task tests
+        run: for t in ops/servertaken/tests/*.test.sh; do bash "$t"; done
+      - name: No names of other projects
+        env:
+          OTHER_PROJECT_NAMES: ${{ secrets.OTHER_PROJECT_NAMES }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -n "$BASE_REF" ] && git cat-file -e "$BASE_REF^{commit}" 2>/dev/null; then
+            node scripts/check-project-names.mjs "$BASE_REF"
+          else
+            node scripts/check-project-names.mjs
+          fi

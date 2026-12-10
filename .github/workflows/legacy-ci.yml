@@ -1,0 +1,83 @@
+name: Legacy CI
+
+on:
+  push:
+    branches: ["**"]
+    paths: ["hardlopen/**", "docker-compose.yml", ".github/workflows/legacy-ci.yml"]
+  pull_request:
+    paths: ["hardlopen/**", "docker-compose.yml", ".github/workflows/legacy-ci.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  legacy-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Voor de Postgres-tests (test/pgStore.test.js); zonder deze service
+    # worden ze overgeslagen.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: hardlopen
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: hardlopen_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U hardlopen" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://hardlopen:test@127.0.0.1:5432/hardlopen_test
+    defaults:
+      run:
+        working-directory: hardlopen/backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: hardlopen/backend/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm audit --omit=dev --audit-level=high
+
+  # Home Assistant Supervisor bouwt de image zelf op de host. Deze job bouwt
+  # 'm voor beide architecturen uit config.yaml (amd64 = Intel/Proxmox,
+  # arm64 = Raspberry Pi) en start de container om te zien dat hij antwoordt.
+  legacy-docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [linux/amd64, linux/arm64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - name: Image bouwen (${{ matrix.platform }})
+        run: docker buildx build --platform ${{ matrix.platform }} --load -t hardlopen:test hardlopen
+      - name: Smoketest
+        run: |
+          docker run -d --name hl --platform ${{ matrix.platform }} -p 3200:3200 -e ACCESS_CODE=ci hardlopen:test
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:3200/api/health && exit 0; sleep 2; done
+          docker logs hl
+          exit 1
+
+  # Standalone-opstelling (apps01): app + Postgres via docker compose.
+  legacy-compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Opstarten
+        run: |
+          printf 'ACCESS_CODE=ci\nPOSTGRES_PASSWORD=ci\n' > .env
+          docker compose up -d --build --wait
+      - name: Smoketest
+        run: |
+          curl -fsS http://127.0.0.1:3200/api/health | tee /dev/stderr | grep -q '"storage":"postgres"'
+      - name: Logs bij falen
+        if: failure()
+        run: docker compose logs

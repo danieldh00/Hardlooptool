@@ -1,0 +1,5 @@
+# Gitleaks false positives (fingerprint per finding). Only test strings, never real secrets.
+# Test password string in CreateOwnerCommandTest (PR 35); gitleaks scans all branches, so the commit stays visible.
+ea3346a3753424ad6812aba801f70218b327b6c4:backend/tests/Feature/Domains/Auth/CreateOwnerCommandTest.php:generic-api-key:60
+# Test string with a newline in CredentialsApiTest (PR 51), replaced by str_repeat in a later commit.
+88b93aab8333ce546e4895908acde9cf81696bec:backend/tests/Feature/Domains/ExternalSource/CredentialsApiTest.php:generic-api-key:149

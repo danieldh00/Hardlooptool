@@ -1,0 +1,59 @@
+# Playwright: e2e, layout (1440 and 375 px, DOM/CSS checks) and axe. Job name `e2e` is a required check.
+# On a PR only the changed screens get layout/axe checks; nightly and on master the full suite runs.
+# The API is mocked in the tests, so no backend or database is needed here.
+# Every third-party action is pinned to a full commit SHA.
+name: E2E
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  schedule:
+    - cron: '0 2 * * *' # 03:00 Europe/Amsterdam (winter time)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Cancel superseded PR runs only; full runs on master and nightly always finish.
+  group: e2e-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NODE_VERSION: '24'
+
+jobs:
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Dependencies
+        run: npm ci
+      - name: Playwright browser (version from package-lock)
+        run: npx playwright install --with-deps chromium
+      - name: Changed files (PR only)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          {
+            echo 'E2E_CHANGED_FILES<<__E2E_EOF__'
+            # Paths relative to frontend/; the e2e workflow itself counts as shared test setup.
+            git diff --name-only "origin/${BASE_REF}...HEAD" -- . ../.github/workflows/e2e.yml | sed 's#^frontend/##'
+            echo '__E2E_EOF__'
+          } >> "$GITHUB_ENV"
+      - name: Playwright tests
+        run: npx playwright test --trace off

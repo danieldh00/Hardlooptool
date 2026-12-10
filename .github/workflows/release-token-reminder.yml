@@ -1,0 +1,38 @@
+# Daily check of the release token's expiry date in .github/release-token-expiry.
+# Opens one issue 14 days before expiry, or when no date is recorded.
+name: Release token reminder
+
+on:
+  schedule:
+    - cron: '23 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  remind:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Open an issue when the token expires within 14 days
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          expiry=$(tr -d '[:space:]' < .github/release-token-expiry 2>/dev/null || true)
+          [ "$expiry" != "nooit" ] || { echo "RELEASE_TOKEN verloopt niet"; exit 0; }
+          if ! [[ "$expiry" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || ! date -d "$expiry" +%F >/dev/null 2>&1; then
+            title="Vervaldatum release-token niet vastgelegd"
+            body="Leg de vervaldatum van RELEASE_TOKEN vast in .github/release-token-expiry (YYYY-MM-DD of nooit). Zie docs/RELEASE.md."
+          else
+            days=$(( ( $(date -d "$expiry" +%s) - $(date +%s) ) / 86400 ))
+            echo "RELEASE_TOKEN verloopt op $expiry ($days dagen)"
+            [ "$days" -le 14 ] || exit 0
+            title="Release-token verloopt op $expiry"
+            body="RELEASE_TOKEN verloopt over $days dagen. Vernieuw de token en de datum volgens docs/RELEASE.md."
+          fi
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$title\"" --json number --jq length)
+          [ "$open" -gt 0 ] || gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"

@@ -1,0 +1,91 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+
+import { login } from '@/api/auth'
+import { useSubmit } from '@/composables/useSubmit'
+import { refreshSession, safeRedirect } from '@/session'
+
+/** Sign-in with e-mail and password. Same look as the legacy PWA login card. */
+const route = useRoute()
+const router = useRouter()
+const { busy, error, fieldError, run } = useSubmit()
+
+const email = ref('')
+const password = ref('')
+const remember = ref(false)
+
+async function submit(): Promise<void> {
+  const ok = await run(async () => {
+    await login(email.value, password.value, remember.value)
+    await refreshSession()
+  })
+  password.value = ''
+  if (!ok) return
+  await router.replace(safeRedirect(route.query.terug))
+}
+</script>
+
+<template>
+  <form
+    class="login card"
+    novalidate
+    @submit.prevent="submit"
+  >
+    <h2>Inloggen</h2>
+    <p class="muted">
+      Log in met je e-mailadres en wachtwoord.
+    </p>
+    <input
+      id="email"
+      v-model="email"
+      type="email"
+      autocomplete="username"
+      placeholder="E-mailadres"
+      aria-label="E-mailadres"
+      required
+    >
+    <p
+      v-if="fieldError('email')"
+      class="error"
+    >
+      {{ fieldError('email') }}
+    </p>
+    <input
+      id="password"
+      v-model="password"
+      type="password"
+      autocomplete="current-password"
+      placeholder="Wachtwoord"
+      aria-label="Wachtwoord"
+      required
+    >
+    <p
+      v-if="fieldError('password')"
+      class="error"
+    >
+      {{ fieldError('password') }}
+    </p>
+    <label class="small">
+      <input
+        v-model="remember"
+        type="checkbox"
+      >
+      Ingelogd blijven (90 dagen op dit toestel)
+    </label>
+    <button
+      class="btn primary"
+      type="submit"
+      :disabled="busy"
+    >
+      Inloggen
+    </button>
+    <p
+      v-if="error && !fieldError('email') && !fieldError('password')"
+      class="error"
+      role="alert"
+    >
+      {{ error }}
+    </p>
+  </form>
+</template>

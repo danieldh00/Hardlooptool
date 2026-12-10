@@ -1,0 +1,77 @@
+# Caddy for Hardlopen. Plain HTTP on :8080 inside Docker; Cloudflare Tunnel terminates TLS
+#. Never publish this port on the host.
+{
+	admin off
+	auto_https off
+	servers {
+		# cloudflared reaches Caddy over the private Docker network.
+		trusted_proxies static private_ranges
+		client_ip_headers Cf-Connecting-Ip
+		trusted_proxies_strict
+	}
+	log {
+		output stderr
+		format json
+	}
+}
+
+:8080 {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		Cross-Origin-Resource-Policy "same-origin"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+		# Until go-live: no indexing (docs/GO-LIVE.md). Set ROBOTS_TAG=all on production at go-live.
+		X-Robots-Tag "{$ROBOTS_TAG:noindex, nofollow}"
+		-Server
+		-X-Powered-By
+	}
+
+	# Liveness of Caddy itself (container healthcheck). /up checks the whole chain including Laravel.
+	handle /healthz {
+		respond 200
+	}
+
+	@robots path /robots.txt
+	handle @robots {
+		# ROBOTS_TXT_RULE: "Disallow: /" until go-live, then "Allow: /" (docs/GO-LIVE.md).
+		respond "User-agent: *
+{$ROBOTS_TXT_RULE:Disallow: /}
+"
+	}
+
+	@backend path /api /api/* /sanctum/* /up
+	handle @backend {
+		reverse_proxy app:9000 {
+			# Laravel trusts only its direct peer (Caddy) and reads the client from X-Forwarded-For.
+			# Hand it exactly one address: the real client from Cf-Connecting-Ip, which Caddy only
+			# accepts from cloudflared (private range, see trusted_proxies). Overwrite, never append.
+			header_up X-Forwarded-For {client_ip}
+			header_up X-Forwarded-Host {host}
+			transport fastcgi {
+				root /var/www/html/public
+				env SCRIPT_FILENAME /var/www/html/public/index.php
+				env SCRIPT_NAME /index.php
+				dial_timeout 5s
+				read_timeout 60s
+			}
+		}
+	}
+
+	handle {
+		root * /srv
+		# Hashed build assets can be cached forever; index.html never.
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@html not path /assets/*
+		header @html Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}

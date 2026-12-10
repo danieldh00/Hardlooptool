@@ -1,0 +1,10 @@
+[Unit]
+Description=Gezondheidscheck elke 10 minuten (%i)
+
+[Timer]
+OnCalendar=*:0/10
+RandomizedDelaySec=30s
+Persistent=false
+
+[Install]
+WantedBy=timers.target

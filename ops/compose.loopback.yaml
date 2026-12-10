@@ -1,0 +1,18 @@
+# TUNNEL_MODE=loopback: for an existing cloudflared that runs with network_mode: host and therefore
+# cannot join the stack's tunnel network. Publishes web on the host's loopback interface only (never on
+# the LAN); the public hostname then points to http://localhost:<WEB_LOOPBACK_PORT>. Added by servertaak 0002.
+#
+# Docker ignores `ports:` for a container that is only on internal networks (web and tunnel are), so web
+# joins one extra, non-internal network here. Masquerading is off on it: the published port works, and
+# outbound packets leave without NAT (private source address), so in practice no replies come back.
+services:
+  web:
+    ports:
+      - '127.0.0.1:${WEB_LOOPBACK_PORT:?WEB_LOOPBACK_PORT ontbreekt}:8080'
+    # Map form, so the tunnel alias from compose.yaml is kept.
+    networks:
+      loopback: {}
+networks:
+  loopback:
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: 'false'
