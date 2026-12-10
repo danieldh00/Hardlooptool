@@ -18,7 +18,7 @@ final class GraphCalendarClient
     private const API = 'https://graph.microsoft.com/v1.0';
 
     /**
-     * @param  array<int|string, mixed>|null  $body
+     * @param  array<string, mixed>|null  $body
      * @param  array<string, string>  $headers
      * @return array{status: int, data: array<mixed, mixed>|null}
      */
