@@ -2,7 +2,7 @@
 
 ## 0.14.1
 
-- **Routeplanner**: geen uitstapjes meer die een straat inlopen en langs dezelfde weg terugkeren. Routes waarvan meer dan 2% dubbel gelopen wordt, vallen af; hergebruik van een wegdeel kost bij het uitrekenen veel meer, zodat de lus echt rond loopt. De afstand kan daardoor iets afwijken van je wens.
+- **Routeplanner**: geen uitstapjes meer die een straat inlopen en langs dezelfde weg terugkeren. Routes waarvan meer dan 2% dubbel gelopen wordt, vallen af; hergebruik van een wegdeel kost bij het uitrekenen veel meer, zodat de lus echt rond loopt. De afstand kan daardoor iets afwijken van je wens. De routekaart heeft nu zoomknoppen (＋ − ⤢), slepen, scrollwiel en een groot-scherm-knop; dubbel gelopen stukken staan in paars.
 
 ## 0.14.0
 
