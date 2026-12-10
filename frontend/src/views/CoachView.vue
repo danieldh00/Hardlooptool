@@ -4,6 +4,12 @@ import { useRouter } from 'vue-router'
 
 import { fetchStravaStatus, type Shoe } from '@/api/strava'
 import LoadLine from '@/components/LoadLine.vue'
+import ActionRow from '@/components/ui/ActionRow.vue'
+import AppButton from '@/components/ui/AppButton.vue'
+import AppCard from '@/components/ui/AppCard.vue'
+import FormField from '@/components/ui/FormField.vue'
+import HintText from '@/components/ui/HintText.vue'
+import SelectField from '@/components/ui/SelectField.vue'
 import { isOnline, showToast, syncNow } from '@/composables/useAppState'
 import { allRuns, CUSTOM_PROGRAM, currentVdot, daysUntil, formatDay, isoDay, plansList, profile, saveProfile, targetText } from '@/domain/app-data'
 import * as Coach from '@/domain/coach'
@@ -32,7 +38,11 @@ const data = computed(() => {
 })
 const vdotText = (value: number): string => String(value).replace('.', ',')
 const goalDistances = Zones.RACE_DISTANCES.filter((distance) => distance.meters >= 5000)
-const raceDistances = Zones.RACE_DISTANCES
+const distanceOptions = (list: typeof Zones.RACE_DISTANCES): { value: string; label: string }[] => list.map((distance) => ({ value: String(distance.meters), label: distance.label }))
+const raceOptions = distanceOptions(Zones.RACE_DISTANCES)
+const goalOptions = distanceOptions(goalDistances)
+const planGoalOptions = Object.entries(Coach.GOALS).map(([meters, item]) => ({ value: meters, label: item.label }))
+const dayOptions = [{ value: '2', label: '2' }, { value: '3', label: '3' }]
 
 const durationText = (seconds: number | null | undefined): string => (seconds ? Workout.formatDuration(seconds) : '')
 
@@ -185,73 +195,74 @@ function removePlan(id: string): void {
       ⚠️ {{ warning.text }}
     </p>
 
-    <form
-      class="card"
+    <AppCard
+      as="form"
+      title="Mijn niveau"
       @submit.prevent="saveLevel"
     >
-      <h3>Mijn niveau</h3>
-      <p class="muted small">
+      <HintText>
         Vul een recente wedstrijd of tijdrit in (voluit gelopen, liefst 5 of 10 km). Daaruit volgen je tempo's voor de Souplessemethode (Klaas Lok).
-      </p>
-      <label class="field">Afstand
-        <select
-          v-model="level.raceDistance"
-          name="raceDistance"
-        >
-          <option value="">Kies…</option>
-          <option
-            v-for="distance in raceDistances"
-            :key="distance.meters"
-            :value="String(distance.meters)"
-          >{{ distance.label }}</option>
-        </select>
-      </label>
-      <label class="field">Tijd
-        <input
-          v-model="level.raceTime"
-          name="raceTime"
-          type="text"
-          inputmode="numeric"
-          placeholder="u:mm:ss of mm:ss"
-        >
-      </label>
-      <label class="field">Datum <input
+      </HintText>
+      <SelectField
+        v-model="level.raceDistance"
+        label="Afstand"
+        name="raceDistance"
+        :options="raceOptions"
+      >
+        <template #before>
+          <option value="">
+            Kies…
+          </option>
+        </template>
+      </SelectField>
+      <FormField
+        v-model="level.raceTime"
+        label="Tijd"
+        name="raceTime"
+        type="text"
+        inputmode="numeric"
+        placeholder="u:mm:ss of mm:ss"
+      />
+      <FormField
         v-model="level.raceDate"
+        label="Datum"
         name="raceDate"
         type="date"
         :max="today"
-      ></label>
+      />
       <div class="plan-add">
-        <label class="field">Max. hartslag <input
+        <FormField
           v-model="level.maxHr"
+          label="Max. hartslag"
           name="maxHr"
           type="number"
           inputmode="numeric"
           min="120"
           max="230"
-        ></label>
-        <label class="field">Rusthartslag <input
+        />
+        <FormField
           v-model="level.restHr"
+          label="Rusthartslag"
           name="restHr"
           type="number"
           inputmode="numeric"
           min="30"
           max="110"
-        ></label>
+        />
       </div>
-      <button
-        class="btn primary"
+      <AppButton
+        variant="primary"
         type="submit"
       >
         Opslaan
-      </button>
-    </form>
+      </AppButton>
+    </AppCard>
 
-    <div
+    <AppCard
       v-if="data.vdot && data.paces"
-      class="card"
+      title="Jouw tempo's"
+      :note="`VDOT ${vdotText(data.vdot)}`"
     >
-      <h3>Jouw tempo's <span class="muted small">VDOT {{ vdotText(data.vdot) }}</span></h3>
       <p
         v-if="data.athlete.raceDate && daysUntil(data.athlete.raceDate) < -120"
         class="warning small"
@@ -269,9 +280,9 @@ function removePlan(id: string): void {
         <tr><th>{{ Zones.PACE_ZONES.easy.label }}</th><td>{{ Zones.formatRange(data.paces.easy) }}</td></tr>
         <tr class="zone-use"><td colspan="2">Inlopen, uitlopen, dribbelen en de wisselduurloop.</td></tr>
       </table>
-      <p class="muted small">
+      <HintText>
         Souplesse: snel maar ontspannen, herstel over dezelfde afstand (200 m snel, 200 m herstel: eerst ~20 s wandelen, dan dribbelen). Verzuren is niet de bedoeling.
-      </p>
+      </HintText>
       <details>
         <summary class="muted small">
           Klassieke zones (Daniels)
@@ -294,15 +305,15 @@ function removePlan(id: string): void {
           <th>{{ distance.label }}</th><td>{{ Workout.formatDuration(Zones.predictTime(data.vdot, distance.meters) ?? 0) }}</td>
         </tr>
       </table>
-      <p class="muted small">
+      <HintText>
         Stappen met een doeltempo (🎯 in de editor) tonen en noemen dit tempo tijdens het lopen.
-      </p>
-    </div>
-    <div
+      </HintText>
+    </AppCard>
+    <AppCard
       v-if="data.hr"
-      class="card"
+      title="Hartslagzones"
+      note="Karvonen"
     >
-      <h3>Hartslagzones <span class="muted small">Karvonen</span></h3>
       <table class="zones">
         <tr
           v-for="zone in data.hr"
@@ -311,14 +322,14 @@ function removePlan(id: string): void {
           <th>{{ zone.label }}</th><td>{{ zone.bpm[0] }}–{{ zone.bpm[1] }} spm</td>
         </tr>
       </table>
-    </div>
+    </AppCard>
 
     <div class="coach-shoes">
-      <div
+      <AppCard
         v-if="activeShoes.length"
-        class="card"
+        title="Schoenen"
+        note="Strava"
       >
-        <h3>Schoenen <span class="muted small">Strava</span></h3>
         <ul class="shoes">
           <li
             v-for="shoe in activeShoes"
@@ -328,133 +339,124 @@ function removePlan(id: string): void {
             <span>{{ Math.round(shoe.distance / 1000) }} km<template v-if="shoeState(Math.round(shoe.distance / 1000)).text"> · {{ shoeState(Math.round(shoe.distance / 1000)).text }}</template></span>
           </li>
         </ul>
-        <p class="muted small">
+        <HintText>
           Een loopschoen gaat zo'n 600-800 km mee; daarna dempt hij merkbaar minder.
-        </p>
-      </div>
+        </HintText>
+      </AppCard>
     </div>
 
-    <form
-      class="card"
+    <AppCard
+      as="form"
+      title="Wedstrijddoel"
       @submit.prevent="saveGoal"
     >
-      <h3>Wedstrijddoel</h3>
-      <label class="field">Naam <input
+      <FormField
         v-model="goal.goalName"
+        label="Naam"
         name="goalName"
         type="text"
         maxlength="60"
         placeholder="Bijv. Singelloop Utrecht"
-      ></label>
-      <label class="field">Afstand <select
+      />
+      <SelectField
         v-model="goal.goalDistance"
+        label="Afstand"
         name="goalDistance"
+        :options="goalOptions"
       >
-        <option value="">Kies…</option>
-        <option
-          v-for="distance in goalDistances"
-          :key="distance.meters"
-          :value="String(distance.meters)"
-        >{{ distance.label }}</option>
-      </select></label>
-      <label class="field">Datum <input
+        <template #before>
+          <option value="">
+            Kies…
+          </option>
+        </template>
+      </SelectField>
+      <FormField
         v-model="goal.goalDate"
+        label="Datum"
         name="goalDate"
         type="date"
         :min="today"
-      ></label>
-      <label class="field">Streeftijd (optioneel)
-        <input
-          v-model="goal.goalTime"
-          name="goalTime"
-          type="text"
-          inputmode="numeric"
-          placeholder="u:mm:ss of mm:ss"
-        >
-      </label>
-      <p
-        v-if="goalNeeds"
-        class="muted small"
-      >
+      />
+      <FormField
+        v-model="goal.goalTime"
+        label="Streeftijd (optioneel)"
+        name="goalTime"
+        type="text"
+        inputmode="numeric"
+        placeholder="u:mm:ss of mm:ss"
+      />
+      <HintText v-if="goalNeeds">
         Daarvoor heb je VDOT {{ vdotText(goalNeeds) }} nodig<template v-if="data.vdot">; nu {{ vdotText(data.vdot) }}</template>.
-      </p>
-      <button
-        class="btn primary"
+      </HintText>
+      <AppButton
+        variant="primary"
         type="submit"
       >
         Opslaan
-      </button>
-    </form>
+      </AppButton>
+    </AppCard>
 
-    <div class="card">
-      <h3>Belasting</h3>
+    <AppCard title="Belasting">
       <LoadLine />
-      <p class="muted small">
+      <HintText>
         Belasting = RPE × minuten per loopje. De verhouding vergelijkt de afgelopen week met je gemiddelde van 4 weken: tussen 0,8 en 1,3 is veilig opbouwen, boven 1,5 neemt de kans op blessures duidelijk toe.
-      </p>
-    </div>
+      </HintText>
+    </AppCard>
 
-    <form
-      class="card"
+    <AppCard
+      as="form"
+      title="Schema op maat"
       @submit.prevent
     >
-      <h3>Schema op maat</h3>
-      <p class="muted small">
+      <HintText>
         Een schema naar je wedstrijd volgens de Souplessemethode: korte intervallen (~200/400 m) en om de week een wisselduurloop of ~800-1000 m, elke 4e week rustiger en afbouwen voor de wedstrijd. Geen lange langzame duurlopen. De trainingen komen in je planning, met doeltempo's uit je niveau.
-      </p>
-      <label class="field">Doel <select
+      </HintText>
+      <SelectField
         v-model="plan.goalDistance"
+        label="Doel"
         name="goalDistance"
-      >
-        <option
-          v-for="(item, meters) in Coach.GOALS"
-          :key="meters"
-          :value="String(meters)"
-        >{{ item.label }}</option>
-      </select></label>
-      <label class="field">Wedstrijddatum <input
+        :options="planGoalOptions"
+      />
+      <FormField
         v-model="plan.goalDate"
+        label="Wedstrijddatum"
         name="goalDate"
         type="date"
         :min="Stats.addDays(today, 28)"
         required
-      ></label>
-      <label class="field">Beginnen op <input
+      />
+      <FormField
         v-model="plan.startDate"
+        label="Beginnen op"
         name="startDate"
         type="date"
         :min="today"
         required
-      ></label>
-      <label class="field">Dagen per week <select
+      />
+      <SelectField
         v-model="plan.days"
+        label="Dagen per week"
         name="days"
-      >
-        <option value="2">2</option>
-        <option value="3">3</option>
-      </select></label>
-      <p
-        v-if="!data.vdot"
-        class="muted small"
-      >
+        :options="dayOptions"
+      />
+      <HintText v-if="!data.vdot">
         Tip: vul eerst je niveau in, dan krijgen de stappen echte tempo's.
-      </p>
-      <div class="actions">
-        <button
-          class="btn"
+      </HintText>
+      <ActionRow>
+        <AppButton
           type="submit"
           @click.prevent="submitPlan('preview')"
         >
           Voorbeeld
-        </button>
-        <button
-          class="btn primary"
+        </AppButton>
+        <AppButton
+          variant="primary"
           type="submit"
           @click.prevent="submitPlan('create')"
         >
           Inplannen
-        </button>
-      </div>
+        </AppButton>
+      </ActionRow>
       <div class="plan-preview">
         <template v-if="weeks">
           <details
@@ -479,18 +481,17 @@ function removePlan(id: string): void {
               </template>
             </div>
           </details>
-          <p class="muted small">
+          <HintText>
             {{ sessionCount }} trainingen. Tevreden? Tik op Inplannen.
-          </p>
+          </HintText>
         </template>
       </div>
-    </form>
+    </AppCard>
 
-    <div
+    <AppCard
       v-if="data.plans.length"
-      class="card"
+      title="Mijn schema's"
     >
-      <h3>Mijn schema's</h3>
       <div
         v-for="item in data.plans"
         :key="item.id"
@@ -500,14 +501,14 @@ function removePlan(id: string): void {
           <strong>{{ item.name }}</strong>
           <span class="muted small">{{ item.finished }}/{{ item.count }} gedaan · {{ formatDay(item.first ?? '') }} – {{ formatDay(item.last ?? '') }}<template v-if="item.next"> · volgende: {{ formatDay(item.next.d) }}</template></span>
         </div>
-        <button
-          class="btn small danger"
-          type="button"
+        <AppButton
+          variant="danger"
+          size="small"
           @click="removePlan(item.id)"
         >
           Verwijderen
-        </button>
+        </AppButton>
       </div>
-    </div>
+    </AppCard>
   </section>
 </template>

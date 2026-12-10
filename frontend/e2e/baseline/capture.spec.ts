@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { test, type Page } from '@playwright/test'
-import { FIXED_NOW, snapshot } from './fixtures'
+import { detailFor, FIXED_NOW, snapshot } from './fixtures'
 import { baselineScreens } from './screens'
 
 /**
@@ -29,6 +29,8 @@ async function mockEnvironment(page: Page, signedOut: boolean): Promise<void> {
     if (path === '/api/sync') {
       return signedOut ? route.fulfill({ status: 401, json: { error: 'unauthorized' } }) : route.fulfill({ json: snapshot })
     }
+    const detail = /^\/api\/activities\/([^/]+)\/detail$/.exec(path)
+    if (detail?.[1]) return route.fulfill({ json: detailFor(decodeURIComponent(detail[1])) })
     return route.fulfill({ status: 404, json: { error: 'not_found' } })
   })
 }
