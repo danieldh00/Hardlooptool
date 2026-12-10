@@ -144,6 +144,44 @@ export const activities = [
     bestEfforts: null,
     detail: null,
   },
+  {
+    id: 'strava-1002',
+    updatedAt: 1_780_000_005_000,
+    name: 'Avondloop',
+    sport: 'Run',
+    source: 'strava',
+    startedAt: at(2, 18, 40),
+    distance: 5000,
+    movingTime: 1500,
+    elapsedTime: 1510,
+    elevation: 8,
+    avgHr: 150,
+    maxHr: 170,
+    gearId: null,
+    laps: null,
+    bestEfforts: null,
+    detail: null,
+  },
 ]
+
+/** Deterministic per-second data for an activity: easy start, then 6 × (100 s fast, 90 s slow), then easy. */
+export function detailFor(id: string): unknown {
+  const t: number[] = []
+  const d: number[] = []
+  const hr: number[] = []
+  let distance = 0
+  const seconds = id === 'strava-1001' ? 2400 : 1500
+  for (let sec = 0; sec <= seconds; sec++) {
+    const inBlock = sec >= 300 && sec < 300 + 6 * 190
+    const phase = (sec - 300) % 190
+    const speed = sec < 300 ? 2.7 : inBlock ? (phase < 100 ? 4.1 - (Math.floor((sec - 300) / 190) % 3) * 0.1 : 1.3) : 2.8
+    distance += speed
+    t.push(sec)
+    d.push(Math.round(distance * 10) / 10)
+    hr.push(Math.round(125 + (inBlock && phase < 100 ? 30 : 0) + sec / 90))
+  }
+  const efforts = id === 'strava-1001' ? { '400': 98, '1000': 262, '3000': 830 } : { '400': 96, '1000': 255 }
+  return { activity: { laps: null, bestEfforts: efforts }, streams: { t, d, hr } }
+}
 
 export const snapshot = { trainings, history, profile, activities }

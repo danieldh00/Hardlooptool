@@ -48,6 +48,8 @@ export const baselineScreens: BaselineScreen[] = [
   { name: 'log-edit', hash: '#/log/h-1' },
   { name: 'progress', hash: '#/progress' },
   { name: 'analyse', hash: '#/analyse/h-2' },
+  { name: 'analyse-strava', hash: '#/analyse/strava-1002' },
+  { name: 'analyse-none', hash: '#/analyse/h-1' },
   { name: 'settings', hash: '#/settings' },
   { name: 'settings-api', hash: '#/settings/api' },
   { name: 'settings-koppeling', hash: '#/settings/koppeling' },

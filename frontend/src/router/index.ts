@@ -18,6 +18,7 @@ const router = createRouter({
     { path: '/log/:id', name: 'log', component: () => import('@/views/LogView.vue') },
     { path: '/history', name: 'history', component: () => import('@/views/HistoryView.vue') },
     { path: '/coach', name: 'coach', component: () => import('@/views/CoachView.vue') },
+    { path: '/analyse/:id', name: 'analyse', component: () => import('@/views/AnalysisView.vue') },
     { path: '/progress', name: 'progress', component: () => import('@/views/ProgressView.vue') },
     { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue'), meta: { public: true } },
   ],

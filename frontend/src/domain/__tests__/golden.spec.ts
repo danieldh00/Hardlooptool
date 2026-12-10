@@ -214,3 +214,70 @@ describe('runner', () => {
     expect(analysis.stepLogFromRun(null)).toBeNull()
   })
 })
+
+describe('analysis (per-second data)', () => {
+  // 45 minutes: 10 min easy, 6 × (400 m fast, 90 s walk), then easy to the end; heart rate follows the effort.
+  const t: number[] = []
+  const d: number[] = []
+  const hr: (number | null)[] = []
+  let distance = 0
+  for (let sec = 0; sec <= 2700; sec++) {
+    const inBlock = sec >= 600 && sec < 600 + 6 * 190
+    const phase = (sec - 600) % 190
+    const speed = sec < 600 ? 2.8 : inBlock ? (phase < 100 ? 4.0 - (Math.floor((sec - 600) / 190) % 3) * 0.05 : 1.2) : 2.9
+    distance += speed
+    t.push(sec)
+    d.push(Math.round(distance * 10) / 10)
+    hr.push(sec % 97 === 0 ? null : Math.round(120 + (inBlock && phase < 100 ? 40 : 0) + sec / 60))
+  }
+  const streams = { t, d, hr }
+  const steps = [
+    { kind: 'warmup', label: 'Warming-up', duration: 600 },
+    ...Array.from({ length: 6 }, (_, i) => [
+      { kind: 'fast', label: 'Snel', duration: 100, distance: 400, rep: i + 1, reps: 6, target: 'sp400' },
+      { kind: 'walk', label: 'Herstel', duration: 90, rep: i + 1, reps: 6 },
+    ]).flat(),
+    { kind: 'cooldown', label: 'Cooldown', duration: 300 },
+  ]
+  const targetFor = (step: { target?: string }) => (step.target ? { slow: 270, fast: 240 } : null)
+  const marks: [number, number, number][] = [[1_000_000, 0, 1], [1_000_000 + 900_000, 900_000, 0], [1_000_000 + 960_000, 900_000, 1]]
+
+  it('matches the legacy primitives', () => {
+    expect(analysis.bestEfforts(streams)).toEqual(oldAnalysis.bestEfforts(streams))
+    expect(analysis.bestEfforts(null)).toEqual({})
+    for (const sec of [-5, 0, 333.3, 1500, 2700, 9999]) expect(analysis.distanceAt(streams, sec)).toBe(oldAnalysis.distanceAt(streams, sec))
+    for (const meters of [100, 1000, 7000, 99999]) expect(analysis.timeAtDistance(streams, meters)).toBe(oldAnalysis.timeAtDistance(streams, meters))
+    expect(analysis.segmentStats(streams, 600, 700)).toEqual(oldAnalysis.segmentStats(streams, 600, 700))
+    expect(analysis.aerobicDecoupling(streams)).toBe(oldAnalysis.aerobicDecoupling(streams))
+    expect(analysis.aerobicDecoupling({ t: [0, 1], d: [0, 1] })).toBeNull()
+    expect(analysis.chartSeries(streams, 100)).toEqual(oldAnalysis.chartSeries(streams, 100))
+    expect(analysis.chartSeries(null)).toEqual([])
+    for (const target of [{ slow: 300, fast: 280 }, null]) for (const pace of [200, 290, 400, null]) expect(analysis.verdict(pace, target)).toBe(oldAnalysis.verdict(pace, target))
+  })
+
+  it('matches the legacy plan segments and analysis for every source', () => {
+    const laps = steps.map((_, i) => ({ start: i * 100, end: i * 100 + 95, distance: 300 }))
+    const stepLog = { steps, marks }
+    const inputs = [
+      { steps, streams, targetFor },
+      { steps, streams, laps, targetFor },
+      { steps, streams, stepLog, activityStart: 1_000_000 - 5000, targetFor },
+      { steps, streams: null, targetFor },
+      { steps: steps.slice(0, 3), streams, targetFor },
+      { steps: [], streams },
+      { steps: [{ kind: 'run', duration: 1800 }], streams },
+    ]
+    for (const input of inputs) {
+      expect(analysis.planSegments(input)).toEqual(oldAnalysis.planSegments(input))
+      expect(analysis.analyse(input)).toEqual(oldAnalysis.analyse(input))
+    }
+    for (let i = 0; i < steps.length; i++) expect(analysis.wallRangeForStep({ marks, steps }, i)).toEqual(oldAnalysis.wallRangeForStep({ marks, steps }, i))
+    expect(analysis.wallRangeForStep(null, 0)).toBeNull()
+  })
+
+  it('produces insights for a faded interval set', () => {
+    const result = analysis.analyse({ steps, streams, targetFor })
+    expect(result.segments.length).toBeGreaterThan(5)
+    expect(result.segments.some((seg) => seg.verdict)).toBe(true)
+  })
+})
