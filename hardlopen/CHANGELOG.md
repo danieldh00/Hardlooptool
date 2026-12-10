@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.0
+
+- **Routeplanner** (tab 🗺️ Route): maakt rondjes van je gewenste afstand vanaf een startadres (of 📍 je locatie), met **verlichting als hoofdcriterium** voor het donker. Kies *Alleen verlicht* (onverlichte paden en bospaden vallen af; woonstraten zonder lit-tag in OpenStreetMap tellen als verlicht), *Liever verlicht* of *Maakt niet uit*. Los daarvan zet je **Bospaden toestaan** aan of uit, en kies je *Drukke wegen mijden* en *Alleen verharde paden*. Je krijgt tot drie verschillende routes op een kaart, gekleurd per verlichting (bevestigd, aangenomen, donker), met afstand en aandeel verlicht. **⬇ GPX** geeft een bestand voor je (toekomstige) Garmin of een app als Strava en Komoot; *Delen* opent het deelmenu. De wegen komen gratis uit OpenStreetMap en de route wordt in de browser uitgerekend: er is niets op de server bij gekomen. Verlichting in OpenStreetMap is niet overal ingevuld; de uitkomst is een hulp, geen garantie.
+
 ## 0.12.0
 
 - **Strava-loopjes worden automatisch gekoppeld**: komt er een nieuw loopje binnen van Strava (via de webhook of bij het openen van de app) dat niet met de timer in de app ging, dan zet de server het meteen bij de voorgestelde training en vinkt die af in je schema. Het voorstel is hetzelfde als in het analysescherm: eerst een ingeplande training van het schema dat je volgt, dan de eerstvolgende die nog niet gedaan is, en zonder gevolgd schema de training die die dag gepland stond. Alleen loopjes van de laatste drie dagen, zodat oude loopjes je schema niet afvinken. Verkeerde training? Open het loopje en tik op **Ontkoppelen**: dan blijft het los en koppelt de app het niet opnieuw. Daarna kun je het met de hand aan een andere training koppelen.

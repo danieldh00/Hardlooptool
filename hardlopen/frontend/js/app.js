@@ -229,6 +229,8 @@
         return renderPlan();
       case 'week':
         return renderWeek(new URLSearchParams(query).get('start'));
+      case 'route':
+        return renderRoute();
       case 'coach':
         return renderCoach();
       case 'history':
@@ -1372,6 +1374,220 @@
   function painWarning(weeks) {
     if (!(weeks[0].pain && weeks[1].pain)) return '';
     return '<p class="warning small">⚠️ Je meldt al twee weken pijn. Neem een paar dagen rust of loop rustiger, en ga bij aanhoudende klachten naar een fysiotherapeut.</p>';
+  }
+
+  // ---------- route ----------
+
+  const routeState = { routes: [], index: 0, seed: 1, busy: false, graphKey: '', graph: null, message: '' };
+
+  function renderRoute() {
+    const s = Store.settings();
+    const prefs = { ...RoutePlan.DEFAULT_PREFS, ...(s.routePrefs || {}) };
+    const check = (name, label, hint) => `
+      <label class="toggle-row"><input type="checkbox" name="${name}" ${prefs[name] ? 'checked' : ''}>
+        <span>${label}${hint ? `<small>${hint}</small>` : ''}</span></label>`;
+    app.innerHTML = `
+      <section class="route">
+        <h2>Route</h2>
+        <p class="muted small">Maakt een rondje vanaf je startpunt met wegen uit OpenStreetMap. Verlichting is het hoofdcriterium.</p>
+        <form class="route-form">
+          <label class="field">Start
+            <span class="step-main">
+              <input name="start" type="text" maxlength="120" placeholder="Adres of plaats" value="${esc(s.routeStart ? s.routeStart.name : '')}">
+              <button type="button" class="btn small" data-act="find" aria-label="Zoek adres">🔎</button>
+              <button type="button" class="btn small" data-act="here" aria-label="Gebruik mijn locatie">📍</button>
+            </span>
+          </label>
+          <div class="step-main">
+            <label class="field">Afstand (km)
+              <input name="km" type="number" inputmode="decimal" min="2" max="30" step="0.5" value="${prefs.km}">
+            </label>
+            <label class="field">Verlichting
+              <select name="lit">
+                <option value="strict" ${prefs.lit === 'strict' ? 'selected' : ''}>Alleen verlicht</option>
+                <option value="prefer" ${prefs.lit === 'prefer' ? 'selected' : ''}>Liever verlicht</option>
+                <option value="off" ${prefs.lit === 'off' ? 'selected' : ''}>Maakt niet uit</option>
+              </select>
+            </label>
+          </div>
+          ${check('avoidBusy', 'Drukke wegen mijden', 'Provinciale en doorgaande wegen')}
+          ${check('forestPaths', 'Bospaden toestaan', 'Onverharde paadjes door bos en heide; verlichting blijft apart gelden')}
+          ${check('pavedOnly', 'Alleen verharde paden')}
+          <button type="submit" class="btn primary" style="width:100%;margin-top:8px" data-act="make">Maak routes</button>
+        </form>
+        <p class="muted small" id="route-status"></p>
+        <div id="route-result"></div>
+      </section>`;
+
+    const form = app.querySelector('.route-form');
+    const status = (text) => {
+      const el = document.getElementById('route-status');
+      if (el) el.textContent = text;
+    };
+    const readPrefs = () => ({
+      km: Math.min(30, Math.max(2, Number(String(form.elements.km.value).replace(',', '.')) || 8)),
+      lit: form.elements.lit.value,
+      avoidBusy: form.elements.avoidBusy.checked,
+      forestPaths: form.elements.forestPaths.checked,
+      pavedOnly: form.elements.pavedOnly.checked,
+    });
+    const find = async () => {
+      const name = form.elements.start.value.trim();
+      if (!name) return null;
+      const saved = Store.settings().routeStart;
+      if (saved && saved.name === name) return saved;
+      const place = await RoutePlan.geocode(name);
+      if (!place) {
+        toast('Adres niet gevonden');
+        return null;
+      }
+      Store.saveSettings({ routeStart: place });
+      form.elements.start.value = place.name;
+      return place;
+    };
+    const make = async (again) => {
+      if (routeState.busy) return;
+      const prefsNow = readPrefs();
+      Store.saveSettings({ routePrefs: prefsNow });
+      routeState.busy = true;
+      try {
+        status('Startpunt zoeken…');
+        const start = await find();
+        if (!start) {
+          status('Vul een startadres in of tik op 📍.');
+          return;
+        }
+        status('Wegen ophalen uit OpenStreetMap…');
+        const radius = Math.min(6000, Math.max(1500, prefsNow.km * 450));
+        const graphKey = JSON.stringify([start.lat, start.lon, Math.round(radius / 500), prefsNow.lit, prefsNow.forestPaths, prefsNow.pavedOnly, prefsNow.avoidBusy]);
+        if (routeState.graphKey !== graphKey) {
+          const ways = await RoutePlan.fetchArea(start, radius);
+          routeState.graph = RoutePlan.buildGraph(ways, prefsNow);
+          routeState.graphKey = graphKey;
+        }
+        routeState.seed = again ? routeState.seed + 1 : 1;
+        const { routes, error } = await RoutePlan.generateLoops(routeState.graph, start, prefsNow.km, {
+          seed: routeState.seed,
+          onProgress: (done) => status(`Routes uitrekenen… ${Math.round(done * 100)}%`),
+        });
+        routeState.routes = routes;
+        routeState.index = 0;
+        routeState.start = start;
+        routeState.km = prefsNow.km;
+        routeState.message =
+          { netwerk: 'Geen aaneengesloten wegennet met deze voorkeuren. Zet verlichting op "Liever verlicht" of sta bospaden toe.', start: 'Het startpunt ligt te ver van een weg of pad.', geen: 'Geen passend rondje gevonden. Probeer een andere afstand of ruimere voorkeuren.' }[error] || '';
+        status(routeState.message);
+      } catch {
+        status('Wegen ophalen lukte niet (geen verbinding of OpenStreetMap druk). Probeer het zo opnieuw.');
+      } finally {
+        routeState.busy = false;
+        if (location.hash.startsWith('#/route')) showRoutes();
+      }
+    };
+
+    app.onsubmit = (e) => {
+      e.preventDefault();
+      make(false);
+    };
+    app.onclick = async (e) => {
+      const act = e.target.closest('[data-act]')?.dataset.act;
+      if (act === 'find') {
+        try {
+          if (await find()) toast('Startpunt ingesteld');
+        } catch {
+          toast('Zoeken lukte niet (geen verbinding?)');
+        }
+      } else if (act === 'here') {
+        if (!navigator.geolocation) return toast('Locatie niet beschikbaar op dit toestel');
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            const place = { name: 'Mijn locatie', lat: pos.coords.latitude, lon: pos.coords.longitude };
+            Store.saveSettings({ routeStart: place });
+            form.elements.start.value = place.name;
+          },
+          () => toast('Locatie geweigerd of niet gevonden'),
+          { enableHighAccuracy: true, timeout: 15000 },
+        );
+      } else if (act === 'pick') {
+        routeState.index = Number(e.target.closest('[data-act]').dataset.index);
+        showRoutes();
+      } else if (act === 'again') {
+        make(true);
+      } else if (act === 'gpx') {
+        downloadGpx(false);
+      } else if (act === 'share') {
+        downloadGpx(true);
+      }
+    };
+    showRoutes();
+  }
+
+  /** Zet de gekozen route als GPX-bestand klaar: downloaden, of delen via het deelmenu. */
+  async function downloadGpx(share) {
+    const route = routeState.routes[routeState.index];
+    if (!route) return;
+    const km = String(Math.round(route.stats.distance / 100) / 10).replace('.', ',');
+    const name = `Rondje ${km} km`;
+    const file = new File([RoutePlan.toGpx(route, name)], `rondje-${km.replace(',', '-')}km.gpx`, { type: 'application/gpx+xml' });
+    if (share && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: name });
+      } catch {
+        /* geannuleerd */
+      }
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = file.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+
+  /** Tekent de gekozen route op een OpenStreetMap-achtergrond, met kleur per verlichtingsklasse. */
+  function showRoutes() {
+    const box = document.getElementById('route-result');
+    if (!box) return;
+    const routes = routeState.routes;
+    if (routes.length === 0) {
+      box.innerHTML = '';
+      return;
+    }
+    const route = routes[routeState.index] || routes[0];
+    const width = Math.min(box.clientWidth || 340, 600);
+    const height = 280;
+    const view = RoutePlan.mapView(route.points, width, height);
+    const color = { yes: '#16a34a', assumed: '#f59e0b', dark: '#ef4444' };
+    const lines = route.segments
+      .map((seg) => `<polyline fill="none" stroke="${color[seg.lit]}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" points="${seg.points.map((p) => { const q = view.project(p); return `${q.x.toFixed(1)},${q.y.toFixed(1)}`; }).join(' ')}"/>`)
+      .join('');
+    const first = view.project(route.points[0]);
+    const pct = (v) => `${Math.round(v * 100)}%`;
+    const st = route.stats;
+    box.innerHTML = `
+      <div class="route-tabs">
+        ${routes.map((r, i) => `<button type="button" class="btn small ${i === routeState.index ? 'primary' : ''}" data-act="pick" data-index="${i}">Route ${i + 1} · ${String(Math.round(r.stats.distance / 100) / 10).replace('.', ',')} km</button>`).join(' ')}
+      </div>
+      <div class="route-map" style="position:relative;width:${width}px;height:${height}px;overflow:hidden;border-radius:12px;background:#e5e7eb;margin:10px 0 4px">
+        ${view.tiles.map((t) => `<img src="${t.url}" alt="" referrerpolicy="origin" style="position:absolute;left:${t.left.toFixed(1)}px;top:${t.top.toFixed(1)}px;width:256px;height:256px">`).join('')}
+        <svg width="${width}" height="${height}" style="position:absolute;left:0;top:0">${lines}<circle cx="${first.x.toFixed(1)}" cy="${first.y.toFixed(1)}" r="8" fill="#fff" stroke="#111" stroke-width="3"/></svg>
+        <span style="position:absolute;right:4px;bottom:2px;font-size:10px;background:rgba(255,255,255,.8);color:#111;padding:0 4px;border-radius:4px">© OpenStreetMap</span>
+      </div>
+      <p class="small"><span style="color:#16a34a">━</span> verlicht (OSM) &nbsp; <span style="color:#f59e0b">━</span> aangenomen verlicht (woonstraat) &nbsp; <span style="color:#ef4444">━</span> donker</p>
+      <div class="route-stats step-main">
+        <div class="card"><strong>${String(Math.round(st.distance / 100) / 10).replace('.', ',')} km</strong><br><small>afstand</small></div>
+        <div class="card"><strong>${pct(st.litYes + st.litAssumed)}</strong><br><small>verlicht (${pct(st.litYes)} bevestigd)</small></div>
+        <div class="card"><strong>${pct(st.litDark)}</strong><br><small>donker</small></div>
+      </div>
+      <p class="muted small">${pct(st.overlap)} dubbel gelopen${st.unpaved > 0.01 ? ` · ${pct(st.unpaved)} onverhard` : ''}${st.busy > 0.01 ? ` · ${pct(st.busy)} drukke weg` : ''}. Verlichting komt uit OpenStreetMap en ontbreekt soms; loop de eerste keer met daglicht of controleer de route.</p>
+      <div class="step-main">
+        <button type="button" class="btn" data-act="gpx">⬇ GPX</button>
+        ${navigator.canShare ? '<button type="button" class="btn" data-act="share">Delen</button>' : ''}
+        <button type="button" class="btn primary" data-act="again">Andere routes</button>
+      </div>`;
   }
 
   function renderHistory() {

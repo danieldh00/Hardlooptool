@@ -82,6 +82,8 @@ const Store = (() => {
     leadIn: 5,
     volume: 0.8,
     weatherPlace: null, // { name, lat, lon } voor de weersverwachting bij de planning
+    routeStart: null, // { name, lat, lon } startpunt voor de routeplanner
+    routePrefs: null, // voorkeuren routeplanner (zie RoutePlan.DEFAULT_PREFS)
   };
 
   return {

@@ -360,3 +360,10 @@ a.icon { display: inline-flex; align-items: center; justify-content: center; tex
 
 /* Niet ingelogd: alleen het inlogscherm, geen navigatie. */
 body.locked .tabs { display: none; }
+
+/* Route */
+.route .step-main { gap: 8px; }
+.route .step-main input[type="text"], .route .step-main .field { flex: 1; min-width: 0; }
+.route .route-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.route-stats .card { flex: 1; min-width: 0; text-align: center; margin-bottom: 0; padding: 10px 6px; }
+@media (max-width: 420px) { .tabs a { font-size: .66rem; min-width: 0; } }
