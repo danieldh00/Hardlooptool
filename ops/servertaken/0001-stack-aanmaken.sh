@@ -33,8 +33,6 @@ secret db_superuser_password 'openssl rand -hex 24'
 secret db_migrate_password 'openssl rand -hex 24'
 secret db_app_password 'openssl rand -hex 24'
 optional_secret graph_client_secret
-optional_secret github_token
-optional_secret_dir external_sources
 
 if [ ! -f "$STACK_DIR/.env" ]; then
   channel=master; [ "$STACK" = hardlopen-prod ] && channel=stable

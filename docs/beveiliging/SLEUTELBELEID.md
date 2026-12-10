@@ -1,6 +1,6 @@
 # Sleutelbeleid
 
-Alle geheimen staan alleen op apps01 (of in Cloudflare/GitHub), nooit in de repo (ADR 0003).
+Alle geheimen staan alleen op apps01 (of in Cloudflare/GitHub), nooit in de repo.
 
 | Geheim | Waar | Wie maakt het | Rotatie | Bij lek |
 |---|---|---|---|---|
@@ -12,9 +12,6 @@ Alle geheimen staan alleen op apps01 (of in Cloudflare/GitHub), nooit in de repo
 | Ping-URL's | `/etc/hardlopen/backup.env` | Daniël | bij lek | nieuwe check aanmaken |
 | `RELEASE_TOKEN` (fine-grained PAT, Contents RW) | GitHub-secret | Daniël | bij lek (verloopt niet, keuze Daniël) | intrekken in GitHub, nieuw token als secret |
 | `CLAUDE_CODE_OAUTH_TOKEN` | GitHub-secret (Actions + Dependabot) | Daniël | bij lek of verlopen | `claude setup-token`, secret vervangen |
-| Token en CF Access service token per externe bron | `<stack>/secrets/external_sources/<geheimnaam>/` | Daniël (in de bron en Zero Trust) | bij lek | nieuw token in de bron, bestand vervangen (wordt per verzoek gelezen, geen herstart) |
-| OAuth-sleutel (RSA, tekent de MCP-koppeltokens) | storage-volume, `storage/oauth/private.key` (0600, niet in de back-up) | `app`-container bij de eerste start | alleen bij lek | bestand verwijderen, `app` herstarten (maakt een nieuwe); alle koppelingen moeten opnieuw |
-| TOTP-geheim en herstelcodes | database, versleuteld met `app_key` | Daniël via de app | bij verlies toestel | noodrem `auth:reset-2fa` |
 
 ## Regels
 

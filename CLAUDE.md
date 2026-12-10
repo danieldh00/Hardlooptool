@@ -89,7 +89,7 @@ russisch.den-hollander.com). Deze add-on gebruikt **poort 3200**.
   moeten blijven: `<script>`-tags in `index.html`, `APP_SHELL_FILES` in
   `backend/src/server.js` en `SHELL_FILES` in `frontend/sw.js`. Een test in
   `server.test.js` controleert dat elk bestand uit `sw.js` bestaat.
-- UI-teksten, commentaar, changelog en docs in het **Nederlands**.
+- (alleen `hardlopen/`) UI-teksten, commentaar, changelog en docs in het **Nederlands**. Nieuwe stack: code en codecommentaar Engels, UI/docs/ADR/PR-teksten Nederlands.
 - Geen modelnamen/-ID's in commits, PR's, code of andere repo-artefacten.
 - Exports die de gebruiker vraagt: **Excel, geen CSV**, tenzij expliciet anders.
 - **Nooit `pkill -f`** in de cloud-sandbox (killt de eigen shell); stop een

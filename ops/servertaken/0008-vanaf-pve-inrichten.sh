@@ -85,11 +85,9 @@ if [ "$TUNNEL_MODE" != own ]; then
   cat <<'TXT'
 
 Vooraf in Cloudflare Zero Trust (per stack):
-  1. Access > Applications: self-hosted app op de hostname, policy alleen jij, 2FA bij de IdP.
-  2. Je bestaande tunnel: public hostname wordt aan het eind getoond (http://<stack>-web:8080,
+  1. Je bestaande tunnel: public hostname wordt aan het eind getoond (http://<stack>-web:8080,
      of http://localhost:<poort> met --loopback).
      Je mag hem ook nu al toevoegen; tot de stack draait geeft hij 502.
-Cloudflare Access is de buitenste beveiliging: zet hem aan vóór je verdergaat.
 
 TXT
 else
@@ -98,13 +96,9 @@ else
 Vooraf in Cloudflare Zero Trust (per stack):
   1. Networks > Tunnels: maak een tunnel (cloudflared, remote-managed) en kopieer het token.
      Public hostname: jouw hostnaam -> service http://web:8080
-  2. Access > Applications: self-hosted app op die hostname, policy alleen jij, 2FA bij de IdP.
-Cloudflare Access is de buitenste beveiliging: zet hem aan vóór je verdergaat.
 
 TXT
 fi
-read -r -p "Access-applicatie staat aan voor de hostname(s)? [j/N] " ok || die "geen invoer"
-[[ "$ok" =~ ^[jJyY]$ ]] || die "eerst Cloudflare Access inrichten"
 
 declare -A DOMAIN TOKEN
 for stack in $STACKS; do
@@ -158,6 +152,6 @@ unset TOKEN
 
 log "klaar."
 for stack in $STACKS; do
-  log "Controle: https://${DOMAIN[$stack]}/up geeft 200 achter Cloudflare Access."
+  log "Controle: https://${DOMAIN[$stack]}/up geeft 200 ."
 done
 [ "$TUNNEL_MODE" = own ] || log "De route voor je bestaande tunnel staat hierboven in de uitvoer van de VM (public hostname -> ...)."
