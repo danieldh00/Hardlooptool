@@ -71,6 +71,6 @@ abstract class AdminTestCase extends TestCase
         $items = $response->json('items');
         $this->assertIsArray($items);
 
-        return array_values(array_column($items, 'id'));
+        return array_column($items, 'id');
     }
 }

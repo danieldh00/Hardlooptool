@@ -169,7 +169,7 @@ final class AdminWriteTest extends AdminTestCase
 
         $snapshot = $this->getJson('/api/sync')->json('history.0');
         $this->assertIsArray($snapshot);
-        $this->assertSame(100, $snapshot['stepLog']['steps'][0]['duration']);
+        $this->assertSame(100, $this->getJson('/api/sync')->json('history.0.stepLog.steps.0.duration'));
     }
 
     public function test_a_server_change_beats_a_device_with_a_fast_clock(): void
