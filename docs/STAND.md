@@ -12,7 +12,7 @@ Bijgewerkt: 2026-12-10.
 | 1 | Auth en gebruikers | fundament klaar: inloggen, "Ingelogd blijven", auditlog |
 | 2 | Domeinen één voor één | niet gestart |
 | 3 | Achtergrondtaken, mail, koppelingen (Strava, agenda, push) | niet gestart |
-| 4 | Cutover | wacht op expliciet akkoord |
+| 4 | Cutover | plan in `docs/CUTOVER.md`; wacht op expliciet akkoord |
 | 5 | Oude code verwijderen | wacht op expliciet akkoord |
 
 ## Open punten fase 0
