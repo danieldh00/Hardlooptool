@@ -18,7 +18,7 @@ final class GraphCalendarClient
     private const API = 'https://graph.microsoft.com/v1.0';
 
     /**
-     * @param  array<mixed, mixed>|null  $body
+     * @param  array<int|string, mixed>|null  $body
      * @param  array<string, string>  $headers
      * @return array{status: int, data: array<mixed, mixed>|null}
      */
@@ -36,7 +36,6 @@ final class GraphCalendarClient
         } catch (ConnectionException) {
             throw new CalendarException('Microsoft Graph is niet bereikbaar', 424, 'graph_error');
         }
-        assert($response instanceof Response);
         $json = $response->json();
 
         return ['status' => $response->status(), 'data' => is_array($json) ? $json : null];

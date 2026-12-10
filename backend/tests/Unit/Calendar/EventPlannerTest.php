@@ -39,7 +39,9 @@ final class EventPlannerTest extends TestCase
         $this->assertSame('2026-12-12T09:30:00', data_get($timed, 'start.dateTime'));
         $this->assertSame('2026-12-12T10:00:00', data_get($timed, 'end.dateTime'));
         $this->assertSame('W. Europe Standard Time', data_get($timed, 'start.timeZone'));
-        $this->assertStringContainsString('https://app.example.test/#/run/training-1', (string) data_get($timed, 'body.content'));
+        $content = data_get($timed, 'body.content');
+        $this->assertIsString($content);
+        $this->assertStringContainsString('https://app.example.test/#/run/training-1', $content);
         $allDay = $events['training-1|2026-12-30']['event'];
         $this->assertTrue($allDay['isAllDay']);
         $this->assertSame('free', $allDay['showAs']);
