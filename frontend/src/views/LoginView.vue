@@ -2,6 +2,8 @@
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import AppCard from '@/components/ui/AppCard.vue'
+import AppButton from '@/components/ui/AppButton.vue'
 import { login } from '@/api/auth'
 import { useSubmit } from '@/composables/useSubmit'
 import { refreshSession, safeRedirect } from '@/session'
@@ -27,8 +29,9 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <form
-    class="login card"
+  <AppCard
+as="form" class="login"
+   
     novalidate
     @submit.prevent="submit"
   >
@@ -73,13 +76,13 @@ async function submit(): Promise<void> {
       >
       Ingelogd blijven (90 dagen op dit toestel)
     </label>
-    <button
-      class="btn primary"
+    <AppButton
+      variant="primary"
       type="submit"
       :disabled="busy"
     >
       Inloggen
-    </button>
+    </AppButton>
     <p
       v-if="error && !fieldError('email') && !fieldError('password')"
       class="error"
@@ -87,5 +90,5 @@ async function submit(): Promise<void> {
     >
       {{ error }}
     </p>
-  </form>
+  </AppCard>
 </template>

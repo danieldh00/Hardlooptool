@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
+import HintText from '@/components/ui/HintText.vue'
+import AppButton from '@/components/ui/AppButton.vue'
 import StepRow from '@/components/StepRow.vue'
 import { showToast, syncNow } from '@/composables/useAppState'
 import { formatDay, isoDay, stripSegments, upcoming } from '@/domain/app-data'
@@ -122,12 +124,11 @@ async function save(): Promise<void> {
     <p class="muted">
       Deze training bestaat niet (meer).
     </p>
-    <RouterLink
-      class="btn"
+    <AppButton
       to="/"
     >
       Terug
-    </RouterLink>
+    </AppButton>
   </template>
   <form
     v-else
@@ -239,38 +240,36 @@ async function save(): Promise<void> {
             @duplicate="keepScroll(() => duplicate(item.steps, innerIndex))"
             @remove="keepScroll(() => removeInner(index, innerIndex))"
           />
-          <button
+          <AppButton
+            variant="ghost" size="small"
             type="button"
-            class="btn small ghost"
             data-act="add-inner"
             @click="keepScroll(() => item.steps.push(blankStep('walk', 60)))"
           >
             + Stap in dit blok
-          </button>
+          </AppButton>
         </div>
       </template>
     </div>
     <div class="add-row">
-      <button
-        class="btn"
+      <AppButton
         data-act="add-step"
         type="button"
         @click="keepScroll(() => draft.items.push(blankStep()))"
       >
         + Stap
-      </button>
-      <button
-        class="btn"
+      </AppButton>
+      <AppButton
         data-act="add-repeat"
         type="button"
         @click="keepScroll(() => draft.items.push({ type: 'repeat', times: 4, steps: [blankStep('run', 60), blankStep('walk', 60)] }))"
       >
         + Herhaalblok
-      </button>
+      </AppButton>
     </div>
-    <p class="muted small">
+    <HintText>
       ⌚ Vul bij een stap een afstand in om hem op de Apple Watch op afstand te laten eindigen. In deze app loopt de stap altijd op de ingestelde tijd.
-    </p>
+    </HintText>
     <div class="planning">
       <h3>📆 Inplannen</h3>
       <div class="chips">
@@ -300,38 +299,37 @@ async function save(): Promise<void> {
           :min="today"
           aria-label="Dag"
         >
-        <button
-          class="btn small"
+        <AppButton
+          size="small"
           data-act="plan"
           type="button"
           @click="addPlanDate"
         >
           + Dag toevoegen
-        </button>
+        </AppButton>
       </div>
     </div>
     <div class="save-row">
-      <button
-        class="btn primary"
+      <AppButton
+        variant="primary"
         type="submit"
       >
         Opslaan
-      </button>
-      <RouterLink
-        class="btn"
+      </AppButton>
+      <AppButton
         to="/"
       >
         Annuleren
-      </RouterLink>
-      <button
-        v-if="existing"
-        class="btn danger"
+      </AppButton>
+      <AppButton
+v-if="existing"
+        variant="danger"
         data-act="delete-training"
         type="button"
         @click="deleteTraining"
       >
         Verwijderen
-      </button>
+      </AppButton>
     </div>
   </form>
 </template>

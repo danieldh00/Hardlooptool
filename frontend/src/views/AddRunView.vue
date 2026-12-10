@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import AppCard from '@/components/ui/AppCard.vue'
+import HintText from '@/components/ui/HintText.vue'
 import { ref } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
 
+import AppButton from '@/components/ui/AppButton.vue'
 import RunDataFields from '@/components/RunDataFields.vue'
 import { showToast, syncNow } from '@/composables/useAppState'
 import { isoDay, parseHr, parseKm } from '@/domain/app-data'
@@ -66,11 +69,12 @@ function submit(): void {
 <template>
   <section>
     <h2>Loopje toevoegen</h2>
-    <p class="muted small">
+    <HintText>
       Voor een wedstrijd of een loopje zonder de app. Telt mee voor je weekoverzicht, belasting en progressie.
-    </p>
-    <form
-      class="card log-form"
+    </HintText>
+    <AppCard
+as="form" class="log-form"
+     
       data-add
       @submit.prevent="submit"
     >
@@ -124,18 +128,17 @@ function submit(): void {
           ><span>{{ n }}</span></label>
         </div>
       </fieldset>
-      <button
-        class="btn primary"
+      <AppButton
+        variant="primary"
         type="submit"
       >
         Toevoegen
-      </button>
-    </form>
-    <RouterLink
-      class="btn"
+      </AppButton>
+    </AppCard>
+    <AppButton
       to="/history"
     >
       Annuleren
-    </RouterLink>
+    </AppButton>
   </section>
 </template>

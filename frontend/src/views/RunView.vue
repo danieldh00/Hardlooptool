@@ -2,6 +2,8 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
+import HintText from '@/components/ui/HintText.vue'
+import AppButton from '@/components/ui/AppButton.vue'
 import LogForm from '@/components/LogForm.vue'
 import { syncNow } from '@/composables/useAppState'
 import { currentVdot, kindInfo, presetTrainingId, READY, stripSegments, summaryChips, targetText } from '@/domain/app-data'
@@ -313,12 +315,11 @@ onBeforeUnmount(() => {
     <p class="muted">
       Training niet gevonden.
     </p>
-    <RouterLink
-      class="btn"
+    <AppButton
       to="/"
     >
       Terug
-    </RouterLink>
+    </AppButton>
   </template>
 
   <div
@@ -349,24 +350,23 @@ onBeforeUnmount(() => {
     >
       {{ training.notes }}
     </p>
-    <button
-      class="btn primary huge"
+    <AppButton
+      variant="primary" class="huge"
       data-act="go"
       @click="go"
     >
       ▶ Start
-    </button>
-    <p class="muted small">
+    </AppButton>
+    <HintText>
       Tip: zet het volume omhoog. {{ settings.audioMode === 'background'
         ? 'De piepjes gaan door met het scherm uit; muziek van een andere app wordt op iPhone daarbij gepauzeerd.'
         : 'Houd het scherm aan (de app voorkomt vergrendelen waar dat kan); de piepjes spelen over je muziek heen.' }}
-    </p>
-    <RouterLink
-      class="btn"
+    </HintText>
+    <AppButton
       to="/"
     >
       Terug
-    </RouterLink>
+    </AppButton>
   </div>
 
   <div
@@ -435,13 +435,13 @@ onBeforeUnmount(() => {
         ⏭
       </button>
     </div>
-    <button
-      class="btn danger stop"
+    <AppButton
+      variant="danger" class="stop"
       data-act="stop"
       @click="control('stop')"
     >
       ■ Stoppen
-    </button>
+    </AppButton>
     <p
       class="unlock-hint"
       :hidden="!showUnlockHint"
@@ -481,11 +481,10 @@ onBeforeUnmount(() => {
       to="/"
     >
       {{ done.saved ? 'Overslaan' : 'Naar overzicht' }}
-    </RouterLink>{{ ' ' }}<RouterLink
-      class="btn"
+    </RouterLink>{{ ' ' }}<AppButton
       to="/history"
     >
       Geschiedenis
-    </RouterLink>
+    </AppButton>
   </div>
 </template>

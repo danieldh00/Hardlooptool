@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
 
+import AppCard from '@/components/ui/AppCard.vue'
+import AppButton from '@/components/ui/AppButton.vue'
 import { syncNow } from '@/composables/useAppState'
 import { copyPreset, formatDay, presetTrainingId, stripSegments, summaryChips, upcoming } from '@/domain/app-data'
 import * as Workout from '@/domain/workout'
@@ -31,7 +33,7 @@ async function copy(): Promise<void> {
 </script>
 
 <template>
-  <article class="card training">
+  <AppCard as="article" class="training">
     <div class="training-head">
       <h3>{{ training.name }}</h3>
       <span class="total">{{ Workout.formatDuration(Workout.totalDuration(training)) }}</span>
@@ -63,27 +65,25 @@ async function copy(): Promise<void> {
       📆 Gepland: {{ planned.map(formatDay).join(', ') }}
     </p>
     <div class="actions">
-      <RouterLink
-        class="btn primary"
+      <AppButton
+        variant="primary"
         :to="`/run/${encodeURIComponent(id)}`"
       >
         ▶ Start
-      </RouterLink>
+      </AppButton>
       <WatchLink :id="preset ? presetTrainingId(presetId) : own.id" />
-      <button
+      <AppButton
         v-if="preset"
-        class="btn"
         @click="copy"
       >
         Kopiëren en aanpassen
-      </button>
-      <RouterLink
+      </AppButton>
+      <AppButton
         v-else
-        class="btn"
         :to="`/edit/${own.id}`"
       >
         Bewerken
-      </RouterLink>
+      </AppButton>
     </div>
-  </article>
+  </AppCard>
 </template>

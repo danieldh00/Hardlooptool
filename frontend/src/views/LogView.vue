@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
+import AppButton from '@/components/ui/AppButton.vue'
 import LogForm from '@/components/LogForm.vue'
 import { formatDate, formatTime } from '@/domain/app-data'
 import { Store, track } from '@/domain/storage'
@@ -29,23 +30,21 @@ const run = computed(() => {
         title="Loopdagboek"
         @saved="router.push('/history')"
       />
-      <RouterLink
-        class="btn"
+      <AppButton
         to="/history"
       >
         Terug
-      </RouterLink>
+      </AppButton>
     </section>
   </template>
   <template v-else>
     <p class="muted">
       Loopje niet gevonden.
     </p>
-    <RouterLink
-      class="btn"
+    <AppButton
       to="/history"
     >
       Terug
-    </RouterLink>
+    </AppButton>
   </template>
 </template>

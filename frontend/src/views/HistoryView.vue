@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { RouterLink } from 'vue-router'
 
+import AppButton from '@/components/ui/AppButton.vue'
 import WeekOverview from '@/components/WeekOverview.vue'
 import { isOnline, showToast, syncNow } from '@/composables/useAppState'
 import { activityLine, allRuns, formatDate, formatTime, runLine } from '@/domain/app-data'
@@ -45,26 +45,26 @@ function remove(id: string): void {
   <section>
     <div class="section-head">
       <h2>Geschiedenis</h2>
-      <button
-        class="btn small"
+      <AppButton
+        size="small"
         @click="exportExcel"
       >
         📊 Excel
-      </button>
+      </AppButton>
     </div>
     <div class="head-actions">
-      <RouterLink
-        class="btn small"
+      <AppButton
+        size="small"
         to="/progress"
       >
         📈 Progressie
-      </RouterLink>
-      <RouterLink
-        class="btn small"
+      </AppButton>
+      <AppButton
+        size="small"
         to="/log/new"
       >
         ＋ Loopje toevoegen
-      </RouterLink>
+      </AppButton>
     </div>
     <WeekOverview />
     <p

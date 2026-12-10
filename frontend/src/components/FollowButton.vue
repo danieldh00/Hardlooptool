@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppButton from '@/components/ui/AppButton.vue'
 import { saveProfile } from '@/domain/app-data'
 import { showToast, syncNow } from '@/composables/useAppState'
 
@@ -15,20 +16,20 @@ function follow(programId: string): void {
 </script>
 
 <template>
-  <button
-    v-if="followed"
-    class="btn small"
+  <AppButton
+v-if="followed"
+    size="small"
     data-follow=""
     @click="follow('')"
   >
     Niet meer volgen
-  </button>
-  <button
-    v-else
-    class="btn small"
+  </AppButton>
+  <AppButton
+v-else
+    size="small"
     :data-follow="props.id"
     @click="follow(props.id)"
   >
     ⭐ Dit schema volgen
-  </button>
+  </AppButton>
 </template>

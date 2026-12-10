@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 
+import AppCard from '@/components/ui/AppCard.vue'
+import AppButton from '@/components/ui/AppButton.vue'
 import RunDataFields from '@/components/RunDataFields.vue'
 import { showToast, syncNow } from '@/composables/useAppState'
 import { parseHr, parseKm } from '@/domain/app-data'
@@ -52,8 +54,9 @@ function save(): void {
 </script>
 
 <template>
-  <form
-    class="card log-form"
+  <AppCard
+as="form" class="log-form"
+   
     :data-log="id"
     @submit.prevent="save"
   >
@@ -112,11 +115,11 @@ function save(): void {
       v-model:distance="distance"
       v-model:avg-hr="avgHr"
     />
-    <button
-      class="btn primary"
+    <AppButton
+      variant="primary"
       type="submit"
     >
       Opslaan
-    </button>
-  </form>
+    </AppButton>
+  </AppCard>
 </template>

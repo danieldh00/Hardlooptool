@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import AppCard from '@/components/ui/AppCard.vue'
+import HintText from '@/components/ui/HintText.vue'
 import { computed } from 'vue'
-import { RouterLink } from 'vue-router'
 
+import AppButton from '@/components/ui/AppButton.vue'
 import LineChart from '@/components/LineChart.vue'
 import { allRuns, formatDate, profile } from '@/domain/app-data'
 import { steadyFilter, summary } from '@/domain/progress'
@@ -36,34 +38,34 @@ const sourceText = computed(() => {
   <section>
     <div class="section-head">
       <h2>Progressie</h2>
-      <RouterLink
-        class="btn small"
+      <AppButton
+        size="small"
         to="/history"
       >
         Geschiedenis
-      </RouterLink>
+      </AppButton>
     </div>
-    <div
+    <AppCard
       v-if="data.sum.counted === 0"
-      class="card"
+     
     >
       <h3>Nog geen gegevens</h3>
       <p class="small">
         Vul bij een loopje de <strong>afstand</strong> en je <strong>gemiddelde hartslag</strong> in (✎ in de geschiedenis, of direct na het lopen). Staat het niet in de app, voeg het dan toe met <RouterLink to="/log/new">＋ Loopje</RouterLink>.
       </p>
-      <p class="muted small">
+      <HintText>
         Zodra er een automatische koppeling met je horloge is, komen deze gegevens vanzelf binnen.
-      </p>
-    </div>
-    <div class="card prediction">
+      </HintText>
+    </AppCard>
+    <AppCard class="prediction">
       <h3>Voorspelde 5 km</h3>
       <template v-if="data.sum.prediction">
         <p class="big-total">
           {{ formatDuration(data.sum.prediction.time ?? 0) }}
         </p>
-        <p class="muted small">
+        <HintText>
           VDOT {{ String(data.sum.prediction.vdot).replace('.', ',') }}, {{ sourceText }}. 10 km: {{ formatDuration(predictTime(data.sum.prediction.vdot, 10000) ?? 0) }}.
-        </p>
+        </HintText>
         <p
           v-if="data.sum.prediction.source === 'run'"
           class="muted small"
@@ -83,8 +85,8 @@ const sourceText = computed(() => {
         invert
         label="Voorspelde 5 km-tijd per maand"
       />
-    </div>
-    <div class="card">
+    </AppCard>
+    <AppCard>
       <h3>Persoonlijke records</h3>
       <template v-if="data.sum.records.length">
         <ul class="records">
@@ -97,9 +99,9 @@ const sourceText = computed(() => {
             <span class="muted small">{{ formatPace(record.pace) }} /km · {{ formatDate(record.run.startedAt) }}<template v-if="!record.exact"> · uit {{ formatDistance(Math.round(record.run.meters ?? 0)) }}</template></span>
           </li>
         </ul>
-        <p class="muted small">
+        <HintText>
           ≤ = snelste gemiddelde tempo over een langere loop; je liep die afstand dus minstens zo snel.
-        </p>
+        </HintText>
       </template>
       <p
         v-else
@@ -107,12 +109,12 @@ const sourceText = computed(() => {
       >
         Nog geen loopjes van minstens 1 km met afstand.
       </p>
-    </div>
-    <div class="card">
+    </AppCard>
+    <AppCard>
       <h3>Tempo bij {{ data.sum.trend.refHr }} bpm</h3>
-      <p class="muted small">
+      <HintText>
         Je tempo omgerekend naar dezelfde hartslag ({{ data.athlete.maxHr ? '70% van je hartslagreserve' : 'stel je max- en rusthartslag in bij Coach voor een persoonlijke waarde' }}). Gaat de lijn omhoog, dan loop je sneller bij dezelfde inspanning. Alleen rustige, gelijkmatige loopjes tellen mee.
-      </p>
+      </HintText>
       <LineChart
         v-if="data.sum.withHr"
         :points="data.sum.trend.series.map((entry) => ({ month: entry.month, value: entry.pace }))"
@@ -146,6 +148,6 @@ const sourceText = computed(() => {
           Gelijk gebleven.
         </p>
       </template>
-    </div>
+    </AppCard>
   </section>
 </template>

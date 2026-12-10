@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import AppCard from '@/components/ui/AppCard.vue'
+import HintText from '@/components/ui/HintText.vue'
 import { computed } from 'vue'
-import { RouterLink } from 'vue-router'
 
+import AppButton from '@/components/ui/AppButton.vue'
 import { CUSTOM_PROGRAM, formatDay, isoDay, plansList } from '@/domain/app-data'
 import * as Workout from '@/domain/workout'
 
@@ -25,7 +27,7 @@ const plan = computed(() => {
         :followed="followed"
       />
     </div>
-    <article class="card program">
+    <AppCard as="article" class="program">
       <template v-if="plan">
         <p class="notes">
           {{ plan.name }} · {{ plan.first ? formatDay(plan.first) : '' }} t/m {{ plan.last ? formatDay(plan.last) : '' }}
@@ -33,9 +35,9 @@ const plan = computed(() => {
         <div class="program-progress">
           <span :style="{ width: `${String(plan.count ? (plan.finished / plan.count) * 100 : 0)}%` }" />
         </div>
-        <p class="muted small">
+        <HintText>
           {{ plan.finished }} van {{ plan.count }} trainingen gedaan
-        </p>
+        </HintText>
         <div
           v-if="plan.next"
           class="program-next"
@@ -44,12 +46,12 @@ const plan = computed(() => {
             <strong>Volgende: {{ plan.next.t.name }}</strong>
             <span class="muted small">{{ plan.next.d === isoDay() ? 'Vandaag' : formatDay(plan.next.d) }} · {{ Workout.outline(plan.next.t) }}</span>
           </div>
-          <RouterLink
-            class="btn primary"
+          <AppButton
+            variant="primary"
             :to="`/run/${encodeURIComponent(plan.next.t.id)}`"
           >
             ▶ Start
-          </RouterLink>
+          </AppButton>
         </div>
         <p v-else>
           <strong>🎉 Schema afgerond!</strong>
@@ -62,18 +64,18 @@ const plan = computed(() => {
         Nog geen schema op maat. Maak er een bij de Coach.
       </p>
       <div class="actions">
-        <RouterLink
-          class="btn small"
+        <AppButton
+          size="small"
           to="/coach"
         >
           Naar de Coach
-        </RouterLink> <RouterLink
-          class="btn small"
+        </AppButton> <AppButton
+          size="small"
           to="/plan"
         >
           Planning
-        </RouterLink>
+        </AppButton>
       </div>
-    </article>
+    </AppCard>
   </section>
 </template>

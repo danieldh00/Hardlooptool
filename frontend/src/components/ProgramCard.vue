@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import AppCard from '@/components/ui/AppCard.vue'
+import HintText from '@/components/ui/HintText.vue'
 import { computed } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
 
+import AppButton from '@/components/ui/AppButton.vue'
 import { syncNow } from '@/composables/useAppState'
 import { completedPresetIds, copyPreset, presetTrainingId } from '@/domain/app-data'
 import * as Workout from '@/domain/workout'
@@ -37,16 +40,16 @@ async function copy(presetId: string): Promise<void> {
         :followed="followed === true"
       />
     </div>
-    <article class="card program">
+    <AppCard as="article" class="program">
       <p class="notes">
         {{ program.description }}
       </p>
       <div class="program-progress">
         <span :style="{ width: `${String((count / program.trainings.length) * 100)}%` }" />
       </div>
-      <p class="muted small">
+      <HintText>
         {{ count }} van {{ program.trainings.length }} trainingen gedaan
-      </p>
+      </HintText>
       <div
         v-if="next"
         class="program-next"
@@ -55,12 +58,12 @@ async function copy(presetId: string): Promise<void> {
           <strong>Volgende: {{ next.name }}</strong>
           <span class="muted small">{{ next.summary || next.notes }} · {{ Workout.formatDuration(Workout.totalDuration(next)) }}</span>
         </div>
-        <RouterLink
-          class="btn primary"
+        <AppButton
+          variant="primary"
           :to="`/run/${encodeURIComponent(`preset:${next.presetId}`)}`"
         >
           ▶ Start
-        </RouterLink>
+        </AppButton>
       </div>
       <p v-else>
         <strong>🎉 Schema afgerond!</strong>
@@ -90,15 +93,15 @@ async function copy(presetId: string): Promise<void> {
             >
               ✎
             </button>
-            <RouterLink
-              class="btn small"
+            <AppButton
+              size="small"
               :to="`/run/${encodeURIComponent(`preset:${training.presetId}`)}`"
             >
               ▶
-            </RouterLink>
+            </AppButton>
           </div>
         </template>
       </details>
-    </article>
+    </AppCard>
   </section>
 </template>
