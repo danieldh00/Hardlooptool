@@ -47,6 +47,16 @@ return [
             'sslmode' => env('DB_SSLMODE', 'prefer'),
         ],
 
+        // Read-only source for `php artisan hardlopen:import`: the database of the previous (Node) app.
+        // Only set LEGACY_DATABASE_URL while importing; use a read-only role.
+        'legacy' => [
+            'driver' => 'pgsql',
+            'url' => env('LEGACY_DATABASE_URL'),
+            'search_path' => 'public',
+            'sslmode' => env('LEGACY_DB_SSLMODE', 'prefer'),
+            'prefix' => '',
+        ],
+
     ],
 
     /*
