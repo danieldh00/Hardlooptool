@@ -4,6 +4,8 @@ namespace Tests\Feature\Domains\Admin;
 
 use App\Domains\Admin\AdminTokens;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\TestResponse;
+use Symfony\Component\HttpFoundation\Response;
 use Tests\TestCase;
 
 /**
@@ -34,5 +36,41 @@ abstract class AdminTestCase extends TestCase
     protected function training(string $name = 'Rustig'): array
     {
         return ['name' => $name, 'items' => [['type' => 'step', 'kind' => 'run', 'duration' => 600]]];
+    }
+
+    /**
+     * @param  TestResponse<Response>  $response
+     */
+    protected function idOf(TestResponse $response): string
+    {
+        $id = $response->json('id');
+        $this->assertIsString($id);
+
+        return $id;
+    }
+
+    /**
+     * @param  TestResponse<Response>  $response
+     */
+    protected function versionOf(TestResponse $response): int
+    {
+        $version = $response->json('version');
+        $this->assertIsInt($version);
+
+        return $version;
+    }
+
+    /**
+     * Ids of the items of a list response.
+     *
+     * @param  TestResponse<Response>  $response
+     * @return list<mixed>
+     */
+    protected function itemIds(TestResponse $response): array
+    {
+        $items = $response->json('items');
+        $this->assertIsArray($items);
+
+        return array_values(array_column($items, 'id'));
     }
 }

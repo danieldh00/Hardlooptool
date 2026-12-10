@@ -125,18 +125,18 @@ final class AdminContractTest extends AdminTestCase
         $token = $this->bearer($this->token('read'));
 
         $first = $this->getJson('/api/admin/v1/trainings?limit=2', $token)->assertOk();
-        $this->assertSame(['train-0001', 'train-0002'], array_column($first->json('items'), 'id'));
+        $this->assertSame(['train-0001', 'train-0002'], $this->itemIds($first));
         $cursor = $first->json('nextCursor');
         $this->assertIsString($cursor);
 
         $second = $this->getJson('/api/admin/v1/trainings?limit=2&cursor='.$cursor, $token)->assertOk();
-        $this->assertSame(['train-0003'], array_column($second->json('items'), 'id'));
+        $this->assertSame(['train-0003'], $this->itemIds($second));
         $this->assertTrue($second->json('items.0.deleted'));
         $this->assertNull($second->json('nextCursor'));
 
         // since is inclusive and filters on changedAt.
         $since = $this->getJson('/api/admin/v1/trainings?since='.(self::T + 6), $token)->assertOk();
-        $this->assertSame(['train-0002', 'train-0003'], array_column($since->json('items'), 'id'));
+        $this->assertSame(['train-0002', 'train-0003'], $this->itemIds($since));
     }
 
     public function test_list_parameters_are_checked(): void

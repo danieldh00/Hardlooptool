@@ -21,12 +21,12 @@ final class AdminWriteTest extends AdminTestCase
 
         $response = $this->postJson('/api/admin/v1/trainings', $this->training('Nieuw') + ['id' => 'ignored', 'version' => 5, 'totalDuration' => 1], $headers)->assertCreated();
 
-        $this->assertNotSame('ignored', $response->json('id'));
-        $this->assertMatchesRegularExpression('/^[A-Za-z0-9_-]{16}$/', (string) $response->json('id'));
-        $this->assertSame($response->json('updatedAt'), $response->json('version'));
+        $this->assertNotSame('ignored', $this->idOf($response));
+        $this->assertMatchesRegularExpression('/^[A-Za-z0-9_-]{16}$/', (string) $this->idOf($response));
+        $this->assertSame($response->json('updatedAt'), $this->versionOf($response));
         $this->assertSame(600, $response->json('totalDuration'));
         $this->assertSame('', $response->json('notes'));
-        $this->getJson('/api/admin/v1/trainings/'.$response->json('id'), $headers)->assertOk()->assertJson(['name' => 'Nieuw']);
+        $this->getJson('/api/admin/v1/trainings/'.$this->idOf($response), $headers)->assertOk()->assertJson(['name' => 'Nieuw']);
     }
 
     public function test_created_record_reaches_the_apps_sync_with_a_newer_changed_at(): void
@@ -34,14 +34,16 @@ final class AdminWriteTest extends AdminTestCase
         $headers = $this->auth();
         $this->actingAs(User::factory()->create());
         $this->postJson('/api/sync', ['trainings' => [['id' => 'train-0001', 'updatedAt' => self::T, 'name' => 'App', 'items' => [['type' => 'step', 'kind' => 'run', 'duration' => 60]]]]])->assertOk();
-        $before = (int) DB::table('trainings')->selectRaw('(extract(epoch from max(changed_at)) * 1000)::bigint as last')->value('last');
+        $last = DB::table('trainings')->selectRaw('(extract(epoch from max(changed_at)) * 1000)::bigint as last')->value('last');
+        $this->assertIsNumeric($last);
+        $before = (int) $last;
 
         $created = $this->postJson('/api/admin/v1/trainings', $this->training(), $headers)->assertCreated();
 
         $this->assertGreaterThan($before, $created->json('changedAt'));
         $snapshot = $this->getJson('/api/sync')->json('trainings');
         $this->assertIsArray($snapshot);
-        $this->assertContains($created->json('id'), array_column($snapshot, 'id'));
+        $this->assertContains($this->idOf($created), array_column($snapshot, 'id'));
     }
 
     public function test_invalid_input_is_400_with_a_message(): void
@@ -79,14 +81,14 @@ final class AdminWriteTest extends AdminTestCase
     {
         $headers = $this->auth();
         $created = $this->postJson('/api/admin/v1/trainings', $this->training() + ['notes' => 'blijft'], $headers)->assertCreated();
-        $id = $created->json('id');
+        $id = $this->idOf($created);
 
         $this->putJson("/api/admin/v1/trainings/{$id}", ['name' => 'Nieuw'], $headers)->assertStatus(428)->assertJson(['error' => 'precondition_required']);
 
-        $updated = $this->putJson("/api/admin/v1/trainings/{$id}", ['name' => 'Nieuw'], $headers + ['If-Match' => '"'.$created->json('version').'"'])->assertOk();
+        $updated = $this->putJson("/api/admin/v1/trainings/{$id}", ['name' => 'Nieuw'], $headers + ['If-Match' => '"'.$this->versionOf($created).'"'])->assertOk();
         $this->assertSame('Nieuw', $updated->json('name'));
         $this->assertSame('blijft', $updated->json('notes'));
-        $this->assertGreaterThan($created->json('version'), $updated->json('version'));
+        $this->assertGreaterThan($this->versionOf($created), $this->versionOf($updated));
         $this->assertGreaterThan($created->json('changedAt'), $updated->json('changedAt'));
     }
 
@@ -97,7 +99,7 @@ final class AdminWriteTest extends AdminTestCase
         $item = $created->json();
         $this->assertIsArray($item);
 
-        $this->putJson('/api/admin/v1/trainings/'.$created->json('id'), $item, $headers + ['If-Match' => (string) $created->json('version')])
+        $this->putJson('/api/admin/v1/trainings/'.$this->idOf($created), $item, $headers + ['If-Match' => (string) $this->versionOf($created)])
             ->assertOk()->assertJson(['name' => 'Rustig']);
     }
 
@@ -105,10 +107,10 @@ final class AdminWriteTest extends AdminTestCase
     {
         $headers = $this->auth();
         $created = $this->postJson('/api/admin/v1/trainings', $this->training(), $headers)->assertCreated();
-        $id = $created->json('id');
-        $this->putJson("/api/admin/v1/trainings/{$id}", ['name' => 'Eerst'], $headers + ['If-Match' => (string) $created->json('version')])->assertOk();
+        $id = $this->idOf($created);
+        $this->putJson("/api/admin/v1/trainings/{$id}", ['name' => 'Eerst'], $headers + ['If-Match' => (string) $this->versionOf($created)])->assertOk();
 
-        $this->putJson("/api/admin/v1/trainings/{$id}", ['name' => 'Te laat'], $headers + ['If-Match' => (string) $created->json('version')])
+        $this->putJson("/api/admin/v1/trainings/{$id}", ['name' => 'Te laat'], $headers + ['If-Match' => (string) $this->versionOf($created)])
             ->assertStatus(412)->assertJson(['error' => 'version_conflict', 'current' => ['id' => $id, 'name' => 'Eerst']]);
         $this->deleteJson("/api/admin/v1/trainings/{$id}", [], $headers + ['If-Match' => 'abc'])->assertStatus(412);
     }
@@ -125,16 +127,16 @@ final class AdminWriteTest extends AdminTestCase
     {
         $headers = $this->auth();
         $created = $this->postJson('/api/admin/v1/trainings', $this->training(), $headers)->assertCreated();
-        $id = $created->json('id');
+        $id = $this->idOf($created);
 
         $this->deleteJson("/api/admin/v1/trainings/{$id}", [], $headers)->assertStatus(428);
-        $this->deleteJson("/api/admin/v1/trainings/{$id}", [], $headers + ['If-Match' => (string) $created->json('version')])->assertNoContent();
+        $this->deleteJson("/api/admin/v1/trainings/{$id}", [], $headers + ['If-Match' => (string) $this->versionOf($created)])->assertNoContent();
 
         $tombstone = $this->getJson("/api/admin/v1/trainings/{$id}", $headers)->assertOk();
         $this->assertTrue($tombstone->json('deleted'));
-        $this->assertGreaterThan($created->json('version'), $tombstone->json('version'));
+        $this->assertGreaterThan($this->versionOf($created), $this->versionOf($tombstone));
         $this->assertArrayNotHasKey('name', (array) $tombstone->json());
-        $this->deleteJson("/api/admin/v1/trainings/{$id}", [], $headers + ['If-Match' => (string) $tombstone->json('version')])->assertNotFound();
+        $this->deleteJson("/api/admin/v1/trainings/{$id}", [], $headers + ['If-Match' => (string) $this->versionOf($tombstone)])->assertNotFound();
     }
 
     public function test_profile_can_be_changed_and_vdot_is_computed(): void
@@ -145,7 +147,7 @@ final class AdminWriteTest extends AdminTestCase
         $current = $this->getJson('/api/admin/v1/profile/athlete', $headers)->assertOk();
         $this->assertSame(30.8, $current->json('vdot'));
 
-        $changed = $this->putJson('/api/admin/v1/profile/athlete', ['maxHr' => 188, 'vdot' => 99], $headers + ['If-Match' => (string) $current->json('version')])->assertOk();
+        $changed = $this->putJson('/api/admin/v1/profile/athlete', ['maxHr' => 188, 'vdot' => 99], $headers + ['If-Match' => (string) $this->versionOf($current)])->assertOk();
 
         $this->assertSame(188, $changed->json('maxHr'));
         $this->assertSame(5000, $changed->json('raceDistance'));
@@ -162,7 +164,7 @@ final class AdminWriteTest extends AdminTestCase
         ]]])->assertOk();
         $current = $this->getJson('/api/admin/v1/history/run-00001', $headers)->assertOk();
 
-        $this->putJson('/api/admin/v1/history/run-00001', ['rpe' => 7, 'activityId' => 'x-nope'], $headers + ['If-Match' => (string) $current->json('version')])
+        $this->putJson('/api/admin/v1/history/run-00001', ['rpe' => 7, 'activityId' => 'x-nope'], $headers + ['If-Match' => (string) $this->versionOf($current)])
             ->assertOk()->assertJson(['rpe' => 7, 'activityId' => 'strava-1']);
 
         $snapshot = $this->getJson('/api/sync')->json('history.0');
