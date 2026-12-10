@@ -31,7 +31,7 @@ final class IntegrationStore
     }
 
     /**
-     * @param  array<string, mixed>  $value
+     * @param  array<mixed, mixed>  $value
      */
     public function put(string $provider, array $value): void
     {

@@ -60,7 +60,7 @@ final class StravaWebhook
     /**
      * Handles one message; true when it was ours and handled. A change only schedules a sync.
      *
-     * @param  array<string, mixed>  $event
+     * @param  array<mixed, mixed>  $event
      */
     public function handle(array $event): bool
     {

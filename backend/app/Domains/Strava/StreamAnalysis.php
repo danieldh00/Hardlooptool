@@ -15,7 +15,7 @@ final class StreamAnalysis
     /**
      * Strava streams (key_by_type=true) to the compact form {t, d, hr, alt, cad}; null when unusable.
      *
-     * @param  array<string, mixed>  $raw
+     * @param  array<mixed, mixed>  $raw
      * @return array{t: list<int>, d: list<float>, hr: list<int|null>|null, alt: list<float|null>|null, cad: list<int|null>|null}|null
      */
     public static function compact(array $raw): ?array
@@ -129,7 +129,7 @@ final class StreamAnalysis
     }
 
     /**
-     * @param  array<string, mixed>  $raw
+     * @param  array<mixed, mixed>  $raw
      * @return list<mixed>|null
      */
     private static function pick(array $raw, string $key): ?array

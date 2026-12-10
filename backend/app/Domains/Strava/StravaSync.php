@@ -32,7 +32,7 @@ final class StravaSync
     ) {}
 
     /**
-     * @return array{imported: int, detailed: int, lastSync: int, shoes: list<array<string, mixed>>}
+     * @return array{imported: int, detailed: int, lastSync: int, shoes: list<array<mixed, mixed>>}
      */
     public function sync(): array
     {
@@ -82,7 +82,7 @@ final class StravaSync
     /**
      * Laps and per-second data of one activity for the analysis screen; fetched from Strava when not stored yet.
      *
-     * @return array{activity: array<string, mixed>, streams: array<string, mixed>|null}|null null when unknown
+     * @return array{activity: array<mixed, mixed>, streams: array<mixed, mixed>|null}|null null when unknown
      */
     public function detail(string $id): ?array
     {
@@ -103,7 +103,7 @@ final class StravaSync
     }
 
     /**
-     * @param  list<array<string, mixed>>  $runs
+     * @param  list<array<mixed, mixed>>  $runs
      */
     private function store(array $runs, int $stamp): int
     {
@@ -147,7 +147,7 @@ final class StravaSync
     /**
      * An Apple Health import of the same run becomes a tombstone as soon as Strava has it.
      *
-     * @param  list<array<string, mixed>>  $runs
+     * @param  list<array<mixed, mixed>>  $runs
      */
     private function dropHealthDuplicates(array $runs, int $stamp): void
     {
@@ -166,8 +166,8 @@ final class StravaSync
     }
 
     /**
-     * @param  array<string, mixed>  $tokens
-     * @return list<array<string, mixed>>
+     * @param  array<mixed, mixed>  $tokens
+     * @return list<array<mixed, mixed>>
      */
     private function shoes(array $tokens, mixed $previous): array
     {
@@ -200,7 +200,7 @@ final class StravaSync
     /**
      * Fetches laps and streams of one activity and stores them, with the best efforts in the activity record.
      *
-     * @param  array<string, mixed>  $tokens
+     * @param  array<mixed, mixed>  $tokens
      */
     private function fetchDetail(array $tokens, string $id): void
     {
@@ -230,7 +230,7 @@ final class StravaSync
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array<mixed, mixed>
      */
     private function activity(string $id): array
     {

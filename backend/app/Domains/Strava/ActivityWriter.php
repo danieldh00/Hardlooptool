@@ -19,7 +19,7 @@ final class ActivityWriter
     ) {}
 
     /**
-     * @param  list<array<string, mixed>>  $records  raw activity records (id, updatedAt, ...)
+     * @param  list<array<mixed, mixed>>  $records  raw activity records (id, updatedAt, ...)
      */
     public function write(array $records): void
     {
@@ -101,7 +101,7 @@ final class ActivityWriter
     /**
      * One stored activity in the sync JSON shape, or null when unknown.
      *
-     * @return array<string, mixed>|null
+     * @return array<mixed, mixed>|null
      */
     public function record(string $id): ?array
     {

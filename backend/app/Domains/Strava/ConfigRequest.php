@@ -8,7 +8,7 @@ use Illuminate\Foundation\Http\FormRequest;
 final class ConfigRequest extends FormRequest
 {
     /**
-     * @return array<string, mixed>
+     * @return array<mixed, mixed>
      */
     public function rules(): array
     {

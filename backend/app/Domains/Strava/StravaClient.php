@@ -42,7 +42,7 @@ final class StravaClient
     }
 
     /**
-     * @return array<string, mixed>|null
+     * @return array<mixed, mixed>|null
      */
     public function tokens(): ?array
     {
@@ -52,7 +52,7 @@ final class StravaClient
     }
 
     /**
-     * @param  array<string, mixed>  $tokens
+     * @param  array<mixed, mixed>  $tokens
      */
     public function saveTokens(array $tokens): void
     {
@@ -65,7 +65,7 @@ final class StravaClient
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array<mixed, mixed>
      */
     public function exchangeCode(string $code): array
     {
@@ -75,7 +75,7 @@ final class StravaClient
             'accessToken' => $t['access_token'] ?? null,
             'refreshToken' => $t['refresh_token'] ?? null,
             'expiresAt' => $this->ms($t['expires_at'] ?? 0),
-            'athlete' => is_array($athlete) ? ['id' => $athlete['id'] ?? null, 'name' => trim(($athlete['firstname'] ?? '').' '.($athlete['lastname'] ?? ''))] : null,
+            'athlete' => is_array($athlete) ? ['id' => $athlete['id'] ?? null, 'name' => trim((is_string($athlete['firstname'] ?? null) ? $athlete['firstname'] : '').' '.(is_string($athlete['lastname'] ?? null) ? $athlete['lastname'] : ''))] : null,
             'lastSync' => 0,
             'shoes' => [],
         ];
@@ -87,7 +87,7 @@ final class StravaClient
     /**
      * A valid access token, refreshed when needed (Strava tokens last 6 hours).
      *
-     * @return array<string, mixed>
+     * @return array<mixed, mixed>
      */
     public function freshTokens(): array
     {
@@ -109,7 +109,7 @@ final class StravaClient
     /**
      * GET on the Strava API. With $allow404 a missing resource gives null.
      *
-     * @param  array<string, mixed>  $tokens
+     * @param  array<mixed, mixed>  $tokens
      * @param  array<string, scalar>  $query
      */
     public function get(array $tokens, string $path, array $query = [], bool $allow404 = false): mixed
@@ -173,8 +173,8 @@ final class StravaClient
     }
 
     /**
-     * @param  array<string, string>  $params
-     * @return array<string, mixed>
+     * @param  array<string, mixed>  $params
+     * @return array<mixed, mixed>
      */
     private function tokenRequest(array $params): array
     {
