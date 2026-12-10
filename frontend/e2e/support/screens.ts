@@ -20,6 +20,7 @@ export const screens: Screen[] = [
   { name: 'history', path: '/#/history', view: 'src/views/HistoryView.vue' },
   { name: 'week', path: '/#/week', view: 'src/views/WeekView.vue' },
   { name: 'log-new', path: '/#/log/new', view: 'src/views/AddRunView.vue' },
+  { name: 'run', path: '/#/run/preset:start-to-run-1', view: 'src/views/RunView.vue' },
   { name: 'login', path: '/#/login', view: 'src/views/LoginView.vue', visitor: 'guest' },
 ]
 

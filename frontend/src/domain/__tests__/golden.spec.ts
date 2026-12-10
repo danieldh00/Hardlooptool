@@ -1,7 +1,9 @@
 import { createRequire } from 'node:module'
 import { describe, expect, it } from 'vitest'
 
+import * as analysis from '../analysis'
 import * as coach from '../coach'
+import * as runner from '../runner'
 import * as stats from '../stats'
 import type { HistoryRecord } from '../types'
 import * as workout from '../workout'
@@ -18,6 +20,8 @@ const oldWorkout: any = load(`${legacyDir}workout.js`)
 const oldStats: any = load(`${legacyDir}stats.js`)
 const oldZones: any = load(`${legacyDir}zones.js`)
 const oldCoach: any = load(`${legacyDir}coach.js`)
+const oldRunner: any = load(`${legacyDir}runner.js`)
+const oldAnalysis: any = load(`${legacyDir}analysis.js`)
 
 const everyTraining = [...workout.PRESETS, ...workout.PROGRAMS.flatMap((p) => p.trainings), ...workout.RETIRED_PRESETS]
 
@@ -167,5 +171,31 @@ describe('coach', () => {
       expect(coach.warnings({ history, trainings, today })).toEqual(oldCoach.warnings({ history, trainings, today }))
     }
     expect(coach.GOALS).toEqual(oldCoach.GOALS)
+  })
+})
+
+describe('runner', () => {
+  const steps = [{ kind: 'ready', label: 'Klaar voor de start', duration: 5 }, ...workout.flatten(workout.PRESETS[0] as never)]
+  const started = { steps, trainingId: 'x', name: 'Test', accumulatedMs: 0, runningSince: 1_000_000, startedAt: 1_000_000, finished: false, marks: [[1_000_000, 0, 1]] }
+
+  it('matches the legacy position, controls and cues at several moments', () => {
+    for (const offset of [0, 1500, 4000, 70_000, 400_000, 9_999_999]) {
+      const now = 1_000_000 + offset
+      expect(runner.position(started as never, now)).toEqual(oldRunner.position(started, now))
+      expect(runner.cues(started as never, now)).toEqual(oldRunner.cues(started, now))
+      expect(runner.skip(started as never, now)).toEqual(oldRunner.skip(started, now))
+      expect(runner.previous(started as never, now)).toEqual(oldRunner.previous(started, now))
+      const paused = runner.pause(started as never, now)
+      expect(paused).toEqual(oldRunner.pause(started, now))
+      expect(runner.resume(paused, now + 5000)).toEqual(oldRunner.resume(paused, now + 5000))
+      expect(runner.elapsedMs(started as never, now)).toBe(oldRunner.elapsedMs(started, now))
+    }
+    expect(runner.totalMs(started as never)).toBe(oldRunner.totalMs(started))
+  })
+
+  it('records the same step log as the legacy analysis', () => {
+    const paused = runner.skip(runner.pause(started as never, 1_050_000), 1_060_000)
+    expect(analysis.stepLogFromRun(paused)).toEqual(oldAnalysis.stepLogFromRun(paused))
+    expect(analysis.stepLogFromRun(null)).toBeNull()
   })
 })

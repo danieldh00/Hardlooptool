@@ -1,15 +1,491 @@
 <script setup lang="ts">
-import { RouterLink } from 'vue-router'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+
+import LogForm from '@/components/LogForm.vue'
+import { syncNow } from '@/composables/useAppState'
+import { currentVdot, kindInfo, presetTrainingId, READY, stripSegments, summaryChips, targetText } from '@/domain/app-data'
+import { stepLogFromRun } from '@/domain/analysis'
+import * as Audio from '@/domain/audio'
+import * as Runner from '@/domain/runner'
+import type { RunStep } from '@/domain/runner'
+import { Store } from '@/domain/storage'
+import type { HistoryRecord } from '@/domain/types'
+import * as Workout from '@/domain/workout'
+import * as Zones from '@/domain/zones'
+
+/**
+ * "Loopscherm": the pre-start screen, the run itself and the "done" screen. The position in the run is
+ * derived from the wall clock only (see the legacy `runner.js`); beeps are scheduled ahead in the audio clock.
+ */
+const route = useRoute()
+const router = useRouter()
+
+type Phase = 'missing' | 'prestart' | 'active' | 'done'
+const phase = ref<Phase>('missing')
+const training = ref<(Workout.Training & { id?: string; fromPreset?: string; notes?: string }) | null>(null)
+const state = ref<Runner.RunState | null>(null)
+const now = ref(Date.now())
+const showUnlockHint = ref(false)
+const done = ref<{ completed: boolean; elapsed: number; planned: number; name: string; saved: HistoryRecord | null } | null>(null)
+
+const settings = Store.settings()
+const vdot = currentVdot()
+
+let timer: ReturnType<typeof setInterval> | undefined
+let wakeLock: WakeLockSentinel | null = null
+let lastIndex = -1
+let finishedHandled = false
+
+const themeMeta = (): Element | null => document.querySelector('meta[name=theme-color]')
+const setTheme = (color: string): void => {
+  themeMeta()?.setAttribute('content', color)
+}
+
+function resolveTraining(id: string): (Workout.Training & { id: string; fromPreset?: string; notes?: string }) | null {
+  const decoded = decodeURIComponent(id)
+  if (decoded.startsWith('preset:')) {
+    const preset = Workout.findPreset(decoded.slice(7))
+    return preset ? { ...preset, id: presetTrainingId(preset.presetId) } : null
+  }
+  return Store.trainings.get(decoded)
+}
+
+// ---- pre-start ----
+
+const prestart = computed(() => {
+  const current = training.value
+  if (!current) return null
+  const steps = Workout.flatten(current)
+  return { steps, strip: stripSegments(steps), chips: summaryChips(current) }
+})
+
+function go(): void {
+  const current = training.value
+  if (!current) return
+  Audio.unlock(settings)
+  const steps: RunStep[] = Workout.flatten(current)
+  if (settings.leadIn > 0) steps.unshift({ kind: 'ready', label: READY.label, duration: settings.leadIn })
+  // A planned copy of an example/programme counts in the history as the example itself, so programme progress counts.
+  const trainingId = current.fromPreset ? presetTrainingId(current.fromPreset) : (current.id ?? '')
+  Store.saveActiveRun(Runner.create({ steps, trainingId, name: current.name }))
+  void router.push('/run/active')
+}
+
+// ---- active run ----
+
+const position = computed(() => (state.value ? Runner.position(state.value, now.value) : null))
+const current = computed(() => {
+  const pos = position.value
+  const run = state.value
+  if (!pos?.step || !run) return null
+  const step = pos.step
+  const realSteps = run.steps.filter((candidate) => candidate.kind !== 'ready').length
+  const realIndex = run.steps.slice(0, pos.index + 1).filter((candidate) => candidate.kind !== 'ready').length
+  const next = run.steps[pos.index + 1]
+  const total = Runner.totalMs(run)
+  const target = step.target ? targetText(step.target, vdot) : ''
+  return {
+    color: kindInfo(step.kind).color,
+    label: step.label,
+    rep: step.rep ? `Ronde ${String(step.rep)} van ${String(step.reps)}` : '',
+    target: target ? `🎯 ${target}` : '',
+    time: Workout.formatDuration(Math.ceil(pos.stepRemainingMs / 1000)),
+    next: next ? { color: kindInfo(next.kind).color, label: next.label, duration: Workout.formatDuration(next.duration) } : null,
+    count: step.kind === 'ready' ? '' : `Stap ${String(realIndex)}/${String(realSteps)}`,
+    elapsed: `${Workout.formatDuration(pos.elapsedMs / 1000)} gelopen`,
+    remaining: `nog ${Workout.formatDuration((total - pos.elapsedMs) / 1000)}`,
+    totalBar: `${String((pos.elapsedMs / total) * 100)}%`,
+    stepBar: `${String((pos.stepElapsedMs / (step.duration * 1000)) * 100)}%`,
+    running: Runner.isRunning(run),
+  }
+})
+
+function persist(next: Runner.RunState): void {
+  state.value = next
+  Store.saveActiveRun(next)
+  Audio.schedule(Runner.cues(next))
+  updateMediaSession()
+  tick()
+}
+
+function announce(pos: Runner.Position, run: Runner.RunState): void {
+  const step = pos.step
+  if (!step) return
+  if (step.kind === 'ready') {
+    Audio.speak(`Klaar voor de start. ${run.name}.`)
+    return
+  }
+  const rep = step.rep ? `, ronde ${String(step.rep)} van ${String(step.reps)}` : ''
+  const seconds = Math.round(pos.stepRemainingMs / 1000)
+  const pace = step.target ? Zones.targetPace(vdot, step.target) : null
+  Audio.speak(`${step.label}, ${Workout.formatSpoken(seconds)}${rep}${pace ? `, tempo ${Zones.spokenPace(pace.mid)}` : ''}`)
+}
+
+function tick(): void {
+  const run = state.value
+  if (!run || finishedHandled) return
+  now.value = Date.now()
+  const pos = Runner.position(run, now.value)
+  if (pos.index >= run.steps.length) {
+    finish(true)
+    return
+  }
+  if (pos.index !== lastIndex) {
+    if (lastIndex !== -1 && Runner.isRunning(run)) {
+      announce(pos, run)
+      Audio.vibrate([300, 100, 300])
+    } else if (lastIndex === -1 && Runner.isRunning(run) && pos.stepElapsedMs < 1500) {
+      announce(pos, run)
+    }
+    lastIndex = pos.index
+    setTheme(kindInfo(pos.step?.kind ?? 'run').color)
+    updateMediaSession()
+  }
+}
+
+function stopLoop(): void {
+  clearInterval(timer)
+  timer = undefined
+  document.removeEventListener('visibilitychange', onVisible)
+  if (wakeLock) void wakeLock.release().catch(() => undefined)
+  wakeLock = null
+  Audio.cancelAll()
+}
+
+function finish(completed: boolean): void {
+  const run = state.value
+  if (!run || finishedHandled) return
+  finishedHandled = true
+  const final = Runner.pause(run)
+  // The lead-in ('Klaar voor de start') does not count as running time.
+  const raw = Math.round(Runner.elapsedMs(final) / 1000)
+  const lead = run.steps[0]?.kind === 'ready' ? run.steps[0].duration : 0
+  const elapsed = Math.max(0, raw - lead)
+  const planned = run.steps.filter((step) => step.kind !== 'ready').reduce((sum, step) => sum + step.duration, 0)
+  let saved: HistoryRecord | null = null
+  if (elapsed >= 30) {
+    saved = Store.history.put({ trainingId: run.trainingId, name: run.name, startedAt: run.startedAt, elapsed, planned, completed, stepLog: stepLogFromRun(final) })
+    void syncNow()
+  }
+  Store.saveActiveRun(null)
+  stopLoop()
+  if (completed) {
+    Audio.speak('Training voltooid. Goed gedaan!')
+    Audio.vibrate([500, 200, 500, 200, 800])
+  }
+  setTimeout(() => {
+    Audio.release()
+  }, completed ? 4000 : 0)
+  done.value = { completed, elapsed, planned, name: run.name, saved }
+  phase.value = 'done'
+  setTheme('#0f172a')
+}
+
+async function requestWakeLock(): Promise<void> {
+  try {
+    if ('wakeLock' in navigator && !wakeLock && document.visibilityState === 'visible') {
+      wakeLock = await navigator.wakeLock.request('screen')
+      wakeLock.addEventListener('release', () => {
+        wakeLock = null
+      })
+    }
+  } catch {
+    wakeLock = null
+  }
+}
+
+function updateMediaSession(): void {
+  const run = state.value
+  if (!run || !('mediaSession' in navigator)) return
+  const pos = Runner.position(run)
+  try {
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: pos.step ? `${pos.step.label}${pos.step.rep ? ` (${String(pos.step.rep)}/${String(pos.step.reps)})` : ''}` : 'Klaar',
+      artist: run.name,
+      album: 'Hardlopen',
+    })
+    navigator.mediaSession.playbackState = Runner.isRunning(run) ? 'playing' : 'paused'
+  } catch {
+    /* not supported */
+  }
+}
+
+function setupMediaSession(): void {
+  if (!('mediaSession' in navigator)) return
+  const handlers: [MediaSessionAction, () => void][] = [
+    ['play', () => {
+        if (state.value) persist(Runner.resume(state.value))
+      }],
+    ['pause', () => {
+        if (state.value) persist(Runner.pause(state.value))
+      }],
+    ['nexttrack', () => {
+        if (state.value) persist(Runner.skip(state.value))
+      }],
+    ['previoustrack', () => {
+        if (state.value) persist(Runner.previous(state.value))
+      }],
+  ]
+  for (const [action, handler] of handlers) {
+    try {
+      navigator.mediaSession.setActionHandler(action, handler)
+    } catch {
+      /* action not supported */
+    }
+  }
+}
+
+function onVisible(): void {
+  if (document.visibilityState !== 'visible' || !state.value) return
+  // Back from the background: realign the clock and reschedule everything.
+  Audio.resumeIfNeeded()
+  Audio.schedule(Runner.cues(state.value))
+  void requestWakeLock()
+  tick()
+}
+
+/** Every tap is a chance to (re)unlock audio, e.g. after reloading the page in the middle of a run. */
+function control(action: 'toggle' | 'skip' | 'prev' | 'stop'): void {
+  const run = state.value
+  if (!run) return
+  Audio.unlock(Store.settings())
+  showUnlockHint.value = false
+  if (action === 'toggle') persist(Runner.isRunning(run) ? Runner.pause(run) : Runner.resume(run))
+  else if (action === 'skip') persist(Runner.skip(run))
+  else if (action === 'prev') persist(Runner.previous(run))
+  else if (confirm('Training stoppen?')) finish(false)
+}
+
+function startActive(run: Runner.RunState): void {
+  state.value = run
+  phase.value = 'active'
+  lastIndex = -1
+  finishedHandled = run.finished
+  document.addEventListener('visibilitychange', onVisible)
+  setupMediaSession()
+  void requestWakeLock()
+  // After a reload the audio is not unlocked yet: then a tap is needed.
+  Audio.resumeIfNeeded()
+  Audio.schedule(Runner.cues(run))
+  showUnlockHint.value = Runner.isRunning(run) && Runner.elapsedMs(run) > 2000
+  timer = setInterval(tick, 250)
+  tick()
+}
+
+function init(id: string): void {
+  stopLoop()
+  const active = Store.activeRun()
+  if (id === 'active' && active) {
+    startActive(active)
+    return
+  }
+  const found = resolveTraining(id)
+  training.value = found
+  if (!found) {
+    phase.value = 'missing'
+    return
+  }
+  if (active && !active.finished && !confirm(`Er loopt nog een training (${active.name}). Die stoppen en deze starten?`)) {
+    void router.replace('/run/active')
+    return
+  }
+  phase.value = 'prestart'
+}
+
+watch(
+  () => String(route.params.id),
+  (id) => {
+    done.value = null
+    init(id)
+  },
+  { immediate: true },
+)
+
+onBeforeUnmount(() => {
+  stopLoop()
+  setTheme('#0f172a')
+})
 </script>
 
 <template>
-  <p class="muted">
-    Het loopscherm wordt in een volgende fase overgezet.
-  </p>
-  <RouterLink
-    class="btn"
-    to="/"
+  <template v-if="phase === 'missing'">
+    <p class="muted">
+      Training niet gevonden.
+    </p>
+    <RouterLink
+      class="btn"
+      to="/"
+    >
+      Terug
+    </RouterLink>
+  </template>
+
+  <div
+    v-else-if="phase === 'prestart' && training && prestart"
+    class="prestart"
   >
-    Terug
-  </RouterLink>
+    <h2>{{ training.name }}</h2>
+    <p class="big-total">
+      {{ Workout.formatDuration(Workout.totalDuration(training)) }}
+    </p>
+    <div class="strip">
+      <span
+        v-for="(segment, index) in prestart.strip"
+        :key="index"
+        :style="{ flex: segment.flex, background: segment.color }"
+      />
+    </div>
+    <div class="chips">
+      <span
+        v-for="chip in prestart.chips"
+        :key="chip.kind"
+        class="chip"
+      ><i :style="{ background: chip.color }" />{{ chip.label }} {{ chip.duration }}</span>
+    </div>
+    <p
+      v-if="training.notes"
+      class="prestart-notes"
+    >
+      {{ training.notes }}
+    </p>
+    <button
+      class="btn primary huge"
+      data-act="go"
+      @click="go"
+    >
+      ▶ Start
+    </button>
+    <p class="muted small">
+      Tip: zet het volume omhoog. {{ settings.audioMode === 'background'
+        ? 'De piepjes gaan door met het scherm uit; muziek van een andere app wordt op iPhone daarbij gepauzeerd.'
+        : 'Houd het scherm aan (de app voorkomt vergrendelen waar dat kan); de piepjes spelen over je muziek heen.' }}
+    </p>
+    <RouterLink
+      class="btn"
+      to="/"
+    >
+      Terug
+    </RouterLink>
+  </div>
+
+  <div
+    v-else-if="phase === 'active' && state && current"
+    class="runner"
+  >
+    <div class="run-top">
+      <span class="run-name">{{ state.name }}</span>
+      <span class="run-count">{{ current.count }}</span>
+    </div>
+    <div
+      :class="['now', { paused: !current.running }]"
+      :style="{ '--kind': current.color }"
+    >
+      <div class="now-label">
+        {{ current.label }}
+      </div>
+      <div class="now-rep">
+        {{ current.rep }}
+      </div>
+      <div class="now-target">
+        {{ current.target }}
+      </div>
+      <div class="now-time">
+        {{ current.time }}
+      </div>
+      <div class="step-progress">
+        <span :style="{ width: current.stepBar }" />
+      </div>
+    </div>
+    <div class="next">
+      <template v-if="current.next">
+        Straks: <i :style="{ background: current.next.color }" /><strong>{{ current.next.label }}</strong> {{ current.next.duration }}
+      </template>
+      <template v-else>
+        Laatste stap!
+      </template>
+    </div>
+    <div class="total-progress">
+      <span :style="{ width: current.totalBar }" />
+    </div>
+    <div class="run-times">
+      <span class="t-elapsed">{{ current.elapsed }}</span><span class="t-remaining">{{ current.remaining }}</span>
+    </div>
+    <div class="controls">
+      <button
+        data-act="prev"
+        aria-label="Vorige stap"
+        @click="control('prev')"
+      >
+        ⏮
+      </button>
+      <button
+        data-act="toggle"
+        class="toggle"
+        aria-label="Pauze/verder"
+        @click="control('toggle')"
+      >
+        {{ current.running ? '⏸' : '▶' }}
+      </button>
+      <button
+        data-act="skip"
+        aria-label="Volgende stap"
+        @click="control('skip')"
+      >
+        ⏭
+      </button>
+    </div>
+    <button
+      class="btn danger stop"
+      data-act="stop"
+      @click="control('stop')"
+    >
+      ■ Stoppen
+    </button>
+    <p
+      class="unlock-hint"
+      :hidden="!showUnlockHint"
+    >
+      Tik op ▶ om het geluid weer aan te zetten
+    </p>
+  </div>
+
+  <div
+    v-else-if="phase === 'done' && done"
+    class="done"
+  >
+    <div class="done-icon">
+      {{ done.completed ? '🏁' : '■' }}
+    </div>
+    <h2>{{ done.completed ? 'Training voltooid!' : 'Training gestopt' }}</h2>
+    <p class="big-total">
+      {{ Workout.formatDuration(done.elapsed) }}
+    </p>
+    <p class="muted">
+      {{ done.name }}{{ done.completed ? '' : ` — ${String(Math.round((done.elapsed / done.planned) * 100))}% van het schema` }}
+    </p>
+    <p
+      v-if="done.elapsed < 30"
+      class="muted small"
+    >
+      Korter dan 30 seconden: niet in de geschiedenis gezet.
+    </p>
+    <LogForm
+      v-if="done.saved"
+      :id="done.saved.id"
+      title="Hoe ging het?"
+      @saved="router.push('/history')"
+    />
+    <RouterLink
+      :class="['btn', { primary: !done.saved }]"
+      to="/"
+    >
+      {{ done.saved ? 'Overslaan' : 'Naar overzicht' }}
+    </RouterLink>{{ ' ' }}<RouterLink
+      class="btn"
+      to="/history"
+    >
+      Geschiedenis
+    </RouterLink>
+  </div>
 </template>
