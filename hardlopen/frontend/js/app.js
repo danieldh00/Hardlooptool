@@ -2380,16 +2380,25 @@
   // ---------- instellingen ----------
 
   function renderSettings() {
+    const settingsPage = location.hash.split('?')[0].split('/')[2] || '';
     const s = Store.settings();
     const voices = Cues.voices();
     const check = (key, label, hint) => `
       <label class="toggle-row"><input type="checkbox" data-key="${key}" ${s[key] ? 'checked' : ''}>
         <span>${label}${hint ? `<small>${hint}</small>` : ''}</span></label>`;
-    app.innerHTML = `
-      <section class="settings">
-        <h2>Instellingen</h2>
-        <p class="muted small">Deze instellingen gelden voor dit toestel.</p>
-        <h3>Signalen</h3>
+    const PAGES = {
+      signalen: { icon: '🔊', title: 'Signalen en geluid', group: 'Training', hint: 'Piepjes, spraak, trillen, scherm uit' },
+      weer: { icon: '🌤️', title: 'Weer', group: 'Training', hint: s.weatherPlace ? s.weatherPlace.name : 'Nog geen plaats' },
+      strava: { icon: '🏃', title: 'Strava', group: 'Koppelingen', hint: 'Loopjes automatisch ophalen' },
+      health: { icon: '❤️', title: 'Apple Health import', group: 'Koppelingen', hint: 'Oude loopjes importeren' },
+      meldingen: { icon: '🔔', title: 'Meldingen', group: 'Planning en meldingen', hint: 'Pushmeldingen op dit toestel' },
+      agenda: { icon: '📅', title: 'Agenda', group: 'Planning en meldingen', hint: 'Abonneerlink en Microsoft 365' },
+      account: { icon: '🔐', title: 'Wachtwoord en API-toegang', group: 'Account en data', hint: 'Inloggen, tokens, koppeling testen' },
+      export: { icon: '📊', title: 'Exporteren naar Excel', group: 'Account en data', hint: 'Geschiedenis en planning' }
+    };
+    const body = {
+      signalen: `
+<h4 class="settings-sub">Tijdens het lopen</h4>
         ${check('beeps', 'Piepjes bij elke nieuwe stap')}
         ${check('countdown', 'Aftellen (3-2-1) voor elke wissel')}
         ${check('halfway', 'Dubbel piepje halverwege een stap', 'Alleen bij stappen van een minuut of langer')}
@@ -2409,29 +2418,14 @@
             ${[0, 3, 5, 10, 15].map((n) => `<option value="${n}" ${n === Number(s.leadIn) ? 'selected' : ''}>${n ? `${n} seconden` : 'Direct beginnen'}</option>`).join('')}
           </select>
         </label>
-        <h3>Scherm uit / muziek</h3>
+<h4 class="settings-sub">Scherm uit / muziek</h4>
         <label class="radio-row"><input type="radio" name="audioMode" value="background" ${s.audioMode === 'background' ? 'checked' : ''}>
           <span>Blijft werken met scherm uit<small>Aanbevolen. Op iPhone pauzeert dit wel muziek uit een andere app.</small></span></label>
         <label class="radio-row"><input type="radio" name="audioMode" value="mix" ${s.audioMode === 'mix' ? 'checked' : ''}>
           <span>Over mijn muziek heen<small>Scherm moet aan blijven; de app houdt het scherm wakker waar de browser dat toestaat.</small></span></label>
         <button class="btn" data-act="test">🔊 Geluid testen</button>
-        <h3>Strava</h3>
-        <div class="strava-info"><p class="muted small">${loginRequired ? 'Log in om Strava te koppelen.' : 'Status ophalen…'}</p></div>
-        <h3>Apple Health</h3>
-        <p class="muted small">Oude loopjes ophalen uit je Gezondheid-export (afstand, tijd, hartslag): in de Gezondheid-app op je iPhone → je profielfoto → <em>Exporteer alle gezondheidsgegevens</em>, en kies hier het bestand <code>export.zip</code>. Het bestand wordt op dit toestel gelezen; alleen de samenvatting per loopje gaat naar de server. Loopjes die al uit Strava komen worden overgeslagen.</p>
-        ${loginRequired ? '<p class="muted small">Log in om te importeren.</p>' : `
-        <label class="btn health-pick">📥 export.zip kiezen<input type="file" name="health" accept=".zip,.xml,application/zip,text/xml" hidden></label>
-        <p class="muted small health-status" aria-live="polite"></p>`}
-        <h3>Wachtwoord</h3>
-        <p class="muted small">Stel je eigen wachtwoord in: daarmee log je in op elk toestel (naast de toegangscode) en beheer je de API-toegang.</p>
-        <div class="actions"><a class="btn" href="#/settings/api">🔐 Wachtwoord instellen of wijzigen</a></div>
-        <h3>Koppelingen / API-toegang</h3>
-        <p class="muted small">Tokens voor je dashboard (admin-API) aanmaken, intrekken en roteren, en de koppeling testen. Vraagt het beheerderswachtwoord.</p>
-        <div class="actions">
-          <a class="btn" href="#/settings/api">🔑 API-toegang</a>
-          <a class="btn" href="#/settings/koppeling">🔌 Koppeling testen</a>
-        </div>
-        <h3>Weer</h3>
+`,
+      weer: `
         <p class="muted small">${s.weatherPlace ? `Weer voor <strong>${esc(s.weatherPlace.name)}</strong> bij je geplande trainingen.` : 'Nog geen plaats: kies er een om het weer bij je planning te zien.'} Bron: Open-Meteo.</p>
         <form class="weather-form plan-add">
           <input name="place" type="search" placeholder="Plaatsnaam" aria-label="Plaatsnaam" value="">
@@ -2441,20 +2435,69 @@
           <button class="btn" data-act="geo">📍 Mijn locatie</button>
           ${s.weatherPlace ? '<button class="btn" data-act="noweather">Weer uit</button>' : ''}
         </div>
-        <h3>Agenda</h3>
+`,
+      strava: `
+        <div class="strava-info"><p class="muted small">${loginRequired ? 'Log in om Strava te koppelen.' : 'Status ophalen…'}</p></div>
+`,
+      health: `
+        <p class="muted small">Oude loopjes ophalen uit je Gezondheid-export (afstand, tijd, hartslag): in de Gezondheid-app op je iPhone → je profielfoto → <em>Exporteer alle gezondheidsgegevens</em>, en kies hier het bestand <code>export.zip</code>. Het bestand wordt op dit toestel gelezen; alleen de samenvatting per loopje gaat naar de server. Loopjes die al uit Strava komen worden overgeslagen.</p>
+        ${loginRequired ? '<p class="muted small">Log in om te importeren.</p>' : `
+        <label class="btn health-pick">📥 export.zip kiezen<input type="file" name="health" accept=".zip,.xml,application/zip,text/xml" hidden></label>
+        <p class="muted small health-status" aria-live="polite"></p>`}
+`,
+      meldingen: `
+        <div class="push-info"><p class="muted small">${loginRequired ? 'Log in om meldingen te krijgen.' : 'Status ophalen…'}</p></div>
+`,
+      agenda: `
         <p class="muted small">Abonneer je op je planning in de agenda van je telefoon of computer (of als kalender in Home Assistant). Wordt elk uur bijgewerkt.</p>
         <div class="calendar-info"><p class="muted small">${loginRequired ? 'Log in om de agendalink te zien.' : 'Link ophalen…'}</p></div>
-        <h3>Meldingen</h3>
-        <div class="push-info"><p class="muted small">${loginRequired ? 'Log in om meldingen te krijgen.' : 'Status ophalen…'}</p></div>
-        <h3>Gezamenlijke agenda (Microsoft 365)</h3>
+<h4 class="settings-sub">Gezamenlijke agenda (Microsoft 365)</h4>
         <div class="graph-info"><p class="muted small">${loginRequired ? 'Log in om de agenda te koppelen.' : 'Status ophalen…'}</p></div>
-        <h3>Exporteren</h3>
+`,
+      account: `
+        <p class="muted small">Stel je eigen wachtwoord in: daarmee log je in op elk toestel (naast de toegangscode) en beheer je de API-toegang.</p>
+        <div class="actions"><a class="btn" href="#/settings/api">🔐 Wachtwoord instellen of wijzigen</a></div>
+<h4 class="settings-sub">Koppelingen / API-toegang</h4>
+        <p class="muted small">Tokens voor je dashboard (admin-API) aanmaken, intrekken en roteren, en de koppeling testen. Vraagt het beheerderswachtwoord.</p>
+        <div class="actions">
+          <a class="btn" href="#/settings/api">🔑 API-toegang</a>
+          <a class="btn" href="#/settings/koppeling">🔌 Koppeling testen</a>
+        </div>
+`,
+      export: `
         <button class="btn" data-act="export">📊 Geschiedenis en planning naar Excel</button>
-        ${loginRequired ? `<h3>Account</h3>
-        <p class="muted small">Niet ingelogd: je trainingen worden niet tussen je toestellen gedeeld.</p>
-        <div class="actions"><a class="btn primary" href="#/login">Inloggen</a></div>` : !online ? `<h3>Account</h3>
-        <p class="muted small">Offline: wijzigingen worden automatisch gesynchroniseerd zodra er weer verbinding is.</p>` : ''}
+`
+    };
+    const page = PAGES[settingsPage] ? settingsPage : null;
+    const accountNote = loginRequired
+      ? '<h3>Account</h3><p class="muted small">Niet ingelogd: je trainingen worden niet tussen je toestellen gedeeld.</p><div class="actions"><a class="btn primary" href="#/login">Inloggen</a></div>'
+      : !online ? '<h3>Account</h3><p class="muted small">Offline: wijzigingen worden automatisch gesynchroniseerd zodra er weer verbinding is.</p>' : '';
+    if (page) {
+      app.innerHTML = `
+      <section class="settings">
+        <a class="back-link" href="#/settings">‹ Instellingen</a>
+        <h2>${PAGES[page].title}</h2>
+        ${body[page]}
+        ${page === 'account' || page === 'export' ? accountNote : ''}
       </section>`;
+    } else {
+      let hub = '';
+      let lastGroup = '';
+      Object.entries(PAGES).forEach(([key, info]) => {
+        if (info.group !== lastGroup) {
+          hub += `<div class="settings-group">${info.group}</div>`;
+          lastGroup = info.group;
+        }
+        hub += `<a class="settings-item" href="#/settings/${key}"><span class="ic">${info.icon}</span><span class="tx"><b>${esc(info.title)}</b><small>${esc(info.hint)}</small></span><span class="chev">›</span></a>`;
+      });
+      app.innerHTML = `
+      <section class="settings">
+        <h2>Instellingen</h2>
+        <p class="muted small">Piepjes, weer en dit toestel gelden alleen hier; koppelingen en meldingen horen bij je account.</p>
+        ${hub}
+        ${accountNote}
+      </section>`;
+    }
 
     if (window.speechSynthesis && voices.length === 0) {
       // Stemmen laden asynchroon (vooral in Chrome).
