@@ -1,0 +1,171 @@
+import { createRequire } from 'node:module'
+import { describe, expect, it } from 'vitest'
+
+import * as coach from '../coach'
+import * as stats from '../stats'
+import type { HistoryRecord } from '../types'
+import * as workout from '../workout'
+import * as zones from '../zones'
+
+/**
+ * Golden tests: the TypeScript domain code must behave exactly like the legacy browser scripts
+ * (`hardlopen/frontend/js`). Removed together with the legacy code at cutover.
+ */
+const load = createRequire(import.meta.url)
+const legacyDir = '../../../../hardlopen/frontend/js/'
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const oldWorkout: any = load(`${legacyDir}workout.js`)
+const oldStats: any = load(`${legacyDir}stats.js`)
+const oldZones: any = load(`${legacyDir}zones.js`)
+const oldCoach: any = load(`${legacyDir}coach.js`)
+
+const everyTraining = [...workout.PRESETS, ...workout.PROGRAMS.flatMap((p) => p.trainings), ...workout.RETIRED_PRESETS]
+
+describe('workout', () => {
+  it('has identical presets, programs and retired presets', () => {
+    expect(workout.PRESETS).toEqual(oldWorkout.PRESETS)
+    expect(workout.PROGRAMS).toEqual(oldWorkout.PROGRAMS)
+    expect(workout.RETIRED_PRESETS).toEqual(oldWorkout.RETIRED_PRESETS)
+    expect(workout.KINDS).toEqual(oldWorkout.KINDS)
+    expect(workout.TARGETS).toEqual(oldWorkout.TARGETS)
+  })
+
+  it('gives identical derived values for every training', () => {
+    expect(everyTraining.length).toBeGreaterThan(50)
+    for (const training of everyTraining) {
+      expect(workout.flatten(training)).toEqual(oldWorkout.flatten(training))
+      expect(workout.totalDuration(training)).toBe(oldWorkout.totalDuration(training))
+      expect(workout.durationByKind(training)).toEqual(oldWorkout.durationByKind(training))
+      expect(workout.outline(training)).toBe(oldWorkout.outline(training))
+      expect(workout.toWatchPlan(training)).toEqual(oldWorkout.toWatchPlan(training))
+      expect(workout.sanitizeTraining(training)).toEqual(oldWorkout.sanitizeTraining(training))
+    }
+  })
+
+  it('formats and parses identically', () => {
+    for (const n of [0, 1, 59, 60, 75, 3599, 3725, 14400, -5, 12.6]) {
+      expect(workout.formatDuration(n)).toBe(oldWorkout.formatDuration(n))
+      expect(workout.formatSpoken(n)).toBe(oldWorkout.formatSpoken(n))
+    }
+    for (const n of [0, 400, 999, 1000, 1234, 5000, 42195]) expect(workout.formatDistance(n)).toBe(oldWorkout.formatDistance(n))
+    for (const text of ['2:30', '90', '1:02:00', 'x', '', '1:2:3:4', ' 5 ']) expect(workout.parseDuration(text)).toEqual(oldWorkout.parseDuration(text))
+    for (const text of ['2026-12-10', '2026-02-30', 'x', '', '2026-1-1']) expect(workout.isDate(text)).toBe(oldWorkout.isDate(text))
+    for (const meters of [200, 400, 800, 1000, 1500]) {
+      expect(workout.souplesseRecoverySteps(meters)).toEqual(oldWorkout.souplesseRecoverySteps(meters))
+    }
+    expect(workout.findPreset('c25k-w3-t1')).toEqual(oldWorkout.findPreset('c25k-w3-t1'))
+    expect(workout.findPreset('sp5k-w1-t1')).toEqual(oldWorkout.findPreset('sp5k-w1-t1'))
+    expect(workout.findPreset('nope')).toEqual(oldWorkout.findPreset('nope'))
+  })
+
+  it('sanitizes (and rejects) identically', () => {
+    const inputs: unknown[] = [
+      null,
+      'x',
+      { name: '', items: [] },
+      { name: ' Test \u0000x ', items: [{ type: 'step', kind: 'run', duration: 60.4, distance: '400', target: 'interval', label: ' L ' }], notes: 'a\r\nb', plannedDates: ['2026-12-11', '2026-12-10', '2026-12-10'], plannedTimes: { '2026-12-10': '18:30', '2026-12-11': '25:00', '2027-01-01': '10:00' }, fromPreset: 'c25k-w1-t1', planId: 'p1' },
+      { name: 'X', items: [{ type: 'step', kind: 'nope', duration: 60 }] },
+      { name: 'X', items: [{ type: 'step', kind: 'run', duration: 2 }] },
+      { name: 'X', items: [{ type: 'step', kind: 'run', duration: 60, target: 'x' }] },
+      { name: 'X', items: [{ type: 'repeat', times: 100, steps: [{ type: 'step', kind: 'run', duration: 60 }] }] },
+      { name: 'X', items: [{ type: 'repeat', times: 2, steps: [] }] },
+      { name: 'X', items: [{ type: 'step', kind: 'run', duration: 60 }], plannedDates: ['2026-13-01'] },
+      { name: 'X', items: [{ type: 'step', kind: 'run', duration: 4 * 3600 }, { type: 'step', kind: 'run', duration: 4 * 3600 }, { type: 'step', kind: 'run', duration: 60 }] },
+    ]
+    for (const input of inputs) {
+      let expected: unknown
+      let actual: unknown
+      try {
+        expected = oldWorkout.sanitizeTraining(input)
+      } catch (error) {
+        expected = { error: (error as Error).message, status: (error as { status: number }).status }
+      }
+      try {
+        actual = workout.sanitizeTraining(input)
+      } catch (error) {
+        actual = { error: (error as Error).message, status: (error as { status: number }).status }
+      }
+      expect(actual).toEqual(expected)
+    }
+  })
+
+  it('builds identical watch plans for first/last step edge cases', () => {
+    const only = { name: 'a', items: [{ type: 'step', kind: 'warmup', duration: 60 }] } as const
+    const both = { name: 'b', items: [{ type: 'step', kind: 'warmup', duration: 60 }, { type: 'step', kind: 'cooldown', duration: 60 }] } as const
+    const repeatFirst = { name: 'c', items: [{ type: 'repeat', times: 2, steps: [{ type: 'step', kind: 'run', duration: 30 }] }, { type: 'step', kind: 'cooldown', duration: 60 }] } as const
+    for (const training of [only, both, repeatFirst]) {
+      expect(workout.toWatchPlan(training as unknown as workout.Training)).toEqual(oldWorkout.toWatchPlan(training))
+    }
+  })
+})
+
+const day = (offset: number, hour = 18): number => Date.UTC(2026, 11, 10 + offset, hour - 1)
+const history: HistoryRecord[] = [
+  { id: 'a', updatedAt: 1, trainingId: 't1', name: 'A', startedAt: day(-1), elapsed: 1800, planned: 1800, completed: true, rpe: 7, painArea: 'kuit', painLevel: 6, distance: 5000, avgHr: 150 },
+  { id: 'b', updatedAt: 1, trainingId: 'preset-c25k-w1-t1', name: 'B', startedAt: day(-4), elapsed: 2400, planned: 2400, completed: true, rpe: null, distance: null },
+  { id: 'c', updatedAt: 1, trainingId: null, name: 'C', startedAt: day(-9), elapsed: 900, planned: 900, completed: false, rpe: 4, painArea: 'knie', painLevel: 2 },
+  { id: 'd', updatedAt: 1, trainingId: 't1', name: 'D', startedAt: day(-12), elapsed: 3000, planned: 3000, completed: true, rpe: 5, painArea: 'knie', painLevel: 3 },
+  { id: 'e', updatedAt: 1, trainingId: 't1', name: 'E', startedAt: day(-20), elapsed: 3000, planned: 3000, completed: true, rpe: 6, deleted: true },
+]
+const trainings: workout.TrainingRecord[] = [
+  { id: 't1', updatedAt: 1, name: 'T1', items: [{ type: 'step', kind: 'run', duration: 3600 }], plannedDates: ['2026-12-10', '2026-12-11', '2026-12-13', '2026-12-14', '2026-12-15'], fromPreset: 'c25k-w1-t1' },
+]
+const activities = [
+  { id: 'strava-1', updatedAt: 1, name: 'Loop', startedAt: day(-1, 18) + 5 * 60000, distance: 5100, movingTime: 1750, elapsedTime: 1790, avgHr: 152 },
+  { id: 'strava-2', updatedAt: 1, name: 'Los', startedAt: day(-6), distance: 8000, movingTime: 2900, elapsedTime: 2950, avgHr: null },
+]
+
+describe('stats', () => {
+  it('matches the legacy results', () => {
+    expect(stats.combinedRuns(history, activities)).toEqual(oldStats.combinedRuns(history, activities))
+    expect([...stats.matchActivities(history, activities)]).toEqual([...oldStats.matchActivities(history, activities)])
+    for (const today of ['2026-12-10', '2026-12-13', '2027-01-03']) {
+      expect(stats.weekSummaries({ history, trainings, today, timeZone: 'Europe/Amsterdam' })).toEqual(oldStats.weekSummaries({ history, trainings, today, timeZone: 'Europe/Amsterdam' }))
+      expect(stats.weekStreak({ history, today })).toBe(oldStats.weekStreak({ history, today }))
+      expect(stats.isoWeek(today)).toBe(oldStats.isoWeek(today))
+      expect(stats.weekStart(today)).toBe(oldStats.weekStart(today))
+    }
+    expect(stats.suggestLink({ day: '2026-12-10', trainings, history, programs: workout.PROGRAMS, activeProgram: 'c25k' })).toEqual(oldStats.suggestLink({ day: '2026-12-10', trainings, history, programs: workout.PROGRAMS, activeProgram: 'c25k' }))
+    expect(stats.suggestLink({ day: '2026-12-10', trainings, history })).toEqual(oldStats.suggestLink({ day: '2026-12-10', trainings, history }))
+    for (const [m, s] of [[5000, 1500], [0, 10], [1000, 0], [null, 5]] as const) expect(stats.paceOf(m, s)).toBe(oldStats.paceOf(m, s))
+    for (const input of [{ rpe: 5 }, { rpe: 11 }, { rpe: '' }, { painArea: 'knie' }, { painArea: 'x' }, { painArea: 'knie', painLevel: 4, note: ' hoi ' }, { painLevel: 3 }]) {
+      const run = (module: { cleanLog: (i: unknown, c: unknown) => unknown }): unknown => {
+        try {
+          return module.cleanLog(input, workout.cleanText)
+        } catch (error) {
+          return (error as Error).message
+        }
+      }
+      expect(run(stats)).toEqual(run(oldStats))
+    }
+  })
+})
+
+describe('zones', () => {
+  it('matches the legacy results', () => {
+    for (const [meters, seconds] of [[5000, 1980], [10000, 3900], [1609, 400], [0, 10], [5000, 60]]) {
+      expect(zones.vdotFromRace(meters ?? 0, seconds ?? 0)).toBe(oldZones.vdotFromRace(meters, seconds))
+    }
+    for (const vdot of [null, 30, 38.5, 55]) {
+      expect(zones.trainingPaces(vdot)).toEqual(oldZones.trainingPaces(vdot))
+      expect(zones.souplessePaces(vdot)).toEqual(oldZones.souplessePaces(vdot))
+      for (const meters of [1500, 5000, 10000]) expect(zones.predictTime(vdot, meters)).toBe(oldZones.predictTime(vdot, meters))
+      for (const target of ['easy', 'interval', 'sp400'] as const) expect(zones.targetPace(vdot, target)).toEqual(oldZones.targetPace(vdot, target))
+    }
+    for (const [max, rest] of [[190, 52], [190, null], [90, 50], [null, null], [200, 210]] as const) expect(zones.hrZones(max, rest)).toEqual(oldZones.hrZones(max, rest))
+    for (const pace of [300, 312.4, 359.6]) {
+      expect(zones.formatPace(pace)).toBe(oldZones.formatPace(pace))
+      expect(zones.spokenPace(pace)).toBe(oldZones.spokenPace(pace))
+    }
+  })
+})
+
+describe('coach', () => {
+  it('matches the legacy load and warnings', () => {
+    for (const today of ['2026-12-10', '2026-11-20']) {
+      expect(coach.loadSummary({ history, today })).toEqual(oldCoach.loadSummary({ history, today }))
+      expect(coach.warnings({ history, trainings, today })).toEqual(oldCoach.warnings({ history, trainings, today }))
+    }
+    expect(coach.GOALS).toEqual(oldCoach.GOALS)
+  })
+})

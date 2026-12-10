@@ -1,0 +1,80 @@
+import type { TrainingRecord } from './workout'
+
+/** Sync metadata shared by all stored records. */
+export interface SyncMeta {
+  id: string
+  updatedAt: number
+  dirty?: boolean
+  deleted?: boolean
+}
+
+/** One step of the recorded run (see `stepLog` in the sync contract). */
+export interface StepLog {
+  steps: { kind: string; label: string; duration: number }[]
+  marks: [number, number, boolean][]
+}
+
+/** A finished (or abandoned) run from the app. */
+export interface HistoryRecord extends SyncMeta {
+  trainingId: string | null
+  name: string
+  startedAt: number
+  elapsed: number
+  planned: number
+  completed: boolean
+  rpe?: number | null
+  note?: string | null
+  painArea?: string | null
+  painLevel?: number | null
+  distance?: number | null
+  avgHr?: number | null
+  stepLog?: StepLog | null
+  activityId?: string | null
+}
+
+/** A server-only activity (Strava or Apple Health). */
+export interface Activity extends SyncMeta {
+  name: string
+  sport?: string
+  source?: 'strava' | 'health'
+  startedAt: number
+  distance: number
+  movingTime: number
+  elapsedTime: number
+  elevation?: number | null
+  avgHr?: number | null
+  maxHr?: number | null
+  gearId?: string | null
+  laps?: unknown[] | null
+  bestEfforts?: unknown[] | null
+  detail?: 'ok' | 'none' | null
+}
+
+/** App run joined with its matched activity, or an activity without an app run. */
+export interface Run extends Partial<HistoryRecord> {
+  id: string
+  name: string
+  startedAt: number
+  elapsed: number
+  distance?: number | null
+  avgHr?: number | null
+  activity?: Activity
+  fromStrava?: boolean
+  completed?: boolean
+}
+
+export interface ProfileRecord extends SyncMeta {
+  raceDistance?: number | null
+  raceTime?: number | null
+  maxHr?: number | null
+  restHr?: number | null
+  goalDistance?: number | null
+  goalTime?: number | null
+  goalName?: string | null
+  goalDate?: string | null
+  raceDate?: string | null
+  daysPerWeek?: number | null
+  activeProgram?: string | null
+}
+
+export type { TrainingRecord }
