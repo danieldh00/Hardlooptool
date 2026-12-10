@@ -147,4 +147,26 @@ final class ImportLegacyTest extends TestCase
         $this->expectException(\RuntimeException::class);
         $this->importCommand(['--file' => $this->file])->run();
     }
+
+    public function test_admin_token_hashes_are_carried_over_once(): void
+    {
+        $hash = hash('sha256', 'hlt_voorbeeld');
+        $this->writeSnapshot(['adminTokens' => [
+            ['id' => '0b0f0f0e-1111-4222-8333-444455556666', 'name' => 'Dashboard', 'scope' => 'read', 'hash' => $hash, 'hint' => 'beeld', 'createdAt' => self::T, 'revokedAt' => null],
+            ['id' => 'x', 'name' => 'Kapot', 'scope' => 'admin', 'hash' => 'zzz', 'createdAt' => self::T],
+        ]]);
+
+        $this->importCommand(['--file' => $this->file])
+            ->expectsOutputToContain('Admin-tokens: oud 2, overgenomen 1')
+            ->assertSuccessful();
+        $this->importCommand(['--file' => $this->file])
+            ->expectsOutputToContain('Admin-tokens: oud 2, overgenomen 0')
+            ->assertSuccessful();
+
+        $row = DB::table('admin_tokens')->where('token_hash', $hash)->first();
+        $this->assertNotNull($row);
+        $this->assertSame('read', $row->scope);
+        $this->assertSame('eeld', $row->hint);
+        $this->assertSame(1, DB::table('admin_tokens')->count());
+    }
 }

@@ -20,4 +20,11 @@ interface LegacySource
      * @return iterable<array{id: string, updatedAt: int, data: array<mixed>}>
      */
     public function streams(): iterable;
+
+    /**
+     * Admin API tokens of the old app (only SHA-256 hashes): id, name, scope, hash, hint, createdAt (ms), revokedAt (ms|null).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function adminTokens(): array;
 }
