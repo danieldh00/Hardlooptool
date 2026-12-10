@@ -19,7 +19,9 @@ final class AutoLinkerTest extends TestCase
     {
         $path = dirname(__DIR__, 2).'/Fixtures/autolink-contract.json';
         $data = json_decode((string) file_get_contents($path), true, 32, JSON_THROW_ON_ERROR);
-        foreach (is_array($data) ? $data : [] as $name => $case) {
+        /** @var array<string, array{snapshot: array<string, mixed>, now: int, timeZone: string, expected: list<array<string, mixed>>}> $cases */
+        $cases = is_array($data) ? $data : [];
+        foreach ($cases as $name => $case) {
             yield (string) $name => [$case['snapshot'], $case['now'], $case['timeZone'], $case['expected']];
         }
     }

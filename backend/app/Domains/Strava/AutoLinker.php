@@ -12,6 +12,9 @@ use Carbon\CarbonImmutable;
  */
 final class AutoLinker
 {
+    /** @var array{programs: array<string, list<string>>, presets: array<string, array{name: string, duration: int}>}|null */
+    private static ?array $presets = null;
+
     private const RECENT_MS = 3 * 86_400_000;
 
     private const MATCH_MS = 20 * 60 * 1000;
@@ -120,7 +123,7 @@ final class AutoLinker
                     continue;
                 }
                 $diff = abs(self::i($a['startedAt']) - self::i($h['startedAt']));
-                if ($diff <= self::MATCH_MS && ($best === null || $diff < abs(self::i($best['startedAt'] ?? null) - self::i($h['startedAt'])))) {
+                if ($diff <= self::MATCH_MS && ($best === null || $diff < abs(self::i($best['startedAt']) - self::i($h['startedAt'])))) {
                     $best = $a;
                 }
             }
@@ -219,14 +222,13 @@ final class AutoLinker
      */
     private static function presets(): array
     {
-        static $cache = null;
-        if ($cache === null) {
+        if (self::$presets === null) {
             /** @var array{programs: array<string, list<string>>, presets: array<string, array{name: string, duration: int}>} $decoded */
             $decoded = json_decode((string) file_get_contents(__DIR__.'/presets.json'), true, 16, JSON_THROW_ON_ERROR);
-            $cache = $decoded;
+            self::$presets = $decoded;
         }
 
-        return $cache;
+        return self::$presets;
     }
 
     private static function dayOf(int $ms, string $timeZone): string
@@ -239,7 +241,15 @@ final class AutoLinker
      */
     private static function records(mixed $value): array
     {
-        return is_array($value) ? array_values(array_filter($value, 'is_array')) : [];
+        $out = [];
+        foreach (is_array($value) ? $value : [] as $item) {
+            if (is_array($item)) {
+                /** @var array<string, mixed> $item */
+                $out[] = $item;
+            }
+        }
+
+        return $out;
     }
 
     private static function s(mixed $value): string
