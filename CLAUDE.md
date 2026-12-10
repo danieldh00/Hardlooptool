@@ -139,6 +139,9 @@ hardlopen/frontend/js/
   progress.js    gedeeld (ook backend): records, tempo bij gelijke hartslag
                  (HR-reserve, alleen gelijkmatige loopjes), voorspelde 5 km
                  uit beste VDOT van 12 weken; voor scherm #/progress en export
+  routeplan.js   routeplanner (0.13): OSM/Overpass-wegen, eigen graaf + Dijkstra, rondjes
+                 met verlichting als criterium, bospaden-schakelaar, GPX en kaarttegels;
+                 puur in de browser (cache 7 dagen in Cache API), scherm `#/route`
   weather.js     Open-Meteo-verwachting + kledingadvies; de browser haalt
                  het weer zelf op (server gaat niet naar buiten)
   storage.js     localStorage (`hl:`-prefix), dirty-vlag per record

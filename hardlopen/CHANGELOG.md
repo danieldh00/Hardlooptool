@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.0
+
+- **Routeplanner** (tab 🗺️ Route): maakt rondjes van je gewenste afstand vanaf een startadres (of 📍 je locatie), met **verlichting als hoofdcriterium** voor het donker. Kies *Alleen verlicht* (onverlichte paden en bospaden vallen af; woonstraten zonder lit-tag in OpenStreetMap tellen als verlicht), *Liever verlicht* of *Maakt niet uit*. Los daarvan zet je **Bospaden toestaan** aan of uit, en kies je *Drukke wegen mijden* en *Alleen verharde paden*. Je krijgt tot drie verschillende routes op een kaart, gekleurd per verlichting (bevestigd, aangenomen, donker), met afstand en aandeel verlicht. **⬇ GPX** geeft een bestand voor je (toekomstige) Garmin of een app als Strava en Komoot; *Delen* opent het deelmenu. De wegen komen gratis uit OpenStreetMap en de route wordt in de browser uitgerekend: er is niets op de server bij gekomen. Verlichting in OpenStreetMap is niet overal ingevuld; de uitkomst is een hulp, geen garantie.
+
 ## 0.13.0
 
 - **Instellingen overzichtelijker**: geen lange lijst meer, maar een overzicht met vier groepen (Training, Koppelingen, Planning en meldingen, Account en data). Elk onderdeel heeft een eigen pagina met terugknop: Signalen en geluid, Weer, Strava, Apple Health import, Meldingen, Agenda (inclusief Microsoft 365), Wachtwoord en API-toegang, Exporteren naar Excel. Geen functie is verdwenen.

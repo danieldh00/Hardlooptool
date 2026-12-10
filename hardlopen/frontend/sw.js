@@ -10,6 +10,7 @@ const SHELL_FILES = [
   './js/workout.js',
   './js/stats.js',
   './js/weather.js',
+  './js/routeplan.js',
   './js/zones.js',
   './js/coach.js',
   './js/progress.js',

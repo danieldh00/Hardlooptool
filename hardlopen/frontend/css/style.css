@@ -373,3 +373,10 @@ body.locked .tabs { display: none; }
 .settings-item .chev { margin-left: auto; color: var(--muted); }
 .back-link { display: inline-block; margin-top: 8px; text-decoration: none; }
 .settings-sub { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 18px 0 6px; }
+
+/* Route */
+.route .step-main { gap: 8px; }
+.route .step-main input[type="text"], .route .step-main .field { flex: 1; min-width: 0; }
+.route .route-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.route-stats .card { flex: 1; min-width: 0; text-align: center; margin-bottom: 0; padding: 10px 6px; }
+@media (max-width: 420px) { .tabs a { font-size: .66rem; min-width: 0; } }
