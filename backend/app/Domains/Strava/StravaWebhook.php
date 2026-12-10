@@ -69,8 +69,8 @@ final class StravaWebhook
         $athlete = is_array($tokens) ? ($tokens['athlete'] ?? null) : null;
         $athleteId = is_array($athlete) ? ($athlete['id'] ?? null) : null;
         if ($info === null || ! is_scalar($athleteId)
-            || (string) ($event['subscription_id'] ?? '') !== (string) $info['id']
-            || (string) ($event['owner_id'] ?? '') !== (string) $athleteId) {
+            || ! is_scalar($event['subscription_id'] ?? null) || (string) $event['subscription_id'] !== (string) $info['id']
+            || ! is_scalar($event['owner_id'] ?? null) || (string) $event['owner_id'] !== (string) $athleteId) {
             return false;
         }
         $objectType = $event['object_type'] ?? null;

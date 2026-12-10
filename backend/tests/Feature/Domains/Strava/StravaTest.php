@@ -47,7 +47,8 @@ final class StravaTest extends TestCase
         $user = User::factory()->create();
         $this->actingAs($user)->postJson('/api/strava/config', ['clientId' => 'abc', 'clientSecret' => 'x'])->assertUnprocessable();
         $this->actingAs($user)->postJson('/api/strava/config', ['clientId' => '12345', 'clientSecret' => str_repeat('cd', 20)])->assertOk();
-        $raw = (string) DB::table('integrations')->where('provider', 'strava-config')->value('payload');
+        $raw = DB::table('integrations')->where('provider', 'strava-config')->value('payload');
+        $this->assertIsString($raw);
         $this->assertStringNotContainsString(str_repeat('cd', 20), $raw);
         $this->assertSame(str_repeat('cd', 20), app(StravaConfig::class)->credentials()['clientSecret'] ?? null);
     }
@@ -69,6 +70,7 @@ final class StravaTest extends TestCase
             ->assertJsonPath('imported', 1)->assertJsonPath('shoes.0.name', 'Nikes');
 
         $activities = $this->getJson('/api/sync')->assertOk()->json('activities');
+        $this->assertIsArray($activities);
         $this->assertCount(1, $activities);
         $this->assertSame('strava-111', $activities[0]['id']);
         $this->assertSame('ok', $activities[0]['detail']);

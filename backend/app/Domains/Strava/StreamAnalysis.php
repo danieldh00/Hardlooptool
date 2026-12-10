@@ -32,11 +32,11 @@ final class StreamAnalysis
         $cad = $same(self::pick($raw, 'cadence'));
 
         return [
-            't' => array_map(static fn (mixed $x): int => (int) round(self::num($x)), array_slice($t, 0, $n)),
-            'd' => array_map(static fn (mixed $x): float => round(self::num($x), 1), array_slice($d, 0, $n)),
-            'hr' => $hr === null ? null : array_map(static fn (mixed $x): ?int => is_numeric($x) && $x > 0 ? (int) round((float) $x) : null, $hr),
-            'alt' => $alt === null ? null : array_map(static fn (mixed $x): ?float => is_numeric($x) ? round((float) $x, 1) : null, $alt),
-            'cad' => $cad === null ? null : array_map(static fn (mixed $x): ?int => is_numeric($x) ? (int) round((float) $x) : null, $cad),
+            't' => array_values(array_map(static fn (mixed $x): int => (int) round(self::num($x)), array_slice($t, 0, $n))),
+            'd' => array_values(array_map(static fn (mixed $x): float => round(self::num($x), 1), array_slice($d, 0, $n))),
+            'hr' => $hr === null ? null : array_values(array_map(static fn (mixed $x): ?int => is_numeric($x) && $x > 0 ? (int) round((float) $x) : null, $hr)),
+            'alt' => $alt === null ? null : array_values(array_map(static fn (mixed $x): ?float => is_numeric($x) ? round((float) $x, 1) : null, $alt)),
+            'cad' => $cad === null ? null : array_values(array_map(static fn (mixed $x): ?int => is_numeric($x) ? (int) round((float) $x) : null, $cad)),
         ];
     }
 
