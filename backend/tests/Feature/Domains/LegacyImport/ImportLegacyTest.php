@@ -111,7 +111,11 @@ final class ImportLegacyTest extends TestCase
         $this->assertCount(2, $kept);
         $byId = $kept->keyBy('legacy_id');
         $this->assertSame('rejected', $byId['x']->status);
-        $this->assertSame(['x' => 1], json_decode((string) $byId['abc123']->record, true)['futureField']);
+        $record = $byId['abc123']->record;
+        $this->assertIsString($record);
+        $decoded = json_decode($record, true);
+        $this->assertIsArray($decoded);
+        $this->assertSame(['x' => 1], $decoded['futureField'] ?? null);
     }
 
     public function test_a_record_edited_in_the_new_app_is_not_overwritten_by_a_later_import(): void
