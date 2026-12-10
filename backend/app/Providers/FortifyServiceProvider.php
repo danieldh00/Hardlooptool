@@ -22,7 +22,7 @@ use Laravel\Fortify\Contracts\FailedPasswordConfirmationResponse as FailedPasswo
 use Laravel\Fortify\Fortify;
 
 /**
- * Headless Fortify for the SPA (ADR 0009): sign-in with "Ingelogd blijven", password change. 2FA is not enabled (ADR 0003); the setup leaves room to add it.
+ * Headless Fortify for the SPA (ADR 0004): sign-in with "Ingelogd blijven", password change. 2FA is not enabled (ADR 0004); the setup leaves room to add it.
  */
 final class FortifyServiceProvider extends ServiceProvider
 {
@@ -79,7 +79,6 @@ final class FortifyServiceProvider extends ServiceProvider
                 ->by(is_string($userId) ? 'user:'.$userId : 'ip:'.$request->ip())
                 ->response(self::lockout('fortify'));
         });
-
 
         Event::subscribe(RecordAuthEvents::class);
         Event::subscribe(NotifyUserOfSecurityChanges::class);

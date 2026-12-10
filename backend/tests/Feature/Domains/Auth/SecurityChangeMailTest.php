@@ -8,8 +8,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Laravel\Fortify\Events\PasswordUpdatedViaController;
-use Laravel\Fortify\Events\RecoveryCodeReplaced;
-use Laravel\Fortify\Events\RecoveryCodesGenerated;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 

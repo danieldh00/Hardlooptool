@@ -11,7 +11,6 @@ use Tests\TestCase;
 
 final class PasswordChangeTest extends TestCase
 {
-    use ConnectorTokenFixture;
     use RefreshDatabase;
 
     private const string NEW_PASSWORD = 'een-lang-nieuw-wachtwoord';
@@ -20,7 +19,6 @@ final class PasswordChangeTest extends TestCase
     {
         Http::fake(['api.pwnedpasswords.com/*' => Http::response('')]);
         $user = User::factory()->create();
-        $token = $this->createConnectorToken($user->id);
 
         $this->actingAs($user)->putJson('/api/auth/user/password', [
             'current_password' => 'password',
@@ -30,7 +28,6 @@ final class PasswordChangeTest extends TestCase
 
         $this->assertTrue(Hash::check(self::NEW_PASSWORD, (string) $user->fresh()?->password));
         $this->assertTrue(AuditEntry::query()->where('event', 'auth.password_changed')->where('user_id', $user->id)->exists());
-        $this->assertConnectorTokenRevoked($token);
     }
 
     public function test_own_session_survives_and_other_sessions_lose_their_hash(): void

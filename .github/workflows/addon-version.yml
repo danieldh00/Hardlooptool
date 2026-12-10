@@ -3,6 +3,8 @@ name: Add-on-versie
 on:
   pull_request:
     branches: [master]
+    paths:
+      - "hardlopen/**"
   push:
     branches: [master]
     paths:
