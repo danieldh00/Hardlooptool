@@ -1,0 +1,151 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { RouterLink } from 'vue-router'
+
+import LineChart from '@/components/LineChart.vue'
+import { allRuns, formatDate, profile } from '@/domain/app-data'
+import { steadyFilter, summary } from '@/domain/progress'
+import { Store, track } from '@/domain/storage'
+import { formatDistance, formatDuration, findPreset } from '@/domain/workout'
+import { formatPace, predictTime } from '@/domain/zones'
+
+/** "Progressie": records, pace at equal heart rate and predicted 5 km. */
+const MONTHS = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec']
+const monthLabel = (key: string): string => MONTHS[Number(key.slice(5)) - 1] ?? ''
+
+const data = computed(() => {
+  track()
+  const athlete = profile()
+  const sum = summary(allRuns(), { profile: athlete, months: 6, isSteady: steadyFilter(Store.trainings.all(), findPreset) })
+  const firstMonth = sum.trend.series.find((entry) => entry.pace !== null)?.month ?? ''
+  return { athlete, sum, firstMonth }
+})
+
+const sourceText = computed(() => {
+  const prediction = data.value.sum.prediction
+  if (!prediction) return ''
+  if (prediction.source === 'profile') {
+    return `op basis van je wedstrijdtijd uit je profiel (${formatDistance(prediction.race.meters)} in ${formatDuration(prediction.race.seconds)})`
+  }
+  const run = prediction.run
+  return `op basis van ${run.name} op ${formatDate(run.startedAt)} (${formatDistance(Math.round(run.meters))} in ${formatDuration(run.seconds)})`
+})
+</script>
+
+<template>
+  <section>
+    <div class="section-head">
+      <h2>Progressie</h2>
+      <RouterLink
+        class="btn small"
+        to="/history"
+      >
+        Geschiedenis
+      </RouterLink>
+    </div>
+    <div
+      v-if="data.sum.counted === 0"
+      class="card"
+    >
+      <h3>Nog geen gegevens</h3>
+      <p class="small">
+        Vul bij een loopje de <strong>afstand</strong> en je <strong>gemiddelde hartslag</strong> in (✎ in de geschiedenis, of direct na het lopen). Staat het niet in de app, voeg het dan toe met <RouterLink to="/log/new">＋ Loopje</RouterLink>.
+      </p>
+      <p class="muted small">
+        Zodra er een automatische koppeling met je horloge is, komen deze gegevens vanzelf binnen.
+      </p>
+    </div>
+    <div class="card prediction">
+      <h3>Voorspelde 5 km</h3>
+      <template v-if="data.sum.prediction">
+        <p class="big-total">
+          {{ formatDuration(data.sum.prediction.time ?? 0) }}
+        </p>
+        <p class="muted small">
+          VDOT {{ String(data.sum.prediction.vdot).replace('.', ',') }}, {{ sourceText }}. 10 km: {{ formatDuration(predictTime(data.sum.prediction.vdot, 10000) ?? 0) }}.
+        </p>
+        <p
+          v-if="data.sum.prediction.source === 'run'"
+          class="muted small"
+        >
+          Een training is geen wedstrijd: de echte 5 km-tijd ligt meestal iets sneller.
+        </p>
+      </template>
+      <p
+        v-else
+        class="muted small"
+      >
+        Nog geen loopje met afstand in de laatste 12 weken, en geen wedstrijdtijd in je profiel (Coach).
+      </p>
+      <LineChart
+        :points="data.sum.vdotTrend.map((entry) => ({ month: entry.month, value: entry.time5k }))"
+        :format="formatDuration"
+        invert
+        label="Voorspelde 5 km-tijd per maand"
+      />
+    </div>
+    <div class="card">
+      <h3>Persoonlijke records</h3>
+      <template v-if="data.sum.records.length">
+        <ul class="records">
+          <li
+            v-for="record in data.sum.records"
+            :key="record.meters"
+          >
+            <span class="rec-dist">{{ record.label }}</span>
+            <span class="rec-time">{{ record.exact ? '' : '≤ ' }}{{ formatDuration(record.time) }}<template v-if="record.recent">{{ ' ' }}<span class="chip new-chip">nieuw</span></template></span>
+            <span class="muted small">{{ formatPace(record.pace) }} /km · {{ formatDate(record.run.startedAt) }}<template v-if="!record.exact"> · uit {{ formatDistance(Math.round(record.run.meters ?? 0)) }}</template></span>
+          </li>
+        </ul>
+        <p class="muted small">
+          ≤ = snelste gemiddelde tempo over een langere loop; je liep die afstand dus minstens zo snel.
+        </p>
+      </template>
+      <p
+        v-else
+        class="muted small"
+      >
+        Nog geen loopjes van minstens 1 km met afstand.
+      </p>
+    </div>
+    <div class="card">
+      <h3>Tempo bij {{ data.sum.trend.refHr }} bpm</h3>
+      <p class="muted small">
+        Je tempo omgerekend naar dezelfde hartslag ({{ data.athlete.maxHr ? '70% van je hartslagreserve' : 'stel je max- en rusthartslag in bij Coach voor een persoonlijke waarde' }}). Gaat de lijn omhoog, dan loop je sneller bij dezelfde inspanning. Alleen rustige, gelijkmatige loopjes tellen mee.
+      </p>
+      <LineChart
+        v-if="data.sum.withHr"
+        :points="data.sum.trend.series.map((entry) => ({ month: entry.month, value: entry.pace }))"
+        :format="formatPace"
+        invert
+        :label="`Tempo bij ${data.sum.trend.refHr} bpm per maand`"
+      />
+      <p
+        v-else
+        class="muted small"
+      >
+        Nog geen loopjes met gemiddelde hartslag.
+      </p>
+      <template v-if="data.sum.trend.change !== null">
+        <p
+          v-if="data.sum.trend.change < 0"
+          class="good small"
+        >
+          ↗ {{ Math.abs(data.sum.trend.change) }} s/km sneller bij dezelfde hartslag dan in {{ monthLabel(data.firstMonth) }}.
+        </p>
+        <p
+          v-else-if="data.sum.trend.change > 0"
+          class="muted small"
+        >
+          ↘ {{ data.sum.trend.change }} s/km trager bij dezelfde hartslag dan in {{ monthLabel(data.firstMonth) }}. Vaak tijdelijk: warm weer, vermoeidheid of een drukke week.
+        </p>
+        <p
+          v-else
+          class="muted small"
+        >
+          Gelijk gebleven.
+        </p>
+      </template>
+    </div>
+  </section>
+</template>
