@@ -1,0 +1,329 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+
+import { fetchRoads } from '@/api/roads'
+import AppButton from '@/components/ui/AppButton.vue'
+import AppCard from '@/components/ui/AppCard.vue'
+import FormField from '@/components/ui/FormField.vue'
+import HintText from '@/components/ui/HintText.vue'
+import SelectField from '@/components/ui/SelectField.vue'
+import ToggleRow from '@/components/ui/ToggleRow.vue'
+import { showToast } from '@/composables/useAppState'
+import * as RoutePlan from '@/domain/routeplan'
+import { Store } from '@/domain/storage'
+import RouteMap from '@/views/route/RouteMap.vue'
+import { routeState } from '@/views/route/state'
+
+/** "Route": loops from a start point with street lighting as the main criterion. */
+const state = routeState
+
+const stored = Store.settings()
+const prefs = reactive<RoutePlan.RoutePrefs>({ ...RoutePlan.DEFAULT_PREFS, ...(stored.routePrefs as Partial<RoutePlan.RoutePrefs> | null) })
+const startName = ref(stored.routeStart?.name ?? '')
+const km = ref<string | number>(prefs.km)
+const status = ref('')
+const box = ref<HTMLElement | null>(null)
+const boxWidth = ref(340)
+const canShare = typeof navigator.canShare === 'function'
+
+const litOptions = [
+  { value: 'strict', label: 'Alleen verlicht' },
+  { value: 'prefer', label: 'Liever verlicht' },
+  { value: 'off', label: 'Maakt niet uit' },
+]
+
+function measure(): void {
+  boxWidth.value = box.value?.clientWidth || 340
+}
+onMounted(() => {
+  measure()
+  window.addEventListener('resize', measure)
+})
+onBeforeUnmount(() => { window.removeEventListener('resize', measure) })
+
+const route = computed(() => state.routes[state.index] ?? state.routes[0])
+const mapWidth = computed(() => (state.big ? boxWidth.value : Math.min(boxWidth.value, 600)))
+const mapHeight = computed(() => (state.big ? Math.max(320, Math.round(window.innerHeight * 0.65)) : 280))
+const km1 = (meters: number): string => String(Math.round(meters / 100) / 10).replace('.', ',')
+const pct = (value: number): string => `${String(Math.round(value * 100))}%`
+const hasDoubled = computed(() => (route.value?.doubled.length ?? 0) > 0)
+const notes = computed(() => {
+  const st = route.value?.stats
+  if (!st) return ''
+  const parts = [`${pct(st.overlap)} dubbel gelopen`]
+  if (st.unpaved > 0.01) parts.push(`${pct(st.unpaved)} onverhard`)
+  if (st.busy > 0.01) parts.push(`${pct(st.busy)} drukke weg`)
+  return `${parts.join(' · ')}. Verlichting komt uit OpenStreetMap en ontbreekt soms; loop de eerste keer met daglicht of controleer de route.`
+})
+
+function readPrefs(): RoutePlan.RoutePrefs {
+  const value = Number(String(km.value).replace(',', '.'))
+  return { ...prefs, km: Math.min(30, Math.max(2, value || 8)) }
+}
+
+async function find(): Promise<RoutePlan.Place | null> {
+  const name = startName.value.trim()
+  if (!name) return null
+  const saved = Store.settings().routeStart
+  if (saved?.name === name) return saved
+  const place = await RoutePlan.geocode(name)
+  if (!place) {
+    showToast('Adres niet gevonden')
+    return null
+  }
+  Store.saveSettings({ routeStart: { name: place.name ?? name, lat: place.lat, lon: place.lon } })
+  startName.value = place.name ?? name
+  return place
+}
+
+async function findClick(): Promise<void> {
+  try {
+    if (await find()) showToast('Startpunt ingesteld')
+  } catch {
+    showToast('Zoeken lukte niet (geen verbinding?)')
+  }
+}
+
+function here(): void {
+  if (!('geolocation' in navigator)) {
+    showToast('Locatie niet beschikbaar op dit toestel')
+    return
+  }
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      const place = { name: 'Mijn locatie', lat: pos.coords.latitude, lon: pos.coords.longitude }
+      Store.saveSettings({ routeStart: place })
+      startName.value = place.name
+    },
+    () => { showToast('Locatie geweigerd of niet gevonden') },
+    { enableHighAccuracy: true, timeout: 15000 },
+  )
+}
+
+/** Roads from the shared server cache; falls back to Overpass direct (with the browser cache) when the server fails. */
+async function loadWays(start: RoutePlan.LatLon, radius: number): Promise<RoutePlan.Way[]> {
+  try {
+    const answer = await fetchRoads(start.lat, start.lon, radius)
+    return answer.ways
+  } catch {
+    return RoutePlan.fetchAreaDirect(start, radius)
+  }
+}
+
+const MESSAGES: Record<RoutePlan.RouteError, string> = {
+  netwerk: 'Geen aaneengesloten wegennet met deze voorkeuren. Zet verlichting op "Liever verlicht" of sta bospaden toe.',
+  start: 'Het startpunt ligt te ver van een weg of pad.',
+  geen: 'Geen passend rondje gevonden. Probeer een andere afstand of ruimere voorkeuren.',
+}
+
+async function make(again: boolean): Promise<void> {
+  if (state.busy) return
+  const now = readPrefs()
+  Store.saveSettings({ routePrefs: { ...now } })
+  state.busy = true
+  try {
+    status.value = 'Startpunt zoeken…'
+    const start = await find()
+    if (!start) {
+      status.value = 'Vul een startadres in of tik op 📍.'
+      return
+    }
+    status.value = 'Wegen ophalen uit OpenStreetMap…'
+    const radius = Math.min(6000, Math.max(1500, now.km * 450))
+    const graphKey = JSON.stringify([start.lat, start.lon, Math.round(radius / 500), now.lit, now.forestPaths, now.pavedOnly, now.avoidBusy])
+    if (state.graphKey !== graphKey) {
+      state.graph = null
+      const ways = await loadWays(start, radius)
+      state.graph = RoutePlan.buildGraph(ways, now)
+      state.graphKey = graphKey
+    }
+    if (!state.graph) return
+    state.seed = again ? state.seed + 1 : 1
+    const { routes, error } = await RoutePlan.generateLoops(state.graph, start, now.km, {
+      seed: state.seed,
+      onProgress: (done) => { status.value = `Routes uitrekenen… ${String(Math.round(done * 100))}%` },
+    })
+    state.routes = routes
+    state.index = 0
+    state.view = null
+    status.value = error ? MESSAGES[error] : ''
+  } catch {
+    status.value = 'Wegen ophalen lukte niet (geen verbinding of OpenStreetMap druk). Probeer het zo opnieuw.'
+  } finally {
+    state.busy = false
+    measure()
+  }
+}
+
+function pick(index: number): void {
+  state.index = index
+  state.view = null
+}
+function toggleBig(): void {
+  state.big = !state.big
+  state.view = null
+}
+
+/** Offers the chosen route as a GPX file: download, or the share sheet. */
+async function downloadGpx(share: boolean): Promise<void> {
+  const current = route.value
+  if (!current) return
+  const label = km1(current.stats.distance)
+  const name = `Rondje ${label} km`
+  const file = new File([RoutePlan.toGpx(current, name)], `rondje-${label.replace(',', '-')}km.gpx`, { type: 'application/gpx+xml' })
+  if (share && canShare && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: name })
+    } catch {
+      /* cancelled */
+    }
+    return
+  }
+  const url = URL.createObjectURL(file)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = file.name
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  setTimeout(() => { URL.revokeObjectURL(url) }, 10000)
+}
+</script>
+
+<template>
+  <section class="route">
+    <h2>Route</h2>
+    <HintText>Maakt een rondje vanaf je startpunt met wegen uit OpenStreetMap. Verlichting is het hoofdcriterium.</HintText>
+    <form
+      class="route-form"
+      @submit.prevent="make(false)"
+    >
+      <label class="field">Start
+        <span class="step-main">
+          <input
+            v-model="startName"
+            name="start"
+            type="text"
+            maxlength="120"
+            placeholder="Adres of plaats"
+          >
+          <AppButton
+            size="small"
+            aria-label="Zoek adres"
+            @click="findClick"
+          >🔎</AppButton>
+          <AppButton
+            size="small"
+            aria-label="Gebruik mijn locatie"
+            @click="here"
+          >📍</AppButton>
+        </span>
+      </label>
+      <div class="step-main">
+        <FormField
+          v-model="km"
+          label="Afstand (km)"
+          name="km"
+          type="number"
+          inputmode="decimal"
+          min="2"
+          max="30"
+          step="0.5"
+        />
+        <SelectField
+          v-model="prefs.lit"
+          label="Verlichting"
+          name="lit"
+          :options="litOptions"
+        />
+      </div>
+      <ToggleRow
+        v-model="prefs.avoidBusy"
+        label="Drukke wegen mijden"
+        hint="Provinciale en doorgaande wegen"
+      />
+      <ToggleRow
+        v-model="prefs.forestPaths"
+        label="Bospaden toestaan"
+        hint="Onverharde paadjes door bos en heide; verlichting blijft apart gelden"
+      />
+      <ToggleRow
+        v-model="prefs.pavedOnly"
+        label="Alleen verharde paden"
+      />
+      <AppButton
+        variant="primary"
+        type="submit"
+        style="width:100%;margin-top:8px"
+      >
+        Maak routes
+      </AppButton>
+    </form>
+    <HintText id="route-status">
+      {{ status }}
+    </HintText>
+    <div
+      id="route-result"
+      ref="box"
+    >
+      <template v-if="route">
+        <div class="route-tabs">
+          <template
+            v-for="(item, i) in state.routes"
+            :key="i"
+          >
+            <AppButton
+              size="small"
+              :variant="i === state.index ? 'primary' : undefined"
+              @click="pick(i)"
+            >
+              {{ `Route ${String(i + 1)} · ${km1(item.stats.distance)} km` }}
+            </AppButton>{{ ' ' }}
+          </template>
+        </div>
+        <RouteMap
+          v-model:view="state.view"
+          :route="route"
+          :width="mapWidth"
+          :height="mapHeight"
+          :big="state.big"
+          @toggle-big="toggleBig"
+        />
+        <p class="small">
+          <span style="color:#16a34a">━</span> verlicht (OSM) &nbsp; <span style="color:#f59e0b">━</span> aangenomen verlicht (woonstraat) &nbsp; <span style="color:#ef4444">━</span> donker<template v-if="hasDoubled">
+            &nbsp; <span style="color:#d946ef">━</span> dubbel gelopen
+          </template>
+        </p>
+        <div class="route-stats step-main">
+          <AppCard>
+            <strong>{{ km1(route.stats.distance) }} km</strong><br><small>afstand</small>
+          </AppCard>
+          <AppCard>
+            <strong>{{ pct(route.stats.litYes + route.stats.litAssumed) }}</strong><br><small>{{ `verlicht (${pct(route.stats.litYes)} bevestigd)` }}</small>
+          </AppCard>
+          <AppCard>
+            <strong>{{ pct(route.stats.litDark) }}</strong><br><small>donker</small>
+          </AppCard>
+        </div>
+        <HintText>{{ notes }}</HintText>
+        <div class="step-main">
+          <AppButton @click="downloadGpx(false)">
+            ⬇ GPX
+          </AppButton>
+          <AppButton
+            v-if="canShare"
+            @click="downloadGpx(true)"
+          >
+            Delen
+          </AppButton>
+          <AppButton
+            variant="primary"
+            @click="make(true)"
+          >
+            Andere routes
+          </AppButton>
+        </div>
+      </template>
+    </div>
+  </section>
+</template>

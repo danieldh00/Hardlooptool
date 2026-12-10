@@ -27,6 +27,7 @@ export const screens: Screen[] = [
   { name: 'settings-agenda', path: '/#/settings/agenda', view: 'src/views/settings/AgendaSettings.vue' },
   { name: 'settings-api', path: '/#/settings/api', view: 'src/views/AccessView.vue' },
   { name: 'settings-koppeling', path: '/#/settings/koppeling', view: 'src/views/ConnectionTestView.vue' },
+  { name: 'route', path: '/#/route', view: 'src/views/RouteView.vue' },
   { name: 'progress', path: '/#/progress', view: 'src/views/ProgressView.vue' },
   { name: 'week', path: '/#/week', view: 'src/views/WeekView.vue' },
   { name: 'log-new', path: '/#/log/new', view: 'src/views/AddRunView.vue' },
