@@ -2,7 +2,7 @@
 
 namespace App\Domains\Activities;
 
-use App\Domains\Sync\SyncService;
+use App\Domains\Sync\ServerWriter;
 use App\Support\Sync\RecordMeta;
 use Illuminate\Support\Facades\DB;
 
@@ -14,7 +14,7 @@ final class ActivityWriter
 {
     public function __construct(
         private readonly ActivityCollection $activities,
-        private readonly SyncService $sync,
+        private readonly ServerWriter $writer,
     ) {}
 
     /**
@@ -30,16 +30,7 @@ final class ActivityWriter
             $clean[] = $this->activities->clean($record);
         }
 
-        DB::transaction(function () use ($clean): void {
-            DB::select('select pg_advisory_xact_lock(?)', [SyncService::LOCK_KEY]);
-            $last = max([0, ...array_map(static fn ($collection): int => $collection->maxChangedAt(), $this->sync->all())]);
-            $stamped = [];
-            foreach ($clean as $record) {
-                $last = max(RecordMeta::nowMs(), $last + 1);
-                $stamped[] = $record + ['changedAt' => $last];
-            }
-            $this->activities->upsert($stamped);
-        });
+        $this->writer->write($this->activities, $clean);
     }
 
     /**

@@ -1,0 +1,811 @@
+{
+  "programNext": {
+    "snapshot": {
+      "trainings": [],
+      "history": [],
+      "activities": [
+        {
+          "id": "strava-1",
+          "updatedAt": 1,
+          "startedAt": 1796889600000,
+          "movingTime": 1500,
+          "elapsedTime": 1600,
+          "distance": 5000.4,
+          "avgHr": 150,
+          "source": "strava"
+        }
+      ],
+      "profile": [
+        {
+          "id": "athlete",
+          "updatedAt": 1,
+          "activeProgram": "c25k"
+        }
+      ]
+    },
+    "now": 1796896800000,
+    "timeZone": "Europe/Amsterdam",
+    "expected": [
+      {
+        "id": "auto-strava-1",
+        "trainingId": "preset-c25k-w1-t1",
+        "name": "Week 1 – Training 1",
+        "startedAt": 1796889600000,
+        "elapsed": 1500,
+        "planned": 2040,
+        "completed": true,
+        "distance": 5000,
+        "avgHr": 150,
+        "activityId": "strava-1"
+      }
+    ]
+  },
+  "programSkipsDone": {
+    "snapshot": {
+      "trainings": [],
+      "history": [
+        {
+          "id": "h-000001",
+          "updatedAt": 1,
+          "startedAt": 1796536800000,
+          "elapsed": 1500,
+          "planned": 1500,
+          "completed": true,
+          "trainingId": "preset-c25k-w1-t1"
+        }
+      ],
+      "activities": [
+        {
+          "id": "strava-1",
+          "updatedAt": 1,
+          "startedAt": 1796889600000,
+          "movingTime": 1500,
+          "elapsedTime": 1600,
+          "distance": 5000.4,
+          "avgHr": 150,
+          "source": "strava"
+        }
+      ],
+      "profile": [
+        {
+          "id": "athlete",
+          "updatedAt": 1,
+          "activeProgram": "c25k"
+        }
+      ]
+    },
+    "now": 1796896800000,
+    "timeZone": "Europe/Amsterdam",
+    "expected": [
+      {
+        "id": "auto-strava-1",
+        "trainingId": "preset-c25k-w1-t2",
+        "name": "Week 1 – Training 2",
+        "startedAt": 1796889600000,
+        "elapsed": 1500,
+        "planned": 2070,
+        "completed": true,
+        "distance": 5000,
+        "avgHr": 150,
+        "activityId": "strava-1"
+      }
+    ]
+  },
+  "programPlannedCopy": {
+    "snapshot": {
+      "trainings": [
+        {
+          "id": "tr-000001",
+          "updatedAt": 1,
+          "name": "Kopie",
+          "items": [
+            {
+              "type": "step",
+              "kind": "run",
+              "duration": 1800
+            },
+            {
+              "type": "repeat",
+              "times": 2,
+              "steps": [
+                {
+                  "type": "step",
+                  "kind": "fast",
+                  "duration": 60
+                },
+                {
+                  "type": "step",
+                  "kind": "walk",
+                  "duration": 60
+                }
+              ]
+            }
+          ],
+          "plannedDates": [
+            "2026-12-10"
+          ],
+          "fromPreset": "c25k-w2-t2"
+        }
+      ],
+      "history": [],
+      "activities": [
+        {
+          "id": "strava-1",
+          "updatedAt": 1,
+          "startedAt": 1796889600000,
+          "movingTime": 1500,
+          "elapsedTime": 1600,
+          "distance": 5000.4,
+          "avgHr": 150,
+          "source": "strava"
+        }
+      ],
+      "profile": [
+        {
+          "id": "athlete",
+          "updatedAt": 1,
+          "activeProgram": "c25k"
+        }
+      ]
+    },
+    "now": 1796896800000,
+    "timeZone": "Europe/Amsterdam",
+    "expected": [
+      {
+        "id": "auto-strava-1",
+        "trainingId": "preset-c25k-w2-t2",
+        "name": "Week 2 – Training 2",
+        "startedAt": 1796889600000,
+        "elapsed": 1500,
+        "planned": 2400,
+        "completed": true,
+        "distance": 5000,
+        "avgHr": 150,
+        "activityId": "strava-1"
+      }
+    ]
+  },
+  "plannedTraining": {
+    "snapshot": {
+      "trainings": [
+        {
+          "id": "tr-000001",
+          "updatedAt": 1,
+          "name": "Mijn duurloop",
+          "items": [
+            {
+              "type": "step",
+              "kind": "run",
+              "duration": 1800
+            },
+            {
+              "type": "repeat",
+              "times": 2,
+              "steps": [
+                {
+                  "type": "step",
+                  "kind": "fast",
+                  "duration": 60
+                },
+                {
+                  "type": "step",
+                  "kind": "walk",
+                  "duration": 60
+                }
+              ]
+            }
+          ],
+          "plannedDates": [
+            "2026-12-10"
+          ]
+        }
+      ],
+      "history": [],
+      "activities": [
+        {
+          "id": "strava-1",
+          "updatedAt": 1,
+          "startedAt": 1796889600000,
+          "movingTime": 1500,
+          "elapsedTime": 1600,
+          "distance": 5000.4,
+          "avgHr": 150,
+          "source": "strava"
+        }
+      ],
+      "profile": []
+    },
+    "now": 1796896800000,
+    "timeZone": "Europe/Amsterdam",
+    "expected": [
+      {
+        "id": "auto-strava-1",
+        "trainingId": "tr-000001",
+        "name": "Mijn duurloop",
+        "startedAt": 1796889600000,
+        "elapsed": 1500,
+        "planned": 2040,
+        "completed": true,
+        "distance": 5000,
+        "avgHr": 150,
+        "activityId": "strava-1"
+      }
+    ]
+  },
+  "plannedCopyWithoutProgram": {
+    "snapshot": {
+      "trainings": [
+        {
+          "id": "tr-000001",
+          "updatedAt": 1,
+          "name": "Mijn duurloop",
+          "items": [
+            {
+              "type": "step",
+              "kind": "run",
+              "duration": 1800
+            },
+            {
+              "type": "repeat",
+              "times": 2,
+              "steps": [
+                {
+                  "type": "step",
+                  "kind": "fast",
+                  "duration": 60
+                },
+                {
+                  "type": "step",
+                  "kind": "walk",
+                  "duration": 60
+                }
+              ]
+            }
+          ],
+          "plannedDates": [
+            "2026-12-10"
+          ],
+          "fromPreset": "c25k-w2-t1"
+        }
+      ],
+      "history": [],
+      "activities": [
+        {
+          "id": "strava-1",
+          "updatedAt": 1,
+          "startedAt": 1796889600000,
+          "movingTime": 1500,
+          "elapsedTime": 1600,
+          "distance": 5000.4,
+          "avgHr": 150,
+          "source": "strava"
+        }
+      ],
+      "profile": []
+    },
+    "now": 1796896800000,
+    "timeZone": "Europe/Amsterdam",
+    "expected": [
+      {
+        "id": "auto-strava-1",
+        "trainingId": "preset-c25k-w2-t1",
+        "name": "Mijn duurloop",
+        "startedAt": 1796889600000,
+        "elapsed": 1500,
+        "planned": 2040,
+        "completed": true,
+        "distance": 5000,
+        "avgHr": 150,
+        "activityId": "strava-1"
+      }
+    ]
+  },
+  "nothingPlanned": {
+    "snapshot": {
+      "trainings": [
+        {
+          "id": "tr-000001",
+          "updatedAt": 1,
+          "name": "Mijn duurloop",
+          "items": [
+            {
+              "type": "step",
+              "kind": "run",
+              "duration": 1800
+            },
+            {
+              "type": "repeat",
+              "times": 2,
+              "steps": [
+                {
+                  "type": "step",
+                  "kind": "fast",
+                  "duration": 60
+                },
+                {
+                  "type": "step",
+                  "kind": "walk",
+                  "duration": 60
+                }
+              ]
+            }
+          ],
+          "plannedDates": [
+            "2026-12-01"
+          ]
+        }
+      ],
+      "history": [],
+      "activities": [
+        {
+          "id": "strava-1",
+          "updatedAt": 1,
+          "startedAt": 1796889600000,
+          "movingTime": 1500,
+          "elapsedTime": 1600,
+          "distance": 5000.4,
+          "avgHr": 150,
+          "source": "strava"
+        }
+      ],
+      "profile": []
+    },
+    "now": 1796896800000,
+    "timeZone": "Europe/Amsterdam",
+    "expected": []
+  },
+  "alreadyMatchedByTime": {
+    "snapshot": {
+      "trainings": [
+        {
+          "id": "tr-000001",
+          "updatedAt": 1,
+          "name": "Mijn duurloop",
+          "items": [
+            {
+              "type": "step",
+              "kind": "run",
+              "duration": 1800
+            },
+            {
+              "type": "repeat",
+              "times": 2,
+              "steps": [
+                {
+                  "type": "step",
+                  "kind": "fast",
+                  "duration": 60
+                },
+                {
+                  "type": "step",
+                  "kind": "walk",
+                  "duration": 60
+                }
+              ]
+            }
+          ],
+          "plannedDates": [
+            "2026-12-10"
+          ]
+        }
+      ],
+      "history": [
+        {
+          "id": "h-000001",
+          "updatedAt": 1,
+          "startedAt": 1796889240000,
+          "elapsed": 1500,
+          "planned": 1500,
+          "completed": true,
+          "trainingId": "tr-000001"
+        }
+      ],
+      "activities": [
+        {
+          "id": "strava-1",
+          "updatedAt": 1,
+          "startedAt": 1796889600000,
+          "movingTime": 1500,
+          "elapsedTime": 1600,
+          "distance": 5000.4,
+          "avgHr": 150,
+          "source": "strava"
+        }
+      ],
+      "profile": []
+    },
+    "now": 1796896800000,
+    "timeZone": "Europe/Amsterdam",
+    "expected": []
+  },
+  "alreadyMatchedById": {
+    "snapshot": {
+      "trainings": [
+        {
+          "id": "tr-000001",
+          "updatedAt": 1,
+          "name": "Mijn duurloop",
+          "items": [
+            {
+              "type": "step",
+              "kind": "run",
+              "duration": 1800
+            },
+            {
+              "type": "repeat",
+              "times": 2,
+              "steps": [
+                {
+                  "type": "step",
+                  "kind": "fast",
+                  "duration": 60
+                },
+                {
+                  "type": "step",
+                  "kind": "walk",
+                  "duration": 60
+                }
+              ]
+            }
+          ],
+          "plannedDates": [
+            "2026-12-10"
+          ]
+        }
+      ],
+      "history": [
+        {
+          "id": "h-000001",
+          "updatedAt": 1,
+          "startedAt": 1796716800000,
+          "elapsed": 1500,
+          "planned": 1500,
+          "completed": true,
+          "activityId": "strava-1"
+        }
+      ],
+      "activities": [
+        {
+          "id": "strava-1",
+          "updatedAt": 1,
+          "startedAt": 1796889600000,
+          "movingTime": 1500,
+          "elapsedTime": 1600,
+          "distance": 5000.4,
+          "avgHr": 150,
+          "source": "strava"
+        }
+      ],
+      "profile": []
+    },
+    "now": 1796896800000,
+    "timeZone": "Europe/Amsterdam",
+    "expected": []
+  },
+  "tombstoneBlocks": {
+    "snapshot": {
+      "trainings": [
+        {
+          "id": "tr-000001",
+          "updatedAt": 1,
+          "name": "Mijn duurloop",
+          "items": [
+            {
+              "type": "step",
+              "kind": "run",
+              "duration": 1800
+            },
+            {
+              "type": "repeat",
+              "times": 2,
+              "steps": [
+                {
+                  "type": "step",
+                  "kind": "fast",
+                  "duration": 60
+                },
+                {
+                  "type": "step",
+                  "kind": "walk",
+                  "duration": 60
+                }
+              ]
+            }
+          ],
+          "plannedDates": [
+            "2026-12-10"
+          ]
+        }
+      ],
+      "history": [
+        {
+          "id": "auto-strava-1",
+          "updatedAt": 1,
+          "deleted": true
+        }
+      ],
+      "activities": [
+        {
+          "id": "strava-1",
+          "updatedAt": 1,
+          "startedAt": 1796889600000,
+          "movingTime": 1500,
+          "elapsedTime": 1600,
+          "distance": 5000.4,
+          "avgHr": 150,
+          "source": "strava"
+        }
+      ],
+      "profile": []
+    },
+    "now": 1796896800000,
+    "timeZone": "Europe/Amsterdam",
+    "expected": []
+  },
+  "oldHealthFuture": {
+    "snapshot": {
+      "trainings": [
+        {
+          "id": "tr-000001",
+          "updatedAt": 1,
+          "name": "Mijn duurloop",
+          "items": [
+            {
+              "type": "step",
+              "kind": "run",
+              "duration": 1800
+            },
+            {
+              "type": "repeat",
+              "times": 2,
+              "steps": [
+                {
+                  "type": "step",
+                  "kind": "fast",
+                  "duration": 60
+                },
+                {
+                  "type": "step",
+                  "kind": "walk",
+                  "duration": 60
+                }
+              ]
+            }
+          ],
+          "plannedDates": [
+            "2026-12-10"
+          ]
+        }
+      ],
+      "history": [],
+      "activities": [
+        {
+          "id": "strava-1",
+          "updatedAt": 1,
+          "startedAt": 1796536800000,
+          "movingTime": 1500,
+          "elapsedTime": 1600,
+          "distance": 5000.4,
+          "avgHr": 150,
+          "source": "strava"
+        },
+        {
+          "id": "strava-2",
+          "updatedAt": 1,
+          "startedAt": 1796889600000,
+          "movingTime": 1500,
+          "elapsedTime": 1600,
+          "distance": 5000.4,
+          "avgHr": 150,
+          "source": "health"
+        },
+        {
+          "id": "strava-3",
+          "updatedAt": 1,
+          "startedAt": 1796914800000,
+          "movingTime": 1500,
+          "elapsedTime": 1600,
+          "distance": 5000.4,
+          "avgHr": 150,
+          "source": "strava"
+        }
+      ],
+      "profile": []
+    },
+    "now": 1796896800000,
+    "timeZone": "Europe/Amsterdam",
+    "expected": []
+  },
+  "twoRunsSequential": {
+    "snapshot": {
+      "trainings": [],
+      "history": [],
+      "activities": [
+        {
+          "id": "strava-1",
+          "updatedAt": 1,
+          "startedAt": 1796878800000,
+          "movingTime": 1500,
+          "elapsedTime": 1600,
+          "distance": 5000.4,
+          "avgHr": 150,
+          "source": "strava"
+        },
+        {
+          "id": "strava-2",
+          "updatedAt": 1,
+          "startedAt": 1796889600000,
+          "movingTime": 1500,
+          "elapsedTime": 1600,
+          "distance": 5000.4,
+          "avgHr": 150,
+          "source": "strava"
+        }
+      ],
+      "profile": [
+        {
+          "id": "athlete",
+          "updatedAt": 1,
+          "activeProgram": "c25k"
+        }
+      ]
+    },
+    "now": 1796896800000,
+    "timeZone": "Europe/Amsterdam",
+    "expected": [
+      {
+        "id": "auto-strava-1",
+        "trainingId": "preset-c25k-w1-t1",
+        "name": "Week 1 – Training 1",
+        "startedAt": 1796878800000,
+        "elapsed": 1500,
+        "planned": 2040,
+        "completed": true,
+        "distance": 5000,
+        "avgHr": 150,
+        "activityId": "strava-1"
+      },
+      {
+        "id": "auto-strava-2",
+        "trainingId": "preset-c25k-w1-t2",
+        "name": "Week 1 – Training 2",
+        "startedAt": 1796889600000,
+        "elapsed": 1500,
+        "planned": 2070,
+        "completed": true,
+        "distance": 5000,
+        "avgHr": 150,
+        "activityId": "strava-2"
+      }
+    ]
+  },
+  "smallValues": {
+    "snapshot": {
+      "trainings": [
+        {
+          "id": "tr-000001",
+          "updatedAt": 1,
+          "name": "Mijn duurloop",
+          "items": [
+            {
+              "type": "step",
+              "kind": "run",
+              "duration": 1800
+            },
+            {
+              "type": "repeat",
+              "times": 2,
+              "steps": [
+                {
+                  "type": "step",
+                  "kind": "fast",
+                  "duration": 60
+                },
+                {
+                  "type": "step",
+                  "kind": "walk",
+                  "duration": 60
+                }
+              ]
+            }
+          ],
+          "plannedDates": [
+            "2026-12-10"
+          ]
+        }
+      ],
+      "history": [],
+      "activities": [
+        {
+          "id": "strava-1",
+          "updatedAt": 1,
+          "startedAt": 1796889600000,
+          "movingTime": 0,
+          "elapsedTime": 90000,
+          "distance": 99,
+          "avgHr": 55,
+          "source": "strava"
+        }
+      ],
+      "profile": []
+    },
+    "now": 1796896800000,
+    "timeZone": "Europe/Amsterdam",
+    "expected": [
+      {
+        "id": "auto-strava-1",
+        "trainingId": "tr-000001",
+        "name": "Mijn duurloop",
+        "startedAt": 1796889600000,
+        "elapsed": 86400,
+        "planned": 2040,
+        "completed": true,
+        "distance": null,
+        "avgHr": null,
+        "activityId": "strava-1"
+      }
+    ]
+  },
+  "deletedThings": {
+    "snapshot": {
+      "trainings": [
+        {
+          "id": "tr-000001",
+          "updatedAt": 1,
+          "name": "Mijn duurloop",
+          "items": [
+            {
+              "type": "step",
+              "kind": "run",
+              "duration": 1800
+            },
+            {
+              "type": "repeat",
+              "times": 2,
+              "steps": [
+                {
+                  "type": "step",
+                  "kind": "fast",
+                  "duration": 60
+                },
+                {
+                  "type": "step",
+                  "kind": "walk",
+                  "duration": 60
+                }
+              ]
+            }
+          ],
+          "plannedDates": [
+            "2026-12-10"
+          ],
+          "deleted": true
+        }
+      ],
+      "history": [],
+      "activities": [
+        {
+          "id": "strava-1",
+          "updatedAt": 1,
+          "startedAt": 1796889600000,
+          "movingTime": 1500,
+          "elapsedTime": 1600,
+          "distance": 5000.4,
+          "avgHr": 150,
+          "source": "strava",
+          "deleted": true
+        }
+      ],
+      "profile": [
+        {
+          "id": "athlete",
+          "updatedAt": 1,
+          "activeProgram": "onbekend"
+        }
+      ]
+    },
+    "now": 1796896800000,
+    "timeZone": "Europe/Amsterdam",
+    "expected": []
+  }
+}

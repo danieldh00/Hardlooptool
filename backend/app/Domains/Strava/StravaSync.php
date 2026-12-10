@@ -30,10 +30,11 @@ final class StravaSync
         private readonly StravaClient $client,
         private readonly ActivityWriter $writer,
         private readonly IntegrationLog $log,
+        private readonly AutoLinkService $autoLink,
     ) {}
 
     /**
-     * @return array{imported: int, detailed: int, lastSync: int, shoes: list<array<mixed, mixed>>}
+     * @return array{imported: int, detailed: int, linked: int, lastSync: int, shoes: list<array<mixed, mixed>>}
      */
     public function sync(): array
     {
@@ -74,9 +75,17 @@ final class StravaSync
                 $this->log->write('strava', 'warn', 'Details ophalen gestopt: '.$e->getMessage());
             }
 
+            // A new run is linked to the suggested training; a failure here never breaks the sync.
+            $linked = 0;
+            try {
+                $linked = $this->autoLink->run();
+            } catch (\Throwable $e) {
+                $this->log->write('strava', 'warn', 'Na de sync: automatisch koppelen mislukt ('.get_class($e).').');
+            }
+
             $this->log->write('strava', 'info', "Sync klaar: {$imported} loopjes, {$detailed} met details.");
 
-            return ['imported' => $imported, 'detailed' => $detailed, 'lastSync' => $startedAt, 'shoes' => $shoes];
+            return ['imported' => $imported, 'detailed' => $detailed, 'linked' => $linked, 'lastSync' => $startedAt, 'shoes' => $shoes];
         });
     }
 
