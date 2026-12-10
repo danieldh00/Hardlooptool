@@ -10,6 +10,8 @@ const router = createRouter({
   history: createWebHashHistory(),
   routes: [
     { path: '/', name: 'home', component: () => import('@/views/HomeView.vue') },
+    { path: '/edit/:id?', name: 'edit', component: () => import('@/views/EditorView.vue') },
+    { path: '/run/:id', name: 'run', component: () => import('@/views/RunView.vue') },
     { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue'), meta: { public: true } },
   ],
 })

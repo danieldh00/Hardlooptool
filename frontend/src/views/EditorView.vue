@@ -1,0 +1,337 @@
+<script setup lang="ts">
+import { computed, nextTick, ref } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+
+import StepRow from '@/components/StepRow.vue'
+import { showToast, syncNow } from '@/composables/useAppState'
+import { formatDay, isoDay, stripSegments, upcoming } from '@/domain/app-data'
+import { Store } from '@/domain/storage'
+import * as Workout from '@/domain/workout'
+import type { Item, Kind, Repeat, Step } from '@/domain/workout'
+
+/** Training editor (`#/edit/new` and `#/edit/<id>`): steps, repeat blocks, notes and planning. */
+const route = useRoute()
+const router = useRouter()
+
+const id = computed(() => (typeof route.params.id === 'string' ? route.params.id : 'new'))
+const existing = id.value !== 'new' ? Store.trainings.get(id.value) : null
+
+const blankStep = (kind: Kind = 'run', duration = 60): Step => ({ type: 'step', kind, duration })
+
+interface Draft {
+  name: string
+  notes: string
+  items: Item[]
+  plannedDates: string[]
+  fromPreset?: string | undefined
+}
+
+function startDraft(): Draft {
+  if (existing) {
+    return JSON.parse(
+      JSON.stringify({ name: existing.name, notes: existing.notes ?? '', items: existing.items, plannedDates: upcoming(existing), fromPreset: existing.fromPreset }),
+    ) as Draft
+  }
+  return { name: '', notes: '', plannedDates: [], items: [blankStep('warmup', 300), { type: 'repeat', times: 5, steps: [blankStep('run', 60), blankStep('walk', 90)] }, blankStep('cooldown', 300)] }
+}
+
+const missing = id.value !== 'new' && !existing
+const draft = ref<Draft>(startDraft())
+const planDate = ref('')
+const today = isoDay()
+
+const total = computed(() => Workout.totalDuration(draft.value))
+const strip = computed(() => (draft.value.items.length ? stripSegments(Workout.flatten(draft.value)) : []))
+
+/** Keeps the scroll position when the list changes (the legacy editor redrew everything). */
+async function keepScroll(change: () => void): Promise<void> {
+  const scroll = window.scrollY
+  change()
+  await nextTick()
+  window.scrollTo(0, scroll)
+}
+
+function move(list: unknown[], index: number, direction: 'up' | 'down'): void {
+  const other = direction === 'up' ? index - 1 : index + 1
+  const a = list[index]
+  const b = list[other]
+  if (a === undefined || b === undefined) return
+  list[index] = b
+  list[other] = a
+}
+
+const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T
+
+function duplicate(list: unknown[], index: number): void {
+  const item = list[index]
+  if (item !== undefined) list.splice(index + 1, 0, clone(item))
+}
+
+function removeItem(index: number): void {
+  draft.value.items.splice(index, 1)
+}
+
+function removeInner(blockIndex: number, stepIndex: number): void {
+  const block = draft.value.items[blockIndex] as Repeat
+  block.steps.splice(stepIndex, 1)
+  // An empty repeat block makes no sense: remove the whole block.
+  if (block.steps.length === 0) draft.value.items.splice(blockIndex, 1)
+}
+
+function setTimes(block: Repeat, event: Event): void {
+  block.times = Math.max(1, Math.min(99, Number((event.target as HTMLInputElement).value) || 1))
+}
+
+function addPlanDate(): void {
+  if (!Workout.isDate(planDate.value)) {
+    showToast('Kies eerst een dag')
+    return
+  }
+  if (!draft.value.plannedDates.includes(planDate.value)) draft.value.plannedDates = [...draft.value.plannedDates, planDate.value].sort()
+}
+
+function removePlanDate(date: string): void {
+  draft.value.plannedDates = draft.value.plannedDates.filter((planned) => planned !== date)
+}
+
+async function deleteTraining(): Promise<void> {
+  if (!existing || !confirm(`Training "${draft.value.name}" verwijderen?`)) return
+  Store.trainings.remove(existing.id)
+  void syncNow()
+  await router.push('/')
+}
+
+async function save(): Promise<void> {
+  let clean: Workout.Training
+  try {
+    // Drop days in the past, otherwise the planning fills up (max. 60).
+    clean = Workout.sanitizeTraining({ ...draft.value, plannedDates: draft.value.plannedDates.filter((date) => date >= today) })
+  } catch (error) {
+    showToast(error instanceof Error ? error.message : 'Ongeldige training')
+    return
+  }
+  Store.trainings.put({ ...clean, ...(existing ? { id: existing.id } : {}) })
+  void syncNow()
+  showToast('Opgeslagen')
+  await router.push('/')
+}
+</script>
+
+<template>
+  <template v-if="missing">
+    <p class="muted">
+      Deze training bestaat niet (meer).
+    </p>
+    <RouterLink
+      class="btn"
+      to="/"
+    >
+      Terug
+    </RouterLink>
+  </template>
+  <form
+    v-else
+    class="editor"
+    novalidate
+    @submit.prevent="save"
+  >
+    <input
+      v-model="draft.name"
+      class="name"
+      data-field="name"
+      type="text"
+      maxlength="80"
+      placeholder="Naam van de training"
+      required
+    >
+    <textarea
+      v-model="draft.notes"
+      data-field="notes"
+      rows="2"
+      maxlength="1000"
+      placeholder="Notities (optioneel)"
+    />
+    <div class="total-line">
+      <span>Totaal</span><strong>{{ Workout.formatDuration(total) }}</strong>
+    </div>
+    <div
+      v-if="strip.length"
+      class="strip"
+    >
+      <span
+        v-for="(segment, index) in strip"
+        :key="index"
+        :style="{ flex: segment.flex, background: segment.color }"
+      />
+    </div>
+    <div class="items">
+      <template
+        v-for="(item, index) in draft.items"
+        :key="index"
+      >
+        <StepRow
+          v-if="item.type !== 'repeat'"
+          :step="item"
+          :can-up="index > 0"
+          :can-down="index < draft.items.length - 1"
+          @move="(direction) => keepScroll(() => move(draft.items, index, direction))"
+          @duplicate="keepScroll(() => duplicate(draft.items, index))"
+          @remove="keepScroll(() => removeItem(index))"
+        />
+        <div
+          v-else
+          class="repeat"
+        >
+          <div class="repeat-head">
+            <label>Herhaal <input
+              data-field="times"
+              type="number"
+              inputmode="numeric"
+              min="1"
+              max="99"
+              :value="item.times"
+              @input="setTimes(item, $event)"
+            > ×</label>
+            <div class="row-actions">
+              <button
+                type="button"
+                data-act="up"
+                :disabled="index === 0"
+                aria-label="Blok omhoog"
+                @click="keepScroll(() => move(draft.items, index, 'up'))"
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                data-act="down"
+                :disabled="index >= draft.items.length - 1"
+                aria-label="Blok omlaag"
+                @click="keepScroll(() => move(draft.items, index, 'down'))"
+              >
+                ↓
+              </button>
+              <button
+                type="button"
+                data-act="dup"
+                aria-label="Blok dupliceren"
+                @click="keepScroll(() => duplicate(draft.items, index))"
+              >
+                ⧉
+              </button>
+              <button
+                type="button"
+                data-act="del"
+                aria-label="Blok verwijderen"
+                @click="keepScroll(() => removeItem(index))"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+          <StepRow
+            v-for="(inner, innerIndex) in item.steps"
+            :key="innerIndex"
+            :step="inner"
+            :can-up="innerIndex > 0"
+            :can-down="innerIndex < item.steps.length - 1"
+            @move="(direction) => keepScroll(() => move(item.steps, innerIndex, direction))"
+            @duplicate="keepScroll(() => duplicate(item.steps, innerIndex))"
+            @remove="keepScroll(() => removeInner(index, innerIndex))"
+          />
+          <button
+            type="button"
+            class="btn small ghost"
+            data-act="add-inner"
+            @click="keepScroll(() => item.steps.push(blankStep('walk', 60)))"
+          >
+            + Stap in dit blok
+          </button>
+        </div>
+      </template>
+    </div>
+    <div class="add-row">
+      <button
+        class="btn"
+        data-act="add-step"
+        type="button"
+        @click="keepScroll(() => draft.items.push(blankStep()))"
+      >
+        + Stap
+      </button>
+      <button
+        class="btn"
+        data-act="add-repeat"
+        type="button"
+        @click="keepScroll(() => draft.items.push({ type: 'repeat', times: 4, steps: [blankStep('run', 60), blankStep('walk', 60)] }))"
+      >
+        + Herhaalblok
+      </button>
+    </div>
+    <p class="muted small">
+      ⌚ Vul bij een stap een afstand in om hem op de Apple Watch op afstand te laten eindigen. In deze app loopt de stap altijd op de ingestelde tijd.
+    </p>
+    <div class="planning">
+      <h3>📆 Inplannen</h3>
+      <div class="chips">
+        <template v-if="draft.plannedDates.length">
+          <span
+            v-for="date in draft.plannedDates"
+            :key="date"
+            class="chip"
+          >{{ formatDay(date) }}<button
+            class="icon"
+            data-act="unplan"
+            type="button"
+            aria-label="Dag verwijderen"
+            @click="removePlanDate(date)"
+          >✕</button></span>
+        </template>
+        <span
+          v-else
+          class="muted small"
+        >Nog niet ingepland.</span>
+      </div>
+      <div class="plan-add">
+        <input
+          v-model="planDate"
+          data-plan-date
+          type="date"
+          :min="today"
+          aria-label="Dag"
+        >
+        <button
+          class="btn small"
+          data-act="plan"
+          type="button"
+          @click="addPlanDate"
+        >
+          + Dag toevoegen
+        </button>
+      </div>
+    </div>
+    <div class="save-row">
+      <button
+        class="btn primary"
+        type="submit"
+      >
+        Opslaan
+      </button>
+      <RouterLink
+        class="btn"
+        to="/"
+      >
+        Annuleren
+      </RouterLink>
+      <button
+        v-if="existing"
+        class="btn danger"
+        data-act="delete-training"
+        type="button"
+        @click="deleteTraining"
+      >
+        Verwijderen
+      </button>
+    </div>
+  </form>
+</template>
