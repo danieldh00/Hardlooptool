@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import AppCard from '@/components/ui/AppCard.vue'
+import FormField from '@/components/ui/FormField.vue'
 import HintText from '@/components/ui/HintText.vue'
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
@@ -78,43 +79,45 @@ as="form" class="log-form"
       data-add
       @submit.prevent="submit"
     >
-      <label class="field">Naam
-        <input
-          v-model="name"
-          name="name"
-          type="text"
-          maxlength="80"
-          placeholder="Bijv. parkrun"
-        >
-      </label>
+      <FormField
+        v-model="name"
+        label="Naam"
+        name="name"
+        type="text"
+        maxlength="80"
+        placeholder="Bijv. parkrun"
+      />
       <div class="field-row">
-        <label class="field">Datum<input
+        <FormField
           v-model="day"
+          label="Datum"
           name="day"
           type="date"
           :max="today"
           required
-        ></label>
-        <label class="field">Starttijd<input
+        />
+        <FormField
           v-model="time"
+          label="Starttijd"
           name="time"
           type="time"
           required
-        ></label>
+        />
       </div>
-      <label class="field">Tijd<input
+      <FormField
         v-model="elapsedText"
+        label="Tijd"
         name="elapsed"
         type="text"
         inputmode="numeric"
         placeholder="u:mm:ss of mm:ss"
-      ></label>
+      />
       <RunDataFields
         v-model:distance="distance"
         v-model:avg-hr="avgHr"
       />
       <fieldset class="rpe">
-        <legend>Hoe zwaar voelde het? <span class="muted small">optioneel</span></legend>
+        <legend>Hoe zwaar voelde het? <HintText as="span">optioneel</HintText></legend>
         <div class="rpe-grid">
           <label
             v-for="n in 10"

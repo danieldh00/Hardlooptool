@@ -390,7 +390,7 @@ const headLine = computed(() => {
                 v-if="seg.distance && !seg.step.distance"
                 class="muted small"
               >{{ ` ${String(seg.distance)} m` }}</span></td>
-              <td>{{ seg.avgHr || '–' }}<template v-if="seg.hrDrop && seg.hrDrop > 0">{{ ' ' }}<span class="muted small">↓{{ seg.hrDrop }}</span></template></td>
+              <td>{{ seg.avgHr || '–' }}<template v-if="seg.hrDrop && seg.hrDrop > 0">{{ ' ' }}<HintText as="span">↓{{ seg.hrDrop }}</HintText></template></td>
               <td class="an-verdict">
                 {{ verdictText(seg.verdict) }}
               </td>
@@ -440,7 +440,7 @@ const headLine = computed(() => {
             v-for="[meters, seconds] in efforts"
             :key="meters"
           >
-            <span>{{ Workout.formatDistance(Number(meters)) }}</span><strong>{{ Workout.formatDuration(seconds) }}</strong><span class="muted small">{{ Zones.formatPace((seconds / Number(meters)) * 1000) }} /km</span>
+            <span>{{ Workout.formatDistance(Number(meters)) }}</span><strong>{{ Workout.formatDuration(seconds) }}</strong><HintText as="span">{{ Zones.formatPace((seconds / Number(meters)) * 1000) }} /km</HintText>
           </li>
         </ul>
       </AppCard>

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PageHeader from '@/components/ui/PageHeader.vue'
+import ChipTag from '@/components/ui/ChipTag.vue'
 import AppCard from '@/components/ui/AppCard.vue'
 import HintText from '@/components/ui/HintText.vue'
 import { computed } from 'vue'
@@ -36,15 +38,14 @@ const sourceText = computed(() => {
 
 <template>
   <section>
-    <div class="section-head">
-      <h2>Progressie</h2>
+    <PageHeader title="Progressie">
       <AppButton
         size="small"
         to="/history"
       >
         Geschiedenis
       </AppButton>
-    </div>
+    </PageHeader>
     <AppCard
       v-if="data.sum.counted === 0"
      
@@ -95,8 +96,8 @@ const sourceText = computed(() => {
             :key="record.meters"
           >
             <span class="rec-dist">{{ record.label }}</span>
-            <span class="rec-time">{{ record.exact ? '' : '≤ ' }}{{ formatDuration(record.time) }}<template v-if="record.recent">{{ ' ' }}<span class="chip new-chip">nieuw</span></template></span>
-            <span class="muted small">{{ formatPace(record.pace) }} /km · {{ formatDate(record.run.startedAt) }}<template v-if="!record.exact"> · uit {{ formatDistance(Math.round(record.run.meters ?? 0)) }}</template></span>
+            <span class="rec-time">{{ record.exact ? '' : '≤ ' }}{{ formatDuration(record.time) }}<template v-if="record.recent">{{ ' ' }}<ChipTag class="new-chip">nieuw</ChipTag></template></span>
+            <HintText as="span">{{ formatPace(record.pace) }} /km · {{ formatDate(record.run.startedAt) }}<template v-if="!record.exact"> · uit {{ formatDistance(Math.round(record.run.meters ?? 0)) }}</template></HintText>
           </li>
         </ul>
         <HintText>

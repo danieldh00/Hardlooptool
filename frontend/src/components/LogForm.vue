@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 
+import SelectField from '@/components/ui/SelectField.vue'
 import AppCard from '@/components/ui/AppCard.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import RunDataFields from '@/components/RunDataFields.vue'
@@ -10,6 +11,8 @@ import * as Stats from '@/domain/stats'
 import { Store } from '@/domain/storage'
 
 /** Running diary: feeling (RPE), pain and a note, plus distance and heart rate. Saves to the history record. */
+const painOptions = [{ value: '', label: 'Nee, nergens last van' }, ...Stats.PAIN_AREAS.map((area) => ({ value: area.value, label: area.label }))]
+
 const props = defineProps<{ id: string; title: string }>()
 const emit = defineEmits<{ saved: [] }>()
 
@@ -76,19 +79,12 @@ as="form" class="log-form"
         ><span>{{ n }}</span></label>
       </div>
     </fieldset>
-    <label class="field">Pijn of klachten?
-      <select
-        v-model="painArea"
-        name="painArea"
-      >
-        <option value="">Nee, nergens last van</option>
-        <option
-          v-for="area in Stats.PAIN_AREAS"
-          :key="area.value"
-          :value="area.value"
-        >{{ area.label }}</option>
-      </select>
-    </label>
+    <SelectField
+      v-model="painArea"
+      label="Pijn of klachten?"
+      name="painArea"
+      :options="painOptions"
+    />
     <label
       class="field pain-level"
       :hidden="!painArea"

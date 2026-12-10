@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 
+import ChipTag from '@/components/ui/ChipTag.vue'
 import AppCard from '@/components/ui/AppCard.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import { syncNow } from '@/composables/useAppState'
@@ -46,11 +47,11 @@ async function copy(): Promise<void> {
       />
     </div>
     <div class="chips">
-      <span
+      <ChipTag
         v-for="chip in chips"
         :key="chip.kind"
-        class="chip"
-      ><i :style="{ background: chip.color }" />{{ chip.label }} {{ chip.duration }}</span>
+       
+      ><i :style="{ background: chip.color }" />{{ chip.label }} {{ chip.duration }}</ChipTag>
     </div>
     <p
       v-if="training.notes"
