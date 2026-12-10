@@ -48,6 +48,21 @@ final class LegacyImporter
     }
 
     /**
+     * Store the record exactly as read (all fields, also unknown ones), once per distinct content.
+     *
+     * @param  array<array-key, mixed>  $raw
+     */
+    private function keepVerbatim(string $collection, array $raw, string $status): void
+    {
+        $json = (string) json_encode($raw, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $legacyId = is_scalar($raw['id'] ?? null) ? mb_substr((string) $raw['id'], 0, 64) : null;
+        DB::statement(
+            'insert into legacy_records (id, collection, legacy_id, status, record, imported_at) values (?, ?, ?, ?, ?::jsonb, now()) on conflict (id) do nothing',
+            [RecordMeta::uuid('legacy-record', $collection.':'.$json), $collection, $legacyId, $status, $json],
+        );
+    }
+
+    /**
      * @return array{old: int, unique: int, new: int, cleaned: int, newer: int, rejected: list<array{id: string, reason: string}>, mismatches: list<string>}
      */
     private function importCollection(SyncCollection $collection, LegacySource $source): array
@@ -65,6 +80,7 @@ final class LegacyImporter
                 $clean = $collection->clean($raw);
             } catch (InvalidRecord $error) {
                 $rejected[] = ['id' => is_scalar($raw['id'] ?? null) ? (string) $raw['id'] : '?', 'reason' => $error->getMessage()];
+                $this->keepVerbatim($collection->name(), $raw, 'rejected');
 
                 continue;
             }
@@ -80,6 +96,7 @@ final class LegacyImporter
             if (! isset($expected[$id]) || $clean['updatedAt'] > $expected[$id]['updatedAt']) {
                 $expected[$id] = $clean;
             }
+            $this->keepVerbatim($collection->name(), $raw, 'read');
         }
 
         $collection->upsert(array_values($expected));

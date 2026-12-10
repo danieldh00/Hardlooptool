@@ -28,3 +28,9 @@ tekst-id's die de toestellen kennen.
   vergelijkt het aantallen en elk record met de bron; afwijkingen geven een foutcode. De droogloop draait alles in een transactie die
   wordt teruggedraaid. Een record dat na een eerdere import in de nieuwe app is bewerkt, wordt niet overschreven.
 - Koppelingsgeheimen (Strava, Graph, Push) worden niet overgenomen: opnieuw koppelen (fase 3).
+
+## Geen dataverlies bij de import (besluit Daniël 2026-12-10)
+
+- Elk gelezen record wordt ook letterlijk bewaard in `legacy_records` (alle velden, ook onbekende; ook afgewezen records). Eén rij per unieke inhoud, dus herhalen voegt niets toe.
+- De oude database wordt alleen gelezen (verbinding `legacy`) en blijft onaangeroerd als terugval.
+- Offline-wijzigingen op toestellen (localStorage, nog niet gesynct) gaan bij de overstap via de gewone sync (last updatedAt wins); de frontend mag de lokale opslag pas legen na een geslaagde sync.

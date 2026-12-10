@@ -97,6 +97,23 @@ final class ImportLegacyTest extends TestCase
         $this->assertSame('athlete', $snapshot->json('profile.0.id'));
     }
 
+    public function test_every_record_is_kept_verbatim_including_unknown_fields_and_rejects(): void
+    {
+        $this->writeSnapshot(['trainings' => [
+            ['id' => 'abc123', 'updatedAt' => self::T, 'changedAt' => self::T + 5, 'name' => 'Rustig', 'items' => [], 'futureField' => ['x' => 1]],
+            ['id' => 'x', 'updatedAt' => self::T],
+        ]]);
+
+        $this->importCommand(['--file' => $this->file]);
+        $this->importCommand(['--file' => $this->file]);
+
+        $kept = DB::table('legacy_records')->where('collection', 'trainings')->get(['legacy_id', 'status', 'record']);
+        $this->assertCount(2, $kept);
+        $byId = $kept->keyBy('legacy_id');
+        $this->assertSame('rejected', $byId['x']->status);
+        $this->assertSame(['x' => 1], json_decode((string) $byId['abc123']->record, true)['futureField']);
+    }
+
     public function test_a_record_edited_in_the_new_app_is_not_overwritten_by_a_later_import(): void
     {
         $this->writeSnapshot();
