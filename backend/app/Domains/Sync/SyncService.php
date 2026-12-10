@@ -86,6 +86,50 @@ final class SyncService
     }
 
     /**
+     * Writes one record on behalf of the server (admin API). $prepare receives the stored record (or null) and returns the
+     * cleaned record to store; it runs under the same lock as a sync, so the version check and the write cannot interleave.
+     * The record gets the next strictly increasing changedAt. Returns the stored record.
+     *
+     * @param  callable(?array<string, mixed>): array<string, mixed>  $prepare
+     * @return array<string, mixed>
+     *
+     * @throws InvalidRecord
+     */
+    public function write(SyncCollection $collection, string $id, callable $prepare): array
+    {
+        return DB::transaction(function () use ($collection, $id, $prepare): array {
+            DB::select('select pg_advisory_xact_lock(?)', [self::LOCK_KEY]);
+            $record = $prepare($collection->find($id));
+            $last = max([0, ...array_map(static fn (SyncCollection $c): int => $c->maxChangedAt(), $this->all())]);
+            $record['changedAt'] = max(RecordMeta::nowMs(), $last + 1);
+            $collection->upsert([$record]);
+            if ($collection->total() > $collection->limit()) {
+                throw new InvalidRecord('Maximum aantal records bereikt');
+            }
+
+            return $collection->find($id) ?? $record;
+        });
+    }
+
+    /**
+     * Runs a read under the shared lock: it waits for a running write, so a record with a lower changedAt never shows up
+     * later than the serverTime handed out with a page.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $read
+     * @return T
+     */
+    public function read(callable $read): mixed
+    {
+        return DB::transaction(function () use ($read): mixed {
+            DB::select('select pg_advisory_xact_lock_shared(?)', [self::LOCK_KEY]);
+
+            return $read();
+        });
+    }
+
+    /**
      * @return list<SyncCollection>
      */
     public function all(): array

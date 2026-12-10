@@ -43,4 +43,22 @@ interface SyncCollection
 
     /** Highest changedAt in epoch ms, 0 when empty. */
     public function maxChangedAt(): int;
+
+    /**
+     * One record by client id (a tombstone included) in the client's JSON shape, or null.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function find(string $id): ?array;
+
+    /**
+     * Records with changedAt >= $since in changedAt, id order, after the cursor when given.
+     *
+     * @param  array{changedAt: int, id: string}|null  $after
+     * @return array{items: list<array<string, mixed>>, more: bool}
+     */
+    public function page(int $since, ?array $after, int $limit): array;
+
+    /** Number of records that are not tombstones. */
+    public function liveCount(): int;
 }
