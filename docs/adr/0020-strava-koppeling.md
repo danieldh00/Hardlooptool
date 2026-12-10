@@ -49,3 +49,10 @@ De VAPID-sleutels zijn nieuw: toestellen moeten zich na de overstap opnieuw aanm
 beheerderstoken wordt in hetzelfde verzoek gebruikt waarin het binnenkomt en nergens bewaard (ook niet in de cache).
 De iCalendar-feed (`/api/calendar/{token}.ics`) gebruikt een token afgeleid van de applicatiesleutel; de link verandert
 dus bij de overstap.
+
+## Automatisch koppelen
+
+`AutoLinker` is een 1-op-1 port van `planAutoLinks`, `suggestLink` en `matchActivities`; `presets.json` (volgorde van de
+schema's, naam en duur van de voorbeeldtrainingen) en `backend/tests/Fixtures/autolink-contract.json` komen uit de oude
+code via `node backend/tests/Fixtures/generate-autolink.cjs`. Wijzigt een schema in de oude app, genereer dan opnieuw.
+`ServerWriter` (domein Sync) schrijft server-eigen records onder dezelfde lock en `changedAt`-regel als een toestelsync.

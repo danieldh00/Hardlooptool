@@ -1,0 +1,222 @@
+{
+  "programs": {
+    "c25k": [
+      "c25k-w1-t1",
+      "c25k-w1-t2",
+      "c25k-w2-t1",
+      "c25k-w2-t2",
+      "c25k-w3-t1",
+      "c25k-w3-t2",
+      "c25k-w4-t1",
+      "c25k-w4-t2",
+      "c25k-w5-t1",
+      "c25k-w5-t2",
+      "c25k-w6-t1",
+      "c25k-w6-t2",
+      "c25k-w7-t1",
+      "c25k-w7-t2",
+      "c25k-w8-t1",
+      "c25k-w8-t2",
+      "c25k-w9-t1",
+      "c25k-w9-t2",
+      "c25k-w10-t1",
+      "c25k-w10-t2"
+    ],
+    "souplesse5k": [
+      "sp5k2-w1-t1",
+      "sp5k2-w1-t2",
+      "sp5k2-w2-t1",
+      "sp5k2-w2-t2",
+      "sp5k2-w3-t1",
+      "sp5k2-w3-t2",
+      "sp5k2-w4-t1",
+      "sp5k2-w4-t2",
+      "sp5k2-w5-t1",
+      "sp5k2-w5-t2",
+      "sp5k2-w6-t1",
+      "sp5k2-w6-t2",
+      "sp5k2-w7-t1",
+      "sp5k2-w7-t2",
+      "sp5k2-w8-t1",
+      "sp5k2-w8-t2"
+    ]
+  },
+  "presets": {
+    "start-to-run-1": {
+      "name": "Start to Run – week 1",
+      "duration": 1800
+    },
+    "start-to-run-4": {
+      "name": "Start to Run – week 4",
+      "duration": 1950
+    },
+    "intervals-400": {
+      "name": "Intervallen 6 × 2 minuten",
+      "duration": 2460
+    },
+    "pyramid": {
+      "name": "Piramide 1-2-3-2-1",
+      "duration": 2040
+    },
+    "tempo": {
+      "name": "Tempoloop 20 minuten",
+      "duration": 2400
+    },
+    "loopscholing-abc": {
+      "name": "Loopscholing (ABC)",
+      "duration": 1320
+    },
+    "kracht-lopers": {
+      "name": "Kracht voor lopers",
+      "duration": 1470
+    },
+    "mobiliteit-na": {
+      "name": "Mobiliteit na het lopen",
+      "duration": 600
+    },
+    "c25k-w1-t1": {
+      "name": "Week 1 – Training 1",
+      "duration": 2040
+    },
+    "c25k-w1-t2": {
+      "name": "Week 1 – Training 2",
+      "duration": 2070
+    },
+    "c25k-w2-t1": {
+      "name": "Week 2 – Training 1",
+      "duration": 2280
+    },
+    "c25k-w2-t2": {
+      "name": "Week 2 – Training 2",
+      "duration": 2400
+    },
+    "c25k-w3-t1": {
+      "name": "Week 3 – Training 1",
+      "duration": 2400
+    },
+    "c25k-w3-t2": {
+      "name": "Week 3 – Training 2",
+      "duration": 2280
+    },
+    "c25k-w4-t1": {
+      "name": "Week 4 – Training 1",
+      "duration": 2520
+    },
+    "c25k-w4-t2": {
+      "name": "Week 4 – Training 2",
+      "duration": 2400
+    },
+    "c25k-w5-t1": {
+      "name": "Week 5 – Training 1",
+      "duration": 2760
+    },
+    "c25k-w5-t2": {
+      "name": "Week 5 – Training 2",
+      "duration": 3120
+    },
+    "c25k-w6-t1": {
+      "name": "Week 6 – Training 1",
+      "duration": 1500
+    },
+    "c25k-w6-t2": {
+      "name": "Week 6 – Training 2",
+      "duration": 1800
+    },
+    "c25k-w7-t1": {
+      "name": "Week 7 – Training 1",
+      "duration": 1800
+    },
+    "c25k-w7-t2": {
+      "name": "Week 7 – Training 2",
+      "duration": 2100
+    },
+    "c25k-w8-t1": {
+      "name": "Week 8 – Training 1",
+      "duration": 2100
+    },
+    "c25k-w8-t2": {
+      "name": "Week 8 – Training 2",
+      "duration": 2400
+    },
+    "c25k-w9-t1": {
+      "name": "Week 9 – Training 1",
+      "duration": 2400
+    },
+    "c25k-w9-t2": {
+      "name": "Week 9 – Training 2",
+      "duration": 2700
+    },
+    "c25k-w10-t1": {
+      "name": "Week 10 – Training 1",
+      "duration": 2100
+    },
+    "c25k-w10-t2": {
+      "name": "Week 10 – Training 2: 5 km",
+      "duration": 3000
+    },
+    "sp5k2-w1-t1": {
+      "name": "Week 1 – Training 1: 8 × 200 m",
+      "duration": 2220
+    },
+    "sp5k2-w1-t2": {
+      "name": "Week 1 – Training 2: Wisselduurloop 30 min",
+      "duration": 1800
+    },
+    "sp5k2-w2-t1": {
+      "name": "Week 2 – Training 1: 6 × 400 m",
+      "duration": 2880
+    },
+    "sp5k2-w2-t2": {
+      "name": "Week 2 – Training 2: 4 × 800 m",
+      "duration": 3540
+    },
+    "sp5k2-w3-t1": {
+      "name": "Week 3 – Training 1: 10 × 200 m",
+      "duration": 2550
+    },
+    "sp5k2-w3-t2": {
+      "name": "Week 3 – Training 2: Wisselduurloop 35 min",
+      "duration": 2100
+    },
+    "sp5k2-w4-t1": {
+      "name": "Week 4 – Training 1: 8 × 400 m",
+      "duration": 3540
+    },
+    "sp5k2-w4-t2": {
+      "name": "Week 4 – Training 2: 5 × 800 m",
+      "duration": 4200
+    },
+    "sp5k2-w5-t1": {
+      "name": "Week 5 – Training 1: 12 × 200 m",
+      "duration": 2880
+    },
+    "sp5k2-w5-t2": {
+      "name": "Week 5 – Training 2: Wisselduurloop 40 min",
+      "duration": 2400
+    },
+    "sp5k2-w6-t1": {
+      "name": "Week 6 – Training 1: 9 × 400 m",
+      "duration": 3870
+    },
+    "sp5k2-w6-t2": {
+      "name": "Week 6 – Training 2: 6 × 800 m",
+      "duration": 4860
+    },
+    "sp5k2-w7-t1": {
+      "name": "Week 7 – Training 1: 14 × 200 m",
+      "duration": 3210
+    },
+    "sp5k2-w7-t2": {
+      "name": "Week 7 – Training 2: Wisselduurloop 40 min",
+      "duration": 2400
+    },
+    "sp5k2-w8-t1": {
+      "name": "Week 8 – Training 1: 10 × 200 m",
+      "duration": 2550
+    },
+    "sp5k2-w8-t2": {
+      "name": "Week 8 – Training 2: 5 km testloop",
+      "duration": 3300
+    }
+  }
+}
