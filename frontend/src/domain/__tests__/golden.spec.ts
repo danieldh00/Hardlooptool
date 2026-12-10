@@ -1,8 +1,10 @@
+import { File as NodeFile } from 'node:buffer'
 import { createRequire } from 'node:module'
 import { describe, expect, it } from 'vitest'
 
 import * as analysis from '../analysis'
 import * as coach from '../coach'
+import * as health from '../health'
 import * as runner from '../runner'
 import * as stats from '../stats'
 import type { HistoryRecord } from '../types'
@@ -279,5 +281,38 @@ describe('analysis (per-second data)', () => {
     const result = analysis.analyse({ steps, streams, targetFor })
     expect(result.segments.length).toBeGreaterThan(5)
     expect(result.segments.some((seg) => seg.verdict)).toBe(true)
+  })
+})
+
+describe('health import', () => {
+  const block = (extra = '') =>
+    `<Workout workoutActivityType="HKWorkoutActivityTypeRunning" duration="30.5" durationUnit="min" totalDistance="5.2" totalDistanceUnit="km" sourceName="Apple&#x2019;s Watch" startDate="2026-12-01 07:12:33 +0100" endDate="2026-12-01 07:43:03 +0100">${extra}</Workout>`
+  const oldHealth: any = load(`${legacyDir}health.js`)  
+
+  it('parses workouts like the legacy reader', () => {
+    const inputs = [
+      block('<WorkoutStatistics type="HKQuantityTypeIdentifierHeartRate" average="148.4" maximum="171"/>'),
+      block('<MetadataEntry key="HKAverageHeartRate" value="140 count/min"/>'),
+      block(),
+      '<Workout workoutActivityType="HKWorkoutActivityTypeCycling" duration="30" durationUnit="min" startDate="2026-12-01 07:12:33 +0100"></Workout>',
+      '<Workout workoutActivityType="HKWorkoutActivityTypeRunning" duration="0.5" durationUnit="min" startDate="2026-12-01 07:12:33 +0100"></Workout>',
+      'no workout here',
+    ]
+    for (const input of inputs) expect(health.parseWorkout(input)).toEqual(oldHealth.parseWorkout(input))
+    expect(health.parseDate('2026-12-01 07:12:33 +0100')).toBe(oldHealth.parseDate('2026-12-01 07:12:33 +0100'))
+    expect(health.parseDate('x')).toBeNaN()
+  })
+
+  it('reads a loose export.xml and sorts runs by start', async () => {
+    const xml = `<HealthData>${block()}<Workout workoutActivityType="HKWorkoutActivityTypeRunning" duration="40" durationUnit="min" startDate="2026-11-01 07:00:00 +0100" endDate="2026-11-01 07:40:00 +0100"/></HealthData>`
+    const file = new NodeFile([xml], 'export.xml') as unknown as File
+    const mine = await health.importExport(file)
+    expect(mine).toEqual(await oldHealth.importExport(file))
+    expect(mine.map((run) => run.startedAt)).toEqual([...mine.map((run) => run.startedAt)].sort((a, b) => a - b))
+    expect(mine).toHaveLength(2)
+  })
+
+  it('rejects a zip without export.xml and a file that is no zip', async () => {
+    await expect(health.importExport(new NodeFile(['not a zip'], 'export.zip') as unknown as File)).rejects.toThrow('geen zipbestand')
   })
 })

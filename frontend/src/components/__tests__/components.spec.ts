@@ -167,3 +167,27 @@ describe('GoalCard, LoadLine, WeekOverview, WatchLink', () => {
     await preset.get('a').trigger('click')
   })
 })
+
+describe('ShoeList', () => {
+  it('shows active shoes with a replacement hint from 600 km', async () => {
+    const { default: ShoeList } = await import('../ShoeList.vue')
+    const shoes = [
+      { name: 'Nieuw', distance: 120_000, primary: true },
+      { name: 'Bijna', distance: 650_000 },
+      { name: 'Op', distance: 900_000 },
+      { name: 'Weg', distance: 10_000, retired: true },
+    ]
+    const wrapper = mount(ShoeList, { props: { shoes } })
+    const rows = wrapper.findAll('li')
+    expect(rows).toHaveLength(3)
+    expect(rows[0]?.text()).toContain('(standaard)')
+    expect(rows[1]?.text()).toContain('binnenkort vervangen')
+    expect(rows[2]?.text()).toContain('vervangen')
+    expect(wrapper.text()).not.toContain('Weg')
+  })
+
+  it('renders nothing without active shoes', async () => {
+    const { default: ShoeList } = await import('../ShoeList.vue')
+    expect(mount(ShoeList, { props: { shoes: [] } }).find('ul').exists()).toBe(false)
+  })
+})
