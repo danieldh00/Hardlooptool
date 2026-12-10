@@ -212,7 +212,7 @@
     };
   }
 
-  /** Kortste pad (op kosten) van `from` naar `to`; wegdelen in `used` kosten 4x zodat we niet heen en terug lopen. */
+  /** Kortste pad (op kosten) van `from` naar `to`; wegdelen in `used` kosten 25x zodat we niet heen en terug lopen. */
   function shortestPath(graph, from, to, used) {
     const dist = new Float64Array(graph.count).fill(Infinity);
     const prevNode = new Int32Array(graph.count).fill(-1);
@@ -228,7 +228,7 @@
       if (n === to) break;
       for (const e of graph.adj[n]) {
         if (done[e.to]) continue;
-        const d = dist[n] + (used && used.has(e.key) ? e.cost * 4 : e.cost);
+        const d = dist[n] + (used && used.has(e.key) ? e.cost * 25 : e.cost);
         if (d < dist[e.to]) {
           dist[e.to] = d;
           prevNode[e.to] = n;
@@ -304,6 +304,9 @@
     return { distance: total, litYes: share(lit.yes), litAssumed: share(lit.assumed), litDark: share(lit.dark), unpaved: share(unpaved), busy: share(busy), overlap: share(overlap) };
   }
 
+  /** Hoogste aandeel dat een route een wegdeel twee keer mag lopen (heen en terug, uitstapjes). */
+  const MAX_OVERLAP = 0.02;
+
   /** Eén kandidaat: start → punt 1 → punt 2 → start, met bijstellen van de straal tot de afstand klopt. */
   function tryLoop(graph, startNode, start, targetM, theta, shapes, minComponent) {
     let radius = targetM / 4;
@@ -329,8 +332,10 @@
       if (!ok) return best;
       const length = edges.reduce((sum, e) => sum + e.len, 0);
       const off = Math.abs(length - targetM) / targetM;
-      if (!best || off < best.off) best = { nodes, edges, off };
-      if (off < 0.05) break;
+      const doubled = routeStats(edges).overlap;
+      const rank = off + doubled * 2;
+      if (!best || rank < best.rank) best = { nodes, edges, off, rank };
+      if (off < 0.05 && doubled <= MAX_OVERLAP) break;
       radius *= Math.min(1.6, Math.max(0.6, targetM / length));
     }
     return best;
@@ -350,6 +355,22 @@
       current.points.push(to);
     });
     return segments;
+  }
+
+  /** Wegdelen die de route een tweede keer loopt, als reeks [van, naar]-punten. */
+  function doubledOf(graph, nodes, edges) {
+    const seen = new Set();
+    const doubled = [];
+    edges.forEach((e, i) => {
+      if (seen.has(e.key)) {
+        doubled.push([
+          { lat: graph.lat[nodes[i]], lon: graph.lon[nodes[i]] },
+          { lat: graph.lat[nodes[i + 1]], lon: graph.lon[nodes[i + 1]] },
+        ]);
+      }
+      seen.add(e.key);
+    });
+    return doubled;
   }
 
   /**
@@ -377,7 +398,7 @@
       if (loop && loop.off < 0.2) {
         const stats = routeStats(loop.edges);
         const score = loop.off * 4 + stats.overlap * 3 + stats.litDark * 4 + stats.litAssumed * 0.3 + stats.busy + stats.unpaved * 0.3;
-        candidates.push({ loop, stats, score, keys: new Set(loop.edges.map((e) => e.key)) });
+        if (stats.overlap <= MAX_OVERLAP) candidates.push({ loop, stats, score, keys: new Set(loop.edges.map((e) => e.key)) });
       }
       if (options.onProgress) options.onProgress((k + 1) / count);
       await new Promise((resolve) => setTimeout(resolve, 0));
@@ -398,6 +419,7 @@
       score: c.score,
       points: c.loop.nodes.map((n) => ({ lat: graph.lat[n], lon: graph.lon[n] })),
       segments: segmentsOf(graph, c.loop.nodes, c.loop.edges),
+      doubled: doubledOf(graph, c.loop.nodes, c.loop.edges),
     }));
     return { routes, error: routes.length ? null : 'geen' };
   }
@@ -423,13 +445,9 @@ ${pts}
   }
 
   /** Tegels en projectie om een route op een OSM-achtergrond te tekenen. */
-  function mapView(points, width, height) {
+  function mapView(points, width, height, view) {
     const pad = 16;
-    const world = (z) => 256 * 2 ** z;
-    const px = (lat, lon, z) => ({
-      x: ((lon + 180) / 360) * world(z),
-      y: ((1 - Math.log(Math.tan(rad(lat)) + 1 / Math.cos(rad(lat))) / Math.PI) / 2) * world(z),
-    });
+    const px = (lat, lon, z) => worldPx(lat, lon, z);
     const lats = points.map((p) => p.lat);
     const lons = points.map((p) => p.lon);
     const box = { n: Math.max(...lats), s: Math.min(...lats), w: Math.min(...lons), e: Math.max(...lons) };
@@ -439,10 +457,17 @@ ${pts}
       const b = px(box.s, box.e, zoom);
       if (b.x - a.x <= width - 2 * pad && b.y - a.y <= height - 2 * pad) break;
     }
+    const fitZoom = zoom;
+    let center = { lat: (box.n + box.s) / 2, lon: (box.w + box.e) / 2 };
+    if (view && view.zoom) {
+      zoom = Math.min(19, Math.max(3, view.zoom));
+      center = view.center || center;
+    }
     const a = px(box.n, box.w, zoom);
     const b = px(box.s, box.e, zoom);
-    const originX = (a.x + b.x) / 2 - width / 2;
-    const originY = (a.y + b.y) / 2 - height / 2;
+    const mid = view && view.zoom && view.center ? px(center.lat, center.lon, zoom) : { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const originX = mid.x - width / 2;
+    const originY = mid.y - height / 2;
     const tiles = [];
     const max = 2 ** zoom;
     for (let tx = Math.floor(originX / 256); tx <= Math.floor((originX + width) / 256); tx++) {
@@ -455,7 +480,35 @@ ${pts}
       const q = px(p.lat, p.lon, zoom);
       return { x: q.x - originX, y: q.y - originY };
     };
-    return { zoom, tiles, project };
+    return { zoom, fitZoom, center: unWorldPx(mid.x, mid.y, zoom), tiles, project };
+  }
+
+  /** Wereldpixel (Web Mercator, 256px-tegels) bij een coördinaat en zoomniveau. */
+  function worldPx(lat, lon, z) {
+    const size = 256 * 2 ** z;
+    return { x: ((lon + 180) / 360) * size, y: ((1 - Math.log(Math.tan(rad(lat)) + 1 / Math.cos(rad(lat))) / Math.PI) / 2) * size };
+  }
+
+  /** Omgekeerde van worldPx: coördinaat bij een wereldpixel. */
+  function unWorldPx(x, y, z) {
+    const size = 256 * 2 ** z;
+    const n = Math.PI - (2 * Math.PI * y) / size;
+    return { lat: (Math.atan(Math.sinh(n)) * 180) / Math.PI, lon: (x / size) * 360 - 180 };
+  }
+
+  /** Verschuift het kaartmidden `dx`/`dy` schermpixels (slepen). */
+  function panCenter(center, zoom, dx, dy) {
+    const c = worldPx(center.lat, center.lon, zoom);
+    return unWorldPx(c.x - dx, c.y - dy, zoom);
+  }
+
+  /** Kaartmidden na zoomen rond schermpunt (fx, fy) in een kader van width x height; houdt dat punt vast. */
+  function zoomCenter(center, zoom, newZoom, fx, fy, width, height) {
+    const c = worldPx(center.lat, center.lon, zoom);
+    const gx = c.x + (fx - width / 2);
+    const gy = c.y + (fy - height / 2);
+    const k = 2 ** (newZoom - zoom);
+    return unWorldPx(gx * k - (fx - width / 2), gy * k - (fy - height / 2), newZoom);
   }
 
   // ---------- netwerk ----------
@@ -501,5 +554,5 @@ ${pts}
     return { name: String(hit.display_name).split(',').slice(0, 3).join(',').trim(), lat: Number(hit.lat), lon: Number(hit.lon) };
   }
 
-  return { DEFAULT_PREFS, classifyWay, overpassQuery, parseOverpass, buildGraph, generateLoops, shortestPath, routeStats, toGpx, mapView, fetchArea, geocode, distance, pointAt };
+  return { DEFAULT_PREFS, classifyWay, overpassQuery, parseOverpass, buildGraph, generateLoops, shortestPath, routeStats, toGpx, mapView, panCenter, zoomCenter, fetchArea, geocode, distance, pointAt };
 });
