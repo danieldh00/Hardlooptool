@@ -1,0 +1,154 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+
+import AppButton from '@/components/ui/AppButton.vue'
+import { mapView, panCenter, type Route, type ViewState, zoomCenter } from '@/domain/routeplan'
+
+/** OSM tile map with the route drawn per lighting class; drag, wheel and buttons change the shown view. */
+const props = defineProps<{ route: Route; width: number; height: number; big: boolean }>()
+const view = defineModel<ViewState | null>('view', { required: true })
+const emit = defineEmits<{ toggleBig: [] }>()
+
+const COLORS = { yes: '#16a34a', assumed: '#f59e0b', dark: '#ef4444' } as const
+
+const shown = computed(() => mapView(props.route.points, props.width, props.height, view.value))
+const strokeWidth = computed(() => (shown.value.zoom >= 15 ? 7 : 5))
+const doubled = computed(() =>
+  props.route.doubled.map(([from, to]) => ({ a: shown.value.project(from), b: shown.value.project(to) })),
+)
+const lines = computed(() =>
+  props.route.segments.map((segment) => ({
+    color: COLORS[segment.lit],
+    points: segment.points.map((point) => { const q = shown.value.project(point); return `${q.x.toFixed(1)},${q.y.toFixed(1)}` }).join(' '),
+  })),
+)
+const first = computed(() => shown.value.project(props.route.points[0] ?? { lat: 0, lon: 0 }))
+
+function zoom(step: number, focus?: { x: number; y: number }): void {
+  if (step === 0) {
+    view.value = null
+    return
+  }
+  const current = shown.value
+  const next = Math.min(19, Math.max(3, current.zoom + step))
+  view.value = {
+    zoom: next,
+    center: zoomCenter(current.center, current.zoom, next, focus?.x ?? props.width / 2, focus?.y ?? props.height / 2, props.width, props.height),
+  }
+}
+
+const drag = ref<{ x: number; y: number; dx: number; dy: number } | null>(null)
+const shift = computed(() => (drag.value ? `translate(${String(drag.value.dx)}px,${String(drag.value.dy)}px)` : undefined))
+
+function down(event: PointerEvent): void {
+  if ((event.target as HTMLElement).closest('button')) return
+  drag.value = { x: event.clientX, y: event.clientY, dx: 0, dy: 0 }
+  ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
+}
+function move(event: PointerEvent): void {
+  if (!drag.value) return
+  drag.value.dx = event.clientX - drag.value.x
+  drag.value.dy = event.clientY - drag.value.y
+}
+function end(): void {
+  const d = drag.value
+  drag.value = null
+  if (!d || Math.abs(d.dx) + Math.abs(d.dy) < 3) return
+  const current = shown.value
+  view.value = { zoom: current.zoom, center: panCenter(current.center, current.zoom, d.dx, d.dy) }
+}
+function wheel(event: WheelEvent): void {
+  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
+  zoom(event.deltaY < 0 ? 1 : -1, { x: event.clientX - rect.left, y: event.clientY - rect.top })
+}
+</script>
+
+<template>
+  <div
+    class="route-map"
+    :style="{ touchAction: 'none', cursor: 'grab', position: 'relative', width: `${String(width)}px`, height: `${String(height)}px`, overflow: 'hidden', borderRadius: '12px', background: '#e5e7eb', margin: '10px 0 4px' }"
+    @pointerdown="down"
+    @pointermove="move"
+    @pointerup="end"
+    @pointercancel="end"
+    @wheel.prevent="wheel"
+  >
+    <div :style="{ position: 'absolute', inset: 0, transform: shift }">
+      <img
+        v-for="tile in shown.tiles"
+        :key="tile.url"
+        :src="tile.url"
+        alt=""
+        referrerpolicy="origin"
+        :style="{ position: 'absolute', left: `${tile.left.toFixed(1)}px`, top: `${tile.top.toFixed(1)}px`, width: '256px', height: '256px' }"
+      >
+      <svg
+        :width="width"
+        :height="height"
+        style="position:absolute;left:0;top:0"
+      >
+        <line
+          v-for="(pair, index) in doubled"
+          :key="`d${String(index)}`"
+          :x1="pair.a.x.toFixed(1)"
+          :y1="pair.a.y.toFixed(1)"
+          :x2="pair.b.x.toFixed(1)"
+          :y2="pair.b.y.toFixed(1)"
+          stroke="#d946ef"
+          :stroke-width="strokeWidth + 4"
+          stroke-linecap="round"
+          opacity=".85"
+        />
+        <polyline
+          v-for="(line, index) in lines"
+          :key="`l${String(index)}`"
+          fill="none"
+          :stroke="line.color"
+          :stroke-width="strokeWidth"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          :points="line.points"
+        />
+        <circle
+          :cx="first.x.toFixed(1)"
+          :cy="first.y.toFixed(1)"
+          r="8"
+          fill="#fff"
+          stroke="#111"
+          stroke-width="3"
+        />
+      </svg>
+    </div>
+    <div style="position:absolute;left:6px;top:6px;display:flex;flex-direction:column;gap:4px">
+      <AppButton
+        size="small"
+        aria-label="Inzoomen"
+        @click="zoom(1)"
+      >
+        ＋
+      </AppButton>
+      <AppButton
+        size="small"
+        aria-label="Uitzoomen"
+        @click="zoom(-1)"
+      >
+        －
+      </AppButton>
+      <AppButton
+        size="small"
+        aria-label="Hele route"
+        @click="zoom(0)"
+      >
+        ⤢
+      </AppButton>
+      <AppButton
+        size="small"
+        :aria-label="big ? 'Kleiner' : 'Groter'"
+        @click="emit('toggleBig')"
+      >
+        {{ big ? '🗗' : '🗖' }}
+      </AppButton>
+    </div>
+    <span style="position:absolute;right:4px;bottom:2px;font-size:10px;background:rgba(255,255,255,.8);color:#111;padding:0 4px;border-radius:4px">© OpenStreetMap</span>
+  </div>
+</template>
