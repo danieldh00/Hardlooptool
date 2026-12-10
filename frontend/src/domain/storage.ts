@@ -115,6 +115,7 @@ export interface Settings {
   weatherPlace: { name: string; lat: number; lon: number } | null
   routeStart: { name: string; lat: number; lon: number } | null
   routePrefs: Record<string, unknown> | null
+  runTime?: string
 }
 
 const DEFAULT_SETTINGS: Settings = {
