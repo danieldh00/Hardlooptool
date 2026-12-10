@@ -1,0 +1,193 @@
+# Container images for apps01 (ADR 0005). Job name `images` is a required check.
+#  - pull request: build both images and run the full-stack smoke test (ops/smoke-test.sh), push nothing
+#  - push to master: also push to GHCR as :master and :sha-<sha>   (test stack follows :master)
+#  - tag vX.Y.Z (release workflow, pushed with the release PAT): push :X.Y.Z, :X.Y and :stable (production)
+# Actions pinned to a full commit SHA; base images pinned by digest in the Dockerfiles.
+name: Images
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  REGISTRY: ghcr.io
+  APP_IMAGE: ghcr.io/${{ github.repository_owner }}/hardlooptool-app
+  WEB_IMAGE: ghcr.io/${{ github.repository_owner }}/hardlooptool-web
+
+jobs:
+  # Builds, smoke-tests and scans. Runs PR code, so it only gets read access.
+  images:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      app_version: ${{ steps.version.outputs.app_version }}
+      apk_refresh: ${{ steps.version.outputs.apk_refresh }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Version
+        id: version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then v="${GITHUB_REF#refs/tags/v}"; else v="0.0.0-${GITHUB_SHA::12}"; fi
+          echo "app_version=$v" >>"$GITHUB_OUTPUT"
+          # Busts the cached `apk upgrade` layer once a day, so new Alpine fixes reach the image (Trivy gate).
+          echo "apk_refresh=$(date -u +%F)" >>"$GITHUB_OUTPUT"
+
+      - name: Build app image (local)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ops/docker/app/Dockerfile
+          build-args: |
+            APP_VERSION=${{ steps.version.outputs.app_version }}
+            APK_REFRESH=${{ steps.version.outputs.apk_refresh }}
+          tags: smoke/app:ci
+          load: true
+          cache-from: type=gha,scope=app
+          cache-to: type=gha,scope=app,mode=max
+      - name: Build web image (local)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ops/docker/web/Dockerfile
+          build-args: APK_REFRESH=${{ steps.version.outputs.apk_refresh }}
+          tags: smoke/web:ci
+          load: true
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,scope=web,mode=max
+
+      - name: Smoke test (full stack)
+        run: ops/smoke-test.sh smoke/app:ci smoke/web:ci
+
+      - name: Trivy image scan (app)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: smoke/app:ci
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+      - name: Trivy image scan (web)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: smoke/web:ci
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          skip-setup-trivy: true
+
+  # Publishes exactly what it verifies: push by digest (untagged), smoke-test and scan that digest,
+  # and only then attach the tags. A cache miss can therefore never put an unscanned image on :stable.
+  publish:
+    needs: images
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image metadata (app)
+        id: meta-app
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.APP_IMAGE }}
+          tags: |
+            type=raw,value=master,enable=${{ github.ref == 'refs/heads/master' }}
+            type=sha,prefix=sha-,format=long,enable=${{ github.ref == 'refs/heads/master' }}
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=stable,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
+      - name: Image metadata (web)
+        id: meta-web
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.WEB_IMAGE }}
+          tags: |
+            type=raw,value=master,enable=${{ github.ref == 'refs/heads/master' }}
+            type=sha,prefix=sha-,format=long,enable=${{ github.ref == 'refs/heads/master' }}
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=stable,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
+
+      - name: Push app image by digest (SBOM + provenance)
+        id: push-app
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ops/docker/app/Dockerfile
+          build-args: |
+            APP_VERSION=${{ needs.images.outputs.app_version }}
+            APK_REFRESH=${{ needs.images.outputs.apk_refresh }}
+          labels: ${{ steps.meta-app.outputs.labels }}
+          outputs: type=image,name=${{ env.APP_IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          sbom: true
+          provenance: mode=max
+          cache-from: type=gha,scope=app
+      - name: Push web image by digest (SBOM + provenance)
+        id: push-web
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ops/docker/web/Dockerfile
+          build-args: APK_REFRESH=${{ needs.images.outputs.apk_refresh }}
+          labels: ${{ steps.meta-web.outputs.labels }}
+          outputs: type=image,name=${{ env.WEB_IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          sbom: true
+          provenance: mode=max
+          cache-from: type=gha,scope=web
+
+      - name: Smoke test the pushed digests
+        run: |
+          docker pull --quiet "$APP_IMAGE@${{ steps.push-app.outputs.digest }}"
+          docker pull --quiet "$WEB_IMAGE@${{ steps.push-web.outputs.digest }}"
+          ops/smoke-test.sh "$APP_IMAGE@${{ steps.push-app.outputs.digest }}" "$WEB_IMAGE@${{ steps.push-web.outputs.digest }}"
+      - name: Trivy scan of the pushed app digest
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.APP_IMAGE }}@${{ steps.push-app.outputs.digest }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+      - name: Trivy scan of the pushed web digest
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.WEB_IMAGE }}@${{ steps.push-web.outputs.digest }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          skip-setup-trivy: true
+
+      - name: Tag the verified digests
+        env:
+          APP_TAGS: ${{ steps.meta-app.outputs.tags }}
+          WEB_TAGS: ${{ steps.meta-web.outputs.tags }}
+          APP_DIGEST: ${{ steps.push-app.outputs.digest }}
+          WEB_DIGEST: ${{ steps.push-web.outputs.digest }}
+        run: |
+          tag() { local src="$1"; shift; local args=(); for t in "$@"; do args+=(-t "$t"); done; docker buildx imagetools create "${args[@]}" "$src"; }
+          mapfile -t app_tags <<<"$APP_TAGS"; mapfile -t web_tags <<<"$WEB_TAGS"
+          tag "$APP_IMAGE@$APP_DIGEST" "${app_tags[@]}"
+          tag "$WEB_IMAGE@$WEB_DIGEST" "${web_tags[@]}"

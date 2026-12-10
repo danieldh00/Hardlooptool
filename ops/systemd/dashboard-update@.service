@@ -1,0 +1,10 @@
+# Installs to /etc/systemd/system/ (see ops/README.md). Instance = stack name, e.g. hardlopen-test.
+[Unit]
+Description=Hardlopen-stack %i bijwerken naar nieuwste images
+Wants=network-online.target docker.service
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/hardlopen/%i/repo/ops/servertaken/0002-stack-bijwerken.sh %i
+Nice=10

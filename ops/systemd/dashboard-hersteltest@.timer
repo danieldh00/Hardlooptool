@@ -1,0 +1,10 @@
+[Unit]
+Description=Wekelijkse hersteltest (%i)
+
+[Timer]
+OnCalendar=Sun *-*-* 04:30
+RandomizedDelaySec=15min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

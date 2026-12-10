@@ -1,0 +1,44 @@
+# Release on every push to master that brings new fragments in changes/ (ADR 0006).
+# The version is the last tag (vX.Y.Z) bumped by the largest fragment; notes come from the fragments.
+# Nothing is committed: the tag and the GitHub Release are the record. Never tag or release by hand.
+name: Release
+
+on:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: '24'
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Compute version and notes
+        id: next
+        run: node scripts/release/release.mjs "$RUNNER_TEMP/notes.md" >> "$GITHUB_OUTPUT"
+      - name: Create tag and GitHub Release
+        if: steps.next.outputs.version != ''
+        env:
+          # Fine-grained PAT, this repository only, Contents read/write (docs/RELEASE.md).
+          # A tag pushed with the default token would not trigger the image build workflow.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          VERSION: ${{ steps.next.outputs.version }}
+        run: |
+          test -n "$GH_TOKEN" || { echo "::error::Secret RELEASE_TOKEN ontbreekt (docs/RELEASE.md)"; exit 1; }
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "v$VERSION" --notes-file "$RUNNER_TEMP/notes.md"

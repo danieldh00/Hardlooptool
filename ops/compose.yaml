@@ -1,0 +1,229 @@
+# Production-style stack for apps01 (and local smoke tests). One file for both stacks:
+#   test        follows master  (APP_IMAGE/WEB_IMAGE tag :master)
+#   productie   follows releases (tag :stable)
+# Each stack lives in its own directory on the host with its own .env, images.env and secrets/.
+# Run via the server tasks in ops/servertaken/, never by hand from a chat. No host ports are published:
+# the only way in is the Cloudflare Tunnel (cloudflared -> web:8080).
+# Sole exception: TUNNEL_MODE=loopback adds compose.loopback.yaml (web on 127.0.0.1 only, ADR 0005).
+name: ${STACK_NAME:?STACK_NAME ontbreekt (bijv. hardlopen-test)}
+
+x-defaults: &defaults
+  restart: unless-stopped
+  security_opt: ['no-new-privileges:true']
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: '5' }
+
+x-laravel-env: &laravel-env
+  APP_NAME: Hardlopen
+  APP_ENV: production
+  APP_DEBUG: 'false'
+  APP_URL: ${APP_URL:?APP_URL ontbreekt}
+  APP_KEY_FILE: /run/secrets/app_key
+  APP_LOCALE: nl
+  LOG_CHANNEL: stderr
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  DB_CONNECTION: pgsql
+  DB_HOST: db
+  DB_PORT: '5432'
+  DB_DATABASE: app
+  SESSION_DRIVER: database
+  SESSION_ENCRYPT: 'true'
+  SESSION_SECURE_COOKIE: 'true'
+  SESSION_SAME_SITE: strict
+  SANCTUM_STATEFUL_DOMAINS: ${APP_DOMAIN:?APP_DOMAIN ontbreekt}
+  # PHP-FPM is reachable from web and from our own containers on `data` (db, migrate, queue, scheduler);
+  # never from cloudflared or the internet. Caddy sets X-Forwarded-For to the real client IP.
+  TRUSTED_PROXIES: '*'
+  CACHE_STORE: database
+  QUEUE_CONNECTION: database
+  # Mail via Microsoft Graph (ADR 0012): MAIL_MAILER=graph once the app registration exists.
+  MAIL_MAILER: ${MAIL_MAILER:-log}
+  MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-}
+  GRAPH_TENANT_ID: ${GRAPH_TENANT_ID:-}
+  GRAPH_CLIENT_ID: ${GRAPH_CLIENT_ID:-}
+  # GRAPH_CLIENT_SECRET_FILE is set on `queue` only: the only service that sends mail and has the secret mounted;
+  # elsewhere the entrypoint would fail on an unreadable file.
+
+x-laravel: &laravel
+  <<: *defaults
+  image: ${APP_IMAGE:?APP_IMAGE ontbreekt}
+  read_only: true
+  cap_drop: [ALL]
+  tmpfs:
+    - /tmp
+    - /var/www/html/bootstrap/cache:uid=82,gid=82
+  volumes:
+    - storage:/var/www/html/storage
+  secrets: [app_key, db_app_password]
+  environment:
+    <<: *laravel-env
+    DB_USERNAME: app
+    DB_PASSWORD_FILE: /run/secrets/db_app_password
+
+services:
+  db:
+    <<: *defaults
+    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_superuser_password
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --data-checksums
+      APP_DB_NAME: app
+      APP_MIGRATE_PASSWORD_FILE: /run/secrets/db_migrate_password
+      APP_DB_PASSWORD_FILE: /run/secrets/db_app_password
+    secrets: [db_superuser_password, db_migrate_password, db_app_password]
+    # The postgres entrypoint starts as root to chown the data dir and drop to the postgres user;
+    # it keeps only the capabilities that needs. Not read_only: PostgreSQL writes outside its volume (/run).
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    volumes:
+      - db:/var/lib/postgresql/data
+      - ./docker/db/10-roles.sh:/docker-entrypoint-initdb.d/10-roles.sh:ro
+    networks: [data]
+    shm_size: 128m
+    mem_limit: 1g
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U postgres -d app']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  migrate:
+    <<: *laravel
+    command: ['migrate']
+    restart: 'no'
+    secrets: [app_key, db_migrate_password]
+    # Own DB role (DDL); the shared variables come from x-laravel-env. Replaces x-laravel's environment: keep in sync.
+    environment:
+      <<: *laravel-env
+      DB_MIGRATE_USERNAME: app_migrate
+      DB_MIGRATE_PASSWORD_FILE: /run/secrets/db_migrate_password
+    networks: [data]
+    mem_limit: 256m
+    depends_on:
+      db: { condition: service_healthy }
+
+  app:
+    <<: *laravel
+    command: ['app']
+    secrets: [app_key, db_app_password]
+    # Replaces x-laravel's environment: keep in sync with it.
+    environment:
+      <<: *laravel-env
+      DB_USERNAME: app
+      DB_PASSWORD_FILE: /run/secrets/db_app_password
+    # No egress: outgoing mail and HTTP calls run in queue jobs.
+    networks: [data, web]
+    mem_limit: 512m
+    healthcheck:
+      test: ['CMD', 'php', '-r', 'exit(@fsockopen("127.0.0.1", 9000) ? 0 : 1);']
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  queue:
+    <<: *laravel
+    command: ['queue']
+    # Only the queue worker sends mail, so only it gets the Graph secret.
+    secrets: [app_key, db_app_password, graph_client_secret]
+    # Replaces x-laravel's environment: keep in sync with it.
+    environment:
+      <<: [*laravel-env]
+      DB_USERNAME: app
+      DB_PASSWORD_FILE: /run/secrets/db_app_password
+      GRAPH_CLIENT_SECRET_FILE: /run/secrets/graph_client_secret
+    networks: [data, egress]
+    mem_limit: 256m
+    healthcheck:
+      # A worker that crash-loops never stays up long enough to pass: `up --wait` fails and 0002 rolls back.
+      test: ['CMD-SHELL', 'pgrep -f "artisan queue:work" >/dev/null']
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  scheduler:
+    <<: *laravel
+    command: ['scheduler']
+    networks: [data, egress]
+    mem_limit: 256m
+    healthcheck:
+      test: ['CMD-SHELL', 'pgrep -f "artisan schedule:work" >/dev/null']
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  web:
+    <<: *defaults
+    image: ${WEB_IMAGE:?WEB_IMAGE ontbreekt}
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs: ['/data:uid=1000,gid=1000', '/config:uid=1000,gid=1000', /tmp]
+    environment:
+      ROBOTS_TAG: '${ROBOTS_TAG:-noindex, nofollow}'
+      ROBOTS_TXT_RULE: '${ROBOTS_TXT_RULE:-Disallow: /}'
+    networks:
+      web: {}
+      # Unique alias, so a shared cloudflared on several stacks' tunnel networks can tell them apart:
+      # public hostname -> http://<STACK_NAME>-web:8080 (TUNNEL_MODE=shared, ops/README.md).
+      # Note: with a shared cloudflared attached, Docker refuses to recreate this network; run
+      # `docker network disconnect <stack>_tunnel <cloudflared>` before changing its config.
+      tunnel: { aliases: ['${STACK_NAME}-web'] }
+    mem_limit: 128m
+    healthcheck:
+      # /up goes through Caddy and PHP-FPM into Laravel: healthy means the whole chain works.
+      test: ['CMD', 'wget', '-qO', '/dev/null', 'http://127.0.0.1:8080/up']
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    depends_on:
+      app: { condition: service_started }
+
+  # Own tunnel per stack (TUNNEL_MODE=own). With TUNNEL_MODE=shared an existing cloudflared container
+  # is attached to this stack's tunnel network by servertaak 0002 instead, and this service stays off.
+  cloudflared:
+    <<: *defaults
+    image: cloudflare/cloudflared:latest@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
+    command: ['tunnel', '--no-autoupdate', 'run']
+    environment:
+      # Remote-managed tunnel: public hostname -> http://web:8080 is configured in Cloudflare Zero Trust.
+      # Token as a secret file, so it does not show up in `docker inspect`.
+      TUNNEL_TOKEN_FILE: /run/secrets/tunnel_token
+    secrets: [tunnel_token]
+    read_only: true
+    cap_drop: [ALL]
+    networks: [tunnel, egress]
+    mem_limit: 128m
+    profiles: [tunnel]
+    depends_on:
+      web: { condition: service_healthy }
+
+volumes:
+  db:
+  storage:
+
+# SECRETS_DIR is the stack's secrets/ directory on the host (dir 0700, files 0444; see ops/README.md).
+secrets:
+  app_key: { file: '${SECRETS_DIR:?SECRETS_DIR ontbreekt}/app_key' }
+  db_superuser_password: { file: '${SECRETS_DIR}/db_superuser_password' }
+  db_migrate_password: { file: '${SECRETS_DIR}/db_migrate_password' }
+  db_app_password: { file: '${SECRETS_DIR}/db_app_password' }
+  tunnel_token: { file: '${SECRETS_DIR}/tunnel_token' }
+  # May be empty while mail stays on the log mailer (0001/0002 create an empty placeholder).
+  graph_client_secret: { file: '${SECRETS_DIR}/graph_client_secret' }
+
+networks:
+  data: { internal: true }
+  web: { internal: true }
+  tunnel: { internal: true }
+  egress: {}

@@ -1,0 +1,104 @@
+# Werkwijze
+
+Hoe er aan dit project gewerkt wordt, door Daniël en door Claude. Harde regels: `CLAUDE.md`.
+Inrichting van Claude Code: `.claude/CLAUDE.md`.
+
+## Fases
+
+1. **Fase 0** – vragen: doel, doelgroep, hosting, stack, dure keuzes. Afgerond.
+2. **Fase 1** – opzet en pakketplan (P0, P1, …), ook als Excel. Eén akkoordmoment. Afgerond.
+3. **Fase 2** – autonoom bouwen, pakket voor pakket. Geen akkoord per pakket, behalve bij:
+   visueel werk (eerst mockup met 3 opties), onomkeerbare keuzes en afwijkingen van de standaard.
+   Het fundament (P0) staat volledig vóór de eerste feature.
+
+## Threads
+
+- Maximaal 3 parallelle threads, elk in een eigen codegebied, ongeveer 5 PR's per thread.
+- Migraties en kernbestanden (`docs/ARCHITECTUUR.md`) hebben één eigenaar-thread tegelijk.
+  Andere threads stemmen af voordat ze die aanraken.
+- Migraties zijn achterwaarts compatibel met de vorige image (expand/contract), omdat terugrollen alleen
+  de image terugzet en niet de database. Details in de skill `/nieuwe-migratie`.
+- Elk pakket is een eigen PR of een paar kleine PR's.
+
+## Van wijziging tot merge
+
+1. Branch vanaf `master`. Nooit direct naar `master` pushen (vangrail en pre-push-hook blokkeren het).
+2. Kleine, leesbare, gedocumenteerde wijziging. Geen opruimslag achteraf.
+3. Bij app-wijzigingen (`backend/`, `frontend/`) een fragment `changes/<naam>.md` met `bump:`.
+   De pre-push-hook weigert een push zonder fragment en draait `version-must-increase`.
+   Versies zijn git-tags (`vX.Y.Z`) met GitHub Releases; die maakt alleen de release-workflow.
+4. PR in het Nederlands volgens de template. Skill `/pr-afronden` loopt alles na.
+5. Mergen mag zelfstandig, maar alleen met groene CI en geslaagde Claude code review en Claude
+   security review. Per PR draait één echte review (ADR 0038): na een geslaagde review zet de workflow het label
+   `claude-review-ok`/`claude-security-ok` en slaat latere pushes over. Alleen blokkerende bevindingen fixen;
+   overige opmerkingen kort beantwoorden en mergen. Geen fix-review-lus. Label weghalen = opnieuw reviewen.
+6. `docs/STAND.md` werk je bij in dezelfde PR, vóór de merge (geen aparte PR); besluiten staan in `docs/adr/`.
+
+## Claude Code-inrichting
+
+Bij de start van elke sessie zet `.claude/hooks/session-start.sh` alles klaar: git hooks
+(`core.hooksPath=.githooks`), de testdatabase `app_test` op PostgreSQL, `TEST_DATABASE_URL` en `DB_*`,
+`npm ci` en `composer install` als die ontbreken.
+
+### Vangrails (PreToolUse)
+
+| Regel | Blokkeert |
+|---|---|
+| `pkill-f` | `pkill -f` en varianten |
+| `push-master` | push naar `master`/`main`, `--all`, `--mirror`, kale push vanaf `master` |
+| `version-files` | handmatige versietags (`git tag v*`, tags pushen), `gh release create`, release-API-calls, `npm version`, een `VERSION`- of `CHANGELOG.md`-bestand |
+| `applied-migrations` | wijzigen, verplaatsen of verwijderen van migraties die al op `master` staan |
+| `other-projects` | namen van andere projecten in bestanden, commando's, commits en PR-teksten |
+| `server-commands` | `ssh`, `scp`, `sftp`, `rsync` naar een host, `docker -H`/`--context`/`DOCKER_HOST`, ansible |
+
+De vangrails zijn heuristisch: ze lezen het commando, geen volledige shell. Ze zijn een vangnet,
+geen vervanging van de ruleset en CI. Elke regel heeft een eigen test; CI draait ze in de workflow `guards`.
+
+### Overige hooks
+
+- **PostToolUse**: ESLint op het net bewerkte frontendbestand (fouten gaan terug naar Claude),
+  Pint formatteert het net bewerkte PHP-bestand.
+- **pre-push** (`.githooks/pre-push`): geen push naar `master`, geen versietags, geen app-wijziging
+  zonder fragment, en `scripts/release/check.mjs` (version-must-increase) als die bestaat.
+
+### Namen van andere projecten
+
+De repo is publiek, dus de lijst met namen staat er niet in. Bronnen:
+
+- lokaal: `.claude/other-projects.local.txt` (één naam per regel, staat in `.gitignore`)
+- cloudomgeving en CI: variabele/secret `OTHER_PROJECT_NAMES` (komma-gescheiden)
+
+`scripts/check-project-names.mjs` controleert alle bestanden, de commits van de PR en de PR-titel en
+-tekst. Zonder lijst slaat de check over met een melding. De namen zelf worden nooit gelogd.
+
+### Skills en subagents
+
+| Skill | Wanneer |
+|---|---|
+| `/nieuwe-migratie` | elke schemawijziging |
+| `/nieuwe-route` | elk nieuw API-endpoint |
+| `/nieuw-scherm` | elk nieuw of visueel gewijzigd scherm |
+| `/servertaak` | alles wat op de server moet gebeuren |
+| `/pr-afronden` | vóór elke PR |
+| `/claude-code-setup:claude-automation-recommender` | periodiek: aanbevelingen voor nieuwe automatisering (officiële Anthropic-plugin, vastgezet op commit `6690391`) |
+
+| Subagent | Doel |
+|---|---|
+| `map` | codegebied in kaart brengen vóór een wijziging |
+| `callers` | alle gebruikers van een symbool, route of veld vinden |
+| `tests` | juiste tests draaien en alleen falende rapporteren |
+| `design` | geraakte schermen op 1440 en 375 px en met axe controleren |
+
+De plugin bijwerken: nieuwe commit-SHA van `anthropics/claude-plugins-official` in
+`.claude/settings.json` zetten, in een eigen PR met de reden.
+
+## Serverwerk
+
+Nooit losse commando's op de server vanuit de chat. Serverwerk is een servertaak in
+`ops/servertaken/` (skill `/servertaak`), op een vaste commit-SHA, met een afvinklijst.
+Daniël voert die uit.
+
+## Audits
+
+Per mijlpaal (M0 na het fundament, M1 na de features) een security-, techniek- en structuuraudit,
+met het rapport in Excel.

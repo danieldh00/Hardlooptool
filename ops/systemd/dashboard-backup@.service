@@ -1,0 +1,14 @@
+# Installs to /etc/systemd/system/ (see ops/README.md). Instance = stack name, e.g. hardlopen-test.
+[Unit]
+Description=Hardlopen-stack versleuteld back-uppen (%i)
+Wants=network-online.target docker.service
+After=network-online.target docker.service
+
+[Service]
+# No $HOME for system services: give restic a persistent cache, or every run refetches all indexes.
+CacheDirectory=restic
+Environment=RESTIC_CACHE_DIR=/var/cache/restic
+Type=oneshot
+ExecStart=/opt/hardlopen/%i/repo/ops/servertaken/0004-backup.sh %i
+Nice=10
+IOSchedulingClass=idle

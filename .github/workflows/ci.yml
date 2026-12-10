@@ -1,78 +1,191 @@
+# Core CI. Job names are the required status checks in the master ruleset (docs/GITHUB-INSTELLINGEN.md).
+# Every third-party action is pinned to a full commit SHA; images are pinned by digest.
 name: CI
 
 on:
-  push:
-    branches: ["**"]
   pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PHP_VERSION: '8.5'
+  NODE_VERSION: '24'
 
 jobs:
   test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    # Voor de Postgres-tests (test/pgStore.test.js); zonder deze service
-    # worden ze overgeslagen.
+    runs-on: ubuntu-24.04
     services:
       postgres:
-        image: postgres:17-alpine
+        image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
         env:
-          POSTGRES_USER: hardlopen
-          POSTGRES_PASSWORD: test
-          POSTGRES_DB: hardlopen_test
-        ports: ["5432:5432"]
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: app_test
+        ports: ['5432:5432']
         options: >-
-          --health-cmd "pg_isready -U hardlopen" --health-interval 5s --health-timeout 5s --health-retries 10
-    env:
-      TEST_DATABASE_URL: postgres://hardlopen:test@127.0.0.1:5432/hardlopen_test
-    defaults:
-      run:
-        working-directory: hardlopen/backend
+          --health-cmd "pg_isready -U app" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: "22"
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: pdo_pgsql, intl, mbstring, gd
+          coverage: none
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
           cache: npm
-          cache-dependency-path: hardlopen/backend/package-lock.json
-      - run: npm ci
-      - run: npm test
-      - run: npm audit --omit=dev --audit-level=high
+          cache-dependency-path: frontend/package-lock.json
+      - name: Backend dependencies
+        working-directory: backend
+        run: composer install --no-interaction --no-progress --prefer-dist
+      - name: Backend tests (PostgreSQL)
+        working-directory: backend
+        run: php artisan test
+      - name: Frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Frontend unit tests
+        working-directory: frontend
+        run: npm test
 
-  # Home Assistant Supervisor bouwt de image zelf op de host. Deze job bouwt
-  # 'm voor beide architecturen uit config.yaml (amd64 = Intel/Proxmox,
-  # arm64 = Raspberry Pi) en start de container om te zien dat hij antwoordt.
-  docker:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        platform: [linux/amd64, linux/arm64]
+  coverage:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: app_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U app" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
-      - name: Image bouwen (${{ matrix.platform }})
-        run: docker buildx build --platform ${{ matrix.platform }} --load -t hardlopen:test hardlopen
-      - name: Smoketest
-        run: |
-          docker run -d --name hl --platform ${{ matrix.platform }} -p 3200:3200 -e ACCESS_CODE=ci hardlopen:test
-          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:3200/api/health && exit 0; sleep 2; done
-          docker logs hl
-          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: pdo_pgsql, intl, mbstring, gd
+          coverage: pcov
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Backend dependencies
+        working-directory: backend
+        run: composer install --no-interaction --no-progress --prefer-dist
+      - name: Backend coverage (minimum 80%)
+        working-directory: backend
+        run: php artisan test --coverage --min=80
+      - name: Frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Frontend coverage (thresholds in vitest.config.ts)
+        working-directory: frontend
+        run: npm run coverage
 
-  # Standalone-opstelling (apps01): app + Postgres via docker compose.
-  compose:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+  version-must-increase:
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - name: Opstarten
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # tags and the merge base are needed to compute the version
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Release script tests
+        run: node --test scripts/release/test/*.test.mjs
+      - name: Fragment present and version increases
+        # Dependabot cannot write fragments; its dependency updates ship with the next release.
+        if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: node scripts/release/check.mjs "origin/$BASE_REF"
+
+  typecheck:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: pdo_pgsql, intl, mbstring, gd
+          coverage: none
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Backend dependencies
+        working-directory: backend
+        run: composer install --no-interaction --no-progress --prefer-dist
+      - name: PHPStan / Larastan (level max)
+        working-directory: backend
+        run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
+      - name: Frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: vue-tsc (strict)
+        working-directory: frontend
+        run: npm run type-check
+
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          coverage: none
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Backend dependencies
+        working-directory: backend
+        run: composer install --no-interaction --no-progress --prefer-dist
+      - name: Pint
+        working-directory: backend
+        run: vendor/bin/pint --test
+      - name: Frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: ESLint
+        working-directory: frontend
+        run: npm run lint
+
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Frontend build
+        working-directory: frontend
         run: |
-          printf 'ACCESS_CODE=ci\nPOSTGRES_PASSWORD=ci\n' > .env
-          docker compose up -d --build --wait
-      - name: Smoketest
-        run: |
-          curl -fsS http://127.0.0.1:3200/api/health | tee /dev/stderr | grep -q '"storage":"postgres"'
-      - name: Logs bij falen
-        if: failure()
-        run: docker compose logs
+          npm ci
+          npm run build-only

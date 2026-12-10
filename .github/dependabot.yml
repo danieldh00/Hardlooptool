@@ -1,0 +1,53 @@
+# Weekly dependency updates, at most one minor/patch PR and one major PR per ecosystem.
+# Major updates are grouped separately because they need more attention. Dependabot keeps
+# SHA-pinned actions and digest-pinned images pinned.
+version: 2
+updates:
+  - package-ecosystem: composer
+    directory: /backend
+    schedule: { interval: weekly, day: monday, time: '05:00', timezone: Europe/Amsterdam }
+    open-pull-requests-limit: 2
+    groups:
+      composer-minor-patch: { patterns: ['*'], update-types: [minor, patch] }
+      composer-major: { patterns: ['*'], update-types: [major] }
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: { interval: weekly, day: monday, time: '05:00', timezone: Europe/Amsterdam }
+    open-pull-requests-limit: 2
+    ignore:
+      # Types follow the Node runtime (24 LTS); a newer major describes APIs we do not have.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+    groups:
+      npm-minor-patch: { patterns: ['*'], update-types: [minor, patch] }
+      npm-major: { patterns: ['*'], update-types: [major] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday, time: '05:00', timezone: Europe/Amsterdam }
+    open-pull-requests-limit: 1
+    groups:
+      actions: { patterns: ['*'] }
+  # Base images (digest-pinned) in the Dockerfiles and the compose stack (audit M0-05).
+  - package-ecosystem: docker
+    directories: [/ops/docker/app, /ops/docker/web]
+    schedule: { interval: weekly, day: monday, time: '05:00', timezone: Europe/Amsterdam }
+    open-pull-requests-limit: 1
+    ignore:
+      # Node majors are a deliberate switch (runtime, CI and @types/node together), never a Dependabot bump.
+      - dependency-name: node
+        update-types: ['version-update:semver-major']
+      # PHP stays on 8.5 (ADR 0008, Daniel 2026-12-06): patches arrive as digest updates of the 8.5 tag. Reassess spring 2027.
+      - dependency-name: php
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
+    groups:
+      docker-images: { patterns: ['*'] }
+  - package-ecosystem: docker-compose
+    directory: /ops
+    schedule: { interval: weekly, day: monday, time: '05:00', timezone: Europe/Amsterdam }
+    open-pull-requests-limit: 1
+    ignore:
+      # A PostgreSQL major needs pg_upgrade or dump/restore: deliberate, in its own PR with a server task.
+      - dependency-name: postgres
+        update-types: ['version-update:semver-major']
+    groups:
+      compose-images: { patterns: ['*'] }
