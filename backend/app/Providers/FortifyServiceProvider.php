@@ -52,6 +52,7 @@ final class FortifyServiceProvider extends ServiceProvider
             if ($user === null || $valid === false) {
                 return null;
             }
+
             return $user;
         });
 
