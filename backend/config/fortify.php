@@ -34,6 +34,5 @@ return [
     ],
     'features' => [
         Features::updatePasswords(),
-        Features::resetPasswords(),
     ],
 ];

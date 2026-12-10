@@ -40,7 +40,7 @@ final class FortifyServiceProvider extends ServiceProvider
         Fortify::authenticateUsing(static function (Request $request): ?User {
             $email = $request->input(Fortify::username());
             $password = $request->input('password');
-            if (! is_string($email) || ! is_string($password)) {
+            if (is_string($email) === false || is_string($password) === false) {
                 return null;
             }
             // Full row on purpose (exception to "no SELECT *"): this model becomes the signed-in user for the session,
@@ -49,7 +49,7 @@ final class FortifyServiceProvider extends ServiceProvider
             // Always one hash check, also for an unknown address, so the response time does not reveal which
             // addresses have an account (Fortify's own attempt() has a Timebox for this; this callback replaces it).
             $valid = Hash::check($password, $user === null ? DummyHash::value() : $user->password);
-            if ($user === null || ! $valid) {
+            if ($user === null || $valid === false) {
                 return null;
             }
             return $user;

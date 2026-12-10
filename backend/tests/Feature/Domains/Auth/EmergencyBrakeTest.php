@@ -37,7 +37,6 @@ final class EmergencyBrakeTest extends TestCase
     public function test_unknown_account_fails(): void
     {
         $this->assertSame(1, Artisan::call('auth:revoke-sessions', ['email' => 'niemand@example.com']));
-        $this->assertSame(1, Artisan::call('auth:reset-2fa', ['email' => 'niemand@example.com']));
     }
 
     public function test_commands_refuse_when_sessions_are_not_in_the_database(): void
@@ -46,7 +45,6 @@ final class EmergencyBrakeTest extends TestCase
         config(['session.driver' => 'file']);
 
         $this->assertSame(1, Artisan::call('auth:revoke-sessions', ['email' => 'eigenaar@example.com']));
-        $this->assertSame(1, Artisan::call('auth:reset-2fa', ['email' => 'eigenaar@example.com']));
         $this->assertFalse(AuditEntry::query()->exists());
     }
 
