@@ -2,6 +2,7 @@
 
 namespace App\Domains\Strava;
 
+use App\Domains\Activities\ActivityWriter;
 use App\Domains\Integrations\IntegrationLog;
 use App\Support\Sync\RecordMeta;
 use Illuminate\Support\Facades\Cache;

@@ -2,6 +2,7 @@
 
 namespace App\Domains\Sync;
 
+use App\Domains\Calendar\SyncCalendarJob;
 use Illuminate\Http\JsonResponse;
 
 /**
@@ -19,7 +20,13 @@ final class SyncController
         /** @var array{trainings?: list<array<string, mixed>>|null, history?: list<array<string, mixed>>|null, profile?: list<array<string, mixed>>|null} $body */
         $body = $request->only(['trainings', 'history', 'profile']);
 
-        return $this->noStore($sync->sync($body));
+        $result = $sync->sync($body);
+        // Planning changed: bring the shared calendar equal after a short pause (debounced by the job's uniqueness).
+        if (($body['trainings'] ?? []) !== [] || ($body['history'] ?? []) !== []) {
+            SyncCalendarJob::dispatch()->delay(now()->addSeconds(5));
+        }
+
+        return $this->noStore($result);
     }
 
     /**
