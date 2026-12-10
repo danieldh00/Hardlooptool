@@ -5,8 +5,7 @@ staat in een servertaak.
 
 ## 1. Eerst
 
-1. **Inperken**: bij vermoeden van misbruik de toegang dichtzetten in Cloudflare Access (policy op "block")
-   of de tunnel stoppen: `dc stop cloudflared` in de stackmap (`dc`: zie sectie 3).
+1. **Inperken**: bij vermoeden van misbruik de tunnel stoppen: `dc stop cloudflared` in de stackmap (`dc`: zie sectie 3).
 2. **Vastleggen**: tijdstip, wat je ziet en wat je doet, in het logboek hieronder.
 3. **Bewijs bewaren**: `dc logs --no-color > /root/incident-<datum>.log` en een export van
    `audit_log` (`psql ... -c "\copy audit_log to '/root/audit-<datum>.csv' csv header"`), vóór herstarts.
@@ -15,9 +14,8 @@ staat in een servertaak.
 
 | Situatie | Actie |
 |---|---|
-| Account vermoedelijk overgenomen | `dc exec app php artisan auth:revoke-sessions <email>`, wachtwoord wijzigen, `audit_log` nalopen |
-| Apparaat met "Ingelogd blijven" kwijt | in de app: Instellingen → Beveiliging → "Overal elders uitloggen" (ADR 0030); bij twijfel ook wachtwoord wijzigen |
-| Telefoon met authenticator kwijt | met herstelcode inloggen en 2FA opnieuw instellen; zonder herstelcode `auth:reset-2fa <email>` |
+| Account vermoedelijk overgenomen | `dc exec app php artisan auth:revoke-sessions`, wachtwoord wijzigen, `audit_log` nalopen |
+| Apparaat met "Ingelogd blijven" kwijt | alle sessies beëindigen met `dc exec app php artisan auth:revoke-sessions`; bij twijfel ook wachtwoord wijzigen (ADR 0004) |
 | Geheim gelekt | zie `docs/beveiliging/SLEUTELBELEID.md` (kolom "Bij lek") |
 | Update maakt de site kapot | servertaak 0002 rolt zelf terug; anders `images.prev.env` → `images.env` en 0002 `--force` |
 | Schijf vol | `docker system df`, `docker image prune -a --filter until=168h`, logs (`journalctl --vacuum-time=14d`) |
@@ -36,7 +34,7 @@ restic restore <id> --target /root/herstel
 cd /opt/hardlopen/<stack>
 dc() { docker compose -f repo/ops/compose.yaml --env-file .env --env-file images.env "$@"; }
 dc stop app queue scheduler web cloudflared
-# app_key altijd uit de back-up: 2FA-geheimen, herstelcodes en sessies zijn ermee versleuteld.
+# app_key altijd uit de back-up: sessies en versleutelde velden zijn ermee versleuteld.
 # De DB-wachtwoorden NIET: die horen bij het draaiende cluster (zie "Nieuwe host" hieronder).
 install -m 0444 /root/herstel/opt/hardlopen/<stack>/.backup-staging/secrets/app_key secrets/app_key
 dc exec -T db dropdb -U postgres --if-exists app_herstel

@@ -8,7 +8,7 @@ Twee stacks op dezelfde host, elk met een eigen database, geheimen en Cloudflare
 | `hardlopen-prod` | releases | `:stable` | automatisch, timer elke 15 min (verandert alleen bij een release) |
 
 ```
-Cloudflare Access ─ Tunnel ─ cloudflared ─ web (Caddy :8080) ─ app (PHP-FPM :9000) ─ db (PostgreSQL)
+Tunnel ─ cloudflared ─ web (Caddy :8080) ─ app (PHP-FPM :9000) ─ db (PostgreSQL)
                                                                queue, scheduler ──┘
 ```
 
@@ -24,7 +24,7 @@ intern; alleen `egress` (cloudflared, queue, scheduler) heeft internet, voor de 
 ├─ .env           stack-instellingen (0600), sjabloon: ops/stack.env.example
 ├─ images.env     vastgezette image-digests (schrijft servertaak 0002)
 ├─ images.prev.env vorige digests, voor terugrollen
-└─ secrets/       0700; bestanden 0444: app_key, db_*_password, tunnel_token, graph_client_secret en github_token (beide mogen leeg); map external_sources/ (0755, per bron een submap)
+└─ secrets/       0700; bestanden 0444: app_key, db_*_password, tunnel_token, graph_client_secret (mag leeg)
 ```
 
 ## Eerste installatie: in één keer vanaf de Proxmox-host (aanbevolen)
@@ -35,7 +35,6 @@ eerste start, update-timer en controle van `/up`. `<sha>` is de commit op `maste
 
 - [ ] In de VM: `qemu-guest-agent` geïnstalleerd en "QEMU Guest Agent" aan in de VM-opties
       (of gebruik `--ssh root@<adres>`).
-- [ ] Cloudflare Access: applicatie op de hostname, alleen Daniël, met verplichte 2FA bij de IdP.
 - [ ] GHCR-packages `hardlooptool-app` en `hardlooptool-web` publiek (zie `docs/GITHUB-INSTELLINGEN.md`).
 - [ ] Op de PVE-host als root:
       ```sh
@@ -49,7 +48,7 @@ eerste start, update-timer en controle van `/up`. `<sha>` is de commit op `maste
 - [ ] In je bestaande tunnel: public hostname → de route die het script aan het eind toont:
       `http://hardlopen-test-web:8080`, of `http://localhost:18080` met `--loopback`
       (web luistert dan alleen op 127.0.0.1, `TUNNEL_MODE=loopback`; vereist Docker Engine 28+).
-- [ ] Controle: `https://<hostnaam>/up` geeft 200 achter Access.
+- [ ] Controle: `https://<hostnaam>/up` geeft 200.
 
 Nogmaals draaien met een nieuwere SHA is veilig (idempotent). Via de agent zie je de uitvoer pas aan het
 eind; live meekijken kan in de VM met `tail -f /var/log/hardlopen-inrichten.log`.
@@ -64,20 +63,18 @@ Wissel je later van modus (`TUNNEL_MODE` in `.env`), draai dan `0002-stack-bijwe
 
 - [ ] Cloudflare Zero Trust: maak een tunnel (remote-managed) per stack en kopieer het token.
       Public hostname van de tunnel → service `http://web:8080`.
-- [ ] Cloudflare Access: applicatie op die hostname, alleen Daniël, met verplichte 2FA bij de IdP.
 - [ ] GHCR-packages `hardlooptool-app` en `hardlooptool-web` publiek (zie `docs/GITHUB-INSTELLINGEN.md`),
       of `docker login ghcr.io` op de server met een token met alleen `read:packages`.
 - [ ] `sudo git clone https://github.com/danieldh00/Hardlooptool.git /tmp/bp && sudo git -C /tmp/bp checkout <sha> && sudo /tmp/bp/ops/servertaken/0001-stack-aanmaken.sh hardlopen-test <sha>`
-- [ ] Vul in `/opt/hardlopen/hardlopen-test/.env`: `APP_URL`, `APP_DOMAIN`, en uit de Access-applicatie
-      `CF_ACCESS_TEAM_DOMAIN` (`<team>.cloudflareaccess.com`) en `CF_ACCESS_AUD` (Application Audience Tag), ADR 0013.
+- [ ] Vul in `/opt/hardlopen/hardlopen-test/.env`: `APP_URL` en `APP_DOMAIN`.
 - [ ] Tunneltoken als geheim (plak het token, Enter, Ctrl-D):
       `sudo sh -c 'umask 077; cat > /opt/hardlopen/hardlopen-test/secrets/tunnel_token && chmod 0444 /opt/hardlopen/hardlopen-test/secrets/tunnel_token'`
 - [ ] `sudo /opt/hardlopen/hardlopen-test/repo/ops/servertaken/0002-stack-bijwerken.sh hardlopen-test`
 - [ ] Timer: `sudo cp /opt/hardlopen/hardlopen-test/repo/ops/systemd/hardlopen-update@.* /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now hardlopen-update@hardlopen-test.timer`
-- [ ] Controle: `https://<hostnaam>/up` geeft 200 achter Access; `systemctl list-timers 'hardlopen-update@*'`.
+- [ ] Controle: `https://<hostnaam>/up` geeft 200; `systemctl list-timers 'hardlopen-update@*'`.
 - [ ] Account aanmaken (eenmalig; vraagt het wachtwoord twee keer, min. 12 tekens, gecontroleerd tegen HIBP):
-      `sudo docker compose -p hardlopen-test exec queue php artisan auth:create-owner <jouw adres> --name=Daniël`.
-      Log daarna in via `https://<hostnaam>/inloggen` en stel direct 2FA in (verplicht).
+      `sudo docker compose -p hardlopen-test exec -T queue php artisan auth:create-user <jouw adres> --name=Daniël --password-stdin`.
+      Maak zo ook het account van Janita. Log daarna in via `https://<hostnaam>/#/login`.
 - [ ] Back-ups en bewaking: zie hieronder (eenmalig per host, daarna timers per stack).
 
 Productie: dezelfde stappen met `hardlopen-prod`, pas na de eerste release (tag `vX.Y.Z` → image `:stable`).
@@ -105,53 +102,6 @@ een lege plaatshouder. Afvinklijst om mail aan te zetten (eenmalig per tenant, d
       daarna `sudo docker compose -p <stack> restart queue` (het entrypoint leest het geheim alleen bij de start).
 - [ ] Controle: `sudo docker compose -p <stack> exec queue php artisan mail:test <jouw adres>`; komt er niets, dan
       `sudo docker compose -p <stack> exec queue php artisan queue:failed`.
-
-## GitHub-issues als taken (P1d, ADR 0021)
-
-De app haalt elke 5 minuten de issues op van de GitHub-repo die bij een project hoort (alleen lezen, geen webhook).
-GitHub koppel je in Hardlopen: **Instellingen → Koppelingen → GitHub → GitHub-app aanmaken** (na bevestiging met je wachtwoord),
-op GitHub de app aanmaken en de repo's kiezen. Gekozen repo's worden vanzelf projecten. Geen servercommando of herstart.
-
-Voorwaarde: `APP_URL` in `.env` is het adres waarop je Hardlopen opent (GitHub stuurt je daarheen terug).
-
-Terugval zonder GitHub App: een fine-grained token (alleen *Issues: Read-only* en *Metadata: Read-only*) in
-`secrets/github_token`, daarna `sudo docker compose -p <stack> restart queue`. Alleen `queue` krijgt dat bestand; het
-entrypoint zet `GITHUB_TOKEN_FILE` om naar `GITHUB_TOKEN` (leeg bestand = geen terugval). Een geïnstalleerde app gaat voor: met een installatie geldt dit token voor geen enkel project meer, dus voeg een repo dan toe aan de installatie.
-
-## Externe bronnen (ADR 0018, 0020)
-
-Het token van een bron stel je in Hardlopen in: Instellingen → Bronnen → Instellen → Toegang (na bevestiging met je wachtwoord).
-Het staat versleuteld in de database; opslaan start meteen een synchronisatie als test. Geen servercommando of herstart.
-
-- [ ] Instellingen → Bronnen → Nieuwe bron, met het adres (https).
-- [ ] Toegang: token van de bron plakken en opslaan.
-- [ ] Staat de bron achter Cloudflare Access: maak een service token (Zero Trust → Access → Service auth) en vul client-id
-      en client-secret in bij "Cloudflare Access".
-
-Terugval (oude werkwijze, blijft werken): zonder token in de app leest `queue` de map
-`secrets/external_sources/<geheimnaam>/` (`token`, optioneel `cf_access_client_id` en `cf_access_client_secret`), met de
-geheimnaam die bij de bron is ingevuld. Een token in de app gaat voor het bestand.
-
-## MCP-koppeling (ADR 0019)
-
-Claude (claude.ai) praat via `/mcp` met Hardlopen. De machinepaden staan buiten Cloudflare Access; toestemming geven
-blijft achter Access, je eigen login en 2FA. De tokensleutel maakt de app bij de eerste start zelf aan
-(storage-volume); daarvoor is geen servertaak nodig. Afvinklijst per stack:
-
-- [ ] Zero Trust → Access → Applications → Add → Self-hosted, naam bijv. "Hardlopen MCP". Voeg dezelfde hostname toe
-      met elk van deze paden: `mcp`, `oauth/token`, `oauth/register`, `.well-known/oauth-protected-resource*` en
-      `.well-known/oauth-authorization-server*`. Policy: actie **Bypass**, include **Everyone**. Een specifieker pad wint van de
-      bestaande applicatie op de hostname; verder blijft alles achter Access.
-- [ ] Controle: `https://<host>/.well-known/oauth-authorization-server` geeft JSON zonder Access-login, en
-      `https://<host>/oauth/authorize` en `https://<host>/` vragen nog wel om de Access-login.
-- [ ] claude.ai → Settings → Connectors → Add custom connector: naam "Hardlopen", URL `https://<host>/mcp`, geen
-      client-id of -secret invullen. Klik Connect, log in (Access, wachtwoord, 2FA) en kies Toestaan.
-- [ ] Intrekken: Instellingen → AI-koppeling → Intrekken (per app); alles tegelijk: wachtwoord wijzigen, of de noodrem `auth:revoke-sessions` (trekt ook alle koppeltokens in).
-- [ ] Bouwer met eigen Claude (geplande taak): Instellingen → Gebruikers → gebruiker met rol bouwer en zijn projecten;
-      dan Instellingen → Koppelingen → Bouwtokens → Bouwtoken aanmaken en de getoonde MCP-configuratie in de taak zetten
-      (ADR 0034). Geen uitnodiging of 2FA nodig voor die bouwer. Intrekken: Intrekken bij het token.
-- Nieuwe tools (zoals `activity-overview`, ADR 0023, en `search`, ADR 0024) verschijnen in claude.ai na de update vanzelf; zie je ze niet, open
-  dan de connector in Settings → Connectors en kies opnieuw verbinden. Live artifacts gebruiken dezelfde connector.
 
 ## Servertaken
 

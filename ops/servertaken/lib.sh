@@ -36,15 +36,6 @@ optional_secret() {
   log "lege plaatshouder secrets/$1 aangemaakt"
 }
 
-# Creates the folder for external-source secrets when missing (ADR 0018): one subfolder per source with the
-# files token, cf_access_client_id, cf_access_client_secret (0444). Empty folder = no sources. Never touches contents.
-optional_secret_dir() {
-  local dir="$STACK_DIR/secrets/$1"
-  [ -d "$dir" ] && return 0
-  install -d -m 0755 "$dir"
-  log "lege map secrets/$1 aangemaakt"
-}
-
 # Both stacks share one restic repository; `forget --prune` needs an exclusive repository lock, so
 # backup/forget/restore of the two stacks are serialized host-wide (works with every restic version).
 restic_repo_lock() {

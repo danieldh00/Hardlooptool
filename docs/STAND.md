@@ -8,7 +8,7 @@ Bijgewerkt: 2026-12-10.
 |---|---|---|
 | A | Inventaris van de huidige app | klaar |
 | B | Omzetplan | akkoord Daniël |
-| 0 | Fundament: skelet, CI, ops, Claude Code-inrichting | in uitvoering (deze PR) |
+| 0 | Fundament: skelet, CI, ops, Claude Code-inrichting | gemerged (PR 26), ops en docs opgeschoond |
 | 1 | Auth en gebruikers | fundament klaar: inloggen, "Ingelogd blijven", auditlog |
 | 2 | Domeinen één voor één | niet gestart |
 | 3 | Achtergrondtaken, mail, koppelingen (Strava, agenda, push) | niet gestart |
@@ -18,6 +18,6 @@ Bijgewerkt: 2026-12-10.
 ## Open punten fase 0
 
 - Backend-tests lokaal niet gedraaid (sandbox heeft PHP 8.3, doel is 8.5); CI is leidend.
-- `ops/servertaken/` bevat nog onderdelen uit de referentie-opzet (GitHub-token, externe bronnen, Access-variabelen) die weg moeten.
-- `docs/beveiliging/`, `docs/WERKWIJZE.md`, `docs/INCIDENT.md` en `docs/GITHUB-INSTELLINGEN.md` zijn overgenomen en moeten op deze app worden toegespitst.
+- CSP in `ops/docker/web/Caddyfile` staat nu externe hosts toe voor routeplanner en weer (Overpass, Nominatim, OSM-tegels, Open-Meteo). Vóór de cutover met een e2e-check bevestigen.
+- `docs/WERKWIJZE.md` en `docs/GITHUB-INSTELLINGEN.md` nog nalopen op restanten van de referentie-opzet.
 - Handwerk Daniël: zie `docs/GITHUB-INSTELLINGEN.md`.
