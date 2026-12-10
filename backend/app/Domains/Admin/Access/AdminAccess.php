@@ -166,7 +166,7 @@ final class AdminAccess
      */
     public function tokens(): array
     {
-        return AdminToken::query()->orderByDesc('created_at')->get()->map(static fn (AdminToken $token): array => self::item($token))->all();
+        return array_values(AdminToken::query()->orderByDesc('created_at')->get()->map(static fn (AdminToken $token): array => self::item($token))->all());
     }
 
     /**

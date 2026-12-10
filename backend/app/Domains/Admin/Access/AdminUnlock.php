@@ -47,8 +47,15 @@ final class AdminUnlock
         return $state['until'];
     }
 
+    private static function appKey(): string
+    {
+        $key = config('app.key');
+
+        return is_string($key) ? $key : '';
+    }
+
     private function fingerprint(string $passwordHash): string
     {
-        return substr(hash_hmac('sha256', $passwordHash, (string) config('app.key')), 0, 16);
+        return substr(hash_hmac('sha256', $passwordHash, self::appKey()), 0, 16);
     }
 }

@@ -13,14 +13,10 @@ final class AdminSummaryController
 {
     public function __invoke(SyncService $sync): JsonResponse
     {
+        /** @var array{history: list<array<string, mixed>>, activities: list<array<string, mixed>>, trainings: list<array<string, mixed>>, profile: list<array<string, mixed>>} $snapshot */
         $snapshot = $sync->snapshot();
         $timeZone = config('admin.timezone');
 
-        return new JsonResponse(AdminSummary::build([
-            'history' => $snapshot['history'],
-            'activities' => $snapshot['activities'],
-            'trainings' => $snapshot['trainings'],
-            'profile' => $snapshot['profile'],
-        ], is_string($timeZone) ? $timeZone : 'Europe/Amsterdam', (int) round(microtime(true) * 1000)));
+        return new JsonResponse(AdminSummary::build($snapshot, is_string($timeZone) ? $timeZone : 'Europe/Amsterdam', (int) round(microtime(true) * 1000)));
     }
 }

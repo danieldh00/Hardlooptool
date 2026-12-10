@@ -134,8 +134,13 @@ final class AccessTest extends AdminTestCase
         $list = $this->getJson('/api/access/tokens')->assertOk()->json('items');
         $this->assertIsArray($list);
         $this->assertCount(2, $list);
-        $old = array_values(array_filter($list, static fn (array $item): bool => $item['id'] === $id))[0];
-        $this->assertSame($newId, $old['rotatedTo']);
+        $rotatedTo = null;
+        foreach ($list as $item) {
+            if (is_array($item) && ($item['id'] ?? null) === $id) {
+                $rotatedTo = $item['rotatedTo'] ?? null;
+            }
+        }
+        $this->assertSame($newId, $rotatedTo);
         $this->postJson('/api/access/tokens/niet-een-uuid/revoke', ['password' => self::PASSWORD])->assertNotFound();
         $this->postJson('/api/access/tokens/'.fake()->uuid().'/revoke', ['password' => self::PASSWORD])->assertNotFound()->assertJson(['error' => 'not_found']);
     }
