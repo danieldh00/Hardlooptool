@@ -1,8 +1,7 @@
 <?php
 
-namespace App\Domains\Strava;
+namespace App\Domains\Activities;
 
-use App\Domains\Activities\ActivityCollection;
 use App\Domains\Sync\SyncService;
 use App\Support\Sync\RecordMeta;
 use Illuminate\Support\Facades\DB;
@@ -65,6 +64,36 @@ final class ActivityWriter
                     'laps' => is_string($row->laps) ? json_decode($row->laps, true) : null,
                     'bestEfforts' => is_string($row->best_efforts) ? json_decode($row->best_efforts, true) : null,
                 ];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Validates one raw record like a sync would; throws InvalidRecord when it is not acceptable.
+     *
+     * @param  array<string, mixed>  $record
+     * @return array<string, mixed>
+     */
+    public function clean(array $record): array
+    {
+        return $this->activities->clean($record);
+    }
+
+    /**
+     * Started-at (ms) of every live activity, to recognise the same run from another source.
+     *
+     * @return list<int>
+     */
+    public function liveStarts(): array
+    {
+        $rows = DB::table('activities')->where('deleted', false)->whereNotNull('started_at')
+            ->selectRaw('(extract(epoch from started_at) * 1000)::bigint as started_ms')->get();
+        $out = [];
+        foreach ($rows as $row) {
+            if (is_numeric($row->started_ms)) {
+                $out[] = (int) $row->started_ms;
             }
         }
 

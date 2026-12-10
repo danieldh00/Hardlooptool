@@ -11,6 +11,8 @@ en gebeurt pas na expliciet akkoord van Daniël (ADR 0002). Dit document is de p
    Het vergelijkingsrapport (Excel) toont per collectie (trainingen, geschiedenis, profiel, activiteiten, streams, push,
    meta) aantallen oud versus nieuw, plus een steekproef van veldwaarden per record. Alle verschillen zijn nul of
    per stuk verklaard en door Daniël gezien.
+   Uitvoeren: sla `GET api/sync` van de oude en de nieuwe app op als JSON en draai
+   `python3 -I scripts/vergelijk-sync.py oud.json nieuw.json vergelijking.xlsx` (exitcode 1 bij verschil).
 3. **Alle velden mee**: ook onbekende of optionele velden (`plannedTimes`, `stepLog`, `activityId`, `planId`, `fromPreset`,
    RPE en pijnvelden, Strava-laps en -streams, Health-activiteiten) en tombstones. Oude id's blijven als `legacy_id`
    bewaard (uuid v5 voor de nieuwe sleutel), zodat koppelingen zoals `trainingId = preset-<presetId>` en `auto-<activiteit>` blijven kloppen.
