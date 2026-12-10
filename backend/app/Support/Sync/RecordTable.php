@@ -86,6 +86,53 @@ final class RecordTable
      */
     public function snapshot(): array
     {
+        return $this->fetch('', [], 'order by legacy_id collate "C"');
+    }
+
+    /**
+     * One record (a tombstone included) by client id, or null.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function find(string $legacyId): ?array
+    {
+        return $this->fetch('where legacy_id = ?', [$legacyId], 'limit 1')[0] ?? null;
+    }
+
+    /**
+     * Records changed at or after $since (epoch ms), ordered by changedAt then client id, after the cursor
+     * ({changedAt, id}) when given. Returns at most $limit records and whether there are more.
+     *
+     * @param  array{changedAt: int, id: string}|null  $after
+     * @return array{items: list<array<string, mixed>>, more: bool}
+     */
+    public function page(int $since, ?array $after, int $limit): array
+    {
+        $where = 'where changed_at >= '.$this->msHolder();
+        $bindings = [$since];
+        if ($after !== null) {
+            $where .= ' and (changed_at > '.$this->msHolder().' or (changed_at = '.$this->msHolder().' and legacy_id collate "C" > ?))';
+            array_push($bindings, $after['changedAt'], $after['changedAt'], $after['id']);
+        }
+        $rows = $this->fetch($where, $bindings, 'order by changed_at, legacy_id collate "C" limit '.($limit + 1));
+
+        return ['items' => array_slice($rows, 0, $limit), 'more' => count($rows) > $limit];
+    }
+
+    /**
+     * Number of records that are not tombstones.
+     */
+    public function liveCount(): int
+    {
+        return DB::table($this->table)->where('deleted', false)->count();
+    }
+
+    /**
+     * @param  list<mixed>  $bindings
+     * @return list<array<string, mixed>>
+     */
+    private function fetch(string $where, array $bindings, string $tail): array
+    {
         $select = ['legacy_id', 'deleted', $this->msExpression('updated_at').' as updated_ms', $this->msExpression('changed_at').' as changed_ms'];
         foreach ($this->fields as [$column, $kind]) {
             $select[] = $kind === 'date' ? "to_char({$column}, 'YYYY-MM-DD') as {$column}"
@@ -93,8 +140,8 @@ final class RecordTable
         }
 
         $records = [];
-        $sql = 'select '.implode(', ', $select).' from '.$this->table.' order by legacy_id collate "C"';
-        foreach (DB::select($sql) as $row) {
+        $sql = 'select '.implode(', ', $select).' from '.$this->table.' '.$where.' '.$tail;
+        foreach (DB::select($sql, $bindings) as $row) {
             if ($row instanceof stdClass) {
                 $records[] = $this->decode($row);
             }

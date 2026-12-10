@@ -16,7 +16,7 @@ final class HistoryCleaner
     /** Values are stored in saved data: never rename them. */
     public const PAIN_AREAS = ['voet', 'enkel', 'achilles', 'kuit', 'scheen', 'knie', 'hamstring', 'bovenbeen', 'heup', 'rug', 'anders'];
 
-    private const NOTE_LENGTH = 500;
+    public const NOTE_LENGTH = 500;
 
     /**
      * @param  array<string, mixed>  $input
