@@ -10,7 +10,7 @@ Bijgewerkt: 2026-12-10.
 | B | Omzetplan | akkoord Daniël |
 | 0 | Fundament: skelet, CI, ops, Claude Code-inrichting | gemerged (PR 26), ops en docs opgeschoond |
 | 1 | Auth en gebruikers | fundament klaar: inloggen, "Ingelogd blijven", auditlog |
-| 2 | Domeinen één voor één | backend: datamodel, `/api/sync` en `hardlopen:import` voor trainingen, geschiedenis, profiel, activiteiten (ADR 0014); admin-API `/api/admin/v1` contract 1.8.0 (ADR 0015, zonder `/summary` en tokenbeheer in de app); routeplanner-wegencache `GET /api/roads` (ADR 0021); Vue-views, runner en export volgen |
+| 2 | Domeinen één voor één | backend: datamodel, `/api/sync` en `hardlopen:import` voor trainingen, geschiedenis, profiel, activiteiten (ADR 0014); admin-API `/api/admin/v1` contract 1.8.0 (ADR 0015, tokenbeheer in de app; `/summary` volgt); routeplanner-wegencache `GET /api/roads` (ADR 0021); Vue-views, runner en export volgen |
 | 3 | Achtergrondtaken, mail, koppelingen (Strava, agenda, push) | Strava, agenda en push (ADR 0020) in PR; mail volgt |
 | 4 | Cutover | plan in `docs/CUTOVER.md`; wacht op expliciet akkoord |
 | 5 | Oude code verwijderen | wacht op expliciet akkoord |
