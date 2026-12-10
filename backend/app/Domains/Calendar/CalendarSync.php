@@ -1,0 +1,314 @@
+<?php
+
+namespace App\Domains\Calendar;
+
+use App\Domains\Integrations\IntegrationLog;
+use App\Domains\Integrations\IntegrationStore;
+use App\Domains\Sync\SyncService;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Cache;
+
+/**
+ * Keeps the shared Microsoft 365 calendar equal to the planning. Only events the app created itself are ever
+ * changed or deleted (state key `graph`: `trainingId|day` to event id and hash). One run at a time.
+ */
+final class CalendarSync
+{
+    private const MAX_CHANGES = 100;
+
+    private const TIME_ZONE = 'Europe/Amsterdam';
+
+    public function __construct(
+        private readonly CalendarConfig $config,
+        private readonly GraphCalendarClient $graph,
+        private readonly IntegrationStore $store,
+        private readonly IntegrationLog $log,
+        private readonly SyncService $sync,
+    ) {}
+
+    /**
+     * @return array{configured: bool, created?: int, updated?: int, deleted?: int}
+     */
+    public function run(): array
+    {
+        $config = $this->config->get();
+        if ($config === null) {
+            return ['configured' => false];
+        }
+        $lock = Cache::lock('calendar-sync', 300);
+        if (! $lock->block(10)) {
+            throw new CalendarException('Er loopt al een agenda-ronde', 409, 'busy');
+        }
+        try {
+            return $this->doRun($config);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function status(): array
+    {
+        $config = $this->config->get();
+        $state = $this->state();
+
+        return [
+            'configured' => $config !== null,
+            'source' => $config !== null ? 'app' : null,
+            'mailbox' => $config?->mailbox,
+            'secretExpires' => $config?->secretExpires,
+            'lastSync' => $state['lastSync'] ?? null,
+            'lastError' => $state['lastError'] ?? null,
+            'events' => count($state['events']),
+        ];
+    }
+
+    /**
+     * Events in the calendar for 7 days from $start, for the "this week" screen.
+     *
+     * @return array{configured: bool, events: list<array<string, mixed>>}
+     */
+    public function week(string $start): array
+    {
+        $config = $this->config->get();
+        if ($config === null) {
+            return ['configured' => false, 'events' => []];
+        }
+        $ours = [];
+        foreach ($this->state()['events'] as $mapped) {
+            $ours[$mapped['id']] = true;
+        }
+        $query = http_build_query([
+            'startDateTime' => $start.'T00:00:00',
+            'endDateTime' => EventPlanner::addDays($start, 7).'T00:00:00',
+            '$select' => 'subject,start,end,isAllDay,showAs,isCancelled,sensitivity',
+            '$orderby' => 'start/dateTime',
+            '$top' => '200',
+        ]);
+        $r = $this->graph->call($config, 'GET', $this->graph->calendarPath($config).'/calendarView?'.$query, null, ['Prefer' => 'outlook.timezone="W. Europe Standard Time"']);
+        if ($r['status'] !== 200) {
+            throw $this->graph->failure($r['status']);
+        }
+        $value = $r['data']['value'] ?? [];
+        $events = [];
+        foreach (is_array($value) ? $value : [] as $e) {
+            if (! is_array($e) || ($e['isCancelled'] ?? false) === true) {
+                continue;
+            }
+            $allDay = ($e['isAllDay'] ?? false) === true;
+            $startAt = is_array($e['start'] ?? null) && is_string($e['start']['dateTime'] ?? null) ? $e['start']['dateTime'] : '';
+            $endAt = is_array($e['end'] ?? null) && is_string($e['end']['dateTime'] ?? null) ? $e['end']['dateTime'] : '';
+            $private = in_array($e['sensitivity'] ?? null, ['private', 'confidential'], true);
+            $subject = is_string($e['subject'] ?? null) && $e['subject'] !== '' ? $e['subject'] : '(geen onderwerp)';
+            $events[] = [
+                'day' => substr($startAt, 0, 10),
+                'endDay' => substr($endAt, 0, 10),
+                'start' => $allDay ? null : substr($startAt, 11, 5),
+                'end' => $allDay ? null : substr($endAt, 11, 5),
+                // Private events: only that something is there, not what.
+                'subject' => $private ? 'Bezet' : mb_substr($subject, 0, 120),
+                'allDay' => $allDay,
+                'free' => ($e['showAs'] ?? null) === 'free',
+                'ours' => is_string($e['id'] ?? null) && isset($ours[$e['id']]),
+            ];
+        }
+
+        return ['configured' => true, 'events' => $events];
+    }
+
+    /**
+     * Stores new settings after a read test of the calendar. Returns the calendar name.
+     *
+     * @param  array<mixed, mixed>  $input
+     */
+    public function configure(array $input): ?string
+    {
+        $config = $this->config->clean($input);
+        $this->graph->forgetToken($config);
+        $r = $this->graph->call($config, 'GET', $this->graph->calendarPath($config).'?$select=name');
+        if ($r['status'] !== 200) {
+            $failure = $this->graph->failure($r['status']);
+            throw new CalendarException($failure->getMessage(), 422, $failure->errorCode);
+        }
+        $this->config->save($config);
+        $this->saveState(['events' => []]);
+        $this->log->write('graph', 'info', 'Agenda gekoppeld.');
+        $name = $r['data']['name'] ?? null;
+
+        return is_string($name) ? $name : null;
+    }
+
+    /**
+     * Stores settings made by the automatic setup (no read test: the new permission takes a moment at Microsoft).
+     *
+     * @param  array<mixed, mixed>  $settings
+     */
+    public function saveProvisioned(array $settings): void
+    {
+        $config = $this->config->clean($settings);
+        $this->graph->forgetToken($config);
+        $this->config->save($config);
+        $this->saveState(['events' => []]);
+        $this->log->write('graph', 'info', 'Agenda automatisch ingericht.');
+    }
+
+    /** Removes future events the app made, then forgets the connection. */
+    public function disconnect(): void
+    {
+        $config = $this->config->get();
+        $state = $this->state();
+        if ($config !== null) {
+            $today = $this->today();
+            foreach ($state['events'] as $mapped) {
+                if ($mapped['day'] < $today) {
+                    continue;
+                }
+                try {
+                    $this->graph->call($config, 'DELETE', $this->graph->mailboxPath($config).'/events/'.rawurlencode($mapped['id']));
+                } catch (CalendarException $e) {
+                    $this->log->write('graph', 'warn', 'Afspraak verwijderen mislukt: '.$e->getMessage());
+                }
+            }
+            $this->graph->forgetToken($config);
+        }
+        $this->config->remove();
+        $this->store->forget('graph');
+        $this->log->write('graph', 'info', 'Agenda ontkoppeld.');
+    }
+
+    /**
+     * @return array{configured: bool, created: int, updated: int, deleted: int}
+     */
+    private function doRun(CalendarSettings $config): array
+    {
+        $state = $this->state();
+        $today = $this->today();
+        $from = EventPlanner::addDays($today, -EventPlanner::PAST_DAYS);
+        $appUrl = $this->appUrl();
+        $snapshot = $this->sync->snapshot();
+        $trainings = $this->records($snapshot['trainings'] ?? null);
+        $history = $this->records($snapshot['history'] ?? null);
+        $desired = EventPlanner::desired($trainings, $history, $today, self::TIME_ZONE, $appUrl);
+        $counts = ['created' => 0, 'updated' => 0, 'deleted' => 0];
+        $changes = 0;
+
+        try {
+            foreach ($state['events'] as $key => $mapped) {
+                if (isset($desired[$key])) {
+                    continue;
+                }
+                if ($mapped['day'] < $from) {
+                    unset($state['events'][$key]); // past: leave in the calendar, stop following
+
+                    continue;
+                }
+                if ($changes++ >= self::MAX_CHANGES) {
+                    break;
+                }
+                $r = $this->graph->call($config, 'DELETE', $this->graph->mailboxPath($config).'/events/'.rawurlencode($mapped['id']));
+                if ($r['status'] !== 204 && $r['status'] !== 404) {
+                    throw $this->graph->failure($r['status']);
+                }
+                unset($state['events'][$key]);
+                $counts['deleted']++;
+            }
+            foreach ($desired as $key => $want) {
+                $mapped = $state['events'][$key] ?? null;
+                if ($mapped !== null && $mapped['hash'] === $want['hash']) {
+                    continue;
+                }
+                if ($changes++ >= self::MAX_CHANGES) {
+                    break;
+                }
+                if ($mapped !== null) {
+                    $r = $this->graph->call($config, 'PATCH', $this->graph->mailboxPath($config).'/events/'.rawurlencode($mapped['id']), $want['event']);
+                    if ($r['status'] === 200) {
+                        $state['events'][$key] = ['id' => $mapped['id'], 'hash' => $want['hash'], 'day' => $want['day']];
+                        $counts['updated']++;
+
+                        continue;
+                    }
+                    if ($r['status'] !== 404) {
+                        throw $this->graph->failure($r['status']);
+                    }
+                    // Deleted by hand: create it again.
+                }
+                $r = $this->graph->call($config, 'POST', $this->graph->calendarPath($config).'/events', $want['event']);
+                $id = $r['data']['id'] ?? null;
+                if ($r['status'] !== 201 || ! is_string($id)) {
+                    throw $this->graph->failure($r['status']);
+                }
+                $state['events'][$key] = ['id' => $id, 'hash' => $want['hash'], 'day' => $want['day']];
+                $counts['created']++;
+            }
+            $state['lastSync'] = (int) (microtime(true) * 1000);
+            $state['lastError'] = null;
+        } catch (CalendarException $e) {
+            $state['lastError'] = ['at' => (int) (microtime(true) * 1000), 'message' => $e->getMessage()];
+            $this->saveState($state);
+            $this->log->write('graph', 'error', 'Agenda bijwerken mislukt: '.$e->getMessage());
+            throw $e;
+        }
+        $this->saveState($state);
+        if (array_sum($counts) > 0) {
+            $this->log->write('graph', 'info', "Agenda bijgewerkt: {$counts['created']} nieuw, {$counts['updated']} gewijzigd, {$counts['deleted']} verwijderd.");
+        }
+
+        return ['configured' => true] + $counts;
+    }
+
+    /**
+     * @return array{events: array<string, array{id: string, hash: string, day: string}>, lastSync?: int|null, lastError?: array{at: int, message: string}|null}
+     */
+    private function state(): array
+    {
+        $raw = $this->store->get('graph');
+        $events = [];
+        $stored = is_array($raw) && is_array($raw['events'] ?? null) ? $raw['events'] : [];
+        foreach ($stored as $key => $mapped) {
+            if (is_string($key) && is_array($mapped) && is_string($mapped['id'] ?? null) && is_string($mapped['hash'] ?? null) && is_string($mapped['day'] ?? null)) {
+                $events[$key] = ['id' => $mapped['id'], 'hash' => $mapped['hash'], 'day' => $mapped['day']];
+            }
+        }
+        $state = ['events' => $events];
+        if (is_array($raw) && is_numeric($raw['lastSync'] ?? null)) {
+            $state['lastSync'] = (int) $raw['lastSync'];
+        }
+        $error = is_array($raw) ? ($raw['lastError'] ?? null) : null;
+        if (is_array($error) && is_numeric($error['at'] ?? null) && is_string($error['message'] ?? null)) {
+            $state['lastError'] = ['at' => (int) $error['at'], 'message' => $error['message']];
+        }
+
+        return $state;
+    }
+
+    /**
+     * @param  array<mixed, mixed>  $state
+     */
+    private function saveState(array $state): void
+    {
+        $this->store->put('graph', $state);
+    }
+
+    private function today(): string
+    {
+        return CarbonImmutable::now(self::TIME_ZONE)->format('Y-m-d');
+    }
+
+    private function appUrl(): string
+    {
+        $url = config('app.url');
+
+        return is_string($url) && str_starts_with($url, 'https://') ? rtrim($url, '/') : '';
+    }
+
+    /**
+     * @return list<array<mixed, mixed>>
+     */
+    private function records(mixed $value): array
+    {
+        return is_array($value) ? array_values(array_filter($value, 'is_array')) : [];
+    }
+}

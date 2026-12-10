@@ -1,0 +1,28 @@
+<?php
+
+namespace App\Domains\Calendar;
+
+use Illuminate\Contracts\Queue\ShouldBeUnique;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Bus\Dispatchable;
+use Illuminate\Foundation\Queue\Queueable;
+
+/** Makes the calendar equal to the planning: every 15 minutes and 5 seconds after a change (debounced). */
+final class SyncCalendarJob implements ShouldBeUnique, ShouldQueue
+{
+    use Dispatchable;
+    use Queueable;
+
+    public int $tries = 1;
+
+    public int $uniqueFor = 60;
+
+    public function handle(CalendarSync $sync): void
+    {
+        try {
+            $sync->run();
+        } catch (CalendarException) {
+            // CalendarSync already logged the failure and stored it as lastError.
+        }
+    }
+}

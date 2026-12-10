@@ -1,0 +1,147 @@
+<?php
+
+namespace App\Domains\Strava;
+
+use App\Domains\Activities\ActivityCollection;
+use App\Domains\Sync\SyncService;
+use App\Support\Sync\RecordMeta;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Server-side writes of activities (clients never send them). Follows the sync contract: validation through
+ * ActivityCleaner, a strictly increasing changedAt under the same advisory lock as device syncs.
+ */
+final class ActivityWriter
+{
+    public function __construct(
+        private readonly ActivityCollection $activities,
+        private readonly SyncService $sync,
+    ) {}
+
+    /**
+     * @param  list<array<string, mixed>>  $records  raw activity records (id, updatedAt, ...)
+     */
+    public function write(array $records): void
+    {
+        if ($records === []) {
+            return;
+        }
+        $clean = [];
+        foreach ($records as $record) {
+            $clean[] = $this->activities->clean($record);
+        }
+
+        DB::transaction(function () use ($clean): void {
+            DB::select('select pg_advisory_xact_lock(?)', [SyncService::LOCK_KEY]);
+            $last = max([0, ...array_map(static fn ($collection): int => $collection->maxChangedAt(), $this->sync->all())]);
+            $stamped = [];
+            foreach ($clean as $record) {
+                $last = max(RecordMeta::nowMs(), $last + 1);
+                $stamped[] = $record + ['changedAt' => $last];
+            }
+            $this->activities->upsert($stamped);
+        });
+    }
+
+    /**
+     * Stored detail (laps, best efforts) and version of known activities, so a re-sync keeps them.
+     *
+     * @param  list<string>  $ids  client ids
+     * @return array<string, array{updatedAt: int, deleted: bool, source: string|null, detail: string|null, laps: mixed, bestEfforts: mixed}>
+     */
+    public function existing(array $ids): array
+    {
+        $out = [];
+        foreach (array_chunk($ids, 500) as $chunk) {
+            $rows = DB::table('activities')->whereIn('legacy_id', $chunk)
+                ->selectRaw('legacy_id, deleted, source, detail, laps, best_efforts, (extract(epoch from updated_at) * 1000)::bigint as updated_ms')
+                ->get();
+            foreach ($rows as $row) {
+                $out[self::text($row->legacy_id)] = [
+                    'updatedAt' => is_numeric($row->updated_ms) ? (int) $row->updated_ms : 0,
+                    'deleted' => (bool) $row->deleted,
+                    'source' => is_string($row->source) ? $row->source : null,
+                    'detail' => is_string($row->detail) ? $row->detail : null,
+                    'laps' => is_string($row->laps) ? json_decode($row->laps, true) : null,
+                    'bestEfforts' => is_string($row->best_efforts) ? json_decode($row->best_efforts, true) : null,
+                ];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Started-at (ms) of the live Apple Health imports: a Strava run that starts within 3 minutes replaces them.
+     *
+     * @return array<string, int>
+     */
+    public function healthStarts(): array
+    {
+        $rows = DB::table('activities')->where('source', 'health')->where('deleted', false)
+            ->selectRaw('legacy_id, (extract(epoch from started_at) * 1000)::bigint as started_ms')->get();
+        $out = [];
+        foreach ($rows as $row) {
+            $out[self::text($row->legacy_id)] = is_numeric($row->started_ms) ? (int) $row->started_ms : 0;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Strava activities that still need laps and streams, newest first.
+     *
+     * @return list<string> client ids
+     */
+    public function withoutDetail(int $limit): array
+    {
+        $ids = DB::table('activities')->where('deleted', false)->where('source', '!=', 'health')->whereNull('detail')
+            ->orderByDesc('started_at')->limit($limit)->pluck('legacy_id')->all();
+
+        return array_values(array_map(static fn (mixed $id): string => self::text($id), $ids));
+    }
+
+    /**
+     * One stored activity in the sync JSON shape, or null when unknown.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function record(string $id): ?array
+    {
+        foreach ($this->activities->snapshot() as $record) {
+            if ($record['id'] === $id) {
+                return $record;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<mixed, mixed>  $streams
+     */
+    public function putStream(string $activityId, array $streams): void
+    {
+        DB::table('activity_streams')->upsert(
+            [['activity_id' => RecordMeta::uuid('activities', $activityId), 'updated_at' => now(), 'data' => json_encode($streams, JSON_THROW_ON_ERROR)]],
+            ['activity_id'],
+            ['updated_at', 'data'],
+        );
+    }
+
+    /**
+     * @return array<mixed, mixed>|null
+     */
+    public function stream(string $activityId): ?array
+    {
+        $data = DB::table('activity_streams')->where('activity_id', RecordMeta::uuid('activities', $activityId))->value('data');
+        $decoded = is_string($data) ? json_decode($data, true) : null;
+
+        return is_array($decoded) ? $decoded : null;
+    }
+
+    private static function text(mixed $value): string
+    {
+        return is_scalar($value) ? (string) $value : '';
+    }
+}
