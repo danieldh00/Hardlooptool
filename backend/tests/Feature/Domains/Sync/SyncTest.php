@@ -165,7 +165,7 @@ final class SyncTest extends TestCase
 
         $trainings = $response->json('trainings');
         $this->assertIsArray($trainings);
-        $changed = array_map(intval(...), array_column($trainings, 'changedAt'));
+        $changed = array_map(static fn (mixed $value): int => is_numeric($value) ? (int) $value : 0, array_column($trainings, 'changedAt'));
         $this->assertCount(3, array_unique($changed, SORT_NUMERIC));
         $this->assertGreaterThan(self::T, min([PHP_INT_MAX, ...$changed]));
 

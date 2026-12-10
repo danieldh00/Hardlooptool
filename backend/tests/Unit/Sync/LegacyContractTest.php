@@ -41,6 +41,7 @@ final class LegacyContractTest extends TestCase
             'history' => HistoryCleaner::clean(...),
             'profile' => ProfileCleaner::clean(...),
             'activities' => ActivityCleaner::clean(...),
+            default => throw new \InvalidArgumentException('Unknown collection '.$collection),
         };
 
         if (! $ok) {
@@ -52,7 +53,7 @@ final class LegacyContractTest extends TestCase
 
         // Known quirk of the old code, deliberately not copied: a run without trainingId was stored as the text "undefined"
         // (String(undefined) passes the id pattern). The new code stores null.
-        if (isset($expected['trainingId']) && $expected['trainingId'] === 'undefined' && ! array_key_exists('trainingId', $input)) {
+        if (is_array($expected) && ($expected['trainingId'] ?? null) === 'undefined' && ! array_key_exists('trainingId', $input)) {
             $expected['trainingId'] = null;
         }
 
