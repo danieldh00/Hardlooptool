@@ -172,6 +172,21 @@ describe('coach', () => {
     }
     expect(coach.GOALS).toEqual(oldCoach.GOALS)
   })
+
+  it('generates identical plans', () => {
+    const cases = [
+      { goalDistance: 5000, goalDate: '2027-03-14', startDate: '2026-12-11', daysPerWeek: 2, vdot: null, goalTime: null, planId: 'p1' },
+      { goalDistance: 10000, goalDate: '2027-04-18', startDate: '2026-12-11', daysPerWeek: 3, vdot: 42.5, goalTime: 3000, planId: 'p2' },
+      { goalDistance: 21098, goalDate: '2027-05-23', startDate: '2026-12-14', daysPerWeek: 2, vdot: 48, goalTime: null, planId: 'p3' },
+    ]
+    for (const opts of cases) {
+      const weeks = coach.generatePlan(opts)
+      expect(weeks).toEqual(oldCoach.generatePlan(opts))
+      expect(coach.planToTrainings(weeks)).toEqual(oldCoach.planToTrainings(weeks))
+    }
+    expect(() => coach.generatePlan({ goalDistance: 3000, goalDate: '2027-03-14', startDate: '2026-12-11' })).toThrow('Kies 5 km')
+    expect(coach.PHASE_LABELS).toEqual(oldCoach.PHASE_LABELS)
+  })
 })
 
 describe('runner', () => {

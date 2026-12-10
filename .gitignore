@@ -7,3 +7,4 @@ docker-compose.override.yml
 frontend/e2e/baseline/out/
 backend/vendor/
 backend/.phpunit.result.cache
+frontend/dist/
