@@ -34,6 +34,8 @@ final class ImportLegacyCommand extends Command
         $this->table(['Collectie', 'Oud', 'Uniek', 'Nieuw', 'Opgeschoond', 'Nieuwer in nieuw', 'Afgewezen', 'Verschillen'], $rows);
         $this->line(sprintf('Streams: oud %d, geïmporteerd %d, zonder activiteit %d', $result['streams']['old'], $result['streams']['imported'], $result['streams']['orphans']));
 
+        $this->line(sprintf('Admin-tokens: oud %d, overgenomen %d', $result['adminTokens']['old'], $result['adminTokens']['imported']));
+
         foreach ($result['collections'] as $name => $report) {
             foreach (array_slice($report['rejected'], 0, 20) as $reject) {
                 $this->warn("{$name} {$reject['id']} afgewezen: {$reject['reason']}");

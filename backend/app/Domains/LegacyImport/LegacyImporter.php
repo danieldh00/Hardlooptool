@@ -8,6 +8,7 @@ use App\Support\Sync\InvalidRecord;
 use App\Support\Sync\RecordMeta;
 use App\Support\Sync\SyncCollection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Idempotent import of the old app's data (ADR omzetting: legacy_id + uuid v5, changedAt and updatedAt kept as they were).
@@ -21,7 +22,7 @@ final class LegacyImporter
     public function __construct(private readonly SyncService $sync) {}
 
     /**
-     * @return array{collections: array<string, array{old: int, unique: int, new: int, cleaned: int, newer: int, rejected: list<array{id: string, reason: string}>, mismatches: list<string>}>, streams: array{old: int, imported: int, orphans: int}, ok: bool}
+     * @return array{collections: array<string, array{old: int, unique: int, new: int, cleaned: int, newer: int, rejected: list<array{id: string, reason: string}>, mismatches: list<string>}>, streams: array{old: int, imported: int, orphans: int}, adminTokens: array{old: int, imported: int}, ok: bool}
      */
     public function run(LegacySource $source, bool $dryRun): array
     {
@@ -33,6 +34,7 @@ final class LegacyImporter
                 $collections[$collection->name()] = $this->importCollection($collection, $source);
             }
             $streams = $this->importStreams($source);
+            $adminTokens = $this->importAdminTokens($source);
         } catch (\Throwable $error) {
             DB::rollBack();
             throw $error;
@@ -44,7 +46,7 @@ final class LegacyImporter
             $ok = $ok && $report['rejected'] === [] && $report['mismatches'] === [];
         }
 
-        return ['collections' => $collections, 'streams' => $streams, 'ok' => $ok];
+        return ['collections' => $collections, 'streams' => $streams, 'adminTokens' => $adminTokens, 'ok' => $ok];
     }
 
     /**
@@ -158,6 +160,46 @@ final class LegacyImporter
         }
 
         return ['old' => $read, 'imported' => $imported, 'orphans' => $orphans];
+    }
+
+    /**
+     * Carry over the admin API tokens by hash, so the dashboard keeps working without new tokens. Repeating is harmless
+     * (unique hash); a token that was revoked in the new app stays as it is.
+     *
+     * @return array{old: int, imported: int}
+     */
+    private function importAdminTokens(LegacySource $source): array
+    {
+        $tokens = $source->adminTokens();
+        $imported = 0;
+        foreach ($tokens as $token) {
+            $hash = $token['hash'] ?? null;
+            $scope = $token['scope'] ?? null;
+            $createdAt = $token['createdAt'] ?? null;
+            if (! is_string($hash) || preg_match('/^[0-9a-f]{64}$/', $hash) !== 1 || ! in_array($scope, ['read', 'write'], true) || ! is_numeric($createdAt)) {
+                continue;
+            }
+            $revokedAt = $token['revokedAt'] ?? null;
+            $id = $token['id'] ?? null;
+            $name = is_scalar($token['name'] ?? null) ? mb_substr((string) $token['name'], 0, 60) : 'Dashboard';
+            $hint = is_scalar($token['hint'] ?? null) ? mb_substr((string) $token['hint'], -4) : '????';
+            $inserted = DB::affectingStatement(
+                'insert into admin_tokens (id, name, scope, token_hash, hint, created_at, revoked_at) values (?, ?, ?, ?, ?, to_timestamp((?)::double precision / 1000), case when ?::double precision is null then null else to_timestamp((?)::double precision / 1000) end) on conflict (token_hash) do nothing',
+                [
+                    is_string($id) && Str::isUuid($id) ? $id : (string) Str::uuid(),
+                    $name,
+                    $scope,
+                    $hash,
+                    $hint,
+                    $createdAt,
+                    is_numeric($revokedAt) ? $revokedAt : null,
+                    is_numeric($revokedAt) ? $revokedAt : null,
+                ],
+            );
+            $imported += $inserted;
+        }
+
+        return ['old' => count($tokens), 'imported' => $imported];
     }
 
     /**

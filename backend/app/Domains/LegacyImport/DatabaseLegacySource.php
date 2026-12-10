@@ -37,4 +37,19 @@ final class DatabaseLegacySource implements LegacySource
             }
         }
     }
+
+    public function adminTokens(): array
+    {
+        $row = DB::connection($this->connection)->table('app_meta')->where('key', 'meta:admin_tokens')->select('value')->first();
+        $list = is_object($row) && is_string($row->value ?? null) ? json_decode($row->value, true) : null;
+        $out = [];
+        foreach (is_array($list) ? $list : [] as $token) {
+            if (is_array($token)) {
+                /** @var array<string, mixed> $token */
+                $out[] = $token;
+            }
+        }
+
+        return $out;
+    }
 }

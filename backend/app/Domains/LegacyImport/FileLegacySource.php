@@ -37,4 +37,18 @@ final class FileLegacySource implements LegacySource
     {
         return [];
     }
+
+    public function adminTokens(): array
+    {
+        $tokens = $this->snapshot['adminTokens'] ?? [];
+        $out = [];
+        foreach (is_array($tokens) ? $tokens : [] as $token) {
+            if (is_array($token)) {
+                /** @var array<string, mixed> $token */
+                $out[] = $token;
+            }
+        }
+
+        return $out;
+    }
 }
