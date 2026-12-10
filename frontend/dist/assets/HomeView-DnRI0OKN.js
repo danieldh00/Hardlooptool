@@ -1,0 +1,1 @@
+import{g as e,p as t}from"./index-DQhdQ_XH.js";var n=(e,t)=>{let n=e.__vccOpts||e;for(let[e,r]of t)n[e]=r;return n},r={},i={class:`muted`};function a(n,r){return e(),t(`p`,i,` Trainingen worden in een volgende fase overgezet. `)}var o=n(r,[[`render`,a]]);export{o as default};
