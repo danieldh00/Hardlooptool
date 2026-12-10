@@ -29,13 +29,14 @@ final class GraphCalendarClient
             $response = match ($method) {
                 'GET' => $request->get(self::API.$path),
                 'DELETE' => $request->delete(self::API.$path),
-                'PATCH' => $request->patchJson(self::API.$path, $body ?? []),
-                'POST' => $request->postJson(self::API.$path, $body ?? []),
+                'PATCH' => $request->asJson()->patch(self::API.$path, $body ?? []),
+                'POST' => $request->asJson()->post(self::API.$path, $body ?? []),
                 default => throw new \InvalidArgumentException('Unsupported method'),
             };
         } catch (ConnectionException) {
             throw new CalendarException('Microsoft Graph is niet bereikbaar', 424, 'graph_error');
         }
+        assert($response instanceof Response);
         $json = $response->json();
 
         return ['status' => $response->status(), 'data' => is_array($json) ? $json : null];

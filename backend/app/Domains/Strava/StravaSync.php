@@ -230,7 +230,7 @@ final class StravaSync
     }
 
     /**
-     * @return array<mixed, mixed>
+     * @return array<string, mixed>
      */
     private function activity(string $id): array
     {

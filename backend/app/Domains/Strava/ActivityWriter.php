@@ -104,7 +104,7 @@ final class ActivityWriter
     /**
      * One stored activity in the sync JSON shape, or null when unknown.
      *
-     * @return array<mixed, mixed>|null
+     * @return array<string, mixed>|null
      */
     public function record(string $id): ?array
     {

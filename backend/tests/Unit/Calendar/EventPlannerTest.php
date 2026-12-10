@@ -36,14 +36,14 @@ final class EventPlannerTest extends TestCase
         $timed = $events['training-1|2026-12-12']['event'];
         $this->assertSame('✅ Hardlopen: Intervallen', $timed['subject']);
         $this->assertFalse($timed['isAllDay']);
-        $this->assertSame('2026-12-12T09:30:00', $timed['start']['dateTime']);
-        $this->assertSame('2026-12-12T10:00:00', $timed['end']['dateTime']);
-        $this->assertSame('W. Europe Standard Time', $timed['start']['timeZone']);
-        $this->assertStringContainsString('https://app.example.test/#/run/training-1', $timed['body']['content']);
+        $this->assertSame('2026-12-12T09:30:00', data_get($timed, 'start.dateTime'));
+        $this->assertSame('2026-12-12T10:00:00', data_get($timed, 'end.dateTime'));
+        $this->assertSame('W. Europe Standard Time', data_get($timed, 'start.timeZone'));
+        $this->assertStringContainsString('https://app.example.test/#/run/training-1', (string) data_get($timed, 'body.content'));
         $allDay = $events['training-1|2026-12-30']['event'];
         $this->assertTrue($allDay['isAllDay']);
         $this->assertSame('free', $allDay['showAs']);
-        $this->assertSame('2026-12-31T00:00:00', $allDay['end']['dateTime']);
+        $this->assertSame('2026-12-31T00:00:00', data_get($allDay, 'end.dateTime'));
         $this->assertSame('🏃 Hardlopen: Intervallen', $allDay['subject']);
     }
 }
