@@ -1,5 +1,122 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { RouterLink } from 'vue-router'
+
+import CustomPlanCard from '@/components/CustomPlanCard.vue'
+import GoalCard from '@/components/GoalCard.vue'
+import ProgramCard from '@/components/ProgramCard.vue'
+import TrainingCard from '@/components/TrainingCard.vue'
+import { activeProgramId, allRuns, CUSTOM_PROGRAM, isoDay, ownTrainings, plansList } from '@/domain/app-data'
+import * as Coach from '@/domain/coach'
+import { Store } from '@/domain/storage'
+import { PRESETS, PROGRAMS } from '@/domain/workout'
+
+/** "Trainingen": goal, warnings, followed schema, own trainings, other schemas and examples. */
+const trainings = computed(() => ownTrainings().sort((a, b) => a.name.localeCompare(b.name, 'nl')))
+const active = computed(() => Store.activeRun())
+const followed = computed(() => activeProgramId())
+const followedProgram = computed(() => PROGRAMS.find((program) => program.id === followed.value))
+const showCustomOther = computed(() => plansList().length > 0 && followed.value !== CUSTOM_PROGRAM)
+const others = computed(() => PROGRAMS.filter((program) => program.id !== followed.value))
+const otherCount = computed(() => others.value.length + (showCustomOther.value ? 1 : 0))
+const warnings = computed(() => Coach.warnings({ history: allRuns(), trainings: Store.trainings.all(), today: isoDay() }))
+</script>
+
 <template>
-  <p class="muted">
-    Trainingen worden in een volgende fase overgezet.
+  <GoalCard />
+  <p
+    v-for="warning in warnings"
+    :key="warning.code"
+    class="warning small"
+  >
+    ⚠️ {{ warning.text }}
   </p>
+  <RouterLink
+    v-if="active && !active.finished"
+    class="resume card"
+    to="/run/active"
+  >
+    <strong>▶ Training bezig: {{ active.name }}</strong>
+    <span>Tik om verder te gaan</span>
+  </RouterLink>
+  <CustomPlanCard
+    v-if="followed === CUSTOM_PROGRAM"
+    :followed="true"
+  />
+  <ProgramCard
+    v-if="followedProgram"
+    :program="followedProgram"
+    :followed="true"
+  />
+  <section>
+    <div class="section-head">
+      <h2>Mijn trainingen</h2>
+      <RouterLink
+        class="btn primary small"
+        to="/edit/new"
+      >
+        + Nieuw
+      </RouterLink>
+    </div>
+    <p
+      v-if="trainings.length === 0"
+      class="muted"
+    >
+      Nog geen eigen trainingen. Maak er een of begin met een voorbeeld hieronder.
+    </p>
+    <TrainingCard
+      v-for="training in trainings"
+      :key="training.id"
+      :training="training"
+    />
+  </section>
+  <details
+    v-if="followed"
+    class="other-programs"
+  >
+    <summary>
+      <strong>Andere schema's en voorbeelden</strong> <span class="muted small">{{ otherCount }} schema{{ otherCount === 1 ? '' : "'s" }} · {{ PRESETS.length }} voorbeelden</span>
+    </summary>
+    <ProgramCard
+      v-for="program in others"
+      :key="program.id"
+      :program="program"
+    />
+    <CustomPlanCard
+      v-if="showCustomOther"
+      :followed="false"
+    />
+    <section>
+      <h2>Voorbeelden</h2>
+      <TrainingCard
+        v-for="preset in PRESETS"
+        :key="preset.presetId"
+        :training="preset"
+        preset
+      />
+    </section>
+  </details>
+  <template v-else>
+    <p class="card muted small">
+      ⭐ Volg je een schema? Tik bij dat schema op <strong>Dit schema volgen</strong>: dan staat alleen dat schema hier en in de planning, en klappen de andere in.
+    </p>
+    <ProgramCard
+      v-for="program in others"
+      :key="program.id"
+      :program="program"
+    />
+    <CustomPlanCard
+      v-if="showCustomOther"
+      :followed="false"
+    />
+    <section>
+      <h2>Voorbeelden</h2>
+      <TrainingCard
+        v-for="preset in PRESETS"
+        :key="preset.presetId"
+        :training="preset"
+        preset
+      />
+    </section>
+  </template>
 </template>

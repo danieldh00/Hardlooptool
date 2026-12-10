@@ -129,9 +129,9 @@ describe('stats', () => {
     expect(stats.suggestLink({ day: '2026-12-10', trainings, history })).toEqual(oldStats.suggestLink({ day: '2026-12-10', trainings, history }))
     for (const [m, s] of [[5000, 1500], [0, 10], [1000, 0], [null, 5]] as const) expect(stats.paceOf(m, s)).toBe(oldStats.paceOf(m, s))
     for (const input of [{ rpe: 5 }, { rpe: 11 }, { rpe: '' }, { painArea: 'knie' }, { painArea: 'x' }, { painArea: 'knie', painLevel: 4, note: ' hoi ' }, { painLevel: 3 }]) {
-      const run = (module: { cleanLog: (i: unknown, c: unknown) => unknown }): unknown => {
+      const run = (module: { cleanLog: (i: never, c: never) => unknown }): unknown => {
         try {
-          return module.cleanLog(input, workout.cleanText)
+          return module.cleanLog(input as never, workout.cleanText as never)
         } catch (error) {
           return (error as Error).message
         }
