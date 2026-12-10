@@ -67,7 +67,7 @@ final class StreamAnalysis
                 if ($j <= $i) {
                     $j = $i + 1;
                 }
-                while ($j < $count && $d[$j] - $d[$i] < $target) {
+                while ($j < $count && $target > $d[$j] - $d[$i]) {
                     $j++;
                 }
                 if ($j >= $count) {

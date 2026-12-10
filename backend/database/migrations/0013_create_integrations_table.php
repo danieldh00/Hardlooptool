@@ -13,7 +13,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('integrations', function (Blueprint $table) {
-            $table->string('provider', 40)->primary();
+            $table->uuid('id')->primary();
+            $table->string('provider', 40)->unique();
             $table->text('payload');
             $table->timestampTz('updated_at');
         });

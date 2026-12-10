@@ -5,6 +5,7 @@ namespace App\Domains\Integrations;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Encrypted key/value storage for the external connections (table integrations).
@@ -36,7 +37,7 @@ final class IntegrationStore
     public function put(string $provider, array $value): void
     {
         DB::table('integrations')->upsert(
-            [['provider' => $provider, 'payload' => Crypt::encryptString(json_encode($value, JSON_THROW_ON_ERROR)), 'updated_at' => now()]],
+            [['id' => (string) Str::uuid(), 'provider' => $provider, 'payload' => Crypt::encryptString(json_encode($value, JSON_THROW_ON_ERROR)), 'updated_at' => now()]],
             ['provider'],
             ['payload', 'updated_at'],
         );

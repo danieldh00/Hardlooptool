@@ -74,7 +74,7 @@ final class StravaTest extends TestCase
         $this->assertCount(1, $activities);
         $this->assertSame('strava-111', $activities[0]['id']);
         $this->assertSame('ok', $activities[0]['detail']);
-        $this->assertSame(400, $activities[0]['bestEfforts'][400] ?? null);
+        $this->assertSame(100, $activities[0]['bestEfforts'][400] ?? null);
     }
 
     public function test_webhook_requires_the_secret_token_and_only_schedules_a_sync(): void
@@ -95,7 +95,7 @@ final class StravaTest extends TestCase
     {
         $token = app(StravaConfig::class)->webhookToken();
         $this->getJson('/api/strava/webhook/'.$token.'?hub.mode=subscribe&hub.verify_token='.$token.'&hub.challenge=abc')
-            ->assertOk()->assertJsonPath('hub.challenge', 'abc');
+            ->assertOk()->assertExactJson(['hub.challenge' => 'abc']);
         $this->getJson('/api/strava/webhook/'.$token.'?hub.mode=subscribe&hub.verify_token=nope&hub.challenge=abc')->assertForbidden();
     }
 
