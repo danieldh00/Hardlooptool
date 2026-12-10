@@ -1,0 +1,102 @@
+<?php
+
+namespace Tests\Feature\Domains\Strava;
+
+use App\Domains\Integrations\IntegrationStore;
+use App\Domains\Strava\StravaConfig;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
+use Tests\TestCase;
+
+final class StravaTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function connect(): void
+    {
+        app(StravaConfig::class)->save('12345', str_repeat('ab', 20));
+        app(IntegrationStore::class)->put('strava', [
+            'accessToken' => 'access', 'refreshToken' => 'refresh', 'expiresAt' => (time() + 3600) * 1000,
+            'athlete' => ['id' => 99, 'name' => 'Test Loper'], 'lastSync' => 0, 'shoes' => [],
+        ]);
+    }
+
+    public function test_guest_gets_401(): void
+    {
+        $this->getJson('/api/strava/status')->assertUnauthorized();
+        $this->postJson('/api/strava/sync')->assertUnauthorized();
+        $this->getJson('/api/activities/strava-123456/detail')->assertUnauthorized();
+    }
+
+    public function test_status_never_exposes_tokens_or_secret(): void
+    {
+        $this->connect();
+        $json = $this->actingAs(User::factory()->create())->getJson('/api/strava/status')->assertOk()
+            ->assertJsonPath('connected', true)->assertJsonPath('athlete', 'Test Loper')->assertJsonPath('clientId', '12345')
+            ->json();
+        $this->assertStringNotContainsString('refresh', json_encode($json, JSON_THROW_ON_ERROR));
+        $this->assertStringNotContainsString(str_repeat('ab', 20), json_encode($json, JSON_THROW_ON_ERROR));
+    }
+
+    public function test_config_is_validated_and_stored_encrypted(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user)->postJson('/api/strava/config', ['clientId' => 'abc', 'clientSecret' => 'x'])->assertUnprocessable();
+        $this->actingAs($user)->postJson('/api/strava/config', ['clientId' => '12345', 'clientSecret' => str_repeat('cd', 20)])->assertOk();
+        $raw = (string) \DB::table('integrations')->where('provider', 'strava-config')->value('payload');
+        $this->assertStringNotContainsString(str_repeat('cd', 20), $raw);
+        $this->assertSame(str_repeat('cd', 20), app(StravaConfig::class)->credentials()['clientSecret'] ?? null);
+    }
+
+    public function test_sync_imports_runs_only_and_keeps_them_in_the_snapshot(): void
+    {
+        $this->connect();
+        Http::fake([
+            'www.strava.com/api/v3/athlete/activities*' => Http::response([
+                ['id' => 111, 'name' => 'Ochtendloop', 'sport_type' => 'Run', 'start_date' => '2026-12-01T07:00:00Z', 'distance' => 5000.4, 'moving_time' => 1500, 'elapsed_time' => 1550, 'total_elevation_gain' => 12.2, 'average_heartrate' => 150.4],
+                ['id' => 222, 'name' => 'Fietsen', 'sport_type' => 'Ride', 'start_date' => '2026-12-01T09:00:00Z', 'distance' => 20000],
+            ]),
+            'www.strava.com/api/v3/athlete' => Http::response(['shoes' => [['id' => 'g1', 'name' => 'Nikes', 'distance' => 123456.7, 'primary' => true]]]),
+            'www.strava.com/api/v3/activities/111/streams*' => Http::response(['time' => ['data' => [0, 100, 200]], 'distance' => ['data' => [0, 400, 800]]]),
+            'www.strava.com/api/v3/activities/111' => Http::response(['laps' => []]),
+        ]);
+
+        $this->actingAs(User::factory()->create())->postJson('/api/strava/sync')->assertOk()
+            ->assertJsonPath('imported', 1)->assertJsonPath('shoes.0.name', 'Nikes');
+
+        $activities = $this->getJson('/api/sync')->assertOk()->json('activities');
+        $this->assertCount(1, $activities);
+        $this->assertSame('strava-111', $activities[0]['id']);
+        $this->assertSame('ok', $activities[0]['detail']);
+        $this->assertSame(400, $activities[0]['bestEfforts'][400] ?? null);
+    }
+
+    public function test_webhook_requires_the_secret_token_and_only_schedules_a_sync(): void
+    {
+        $this->connect();
+        Queue::fake();
+        $token = app(StravaConfig::class)->webhookToken();
+        app(IntegrationStore::class)->put('strava-webhook', ['id' => 7, 'callback' => 'https://example.test/x']);
+
+        $this->postJson('/api/strava/webhook/'.str_repeat('a', 32), [])->assertNotFound();
+        $this->postJson('/api/strava/webhook/'.$token, ['subscription_id' => 8, 'owner_id' => 99, 'object_type' => 'activity', 'object_id' => 5, 'aspect_type' => 'create'])->assertOk();
+        Queue::assertNothingPushed();
+        $this->postJson('/api/strava/webhook/'.$token, ['subscription_id' => 7, 'owner_id' => 99, 'object_type' => 'activity', 'object_id' => 5, 'aspect_type' => 'create'])->assertOk();
+        Queue::assertPushed(\App\Domains\Strava\SyncStravaJob::class);
+    }
+
+    public function test_webhook_handshake(): void
+    {
+        $token = app(StravaConfig::class)->webhookToken();
+        $this->getJson('/api/strava/webhook/'.$token.'?hub.mode=subscribe&hub.verify_token='.$token.'&hub.challenge=abc')
+            ->assertOk()->assertJsonPath('hub.challenge', 'abc');
+        $this->getJson('/api/strava/webhook/'.$token.'?hub.mode=subscribe&hub.verify_token=nope&hub.challenge=abc')->assertForbidden();
+    }
+
+    public function test_unknown_detail_is_404(): void
+    {
+        $this->actingAs(User::factory()->create())->getJson('/api/activities/strava-999999/detail')->assertNotFound();
+    }
+}
