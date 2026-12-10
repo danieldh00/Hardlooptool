@@ -1378,7 +1378,7 @@
 
   // ---------- route ----------
 
-  const routeState = { routes: [], index: 0, seed: 1, busy: false, graphKey: '', graph: null, message: '' };
+  const routeState = { routes: [], index: 0, seed: 1, busy: false, graphKey: '', graph: null, message: '', view: null, big: false };
 
   function renderRoute() {
     const s = Store.settings();
@@ -1472,6 +1472,7 @@
         });
         routeState.routes = routes;
         routeState.index = 0;
+        routeState.view = null;
         routeState.start = start;
         routeState.km = prefsNow.km;
         routeState.message =
@@ -1510,6 +1511,13 @@
         );
       } else if (act === 'pick') {
         routeState.index = Number(e.target.closest('[data-act]').dataset.index);
+        routeState.view = null;
+        showRoutes();
+      } else if (act === 'zoom-in' || act === 'zoom-out' || act === 'zoom-fit') {
+        zoomRoute(act === 'zoom-in' ? 1 : act === 'zoom-out' ? -1 : 0);
+      } else if (act === 'big') {
+        routeState.big = !routeState.big;
+        routeState.view = null;
         showRoutes();
       } else if (act === 'again') {
         make(true);
@@ -1556,13 +1564,20 @@
       box.innerHTML = '';
       return;
     }
+    attachRouteMap(box);
     const route = routes[routeState.index] || routes[0];
-    const width = Math.min(box.clientWidth || 340, 600);
-    const height = 280;
-    const view = RoutePlan.mapView(route.points, width, height);
+    const width = routeState.big ? box.clientWidth || 340 : Math.min(box.clientWidth || 340, 600);
+    const height = routeState.big ? Math.max(320, Math.round(window.innerHeight * 0.65)) : 280;
+    routeState.size = { width, height };
+    const view = RoutePlan.mapView(route.points, width, height, routeState.view);
+    routeState.shown = { zoom: view.zoom, center: view.center, fitZoom: view.fitZoom };
+    const zoomed = view.zoom >= 15 ? 7 : 5;
+    const doubled = (route.doubled || [])
+      .map((pair) => { const a = view.project(pair[0]); const b = view.project(pair[1]); return `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="#d946ef" stroke-width="${zoomed + 4}" stroke-linecap="round" opacity=".85"/>`; })
+      .join('');
     const color = { yes: '#16a34a', assumed: '#f59e0b', dark: '#ef4444' };
     const lines = route.segments
-      .map((seg) => `<polyline fill="none" stroke="${color[seg.lit]}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" points="${seg.points.map((p) => { const q = view.project(p); return `${q.x.toFixed(1)},${q.y.toFixed(1)}`; }).join(' ')}"/>`)
+      .map((seg) => `<polyline fill="none" stroke="${color[seg.lit]}" stroke-width="${zoomed}" stroke-linecap="round" stroke-linejoin="round" points="${seg.points.map((p) => { const q = view.project(p); return `${q.x.toFixed(1)},${q.y.toFixed(1)}`; }).join(' ')}"/>`)
       .join('');
     const first = view.project(route.points[0]);
     const pct = (v) => `${Math.round(v * 100)}%`;
@@ -1571,12 +1586,18 @@
       <div class="route-tabs">
         ${routes.map((r, i) => `<button type="button" class="btn small ${i === routeState.index ? 'primary' : ''}" data-act="pick" data-index="${i}">Route ${i + 1} · ${String(Math.round(r.stats.distance / 100) / 10).replace('.', ',')} km</button>`).join(' ')}
       </div>
-      <div class="route-map" style="position:relative;width:${width}px;height:${height}px;overflow:hidden;border-radius:12px;background:#e5e7eb;margin:10px 0 4px">
+      <div class="route-map" style="touch-action:none;cursor:grab;position:relative;width:${width}px;height:${height}px;overflow:hidden;border-radius:12px;background:#e5e7eb;margin:10px 0 4px">
         ${view.tiles.map((t) => `<img src="${t.url}" alt="" referrerpolicy="origin" style="position:absolute;left:${t.left.toFixed(1)}px;top:${t.top.toFixed(1)}px;width:256px;height:256px">`).join('')}
-        <svg width="${width}" height="${height}" style="position:absolute;left:0;top:0">${lines}<circle cx="${first.x.toFixed(1)}" cy="${first.y.toFixed(1)}" r="8" fill="#fff" stroke="#111" stroke-width="3"/></svg>
+        <svg width="${width}" height="${height}" style="position:absolute;left:0;top:0">${doubled}${lines}<circle cx="${first.x.toFixed(1)}" cy="${first.y.toFixed(1)}" r="8" fill="#fff" stroke="#111" stroke-width="3"/></svg>
+        <div style="position:absolute;left:6px;top:6px;display:flex;flex-direction:column;gap:4px">
+          <button type="button" class="btn small" data-act="zoom-in" aria-label="Inzoomen">＋</button>
+          <button type="button" class="btn small" data-act="zoom-out" aria-label="Uitzoomen">－</button>
+          <button type="button" class="btn small" data-act="zoom-fit" aria-label="Hele route">⤢</button>
+          <button type="button" class="btn small" data-act="big" aria-label="${routeState.big ? 'Kleiner' : 'Groter'}">${routeState.big ? '🗗' : '🗖'}</button>
+        </div>
         <span style="position:absolute;right:4px;bottom:2px;font-size:10px;background:rgba(255,255,255,.8);color:#111;padding:0 4px;border-radius:4px">© OpenStreetMap</span>
       </div>
-      <p class="small"><span style="color:#16a34a">━</span> verlicht (OSM) &nbsp; <span style="color:#f59e0b">━</span> aangenomen verlicht (woonstraat) &nbsp; <span style="color:#ef4444">━</span> donker</p>
+      <p class="small"><span style="color:#16a34a">━</span> verlicht (OSM) &nbsp; <span style="color:#f59e0b">━</span> aangenomen verlicht (woonstraat) &nbsp; <span style="color:#ef4444">━</span> donker${doubled ? ' &nbsp; <span style="color:#d946ef">━</span> dubbel gelopen' : ''}</p>
       <div class="route-stats step-main">
         <div class="card"><strong>${String(Math.round(st.distance / 100) / 10).replace('.', ',')} km</strong><br><small>afstand</small></div>
         <div class="card"><strong>${pct(st.litYes + st.litAssumed)}</strong><br><small>verlicht (${pct(st.litYes)} bevestigd)</small></div>
@@ -1588,6 +1609,59 @@
         ${navigator.canShare ? '<button type="button" class="btn" data-act="share">Delen</button>' : ''}
         <button type="button" class="btn primary" data-act="again">Andere routes</button>
       </div>`;
+  }
+
+  /** Zoomt de routekaart (+1/-1) of terug naar de hele route (0); houdt het midden vast. */
+  function zoomRoute(step, focus) {
+    const shown = routeState.shown;
+    const size = routeState.size;
+    if (!shown || !size) return;
+    if (step === 0) routeState.view = null;
+    else {
+      const zoom = Math.min(19, Math.max(3, shown.zoom + step));
+      const fx = focus ? focus.x : size.width / 2;
+      const fy = focus ? focus.y : size.height / 2;
+      routeState.view = { zoom, center: RoutePlan.zoomCenter(shown.center, shown.zoom, zoom, fx, fy, size.width, size.height) };
+    }
+    showRoutes();
+  }
+
+  /** Slepen en scrollwiel op de routekaart (een keer koppelen per kaartvak). */
+  function attachRouteMap(box) {
+    if (box.dataset.mapBound) return;
+    box.dataset.mapBound = '1';
+    let drag = null;
+    box.addEventListener('pointerdown', (e) => {
+      const map = e.target.closest('.route-map');
+      if (!map || e.target.closest('button')) return;
+      drag = { x: e.clientX, y: e.clientY, map };
+      map.setPointerCapture(e.pointerId);
+    });
+    box.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      drag.map.firstElementChild.style.transform = '';
+      drag.map.style.setProperty('--dx', `${e.clientX - drag.x}px`);
+      for (const child of drag.map.children) if (child.tagName === 'IMG' || child.tagName === 'svg') child.style.transform = `translate(${e.clientX - drag.x}px,${e.clientY - drag.y}px)`;
+    });
+    const end = (e) => {
+      if (!drag) return;
+      const dx = e.clientX - drag.x;
+      const dy = e.clientY - drag.y;
+      drag = null;
+      if (Math.abs(dx) + Math.abs(dy) < 3) return;
+      const shown = routeState.shown;
+      routeState.view = { zoom: shown.zoom, center: RoutePlan.panCenter(shown.center, shown.zoom, dx, dy) };
+      showRoutes();
+    };
+    box.addEventListener('pointerup', end);
+    box.addEventListener('pointercancel', end);
+    box.addEventListener('wheel', (e) => {
+      const map = e.target.closest('.route-map');
+      if (!map) return;
+      e.preventDefault();
+      const rect = map.getBoundingClientRect();
+      zoomRoute(e.deltaY < 0 ? 1 : -1, { x: e.clientX - rect.left, y: e.clientY - rect.top });
+    }, { passive: false });
   }
 
   function renderHistory() {
