@@ -33,7 +33,7 @@ final class HealthImporter
                 continue;
             }
             $record = [
-                ...$raw,
+                ...array_filter($raw, 'is_string', ARRAY_FILTER_USE_KEY),
                 'id' => 'health-'.base_convert((string) intdiv($startedAt, 1000), 10, 36),
                 'updatedAt' => $now,
                 'source' => 'health',

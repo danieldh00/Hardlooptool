@@ -34,6 +34,8 @@ final class HealthImportTest extends TestCase
         $first = $activities[0];
         $this->assertIsArray($first);
         $this->assertSame('health', $first['source'] ?? null);
-        $this->assertStringStartsWith('health-', (string) ($first['id'] ?? ''));
+        $id = $first['id'] ?? null;
+        $this->assertIsString($id);
+        $this->assertStringStartsWith('health-', $id);
     }
 }
