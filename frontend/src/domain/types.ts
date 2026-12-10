@@ -47,7 +47,8 @@ export interface Activity extends SyncMeta {
   maxHr?: number | null
   gearId?: string | null
   laps?: unknown[] | null
-  bestEfforts?: unknown[] | null
+  /** Fastest time in seconds per distance in metres (keys are strings), from the per-second streams. */
+  bestEfforts?: Record<string, number> | null
   detail?: 'ok' | 'none' | null
 }
 
