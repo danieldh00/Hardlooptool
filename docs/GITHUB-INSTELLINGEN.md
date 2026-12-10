@@ -8,7 +8,7 @@ Repo-instellingen kan Claude vanuit de cloudomgeving niet wijzigen. Deze lijst i
 |---|---|---|
 | `RELEASE_TOKEN` | Release-workflow: tag en GitHub Release | Fine-grained PAT, alleen deze repo, Contents R/W (`docs/RELEASE.md`) |
 | `CLAUDE_CODE_OAUTH_TOKEN` | Claude code review en Claude security review | Token van je Claude-abonnement: `claude setup-token` |
-| `OTHER_PROJECT_NAMES` | Check `guards`: geen namen van andere projecten in bestanden, commits en PR-teksten | Komma-gescheiden lijst. Zet dezelfde lijst als variabele in de Claude-cloudomgeving, of lokaal in `.claude/other-projects.local.txt`. Zonder secret slaagt de check met een melding. |
+| `OTHER_PROJECT_NAMES` | Check `guards`: geen namen van andere projecten in bestanden, commits en PR-teksten | Komma-gescheiden lijst. Zet dezelfde lijst als variabele in de Claude-cloudomgeving, of lokaal in `.claude/other-projects.local.txt`. Zonder secret slaagt de check met een melding. **Nog niet zetten:** de oude app-documentatie (`CLAUDE.md`, `hardlopen/`) noemt zusterprojecten; pas na de opruimfase (fase 5). |
 
 ## Dependabot-secrets (Settings → Secrets and variables → Dependabot)
 
@@ -35,7 +35,7 @@ Dependabot-PR's zien de Actions-secrets niet, alleen deze lijst.
 
 - Na de eerste push op `master` bestaan `hardlooptool-app` en `hardlooptool-web` onder Packages.
   Zet beide op Public (Package settings → Change visibility); er zitten geen geheimen in.
-  Anders heeft apps01 een token met alleen `read:packages` nodig.
+  Anders heeft de server een token met alleen `read:packages` nodig.
 - Package settings → Manage Actions access: deze repo met rol Write.
 - Na P0.7: `images` als verplichte check.
 
