@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
 
+import FormField from '@/components/ui/FormField.vue'
 import HintText from '@/components/ui/HintText.vue'
 
 /** Distance (km) and average heart rate fields, optional, for records and tempo at equal heart rate. */
@@ -10,26 +11,24 @@ const avgHr = defineModel<string>('avgHr', { required: true })
 
 <template>
   <div class="field-row">
-    <label class="field">Afstand (km)
-      <input
-        v-model="distance"
-        name="distance"
-        type="text"
-        inputmode="decimal"
-        placeholder="bijv. 5,2"
-      >
-    </label>
-    <label class="field">Gem. hartslag
-      <input
-        v-model="avgHr"
+    <FormField
+      v-model="distance"
+      label="Afstand (km)"
+      name="distance"
+      type="text"
+      inputmode="decimal"
+      placeholder="bijv. 5,2"
+    />
+    <FormField
+      v-model="avgHr"
+      label="Gem. hartslag"
         name="avgHr"
         type="number"
         inputmode="numeric"
         min="60"
         max="230"
         placeholder="bijv. 148"
-      >
-    </label>
+      />
   </div>
   <HintText>
     Optioneel, van je horloge. Hiermee zie je records, je voorspelde 5 km-tijd en je tempo bij gelijke hartslag onder <RouterLink to="/progress">Progressie</RouterLink>.

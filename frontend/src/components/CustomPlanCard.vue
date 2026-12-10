@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeader from '@/components/ui/PageHeader.vue'
 import AppCard from '@/components/ui/AppCard.vue'
 import HintText from '@/components/ui/HintText.vue'
 import { computed } from 'vue'
@@ -20,13 +21,12 @@ const plan = computed(() => {
 
 <template>
   <section>
-    <div class="section-head">
-      <h2>{{ followed ? '⭐ Mijn schema' : 'Schema' }}: op maat</h2>
+    <PageHeader :title="`${followed ? '⭐ Mijn schema' : 'Schema'}: op maat`">
       <FollowButton
         :id="CUSTOM_PROGRAM"
         :followed="followed"
       />
-    </div>
+    </PageHeader>
     <AppCard as="article" class="program">
       <template v-if="plan">
         <p class="notes">
@@ -44,7 +44,7 @@ const plan = computed(() => {
         >
           <div>
             <strong>Volgende: {{ plan.next.t.name }}</strong>
-            <span class="muted small">{{ plan.next.d === isoDay() ? 'Vandaag' : formatDay(plan.next.d) }} · {{ Workout.outline(plan.next.t) }}</span>
+            <HintText as="span">{{ plan.next.d === isoDay() ? 'Vandaag' : formatDay(plan.next.d) }} · {{ Workout.outline(plan.next.t) }}</HintText>
           </div>
           <AppButton
             variant="primary"

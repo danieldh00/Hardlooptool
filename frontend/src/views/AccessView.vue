@@ -18,6 +18,7 @@ import {
   type AccessTokens,
   type CreatedToken,
 } from '@/api/access'
+import ChipTag from '@/components/ui/ChipTag.vue'
 import { ApiError } from '@/api/errors'
 import ActionRow from '@/components/ui/ActionRow.vue'
 import AppButton from '@/components/ui/AppButton.vue'
@@ -303,7 +304,7 @@ async function copyToken(): Promise<void> {
         >
           <div class="section-head">
             <strong>{{ token.name }}</strong>
-            <span class="chip">{{ SCOPE_LABEL[token.scope] ?? token.scope }}</span>
+            <ChipTag>{{ SCOPE_LABEL[token.scope] ?? token.scope }}</ChipTag>
           </div>
           <p class="small muted">
             Token <code>{{ token.hint }}</code> · aangemaakt {{ when(token.createdAt) }}<br>

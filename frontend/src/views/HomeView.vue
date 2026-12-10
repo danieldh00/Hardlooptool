@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
+import HintText from '@/components/ui/HintText.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import CustomPlanCard from '@/components/CustomPlanCard.vue'
 import GoalCard from '@/components/GoalCard.vue'
@@ -49,15 +51,14 @@ const warnings = computed(() => Coach.warnings({ history: allRuns(), trainings: 
     :followed="true"
   />
   <section>
-    <div class="section-head">
-      <h2>Mijn trainingen</h2>
+    <PageHeader title="Mijn trainingen">
       <AppButton
         variant="primary" size="small"
         to="/edit/new"
       >
         + Nieuw
       </AppButton>
-    </div>
+    </PageHeader>
     <p
       v-if="trainings.length === 0"
       class="muted"
@@ -75,7 +76,7 @@ const warnings = computed(() => Coach.warnings({ history: allRuns(), trainings: 
     class="other-programs"
   >
     <summary>
-      <strong>Andere schema's en voorbeelden</strong> <span class="muted small">{{ otherCount }} schema{{ otherCount === 1 ? '' : "'s" }} · {{ PRESETS.length }} voorbeelden</span>
+      <strong>Andere schema's en voorbeelden</strong> <HintText as="span">{{ otherCount }} schema{{ otherCount === 1 ? '' : "'s" }} · {{ PRESETS.length }} voorbeelden</HintText>
     </summary>
     <ProgramCard
       v-for="program in others"

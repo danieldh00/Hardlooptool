@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
+import ChipTag from '@/components/ui/ChipTag.vue'
 import HintText from '@/components/ui/HintText.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import LogForm from '@/components/LogForm.vue'
@@ -338,11 +339,11 @@ onBeforeUnmount(() => {
       />
     </div>
     <div class="chips">
-      <span
+      <ChipTag
         v-for="chip in prestart.chips"
         :key="chip.kind"
-        class="chip"
-      ><i :style="{ background: chip.color }" />{{ chip.label }} {{ chip.duration }}</span>
+       
+      ><i :style="{ background: chip.color }" />{{ chip.label }} {{ chip.duration }}</ChipTag>
     </div>
     <p
       v-if="training.notes"

@@ -2,6 +2,7 @@
 import { computed, nextTick, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import ChipTag from '@/components/ui/ChipTag.vue'
 import HintText from '@/components/ui/HintText.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import StepRow from '@/components/StepRow.vue'
@@ -274,17 +275,17 @@ async function save(): Promise<void> {
       <h3>📆 Inplannen</h3>
       <div class="chips">
         <template v-if="draft.plannedDates.length">
-          <span
+          <ChipTag
             v-for="date in draft.plannedDates"
             :key="date"
-            class="chip"
+           
           >{{ formatDay(date) }}<button
             class="icon"
             data-act="unplan"
             type="button"
             aria-label="Dag verwijderen"
             @click="removePlanDate(date)"
-          >✕</button></span>
+          >✕</button></ChipTag>
         </template>
         <span
           v-else
