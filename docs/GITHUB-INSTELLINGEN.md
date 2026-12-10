@@ -25,8 +25,8 @@ Dependabot-PR's zien de Actions-secrets niet, alleen deze lijst.
 ## Ruleset op `master` (Settings → Rules → Rulesets)
 
 - Verplichte checks: `test`, `typecheck`, `lint`, `build`, `coverage`, `secrets`, `trivy`,
-  `codeql (javascript-typescript)`, `codeql (actions)`, `version-must-increase`, `guards`, `e2e`, `Claude code review`,
-  `Claude security review`. Later aangevuld met `images` en `semgrep`. Importeerbare versie: `docs/github/ruleset-master.json`.
+  `codeql (javascript-typescript)`, `codeql (actions)`, `version-must-increase`, `guards`, `e2e`, `review`,
+  `security` (de jobnamen van de Claude-reviewworkflows). Later aangevuld met `images` en `semgrep`. Importeerbare versie: `docs/github/ruleset-master.json`.
 - 0 approvals, reviewdraadjes moeten opgelost zijn.
 - Block force pushes, Restrict deletions.
 - Geen bypass-lijst.

@@ -94,11 +94,11 @@
             "integration_id": 15368
           },
           {
-            "context": "Claude code review",
+            "context": "review",
             "integration_id": 15368
           },
           {
-            "context": "Claude security review",
+            "context": "security",
             "integration_id": 15368
           }
         ]
