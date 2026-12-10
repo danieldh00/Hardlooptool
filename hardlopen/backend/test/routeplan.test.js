@@ -58,6 +58,7 @@ test('generateLoops: rondje bij de gewenste afstand zonder onverlichte stukken',
     assert.equal(r.stats.litDark, 0);
     assert.deepEqual(r.points[0], r.points[r.points.length - 1], 'rondje eindigt bij de start');
     assert.ok(r.segments.length >= 1);
+    assert.ok(r.stats.overlap <= 0.02, `dubbel gelopen ${r.stats.overlap}`);
   }
   const again = await RoutePlan.generateLoops(graph, pt(7, 7), 3, { seed: 3 });
   assert.deepEqual(again.routes[0].points, routes[0].points, 'zelfde zaad, zelfde route');

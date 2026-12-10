@@ -212,7 +212,7 @@
     };
   }
 
-  /** Kortste pad (op kosten) van `from` naar `to`; wegdelen in `used` kosten 4x zodat we niet heen en terug lopen. */
+  /** Kortste pad (op kosten) van `from` naar `to`; wegdelen in `used` kosten 25x zodat we niet heen en terug lopen. */
   function shortestPath(graph, from, to, used) {
     const dist = new Float64Array(graph.count).fill(Infinity);
     const prevNode = new Int32Array(graph.count).fill(-1);
@@ -228,7 +228,7 @@
       if (n === to) break;
       for (const e of graph.adj[n]) {
         if (done[e.to]) continue;
-        const d = dist[n] + (used && used.has(e.key) ? e.cost * 4 : e.cost);
+        const d = dist[n] + (used && used.has(e.key) ? e.cost * 25 : e.cost);
         if (d < dist[e.to]) {
           dist[e.to] = d;
           prevNode[e.to] = n;
@@ -304,6 +304,9 @@
     return { distance: total, litYes: share(lit.yes), litAssumed: share(lit.assumed), litDark: share(lit.dark), unpaved: share(unpaved), busy: share(busy), overlap: share(overlap) };
   }
 
+  /** Hoogste aandeel dat een route een wegdeel twee keer mag lopen (heen en terug, uitstapjes). */
+  const MAX_OVERLAP = 0.02;
+
   /** Eén kandidaat: start → punt 1 → punt 2 → start, met bijstellen van de straal tot de afstand klopt. */
   function tryLoop(graph, startNode, start, targetM, theta, shapes, minComponent) {
     let radius = targetM / 4;
@@ -329,8 +332,10 @@
       if (!ok) return best;
       const length = edges.reduce((sum, e) => sum + e.len, 0);
       const off = Math.abs(length - targetM) / targetM;
-      if (!best || off < best.off) best = { nodes, edges, off };
-      if (off < 0.05) break;
+      const doubled = routeStats(edges).overlap;
+      const rank = off + doubled * 2;
+      if (!best || rank < best.rank) best = { nodes, edges, off, rank };
+      if (off < 0.05 && doubled <= MAX_OVERLAP) break;
       radius *= Math.min(1.6, Math.max(0.6, targetM / length));
     }
     return best;
@@ -377,7 +382,7 @@
       if (loop && loop.off < 0.2) {
         const stats = routeStats(loop.edges);
         const score = loop.off * 4 + stats.overlap * 3 + stats.litDark * 4 + stats.litAssumed * 0.3 + stats.busy + stats.unpaved * 0.3;
-        candidates.push({ loop, stats, score, keys: new Set(loop.edges.map((e) => e.key)) });
+        if (stats.overlap <= MAX_OVERLAP) candidates.push({ loop, stats, score, keys: new Set(loop.edges.map((e) => e.key)) });
       }
       if (options.onProgress) options.onProgress((k + 1) / count);
       await new Promise((resolve) => setTimeout(resolve, 0));
