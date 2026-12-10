@@ -4,6 +4,9 @@ use App\Domains\Calendar\CalendarInfoController;
 use App\Domains\Calendar\DisconnectController;
 use App\Domains\Calendar\IcsFeedController;
 use App\Domains\Calendar\SaveConfigController;
+use App\Domains\Calendar\SetupCancelController;
+use App\Domains\Calendar\SetupPollController;
+use App\Domains\Calendar\SetupStartController;
 use App\Domains\Calendar\StatusController;
 use App\Domains\Calendar\SyncController;
 use App\Domains\Calendar\WeekController;
@@ -15,6 +18,13 @@ Route::middleware(['auth:sanctum', 'throttle:60,1,calendar'])->group(function ()
     Route::get('/agenda/week', WeekController::class)->name('calendar.week');
     Route::get('/calendar/info', CalendarInfoController::class)->name('calendar.info');
     Route::post('/agenda/disconnect', DisconnectController::class)->name('calendar.disconnect');
+});
+
+// The automatic setup creates an app registration in the tenant: strict limits, and the poll id must look like ours.
+Route::middleware(['auth:sanctum', 'throttle:10,60,calendar-setup'])->post('/agenda/setup', SetupStartController::class)->name('calendar.setup.start');
+Route::middleware(['auth:sanctum', 'throttle:60,1,calendar-setup-poll'])->group(function (): void {
+    Route::post('/agenda/setup/{id}/poll', SetupPollController::class)->where('id', '[A-Za-z0-9]{32}')->name('calendar.setup.poll');
+    Route::post('/agenda/setup/{id}/cancel', SetupCancelController::class)->where('id', '[A-Za-z0-9]{32}')->name('calendar.setup.cancel');
 });
 
 // Config tests a live connection and sync talks to Microsoft: tighter limits of their own.

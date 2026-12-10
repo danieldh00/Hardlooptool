@@ -140,6 +140,20 @@ final class CalendarSync
         return is_string($name) ? $name : null;
     }
 
+    /**
+     * Stores settings made by the automatic setup (no read test: the new permission takes a moment at Microsoft).
+     *
+     * @param  array<mixed, mixed>  $settings
+     */
+    public function saveProvisioned(array $settings): void
+    {
+        $config = $this->config->clean($settings);
+        $this->graph->forgetToken($config);
+        $this->config->save($config);
+        $this->saveState(['events' => []]);
+        $this->log->write('graph', 'info', 'Agenda automatisch ingericht.');
+    }
+
     /** Removes future events the app made, then forgets the connection. */
     public function disconnect(): void
     {

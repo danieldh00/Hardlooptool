@@ -41,3 +41,11 @@ Daniël (antwoord 7). Abonnementen in `push_subscriptions` (migratie 0015, versl
 "al verstuurd" versleuteld in `integrations` (`push`). `DueMessages` en `LoadWarnings` zijn 1-op-1 ports van `dueMessages` en
 `warnings` uit de oude app. `SendDuePushJob` draait elke minuut en markeert vóór het versturen.
 De VAPID-sleutels zijn nieuw: toestellen moeten zich na de overstap opnieuw aanmelden.
+
+## Agenda automatisch inrichten en feed
+
+`GraphSetup` is een port van `graphSetup.js` (device code, daarna app-registratie "Hardlopen agenda" met tag
+`hardlopen-agenda`, machtiging Calendars.ReadWrite en een geheim van 24 maanden). Verschil met de oude app: het
+beheerderstoken wordt in hetzelfde verzoek gebruikt waarin het binnenkomt en nergens bewaard (ook niet in de cache).
+De iCalendar-feed (`/api/calendar/{token}.ics`) gebruikt een token afgeleid van de applicatiesleutel; de link verandert
+dus bij de overstap.
