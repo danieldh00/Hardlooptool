@@ -1450,6 +1450,7 @@
       const prefsNow = readPrefs();
       Store.saveSettings({ routePrefs: prefsNow });
       routeState.busy = true;
+      let stage = 'Startpunt zoeken mislukt';
       try {
         status('Startpunt zoeken…');
         const start = await find();
@@ -1457,6 +1458,7 @@
           status('Vul een startadres in of tik op 📍.');
           return;
         }
+        stage = 'Wegen ophalen mislukt';
         status('Wegen ophalen uit OpenStreetMap…');
         const radius = Math.min(6000, Math.max(1500, prefsNow.km * 450));
         const graphKey = JSON.stringify([start.lat, start.lon, Math.round(radius / 500), prefsNow.lit, prefsNow.forestPaths, prefsNow.pavedOnly, prefsNow.avoidBusy]);
@@ -1465,6 +1467,7 @@
           routeState.graph = RoutePlan.buildGraph(ways, prefsNow);
           routeState.graphKey = graphKey;
         }
+        stage = 'Route uitrekenen mislukt';
         routeState.seed = again ? routeState.seed + 1 : 1;
         const { routes, error } = await RoutePlan.generateLoops(routeState.graph, start, prefsNow.km, {
           seed: routeState.seed,
@@ -1478,8 +1481,9 @@
         routeState.message =
           { netwerk: 'Geen aaneengesloten wegennet met deze voorkeuren. Zet verlichting op "Liever verlicht" of sta bospaden toe.', start: 'Het startpunt ligt te ver van een weg of pad.', geen: 'Geen passend rondje gevonden. Probeer een andere afstand of ruimere voorkeuren.' }[error] || '';
         status(routeState.message);
-      } catch {
-        status('Wegen ophalen lukte niet (geen verbinding of OpenStreetMap druk). Probeer het zo opnieuw.');
+      } catch (err) {
+        console.error('route', err);
+        status(`${stage}: ${err.message || err}. Probeer het zo opnieuw.`);
       } finally {
         routeState.busy = false;
         if (location.hash.startsWith('#/route')) showRoutes();

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.2
+
+- **Routeplanner: wegen ophalen betrouwbaarder**: de app vraagt de drie OpenStreetMap-servers nu tegelijk en pakt de snelste, in plaats van na elkaar. Een overbelaste server houdt je niet meer op. Gaat er toch iets mis, dan staat in de melding welke stap en welke server en waarom (bijv. "HTTP 429"), in plaats van een algemene tekst.
+
 ## 0.14.1
 
 - **Routeplanner**: geen uitstapjes meer die een straat inlopen en langs dezelfde weg terugkeren. Routes waarvan meer dan 2% dubbel gelopen wordt, vallen af; hergebruik van een wegdeel kost bij het uitrekenen veel meer, zodat de lus echt rond loopt. De afstand kan daardoor iets afwijken van je wens. De routekaart heeft nu zoomknoppen (＋ − ⤢), slepen, scrollwiel en een groot-scherm-knop; dubbel gelopen stukken staan in paars.

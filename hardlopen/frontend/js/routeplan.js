@@ -522,26 +522,40 @@ ${pts}
       const hit = await cache.match(cacheUrl).catch(() => null);
       if (hit && Date.now() - Number(hit.headers.get('x-saved') || 0) < CACHE_DAYS * 86400000) return parseOverpass(await hit.json());
     }
-    let lastError = new Error('Overpass niet bereikbaar');
-    for (const url of OVERPASS_URLS) {
+    // Alle servers tegelijk: de snelste die antwoordt wint, een trage of
+    // overbelaste server (429/504) houdt de rest niet op.
+    const controllers = OVERPASS_URLS.map(() => new AbortController());
+    const attempt = async (url, controller) => {
+      const timer = setTimeout(() => controller.abort(), 40000);
       try {
         const res = await fetchImpl(url, {
           method: 'POST',
           credentials: 'omit',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           body: `data=${encodeURIComponent(overpassQuery(center, radius))}`,
-          signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(45000) : undefined,
+          signal: controller.signal,
         });
-        if (!res.ok) throw new Error(`Overpass ${res.status}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const text = await res.text();
         const json = JSON.parse(text);
-        if (cache) await cache.put(cacheUrl, new Response(text, { headers: { 'x-saved': String(Date.now()), 'Content-Type': 'application/json' } })).catch(() => {});
-        return parseOverpass(json);
+        if (!Array.isArray(json.elements) || (json.elements.length === 0 && /error|timed out/i.test(json.remark || ''))) throw new Error(json.remark || 'leeg antwoord');
+        return { text, json };
       } catch (err) {
-        lastError = err;
+        throw new Error(`${new URL(url).hostname}: ${err.name === 'AbortError' ? 'te traag' : err.message}`);
+      } finally {
+        clearTimeout(timer);
       }
+    };
+    let won;
+    try {
+      won = await Promise.any(OVERPASS_URLS.map((url, i) => attempt(url, controllers[i])));
+    } catch (err) {
+      throw new Error((err.errors || [err]).map((e) => e.message).join('; '));
+    } finally {
+      controllers.forEach((c) => c.abort());
     }
-    throw lastError;
+    if (cache) await cache.put(cacheUrl, new Response(won.text, { headers: { 'x-saved': String(Date.now()), 'Content-Type': 'application/json' } })).catch(() => {});
+    return parseOverpass(won.json);
   }
 
   /** Adres of plaats zoeken (OpenStreetMap Nominatim). */

@@ -82,7 +82,7 @@ test('toGpx en mapView', () => {
   assert.ok(p.x > 0 && p.x < 360 && p.y > 0 && p.y < 300);
 });
 
-test('fetchArea: probeert volgende server bij een fout', async () => {
+test('fetchArea: snelste server wint, een falende server houdt niet op', async () => {
   const calls = [];
   const fetchImpl = async (url) => {
     calls.push(url);
@@ -90,6 +90,10 @@ test('fetchArea: probeert volgende server bij een fout', async () => {
     return { ok: true, text: async () => JSON.stringify({ elements: [{ type: 'way', tags: { highway: 'residential' }, geometry: [pt(0, 0), pt(1, 0)] }] }) };
   };
   const ways = await RoutePlan.fetchArea({ lat: LAT, lon: LON }, 2000, fetchImpl);
-  assert.equal(calls.length, 2);
   assert.equal(ways.length, 1);
+});
+
+test('fetchArea: alle servers falen geeft een leesbare reden per server', async () => {
+  const fetchImpl = async () => ({ ok: false, status: 429 });
+  await assert.rejects(RoutePlan.fetchArea({ lat: LAT, lon: LON }, 2000, fetchImpl), /overpass-api\.de: HTTP 429; .*kumi\.systems: HTTP 429; .*private\.coffee: HTTP 429/);
 });
