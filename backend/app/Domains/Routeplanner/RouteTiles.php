@@ -40,32 +40,31 @@ final class RouteTiles
     }
 
     /**
-     * The roads of the tiles, each way once (a road over a tile edge is in both tiles), plus how many tiles came from the cache.
+     * The roads of the tiles, each way once (a road over a tile edge is in both tiles), plus when the oldest tile was fetched
+     * (epoch ms).
      *
      * @param  list<array{0: int, 1: int}>  $tiles
-     * @return array{ways: list<array<string, mixed>>, cached: int, stale: int}
+     * @return array{ways: list<array<string, mixed>>, cachedAt: int}
      *
      * @throws RuntimeException when a tile is not cached and Overpass does not answer
      */
     public function ways(array $tiles): array
     {
         $ways = [];
-        $cached = 0;
-        $stale = 0;
+        $oldest = null;
         foreach ($tiles as [$x, $y]) {
             $tile = $this->tile($x, $y);
-            $cached += $tile['source'] === 'cache' ? 1 : 0;
-            $stale += $tile['source'] === 'stale' ? 1 : 0;
+            $oldest = $oldest === null ? $tile['fetchedAt'] : min($oldest, $tile['fetchedAt']);
             foreach ($tile['ways'] as $way) {
                 $ways[$way['id']] = $way;
             }
         }
 
-        return ['ways' => array_values($ways), 'cached' => $cached, 'stale' => $stale];
+        return ['ways' => array_values($ways), 'cachedAt' => ($oldest ?? now()->getTimestamp()) * 1000];
     }
 
     /**
-     * @return array{ways: list<array{type: string, id: int, tags: array<string, mixed>, geometry: list<array{lat: float, lon: float}>}>, source: 'cache'|'stale'|'overpass'}
+     * @return array{ways: list<array{id: int, tags: array<string, mixed>, geometry: list<array{lat: float, lon: float}>}>, fetchedAt: int}
      */
     private function tile(int $x, int $y): array
     {
@@ -73,7 +72,7 @@ final class RouteTiles
         $stored = $this->read($key);
         $fresh = now()->subDays($this->ttlDays())->getTimestamp();
         if ($stored !== null && $stored['fetchedAt'] >= $fresh) {
-            return ['ways' => $stored['ways'], 'source' => 'cache'];
+            return ['ways' => $stored['ways'], 'fetchedAt' => $stored['fetchedAt']];
         }
 
         $tileLat = $this->size('tile_lat', 0.02);
@@ -82,17 +81,18 @@ final class RouteTiles
             $ways = $this->overpass->ways($y * $tileLat, $x * $tileLon, ($y + 1) * $tileLat, ($x + 1) * $tileLon);
         } catch (RuntimeException $error) {
             if ($stored !== null) {
-                return ['ways' => $stored['ways'], 'source' => 'stale'];
+                return ['ways' => $stored['ways'], 'fetchedAt' => $stored['fetchedAt']];
             }
             throw $error;
         }
-        Cache::put($key, base64_encode((string) gzencode(json_encode(['fetchedAt' => now()->getTimestamp(), 'ways' => $ways], JSON_THROW_ON_ERROR))), now()->addDays(self::KEEP_DAYS));
+        $fetchedAt = now()->getTimestamp();
+        Cache::put($key, base64_encode((string) gzencode(json_encode(['fetchedAt' => $fetchedAt, 'ways' => $ways], JSON_THROW_ON_ERROR))), now()->addDays(self::KEEP_DAYS));
 
-        return ['ways' => $ways, 'source' => 'overpass'];
+        return ['ways' => $ways, 'fetchedAt' => $fetchedAt];
     }
 
     /**
-     * @return array{fetchedAt: int, ways: list<array{type: string, id: int, tags: array<string, mixed>, geometry: list<array{lat: float, lon: float}>}>}|null
+     * @return array{fetchedAt: int, ways: list<array{id: int, tags: array<string, mixed>, geometry: list<array{lat: float, lon: float}>}>}|null
      */
     private function read(string $key): ?array
     {
@@ -103,7 +103,7 @@ final class RouteTiles
             return null;
         }
 
-        /** @var array{fetchedAt: int, ways: list<array{type: string, id: int, tags: array<string, mixed>, geometry: list<array{lat: float, lon: float}>}>} $data */
+        /** @var array{fetchedAt: int, ways: list<array{id: int, tags: array<string, mixed>, geometry: list<array{lat: float, lon: float}>}>} $data */
         return $data;
     }
 

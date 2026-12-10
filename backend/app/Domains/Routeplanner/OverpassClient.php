@@ -12,7 +12,7 @@ use Throwable;
 final class OverpassClient
 {
     /**
-     * @return list<array{type: string, id: int, tags: array<string, mixed>, geometry: list<array{lat: float, lon: float}>}>
+     * @return list<array{id: int, tags: array<string, mixed>, geometry: list<array{lat: float, lon: float}>}>
      *
      * @throws RuntimeException when no mirror answers
      */
@@ -53,7 +53,7 @@ final class OverpassClient
     }
 
     /**
-     * @return list<array{type: string, id: int, tags: array<string, mixed>, geometry: list<array{lat: float, lon: float}>}>
+     * @return list<array{id: int, tags: array<string, mixed>, geometry: list<array{lat: float, lon: float}>}>
      */
     private function parse(mixed $json): array
     {
@@ -74,7 +74,7 @@ final class OverpassClient
             }
             /** @var array<string, mixed> $tags */
             $tags = is_array($element['tags'] ?? null) ? $element['tags'] : [];
-            $ways[] = ['type' => 'way', 'id' => $element['id'], 'tags' => $tags, 'geometry' => $geometry];
+            $ways[] = ['id' => $element['id'], 'tags' => $tags, 'geometry' => $geometry];
         }
 
         return $ways;

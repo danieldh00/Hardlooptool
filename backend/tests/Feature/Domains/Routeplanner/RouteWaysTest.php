@@ -13,10 +13,10 @@ final class RouteWaysTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const QUERY = '/api/route/ways?lat=52.3&lon=5.3&radius=500';
+    private const QUERY = '/api/roads?lat=52.31&lon=5.32&radius=1500';
 
     /**
-     * An Overpass answer with one road, the same for every tile (so a road over a tile edge is deduplicated).
+     * An Overpass answer with one usable road, the same for every tile (so a road over a tile edge is deduplicated).
      *
      * @return array<string, mixed>
      */
@@ -54,17 +54,19 @@ final class RouteWaysTest extends TestCase
     {
         $this->signIn();
 
-        $this->getJson('/api/route/ways')->assertStatus(422)->assertJsonValidationErrors(['lat', 'lon', 'radius']);
-        $this->getJson('/api/route/ways?lat=52.3&lon=5.3&radius=50')->assertStatus(422)->assertJsonValidationErrors(['radius']);
-        $this->getJson('/api/route/ways?lat=952.3&lon=5.3&radius=500')->assertStatus(422)->assertJsonValidationErrors(['lat']);
+        $this->getJson('/api/roads')->assertStatus(422)->assertJsonValidationErrors(['lat', 'lon', 'radius']);
+        $this->getJson('/api/roads?lat=52.3&lon=5.3&radius=1000')->assertStatus(422)->assertJsonValidationErrors(['radius']);
+        $this->getJson('/api/roads?lat=52.3&lon=5.3&radius=6001')->assertStatus(422)->assertJsonValidationErrors(['radius']);
+        $this->getJson('/api/roads?lat=952.3&lon=5.3&radius=2000')->assertStatus(422)->assertJsonValidationErrors(['lat']);
     }
 
     public function test_an_area_that_needs_too_many_tiles_is_refused_without_calling_overpass(): void
     {
         $this->signIn();
+        config(['routeplanner.max_tiles' => 2]);
         Http::fake();
 
-        $this->getJson('/api/route/ways?lat=52.3&lon=5.3&radius=15000')->assertStatus(422)->assertJson(['error' => 'too_large']);
+        $this->getJson(self::QUERY)->assertStatus(422)->assertJson(['error' => 'too_large']);
         Http::assertNothingSent();
     }
 
@@ -74,20 +76,19 @@ final class RouteWaysTest extends TestCase
         Http::fake(['*' => Http::response($this->overpass())]);
 
         $first = $this->getJson(self::QUERY)->assertOk();
-        $tiles = $first->json('tiles.total');
-        $this->assertIsInt($tiles);
-        $this->assertGreaterThanOrEqual(1, $tiles);
-        $this->assertSame(0, $first->json('tiles.cached'));
-        Http::assertSentCount($tiles);
+        $sent = Http::recorded()->count();
+        $this->assertGreaterThan(1, $sent);
 
-        // One way, however many tiles delivered it; only highways with a usable geometry, without Overpass extras.
-        $this->assertCount(1, $first->json('elements'));
-        $this->assertSame(['type' => 'way', 'id' => 1, 'tags' => ['highway' => 'residential', 'lit' => 'yes'], 'geometry' => [['lat' => 52.3, 'lon' => 5.3], ['lat' => 52.301, 'lon' => 5.301]]], $first->json('elements.0'));
+        // One way, however many tiles delivered it; only roads with a usable geometry, only the fields the planner needs.
+        $ways = $first->json('ways');
+        $this->assertIsArray($ways);
+        $this->assertCount(1, $ways);
+        $this->assertSame(['id' => 1, 'tags' => ['highway' => 'residential', 'lit' => 'yes'], 'geometry' => [['lat' => 52.3, 'lon' => 5.3], ['lat' => 52.301, 'lon' => 5.301]]], $ways[0]);
+        $this->assertEqualsWithDelta(now()->getTimestamp() * 1000, $first->json('cachedAt'), 5000);
 
-        // Another device, a slightly different circle inside the same tiles: no new Overpass request.
-        $second = $this->getJson('/api/route/ways?lat=52.3&lon=5.3&radius=400')->assertOk();
-        Http::assertSentCount($tiles);
-        $this->assertSame($second->json('tiles.total'), $second->json('tiles.cached'));
+        // Another device: no new Overpass request.
+        $this->getJson(self::QUERY)->assertOk()->assertJsonCount(1, 'ways');
+        $this->assertSame($sent, Http::recorded()->count());
     }
 
     public function test_the_query_asks_overpass_for_the_bounding_box_of_the_tile(): void
@@ -95,16 +96,15 @@ final class RouteWaysTest extends TestCase
         $this->signIn();
         Http::fake(['*' => Http::response($this->overpass())]);
 
-        $this->getJson('/api/route/ways?lat=52.31&lon=5.32&radius=100')->assertOk();
+        $this->getJson(self::QUERY)->assertOk();
 
         Http::assertSent(function (Request $request): bool {
-            $data = $request->data();
-            $query = $data['data'] ?? '';
+            $query = $request->data()['data'] ?? '';
 
             return is_string($query)
                 && str_contains($query, 'way(52.300000,5.310000,52.320000,5.340000)')
                 && str_contains($query, '"highway"~"^(footway|path|')
-                && ! str_contains($request->url(), 'kumi');
+                && str_ends_with($query, ';out tags geom;');
         });
     }
 
@@ -116,9 +116,9 @@ final class RouteWaysTest extends TestCase
             'overpass.kumi.systems/*' => Http::response($this->overpass(7)),
         ]);
 
-        $response = $this->getJson('/api/route/ways?lat=52.31&lon=5.32&radius=100')->assertOk();
+        $response = $this->getJson(self::QUERY)->assertOk();
 
-        $this->assertSame(7, $response->json('elements.0.id'));
+        $this->assertSame(7, $response->json('ways.0.id'));
     }
 
     public function test_without_cache_and_without_overpass_the_answer_is_502(): void
@@ -134,16 +134,17 @@ final class RouteWaysTest extends TestCase
         $this->signIn();
         Http::fake(['*' => Http::response($this->overpass())]);
         $this->getJson(self::QUERY)->assertOk();
+        $fetched = now()->getTimestamp() * 1000;
 
         $this->travel(31)->days();
         $this->refake(['*' => Http::response('down', 503)]);
         $stale = $this->getJson(self::QUERY)->assertOk();
-        $this->assertSame($stale->json('tiles.total'), $stale->json('tiles.stale'));
-        $this->assertCount(1, $stale->json('elements'));
+        $this->assertEqualsWithDelta($fetched, $stale->json('cachedAt'), 5000);
+        $this->assertCount(1, (array) $stale->json('ways'));
 
         $this->refake(['*' => Http::response($this->overpass(5))]);
         $fresh = $this->getJson(self::QUERY)->assertOk();
-        $this->assertSame(5, $fresh->json('elements.0.id'));
-        $this->assertSame(0, $fresh->json('tiles.stale'));
+        $this->assertSame(5, $fresh->json('ways.0.id'));
+        $this->assertEqualsWithDelta(now()->getTimestamp() * 1000, $fresh->json('cachedAt'), 5000);
     }
 }
