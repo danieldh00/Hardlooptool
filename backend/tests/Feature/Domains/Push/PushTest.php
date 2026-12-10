@@ -7,6 +7,7 @@ use App\Domains\Push\WebPushSender;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Mockery\MockInterface;
 use Tests\TestCase;
 
 final class PushTest extends TestCase
@@ -66,7 +67,7 @@ final class PushTest extends TestCase
         $user = User::factory()->create();
         $this->actingAs($user)->postJson('/api/push/subscribe', ['subscription' => $this->subscription(path: '/ok')])->assertOk();
         $this->actingAs($user)->postJson('/api/push/subscribe', ['subscription' => $this->subscription(path: '/gone')])->assertOk();
-        $this->mock(WebPushSender::class, function ($mock): void {
+        $this->mock(WebPushSender::class, function (MockInterface $mock): void {
             $mock->shouldReceive('send')->twice()->andReturnUsing(static fn (Subscription $s): string => str_ends_with($s->endpoint, '/gone') ? 'gone' : 'sent');
         });
 

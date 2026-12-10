@@ -54,15 +54,18 @@ final class PushState
         $private = is_array($vapid) ? ($vapid['privateKey'] ?? null) : null;
         if (! is_string($public) || ! is_string($private)) {
             $keys = VAPID::createVapidKeys();
-            $public = $keys['publicKey'];
-            $private = $keys['privateKey'];
+            $public = $keys['publicKey'] ?? null;
+            $private = $keys['privateKey'] ?? null;
+            if (! is_string($public) || ! is_string($private)) {
+                throw new \RuntimeException('VAPID keys could not be created.');
+            }
         }
         $prefs = $data['prefs'] ?? null;
         $sent = $data['sent'] ?? null;
         $state = [
             'vapid' => ['publicKey' => $public, 'privateKey' => $private],
             'prefs' => PushPrefs::clean(is_array($prefs) ? $prefs : null),
-            'sent' => is_array($sent) ? $sent : [],
+            'sent' => is_array($sent) ? array_filter($sent, 'is_string', ARRAY_FILTER_USE_KEY) : [],
         ];
         if (! is_string(is_array($vapid) ? ($vapid['publicKey'] ?? null) : null)) {
             $this->store->put('push', $state);
