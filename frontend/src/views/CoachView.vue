@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 
 import { fetchStravaStatus, type Shoe } from '@/api/strava'
 import LoadLine from '@/components/LoadLine.vue'
+import ShoeList from '@/components/ShoeList.vue'
 import ActionRow from '@/components/ui/ActionRow.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppCard from '@/components/ui/AppCard.vue'
@@ -120,9 +121,6 @@ const goalNeeds = computed(() => {
 
 // ---- shoes (Strava) ----
 const shoes = ref<Shoe[]>([])
-function shoeState(km: number): { icon: string; text: string } {
-  return km >= 800 ? { icon: '🔴', text: 'vervangen' } : km >= 600 ? { icon: '🟡', text: 'binnenkort vervangen' } : { icon: '🟢', text: '' }
-}
 const activeShoes = computed(() => shoes.value.filter((shoe) => !shoe.retired))
 onMounted(() => {
   if (!isOnline()) return
@@ -330,15 +328,7 @@ function removePlan(id: string): void {
         title="Schoenen"
         note="Strava"
       >
-        <ul class="shoes">
-          <li
-            v-for="shoe in activeShoes"
-            :key="shoe.id ?? shoe.name"
-          >
-            <span>{{ shoeState(Math.round(shoe.distance / 1000)).icon }} {{ shoe.name }}<template v-if="shoe.primary">{{ ' ' }}<small class="muted">(standaard)</small></template></span>
-            <span>{{ Math.round(shoe.distance / 1000) }} km<template v-if="shoeState(Math.round(shoe.distance / 1000)).text"> · {{ shoeState(Math.round(shoe.distance / 1000)).text }}</template></span>
-          </li>
-        </ul>
+        <ShoeList :shoes="activeShoes" />
         <HintText>
           Een loopschoen gaat zo'n 600-800 km mee; daarna dempt hij merkbaar minder.
         </HintText>
