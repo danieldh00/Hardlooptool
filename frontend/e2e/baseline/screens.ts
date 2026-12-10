@@ -42,6 +42,7 @@ export const baselineScreens: BaselineScreen[] = [
   { name: 'week', hash: '#/week' },
   { name: 'route', hash: '#/route' },
   { name: 'coach', hash: '#/coach' },
+  { name: 'coach-preview', hash: '#/coach', click: 'button:has-text("Voorbeeld")' },
   { name: 'history', hash: '#/history' },
   { name: 'log-new', hash: '#/log/new' },
   { name: 'log-edit', hash: '#/log/h-1' },
