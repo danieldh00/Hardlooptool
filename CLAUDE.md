@@ -6,6 +6,7 @@
 > Regels voor de nieuwe stack: `backend/CLAUDE.md`, `frontend/CLAUDE.md`, `.claude/CLAUDE.md`, `docs/WERKWIJZE.md`.
 > UI blijft visueel identiek (ADR 0012). Data is gedeeld voor beide gebruikers (ADR 0011). Cutover en het verwijderen van
 > de oude code vragen expliciet akkoord van Daniël. Geen hostnamen, IP-adressen of secrets in de repo.
+> Taal nieuwe stack: code, identifiers en codecommentaar in het Engels; UI-teksten, docs, ADR's en PR-teksten in het Nederlands (opdracht Daniël 2026-12-10; de regel "commentaar in het Nederlands" hieronder geldt alleen voor `hardlopen/`).
 > Nieuwe stack: PostgreSQL overal, id's uuid, tijden timestamptz, geen `SELECT *`, migraties `NNNN_omschrijving.php` met
 > `backend/database/laatste-migratie.txt`, PHPStan max, Pint, Vitest, Playwright (1440/375 px), changes-fragment met `bump:` per PR.
 
