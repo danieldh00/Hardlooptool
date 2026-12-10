@@ -26,7 +26,10 @@ final class ActivityWriter
         if ($records === []) {
             return;
         }
-        $clean = array_map(fn (array $record): array => $this->activities->clean($record), $records);
+        $clean = [];
+        foreach ($records as $record) {
+            $clean[] = $this->activities->clean($record);
+        }
 
         DB::transaction(function () use ($clean): void {
             DB::select('select pg_advisory_xact_lock(?)', [SyncService::LOCK_KEY]);

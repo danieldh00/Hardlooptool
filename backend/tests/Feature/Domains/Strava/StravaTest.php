@@ -72,9 +72,13 @@ final class StravaTest extends TestCase
         $activities = $this->getJson('/api/sync')->assertOk()->json('activities');
         $this->assertIsArray($activities);
         $this->assertCount(1, $activities);
-        $this->assertSame('strava-111', $activities[0]['id']);
-        $this->assertSame('ok', $activities[0]['detail']);
-        $this->assertSame(100, $activities[0]['bestEfforts'][400] ?? null);
+        $first = $activities[0];
+        $this->assertIsArray($first);
+        $this->assertSame('strava-111', $first['id'] ?? null);
+        $this->assertSame('ok', $first['detail'] ?? null);
+        $efforts = $first['bestEfforts'] ?? null;
+        $this->assertIsArray($efforts);
+        $this->assertSame(100, $efforts[400] ?? null);
     }
 
     public function test_webhook_requires_the_secret_token_and_only_schedules_a_sync(): void
