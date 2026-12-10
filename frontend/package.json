@@ -15,7 +15,10 @@
     "lint:fix": "eslint . --fix",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "coverage": "vitest run --coverage"
+    "coverage": "vitest run --coverage",
+    "baseline:old": "BASELINE_TARGET=old playwright test -c playwright.baseline.config.ts",
+    "baseline:new": "BASELINE_TARGET=new playwright test -c playwright.baseline.config.ts",
+    "baseline:compare": "node --experimental-strip-types e2e/baseline/compare.ts"
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans": "5.3.0",
@@ -29,6 +32,7 @@
     "@tsconfig/node24": "^24.0.5",
     "@types/jsdom": "^30.0.0",
     "@types/node": "^26.6.11",
+    "@types/pngjs": "6.0.5",
     "@vitejs/plugin-vue": "^6.0.8",
     "@vitest/coverage-v8": "^5.1.2",
     "@vitest/eslint-plugin": "^1.6.27",
@@ -41,6 +45,8 @@
     "jiti": "^2.7.0",
     "jsdom": "^31.0.1",
     "npm-run-all2": "^9.0.3",
+    "pixelmatch": "8.0.0",
+    "pngjs": "7.0.0",
     "prettier": "3.10.2",
     "typescript": "~6.0.0",
     "vite": "^8.2.2",
