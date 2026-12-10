@@ -40,18 +40,18 @@ final class AutoLinker
 
         $matched = [];
         foreach (self::match($history, $activities) as $activity) {
-            $matched[(string) $activity['id']] = true;
+            $matched[self::s($activity['id'] ?? null)] = true;
         }
         usort($activities, static fn (array $a, array $b): int => $a['startedAt'] <=> $b['startedAt']);
 
         $out = [];
         foreach ($activities as $activity) {
-            $activityId = (string) $activity['id'];
+            $activityId = self::s($activity['id'] ?? null);
             $id = substr('auto-'.$activityId, 0, 64);
             if (isset($matched[$activityId]) || isset($existingIds[$id])) {
                 continue;
             }
-            $day = self::dayOf((int) $activity['startedAt'], $timeZone);
+            $day = self::dayOf(self::i($activity['startedAt'] ?? null), $timeZone);
             $pick = self::suggest($day, $trainings, [...$history, ...$out], $activeProgram, $timeZone);
             if ($pick === null) {
                 continue;
@@ -69,7 +69,7 @@ final class AutoLinker
                 'id' => $id,
                 'trainingId' => $resolved['trainingId'],
                 'name' => $resolved['name'],
-                'startedAt' => (int) $activity['startedAt'],
+                'startedAt' => self::i($activity['startedAt'] ?? null),
                 'elapsed' => min(24 * 3600, (int) round($seconds)),
                 'planned' => $resolved['duration'],
                 'completed' => true,
@@ -116,16 +116,16 @@ final class AutoLinker
             }
             $best = null;
             foreach ($activities as $a) {
-                if (isset($used[(string) $a['id']]) || ! is_numeric($a['startedAt'] ?? null)) {
+                if (isset($used[self::s($a['id'] ?? null)]) || ! is_numeric($a['startedAt'] ?? null)) {
                     continue;
                 }
-                $diff = abs($a['startedAt'] - $h['startedAt']);
-                if ($diff <= self::MATCH_MS && ($best === null || $diff < abs($best['startedAt'] - $h['startedAt']))) {
+                $diff = abs(self::i($a['startedAt']) - self::i($h['startedAt']));
+                if ($diff <= self::MATCH_MS && ($best === null || $diff < abs(self::i($best['startedAt'] ?? null) - self::i($h['startedAt'])))) {
                     $best = $a;
                 }
             }
             if ($best !== null) {
-                $used[(string) $best['id']] = true;
+                $used[self::s($best['id'] ?? null)] = true;
                 $out[$h['id']] = $best;
             }
         }
@@ -154,7 +154,7 @@ final class AutoLinker
             if (($h['completed'] ?? false) === true) {
                 $done[$trainingId] = true;
             }
-            if (is_numeric($h['startedAt'] ?? null) && self::dayOf((int) $h['startedAt'], $timeZone) === $day) {
+            if (is_numeric($h['startedAt'] ?? null) && self::dayOf(self::i($h['startedAt']), $timeZone) === $day) {
                 $doneThatDay[$trainingId] = true;
             }
         }
@@ -202,7 +202,7 @@ final class AutoLinker
                 $items = is_array($t['items'] ?? null) ? array_values($t['items']) : [];
 
                 return [
-                    'trainingId' => is_string($from) && $from !== '' ? "preset-{$from}" : (string) $t['id'],
+                    'trainingId' => is_string($from) && $from !== '' ? "preset-{$from}" : self::s($t['id'] ?? null),
                     'name' => is_string($t['name'] ?? null) ? $t['name'] : '',
                     'duration' => WorkoutText::totalDuration($items),
                 ];
@@ -221,7 +221,9 @@ final class AutoLinker
     {
         static $cache = null;
         if ($cache === null) {
-            $cache = json_decode((string) file_get_contents(__DIR__.'/presets.json'), true, 16, JSON_THROW_ON_ERROR);
+            /** @var array{programs: array<string, list<string>>, presets: array<string, array{name: string, duration: int}>} $decoded */
+            $decoded = json_decode((string) file_get_contents(__DIR__.'/presets.json'), true, 16, JSON_THROW_ON_ERROR);
+            $cache = $decoded;
         }
 
         return $cache;
@@ -238,5 +240,15 @@ final class AutoLinker
     private static function records(mixed $value): array
     {
         return is_array($value) ? array_values(array_filter($value, 'is_array')) : [];
+    }
+
+    private static function s(mixed $value): string
+    {
+        return is_scalar($value) ? (string) $value : '';
+    }
+
+    private static function i(mixed $value): int
+    {
+        return is_numeric($value) ? (int) $value : 0;
     }
 }
