@@ -15,10 +15,16 @@ async function mockEnvironment(page: Page, signedOut: boolean): Promise<void> {
   await page.route('**/*', async (route) => {
     const url = new URL(route.request().url())
     if (url.hostname !== 'localhost' && url.hostname !== '127.0.0.1') return route.abort()
+    if (url.pathname === '/sanctum/csrf-cookie') {
+      return route.fulfill({ status: 204, headers: { 'Set-Cookie': 'XSRF-TOKEN=baseline; Path=/' } })
+    }
     if (!url.pathname.includes('/api/')) return route.continue()
     const path = url.pathname.slice(url.pathname.indexOf('/api/'))
     if (path === '/api/auth/status') {
       return route.fulfill({ json: { authenticated: !signedOut, configured: true, version: '0.0.0-baseline' } })
+    }
+    if (path === '/api/me') {
+      return signedOut ? route.fulfill({ status: 401, json: { message: 'Unauthenticated.' } }) : route.fulfill({ json: { id: '3f2b6c1e-8a4d-4c55-9a77-2b1d0c9e7f10', name: 'Baseline', email: 'baseline@example.test' } })
     }
     if (path === '/api/sync') {
       return signedOut ? route.fulfill({ status: 401, json: { error: 'unauthorized' } }) : route.fulfill({ json: snapshot })
