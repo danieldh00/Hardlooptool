@@ -11,9 +11,10 @@ final class ConnectController
 {
     public function __invoke(Request $request, StravaClient $client): RedirectResponse
     {
+        $base = config('app.url');
         $state = Str::random(32);
         $request->session()->put('strava_state', $state);
 
-        return new RedirectResponse($client->authorizeUrl(rtrim(config('app.url') ?? '', '/').'/api/strava/callback', $state));
+        return new RedirectResponse($client->authorizeUrl(rtrim(is_string($base) ? $base : '', '/').'/api/strava/callback', $state));
     }
 }

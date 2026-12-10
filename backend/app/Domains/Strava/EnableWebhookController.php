@@ -8,7 +8,8 @@ final class EnableWebhookController
 {
     public function __invoke(StravaWebhook $webhook): JsonResponse
     {
-        $webhook->enable(config('app.url') ?? '');
+        $base = config('app.url');
+        $webhook->enable(is_string($base) ? $base : '');
 
         return new JsonResponse(['ok' => true]);
     }

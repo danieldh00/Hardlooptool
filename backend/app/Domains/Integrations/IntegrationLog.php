@@ -2,6 +2,7 @@
 
 namespace App\Domains\Integrations;
 
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -36,7 +37,11 @@ final class IntegrationLog
 
         $out = [];
         foreach ($rows as $row) {
-            $out[] = ['level' => (string) $row->level, 'message' => (string) $row->message, 'at' => (string) \Illuminate\Support\Carbon::parse((string) $row->created_at)->toIso8601String()];
+            $out[] = [
+                'level' => is_string($row->level) ? $row->level : 'info',
+                'message' => is_string($row->message) ? $row->message : '',
+                'at' => Carbon::parse(is_string($row->created_at) ? $row->created_at : 'now')->toIso8601String(),
+            ];
         }
 
         return $out;

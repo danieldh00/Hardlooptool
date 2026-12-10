@@ -4,6 +4,7 @@ namespace App\Domains\Strava;
 
 use App\Domains\Integrations\IntegrationStore;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -201,9 +202,9 @@ final class StravaClient
     }
 
     /**
-     * @param  callable(): \Illuminate\Http\Client\Response  $call
+     * @param  callable(): Response  $call
      */
-    private function send(callable $call): \Illuminate\Http\Client\Response
+    private function send(callable $call): Response
     {
         try {
             return $call();

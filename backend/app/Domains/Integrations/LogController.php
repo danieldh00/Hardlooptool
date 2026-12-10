@@ -10,7 +10,8 @@ final class LogController
 {
     public function __invoke(Request $request, IntegrationLog $log): JsonResponse
     {
-        $provider = $request->validate(['provider' => ['required', 'string', 'in:strava,graph,push,mail']])['provider'];
+        $request->validate(['provider' => ['required', 'string', 'in:strava,graph,push,mail']]);
+        $provider = $request->string('provider')->toString();
 
         return new JsonResponse(['entries' => $log->recent($provider)]);
     }

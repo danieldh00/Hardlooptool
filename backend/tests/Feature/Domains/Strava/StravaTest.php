@@ -4,8 +4,10 @@ namespace Tests\Feature\Domains\Strava;
 
 use App\Domains\Integrations\IntegrationStore;
 use App\Domains\Strava\StravaConfig;
+use App\Domains\Strava\SyncStravaJob;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
@@ -45,7 +47,7 @@ final class StravaTest extends TestCase
         $user = User::factory()->create();
         $this->actingAs($user)->postJson('/api/strava/config', ['clientId' => 'abc', 'clientSecret' => 'x'])->assertUnprocessable();
         $this->actingAs($user)->postJson('/api/strava/config', ['clientId' => '12345', 'clientSecret' => str_repeat('cd', 20)])->assertOk();
-        $raw = (string) \DB::table('integrations')->where('provider', 'strava-config')->value('payload');
+        $raw = (string) DB::table('integrations')->where('provider', 'strava-config')->value('payload');
         $this->assertStringNotContainsString(str_repeat('cd', 20), $raw);
         $this->assertSame(str_repeat('cd', 20), app(StravaConfig::class)->credentials()['clientSecret'] ?? null);
     }
@@ -84,7 +86,7 @@ final class StravaTest extends TestCase
         $this->postJson('/api/strava/webhook/'.$token, ['subscription_id' => 8, 'owner_id' => 99, 'object_type' => 'activity', 'object_id' => 5, 'aspect_type' => 'create'])->assertOk();
         Queue::assertNothingPushed();
         $this->postJson('/api/strava/webhook/'.$token, ['subscription_id' => 7, 'owner_id' => 99, 'object_type' => 'activity', 'object_id' => 5, 'aspect_type' => 'create'])->assertOk();
-        Queue::assertPushed(\App\Domains\Strava\SyncStravaJob::class);
+        Queue::assertPushed(SyncStravaJob::class);
     }
 
     public function test_webhook_handshake(): void

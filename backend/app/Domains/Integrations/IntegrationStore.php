@@ -2,9 +2,9 @@
 
 namespace App\Domains\Integrations;
 
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Contracts\Encryption\DecryptException;
 
 /**
  * Encrypted key/value storage for the external connections (table integrations).
@@ -13,7 +13,7 @@ use Illuminate\Contracts\Encryption\DecryptException;
 final class IntegrationStore
 {
     /**
-     * @return array<string, mixed>|null
+     * @return array<mixed, mixed>|null
      */
     public function get(string $provider): ?array
     {

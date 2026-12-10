@@ -54,7 +54,7 @@ final class ActivityWriter
                 ->selectRaw('legacy_id, deleted, source, detail, laps, best_efforts, (extract(epoch from updated_at) * 1000)::bigint as updated_ms')
                 ->get();
             foreach ($rows as $row) {
-                $out[(string) $row->legacy_id] = [
+                $out[self::text($row->legacy_id)] = [
                     'updatedAt' => is_numeric($row->updated_ms) ? (int) $row->updated_ms : 0,
                     'deleted' => (bool) $row->deleted,
                     'source' => is_string($row->source) ? $row->source : null,
@@ -79,7 +79,7 @@ final class ActivityWriter
             ->selectRaw('legacy_id, (extract(epoch from started_at) * 1000)::bigint as started_ms')->get();
         $out = [];
         foreach ($rows as $row) {
-            $out[(string) $row->legacy_id] = is_numeric($row->started_ms) ? (int) $row->started_ms : 0;
+            $out[self::text($row->legacy_id)] = is_numeric($row->started_ms) ? (int) $row->started_ms : 0;
         }
 
         return $out;
@@ -95,7 +95,7 @@ final class ActivityWriter
         $ids = DB::table('activities')->where('deleted', false)->where('source', '!=', 'health')->whereNull('detail')
             ->orderByDesc('started_at')->limit($limit)->pluck('legacy_id')->all();
 
-        return array_values(array_map(static fn (mixed $id): string => (string) $id, $ids));
+        return array_values(array_map(static fn (mixed $id): string => self::text($id), $ids));
     }
 
     /**
@@ -115,7 +115,7 @@ final class ActivityWriter
     }
 
     /**
-     * @param  array<string, mixed>  $streams
+     * @param  array<mixed, mixed>  $streams
      */
     public function putStream(string $activityId, array $streams): void
     {
@@ -127,7 +127,7 @@ final class ActivityWriter
     }
 
     /**
-     * @return array<string, mixed>|null
+     * @return array<mixed, mixed>|null
      */
     public function stream(string $activityId): ?array
     {
@@ -135,5 +135,10 @@ final class ActivityWriter
         $decoded = is_string($data) ? json_decode($data, true) : null;
 
         return is_array($decoded) ? $decoded : null;
+    }
+
+    private static function text(mixed $value): string
+    {
+        return is_scalar($value) ? (string) $value : '';
     }
 }

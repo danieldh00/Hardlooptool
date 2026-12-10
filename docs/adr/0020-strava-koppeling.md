@@ -12,9 +12,9 @@ omzetplan opnieuw gekoppeld.
 
 ## Besluit
 
-- Tabel `integrations` (migratie 0014): één rij per koppeling (`strava`, `strava-config`, `strava-webhook`), payload
+- Tabel `integrations` (migratie 0013): één rij per koppeling (`strava`, `strava-config`, `strava-webhook`), payload
   versleuteld met de applicatiesleutel (`Crypt`). Tokens en secrets staan nooit in snapshot, export of logboek.
-- Tabel `integration_log` (migratie 0015): logboek per koppeling, 30 dagen bewaard, zichtbaar via `GET /api/integrations/log`.
+- Tabel `integration_log` (migratie 0014): logboek per koppeling, 30 dagen bewaard, zichtbaar via `GET /api/integrations/log`.
 - Domein `app/Domains/Strava`: zelfde routes en antwoordvormen als de oude app (`/api/strava/*`, `/api/activities/{id}/detail`).
 - Ophalen als queue-job (`SyncStravaJob`): elk uur via de scheduler, 20 s na een webhookmelding, en direct bij "Nu ophalen".
 - Activiteiten worden server-side geschreven via `ActivityWriter`: zelfde validatie, zelfde advisory lock en strikt
