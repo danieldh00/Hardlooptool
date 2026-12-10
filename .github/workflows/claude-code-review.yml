@@ -37,5 +37,8 @@ jobs:
             /code-review:code-review --comment ${{ github.repository }}/pull/${{ github.event.pull_request.number }}
 
             Schrijf de review in het Nederlands. Houd je aan de regels in CLAUDE.md.
+
+            Taal van bestanden, identifiers, commentaar en teksten (Nederlands of Engels) is nooit een bevinding: meld het niet,
+            ook niet als niet-blokkerend punt. Alleen bugs, beveiligingsproblemen en gebroken regels die de werking raken tellen.
           claude_args: |
             --allowedTools "Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh pr list:*),Bash(gh search:*),Bash(gh issue view:*),Bash(git log:*),Bash(git blame:*),Bash(git diff:*),Bash(git show:*),mcp__github_inline_comment__create_inline_comment"
