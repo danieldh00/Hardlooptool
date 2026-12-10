@@ -1,0 +1,71 @@
+<?php
+
+namespace Tests\Feature\Domains\Calendar;
+
+use App\Domains\Calendar\CalendarConfig;
+use App\Domains\Calendar\CalendarSettings;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+final class CalendarTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const SETTINGS = ['tenantId' => 'contoso.example', 'clientId' => '11111111-2222-3333-4444-555555555555', 'clientSecret' => 'geheim', 'mailbox' => 'agenda@example.test'];
+
+    public function test_guest_gets_401(): void
+    {
+        $this->getJson('/api/agenda/status')->assertUnauthorized();
+        $this->postJson('/api/agenda/sync')->assertUnauthorized();
+        $this->postJson('/api/agenda/config', self::SETTINGS)->assertUnauthorized();
+    }
+
+    public function test_config_is_validated_tested_and_stored_encrypted(): void
+    {
+        Cache::flush();
+        Http::fake([
+            'login.microsoftonline.com/*' => Http::response(['access_token' => 'tok', 'expires_in' => 3600]),
+            'graph.microsoft.com/*' => Http::response(['name' => 'Agenda']),
+        ]);
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->postJson('/api/agenda/config', [...self::SETTINGS, 'mailbox' => 'geen-adres'])->assertUnprocessable();
+        $this->actingAs($user)->postJson('/api/agenda/config', self::SETTINGS)->assertOk()->assertJsonPath('calendar', 'Agenda');
+
+        $raw = DB::table('integrations')->where('provider', 'graph-config')->value('payload');
+        $this->assertIsString($raw);
+        $this->assertStringNotContainsString('geheim', $raw);
+        $this->actingAs($user)->getJson('/api/agenda/status')->assertOk()
+            ->assertJsonPath('configured', true)->assertJsonPath('mailbox', 'agenda@example.test')
+            ->assertJsonMissingPath('clientSecret');
+    }
+
+    public function test_sync_creates_events_for_planned_days(): void
+    {
+        Cache::flush();
+        app(CalendarConfig::class)->save(new CalendarSettings('contoso.example', '11111111-2222-3333-4444-555555555555', 'geheim', 'agenda@example.test'));
+        $day = now('Europe/Amsterdam')->addDays(3)->format('Y-m-d');
+        $user = User::factory()->create();
+        $this->actingAs($user)->postJson('/api/sync', ['trainings' => [[
+            'id' => 'training-1', 'updatedAt' => (int) (microtime(true) * 1000), 'name' => 'Duurloop',
+            'items' => [['type' => 'step', 'kind' => 'run', 'duration' => 1800]], 'plannedDates' => [$day],
+        ]]])->assertOk();
+        Http::fake([
+            'login.microsoftonline.com/*' => Http::response(['access_token' => 'tok', 'expires_in' => 3600]),
+            'graph.microsoft.com/*' => Http::response(['id' => 'event-1'], 201),
+        ]);
+
+        $this->actingAs($user)->postJson('/api/agenda/sync')->assertOk()->assertJsonPath('created', 1);
+        $this->actingAs($user)->postJson('/api/agenda/sync')->assertOk()->assertJsonPath('created', 0)->assertJsonPath('updated', 0);
+        $this->actingAs($user)->getJson('/api/agenda/status')->assertJsonPath('events', 1);
+    }
+
+    public function test_week_rejects_a_bad_date(): void
+    {
+        $this->actingAs(User::factory()->create())->getJson('/api/agenda/week?start=morgen')->assertUnprocessable();
+    }
+}

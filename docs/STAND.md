@@ -11,7 +11,7 @@ Bijgewerkt: 2026-12-10.
 | 0 | Fundament: skelet, CI, ops, Claude Code-inrichting | gemerged (PR 26), ops en docs opgeschoond |
 | 1 | Auth en gebruikers | fundament klaar: inloggen, "Ingelogd blijven", auditlog |
 | 2 | Domeinen één voor één | backend: datamodel, `/api/sync` en `hardlopen:import` voor trainingen, geschiedenis, profiel, activiteiten (ADR 0014); Vue-views, runner en export volgen |
-| 3 | Achtergrondtaken, mail, koppelingen (Strava, agenda, push) | Strava (ADR 0020) in PR; agenda, push en mail volgen |
+| 3 | Achtergrondtaken, mail, koppelingen (Strava, agenda, push) | Strava en agenda (ADR 0020) in PR; push en mail volgen |
 | 4 | Cutover | plan in `docs/CUTOVER.md`; wacht op expliciet akkoord |
 | 5 | Oude code verwijderen | wacht op expliciet akkoord |
 

@@ -26,3 +26,10 @@ omzetplan opnieuw gekoppeld.
 - Na de cutover Strava één keer opnieuw koppelen; de al geïmporteerde activiteiten (id `strava-<id>`) blijven bestaan en
   worden bij de eerste sync bijgewerkt in plaats van dubbel aangemaakt.
 - Automatisch koppelen van een nieuw loopje aan een training (`autoLink`) volgt in een eigen PR.
+
+## Agenda (Microsoft 365)
+
+Zelfde patroon in `app/Domains/Calendar`: instellingen versleuteld in `integrations` (`graph-config`, toestand in `graph`),
+app-only Graph (client credentials) op één mailbox, `EventPlanner` is een 1-op-1 port van `desiredEvents` (zelfde
+onderwerp, tijden, hash). Routes behouden hun oude paden (`/api/agenda/*`). Elke 15 minuten via de scheduler
+(`SyncCalendarJob`); alleen eigen afspraken worden gewijzigd of verwijderd. Automatisch inrichten (device code) volgt apart.

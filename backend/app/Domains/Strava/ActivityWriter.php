@@ -19,7 +19,7 @@ final class ActivityWriter
     ) {}
 
     /**
-     * @param  list<array<mixed, mixed>>  $records  raw activity records (id, updatedAt, ...)
+     * @param  list<array<string, mixed>>  $records  raw activity records (id, updatedAt, ...)
      */
     public function write(array $records): void
     {
