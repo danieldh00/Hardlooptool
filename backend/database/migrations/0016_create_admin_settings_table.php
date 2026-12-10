@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -12,7 +13,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('admin_settings', function (Blueprint $table) {
-            $table->string('key', 64)->primary();
+            $table->uuid('id')->primary()->default(DB::raw('gen_random_uuid()'));
+            $table->string('key', 64)->unique();
             $table->text('value');
             $table->timestampTz('updated_at');
         });
