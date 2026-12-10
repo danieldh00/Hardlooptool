@@ -1,0 +1,304 @@
+[
+ {
+  "id": "c25k",
+  "name": "Van 0 naar 5 km",
+  "description": "10 weken, 2 trainingen per week: van 1 minuut lopen naar 5 km rustig. Elke training begint met 5 minuten stevig wandelen en eindigt met 5 minuten rustig wandelen.",
+  "trainings": [
+   {
+    "presetId": "c25k-w1-t1",
+    "week": 1,
+    "session": 1,
+    "name": "Week 1 – Training 1",
+    "summary": "1 min lopen / 2 min wandelen × 8",
+    "totalDuration": 2040
+   },
+   {
+    "presetId": "c25k-w1-t2",
+    "week": 1,
+    "session": 2,
+    "name": "Week 1 – Training 2",
+    "summary": "1,5 min lopen / 2 min wandelen × 7",
+    "totalDuration": 2070
+   },
+   {
+    "presetId": "c25k-w2-t1",
+    "week": 2,
+    "session": 1,
+    "name": "Week 2 – Training 1",
+    "summary": "2 min lopen / 2 min wandelen × 7",
+    "totalDuration": 2280
+   },
+   {
+    "presetId": "c25k-w2-t2",
+    "week": 2,
+    "session": 2,
+    "name": "Week 2 – Training 2",
+    "summary": "3 min lopen / 2 min wandelen × 6",
+    "totalDuration": 2400
+   },
+   {
+    "presetId": "c25k-w3-t1",
+    "week": 3,
+    "session": 1,
+    "name": "Week 3 – Training 1",
+    "summary": "4 min lopen / 2 min wandelen × 5",
+    "totalDuration": 2400
+   },
+   {
+    "presetId": "c25k-w3-t2",
+    "week": 3,
+    "session": 2,
+    "name": "Week 3 – Training 2",
+    "summary": "5 min lopen / 2 min wandelen × 4",
+    "totalDuration": 2280
+   },
+   {
+    "presetId": "c25k-w4-t1",
+    "week": 4,
+    "session": 1,
+    "name": "Week 4 – Training 1",
+    "summary": "6 min lopen / 2 min wandelen × 4",
+    "totalDuration": 2520
+   },
+   {
+    "presetId": "c25k-w4-t2",
+    "week": 4,
+    "session": 2,
+    "name": "Week 4 – Training 2",
+    "summary": "8 min lopen / 2 min wandelen × 3",
+    "totalDuration": 2400
+   },
+   {
+    "presetId": "c25k-w5-t1",
+    "week": 5,
+    "session": 1,
+    "name": "Week 5 – Training 1",
+    "summary": "10 min lopen / 2 min wandelen × 3",
+    "totalDuration": 2760
+   },
+   {
+    "presetId": "c25k-w5-t2",
+    "week": 5,
+    "session": 2,
+    "name": "Week 5 – Training 2",
+    "summary": "12 min lopen / 2 min wandelen × 3",
+    "totalDuration": 3120
+   },
+   {
+    "presetId": "c25k-w6-t1",
+    "week": 6,
+    "session": 1,
+    "name": "Week 6 – Training 1",
+    "summary": "15 min rustig lopen",
+    "totalDuration": 1500
+   },
+   {
+    "presetId": "c25k-w6-t2",
+    "week": 6,
+    "session": 2,
+    "name": "Week 6 – Training 2",
+    "summary": "20 min rustig lopen",
+    "totalDuration": 1800
+   },
+   {
+    "presetId": "c25k-w7-t1",
+    "week": 7,
+    "session": 1,
+    "name": "Week 7 – Training 1",
+    "summary": "20 min rustig lopen",
+    "totalDuration": 1800
+   },
+   {
+    "presetId": "c25k-w7-t2",
+    "week": 7,
+    "session": 2,
+    "name": "Week 7 – Training 2",
+    "summary": "25 min rustig lopen",
+    "totalDuration": 2100
+   },
+   {
+    "presetId": "c25k-w8-t1",
+    "week": 8,
+    "session": 1,
+    "name": "Week 8 – Training 1",
+    "summary": "25 min rustig lopen",
+    "totalDuration": 2100
+   },
+   {
+    "presetId": "c25k-w8-t2",
+    "week": 8,
+    "session": 2,
+    "name": "Week 8 – Training 2",
+    "summary": "30 min rustig lopen",
+    "totalDuration": 2400
+   },
+   {
+    "presetId": "c25k-w9-t1",
+    "week": 9,
+    "session": 1,
+    "name": "Week 9 – Training 1",
+    "summary": "30 min rustig lopen",
+    "totalDuration": 2400
+   },
+   {
+    "presetId": "c25k-w9-t2",
+    "week": 9,
+    "session": 2,
+    "name": "Week 9 – Training 2",
+    "summary": "35 min rustig lopen",
+    "totalDuration": 2700
+   },
+   {
+    "presetId": "c25k-w10-t1",
+    "week": 10,
+    "session": 1,
+    "name": "Week 10 – Training 1",
+    "summary": "25 min heel rustig lopen",
+    "totalDuration": 2100
+   },
+   {
+    "presetId": "c25k-w10-t2",
+    "week": 10,
+    "session": 2,
+    "name": "Week 10 – Training 2: 5 km",
+    "summary": "🎉 5 km rustig proberen. Het blok duurt 40 minuten; ben je eerder bij 5 km, tik dan op ⏭ voor de cooling-down.",
+    "totalDuration": 3000
+   }
+  ]
+ },
+ {
+  "id": "souplesse5k",
+  "name": "5 km sneller (Souplessemethode)",
+  "description": "8 weken, 2 trainingen per week, naar de Souplessemethode van Klaas Lok (Het duurloopmisverstand): korte intervallen snel maar ontspannen met herstel over dezelfde afstand (200 m snel, 200 m wandelen en dribbelen), in plaats van lange langzame duurlopen. Duur van de intervallen is afgestemd op ongeveer 35 minuten op de 5 km; kopieer en pas aan (✎) als je sneller of langzamer bent. Houd minstens één rustdag tussen de trainingen.",
+  "trainings": [
+   {
+    "presetId": "sp5k2-w1-t1",
+    "week": 1,
+    "session": 1,
+    "name": "Week 1 – Training 1: 8 × 200 m",
+    "summary": "8 × ~200 m snel & ontspannen, 200 m herstel",
+    "totalDuration": 2220
+   },
+   {
+    "presetId": "sp5k2-w1-t2",
+    "week": 1,
+    "session": 2,
+    "name": "Week 1 – Training 2: Wisselduurloop 30 min",
+    "summary": "30 min rustig met elke 5 min een versnelling",
+    "totalDuration": 1800
+   },
+   {
+    "presetId": "sp5k2-w2-t1",
+    "week": 2,
+    "session": 1,
+    "name": "Week 2 – Training 1: 6 × 400 m",
+    "summary": "6 × ~400 m snel & ontspannen, 400 m herstel",
+    "totalDuration": 2880
+   },
+   {
+    "presetId": "sp5k2-w2-t2",
+    "week": 2,
+    "session": 2,
+    "name": "Week 2 – Training 2: 4 × 800 m",
+    "summary": "4 × ~800 m snel & ontspannen, 800 m herstel",
+    "totalDuration": 3540
+   },
+   {
+    "presetId": "sp5k2-w3-t1",
+    "week": 3,
+    "session": 1,
+    "name": "Week 3 – Training 1: 10 × 200 m",
+    "summary": "10 × ~200 m snel & ontspannen, 200 m herstel",
+    "totalDuration": 2550
+   },
+   {
+    "presetId": "sp5k2-w3-t2",
+    "week": 3,
+    "session": 2,
+    "name": "Week 3 – Training 2: Wisselduurloop 35 min",
+    "summary": "35 min rustig met elke 5 min een versnelling",
+    "totalDuration": 2100
+   },
+   {
+    "presetId": "sp5k2-w4-t1",
+    "week": 4,
+    "session": 1,
+    "name": "Week 4 – Training 1: 8 × 400 m",
+    "summary": "8 × ~400 m snel & ontspannen, 400 m herstel",
+    "totalDuration": 3540
+   },
+   {
+    "presetId": "sp5k2-w4-t2",
+    "week": 4,
+    "session": 2,
+    "name": "Week 4 – Training 2: 5 × 800 m",
+    "summary": "5 × ~800 m snel & ontspannen, 800 m herstel",
+    "totalDuration": 4200
+   },
+   {
+    "presetId": "sp5k2-w5-t1",
+    "week": 5,
+    "session": 1,
+    "name": "Week 5 – Training 1: 12 × 200 m",
+    "summary": "12 × ~200 m snel & ontspannen, 200 m herstel",
+    "totalDuration": 2880
+   },
+   {
+    "presetId": "sp5k2-w5-t2",
+    "week": 5,
+    "session": 2,
+    "name": "Week 5 – Training 2: Wisselduurloop 40 min",
+    "summary": "40 min rustig met elke 5 min een versnelling",
+    "totalDuration": 2400
+   },
+   {
+    "presetId": "sp5k2-w6-t1",
+    "week": 6,
+    "session": 1,
+    "name": "Week 6 – Training 1: 9 × 400 m",
+    "summary": "9 × ~400 m snel & ontspannen, 400 m herstel",
+    "totalDuration": 3870
+   },
+   {
+    "presetId": "sp5k2-w6-t2",
+    "week": 6,
+    "session": 2,
+    "name": "Week 6 – Training 2: 6 × 800 m",
+    "summary": "6 × ~800 m snel & ontspannen, 800 m herstel",
+    "totalDuration": 4860
+   },
+   {
+    "presetId": "sp5k2-w7-t1",
+    "week": 7,
+    "session": 1,
+    "name": "Week 7 – Training 1: 14 × 200 m",
+    "summary": "14 × ~200 m snel & ontspannen, 200 m herstel",
+    "totalDuration": 3210
+   },
+   {
+    "presetId": "sp5k2-w7-t2",
+    "week": 7,
+    "session": 2,
+    "name": "Week 7 – Training 2: Wisselduurloop 40 min",
+    "summary": "40 min rustig met elke 5 min een versnelling",
+    "totalDuration": 2400
+   },
+   {
+    "presetId": "sp5k2-w8-t1",
+    "week": 8,
+    "session": 1,
+    "name": "Week 8 – Training 1: 10 × 200 m",
+    "summary": "10 × ~200 m snel & ontspannen, 200 m herstel",
+    "totalDuration": 2550
+   },
+   {
+    "presetId": "sp5k2-w8-t2",
+    "week": 8,
+    "session": 2,
+    "name": "Week 8 – Training 2: 5 km testloop",
+    "summary": "5 km zo snel als ontspannen lukt",
+    "totalDuration": 3300
+   }
+  ]
+ }
+]

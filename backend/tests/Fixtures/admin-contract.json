@@ -1,0 +1,4332 @@
+{
+ "contractVersion": "1.8.0",
+ "collections": [
+  {
+   "name": "trainings",
+   "label": "Trainingen",
+   "writable": true,
+   "creatable": true,
+   "deletable": true,
+   "titleField": "name",
+   "fields": [
+    {
+     "name": "name",
+     "label": "Naam",
+     "type": "text",
+     "editable": true,
+     "required": true,
+     "maxLength": 80
+    },
+    {
+     "name": "notes",
+     "label": "Notities",
+     "type": "textarea",
+     "editable": true,
+     "maxLength": 1000,
+     "required": false
+    },
+    {
+     "name": "items",
+     "label": "Stappen",
+     "type": "json",
+     "editable": true,
+     "required": true,
+     "schemaRef": "#/components/schemas/TrainingItems"
+    },
+    {
+     "name": "totalDuration",
+     "label": "Totale duur",
+     "type": "duration",
+     "editable": false,
+     "required": false
+    }
+   ]
+  },
+  {
+   "name": "history",
+   "label": "Geschiedenis",
+   "writable": true,
+   "creatable": true,
+   "deletable": true,
+   "titleField": "name",
+   "fields": [
+    {
+     "name": "name",
+     "label": "Naam",
+     "type": "text",
+     "editable": true,
+     "maxLength": 80,
+     "required": false
+    },
+    {
+     "name": "startedAt",
+     "label": "Gestart",
+     "type": "datetime",
+     "editable": true,
+     "required": true,
+     "min": 1
+    },
+    {
+     "name": "elapsed",
+     "label": "Gelopen tijd",
+     "type": "duration",
+     "editable": true,
+     "required": true,
+     "min": 0,
+     "max": 86400
+    },
+    {
+     "name": "planned",
+     "label": "Geplande tijd",
+     "type": "duration",
+     "editable": true,
+     "required": true,
+     "min": 0,
+     "max": 86400
+    },
+    {
+     "name": "completed",
+     "label": "Afgerond",
+     "type": "boolean",
+     "editable": true,
+     "required": false
+    },
+    {
+     "name": "trainingId",
+     "label": "Training",
+     "type": "reference",
+     "editable": true,
+     "maxLength": 64,
+     "collection": "trainings",
+     "description": "Id uit trainings, of 'preset-<presetId>' voor een voorbeeld- of schematraining (zie programs)",
+     "required": false
+    },
+    {
+     "name": "rpe",
+     "label": "Inspanning (RPE)",
+     "type": "integer",
+     "editable": true,
+     "min": 1,
+     "max": 10,
+     "description": "Ervaren inspanning 1-10, of null",
+     "required": false
+    },
+    {
+     "name": "note",
+     "label": "Notitie",
+     "type": "textarea",
+     "editable": true,
+     "maxLength": 500,
+     "required": false
+    },
+    {
+     "name": "painArea",
+     "label": "Pijn",
+     "type": "enum",
+     "editable": true,
+     "options": [
+      {
+       "value": "voet",
+       "label": "Voet"
+      },
+      {
+       "value": "enkel",
+       "label": "Enkel"
+      },
+      {
+       "value": "achilles",
+       "label": "Achillespees"
+      },
+      {
+       "value": "kuit",
+       "label": "Kuit"
+      },
+      {
+       "value": "scheen",
+       "label": "Scheenbeen"
+      },
+      {
+       "value": "knie",
+       "label": "Knie"
+      },
+      {
+       "value": "hamstring",
+       "label": "Hamstring"
+      },
+      {
+       "value": "bovenbeen",
+       "label": "Bovenbeen (voorkant)"
+      },
+      {
+       "value": "heup",
+       "label": "Heup of lies"
+      },
+      {
+       "value": "rug",
+       "label": "Onderrug"
+      },
+      {
+       "value": "anders",
+       "label": "Anders"
+      }
+     ],
+     "description": "Plek van pijn of klachten, of null (geen pijn)",
+     "required": false
+    },
+    {
+     "name": "painLevel",
+     "label": "Pijnscore",
+     "type": "integer",
+     "editable": true,
+     "min": 1,
+     "max": 10,
+     "description": "Alleen met painArea; 1-10",
+     "required": false
+    },
+    {
+     "name": "distance",
+     "label": "Afstand (m)",
+     "type": "integer",
+     "editable": true,
+     "min": 100,
+     "max": 200000,
+     "description": "Gelopen afstand in meters, of null",
+     "required": false
+    },
+    {
+     "name": "avgHr",
+     "label": "Gem. hartslag",
+     "type": "integer",
+     "editable": true,
+     "min": 60,
+     "max": 230,
+     "description": "Gemiddelde hartslag (slagen/min), of null",
+     "required": false
+    },
+    {
+     "name": "activityId",
+     "label": "Gekoppelde activiteit",
+     "type": "text",
+     "editable": false,
+     "description": "Id uit activities (bijv. 'strava-123') als het loopje met de hand aan een training is gekoppeld, anders null",
+     "required": false
+    }
+   ]
+  },
+  {
+   "name": "profile",
+   "label": "Profiel",
+   "writable": true,
+   "creatable": false,
+   "deletable": false,
+   "titleField": "goalName",
+   "fields": [
+    {
+     "name": "raceDistance",
+     "label": "Wedstrijdafstand (m)",
+     "type": "integer",
+     "editable": true,
+     "min": 400,
+     "max": 100000,
+     "description": "Recente wedstrijd/tijdrit voor de zones (VDOT)",
+     "required": false
+    },
+    {
+     "name": "raceTime",
+     "label": "Wedstrijdtijd",
+     "type": "duration",
+     "editable": true,
+     "min": 60,
+     "max": 86400,
+     "required": false
+    },
+    {
+     "name": "raceDate",
+     "label": "Wedstrijddatum",
+     "type": "text",
+     "editable": true,
+     "maxLength": 10,
+     "description": "JJJJ-MM-DD",
+     "required": false
+    },
+    {
+     "name": "maxHr",
+     "label": "Max. hartslag",
+     "type": "integer",
+     "editable": true,
+     "min": 120,
+     "max": 230,
+     "required": false
+    },
+    {
+     "name": "restHr",
+     "label": "Rusthartslag",
+     "type": "integer",
+     "editable": true,
+     "min": 30,
+     "max": 110,
+     "required": false
+    },
+    {
+     "name": "goalName",
+     "label": "Doel",
+     "type": "text",
+     "editable": true,
+     "maxLength": 60,
+     "required": false
+    },
+    {
+     "name": "goalDistance",
+     "label": "Doelafstand (m)",
+     "type": "integer",
+     "editable": true,
+     "min": 400,
+     "max": 100000,
+     "required": false
+    },
+    {
+     "name": "goalDate",
+     "label": "Doeldatum",
+     "type": "text",
+     "editable": true,
+     "maxLength": 10,
+     "description": "JJJJ-MM-DD",
+     "required": false
+    },
+    {
+     "name": "goalTime",
+     "label": "Streeftijd",
+     "type": "duration",
+     "editable": true,
+     "min": 60,
+     "max": 86400,
+     "required": false
+    },
+    {
+     "name": "daysPerWeek",
+     "label": "Loopdagen per week",
+     "type": "integer",
+     "editable": true,
+     "min": 2,
+     "max": 6,
+     "required": false
+    },
+    {
+     "name": "activeProgram",
+     "label": "Actief schema",
+     "type": "text",
+     "editable": true,
+     "maxLength": 40,
+     "description": "Sinds contract 1.7.0: id van het schema dat de loper volgt (bv. 'souplesse5k'), 'custom' = schema op maat, null = geen keuze",
+     "required": false
+    },
+    {
+     "name": "vdot",
+     "label": "VDOT",
+     "type": "number",
+     "editable": false,
+     "description": "Berekend uit raceDistance en raceTime",
+     "required": false
+    }
+   ]
+  },
+  {
+   "name": "activities",
+   "label": "Activiteiten (Strava)",
+   "writable": false,
+   "creatable": false,
+   "deletable": false,
+   "titleField": "name",
+   "fields": [
+    {
+     "name": "name",
+     "label": "Naam",
+     "type": "text",
+     "editable": false,
+     "required": false
+    },
+    {
+     "name": "sport",
+     "label": "Soort",
+     "type": "text",
+     "editable": false,
+     "required": false
+    },
+    {
+     "name": "startedAt",
+     "label": "Gestart",
+     "type": "datetime",
+     "editable": false,
+     "required": false
+    },
+    {
+     "name": "distance",
+     "label": "Afstand (m)",
+     "type": "integer",
+     "editable": false,
+     "required": false
+    },
+    {
+     "name": "movingTime",
+     "label": "Beweegtijd",
+     "type": "duration",
+     "editable": false,
+     "required": false
+    },
+    {
+     "name": "elapsedTime",
+     "label": "Totale tijd",
+     "type": "duration",
+     "editable": false,
+     "required": false
+    },
+    {
+     "name": "elevation",
+     "label": "Hoogtemeters",
+     "type": "integer",
+     "editable": false,
+     "required": false
+    },
+    {
+     "name": "avgHr",
+     "label": "Gem. hartslag",
+     "type": "integer",
+     "editable": false,
+     "required": false
+    },
+    {
+     "name": "maxHr",
+     "label": "Max. hartslag",
+     "type": "integer",
+     "editable": false,
+     "required": false
+    },
+    {
+     "name": "gearId",
+     "label": "Schoen (Strava-id)",
+     "type": "text",
+     "editable": false,
+     "required": false
+    },
+    {
+     "name": "source",
+     "label": "Bron",
+     "type": "text",
+     "editable": false,
+     "description": "'strava' of 'health' (import uit Apple Health)",
+     "required": false
+    },
+    {
+     "name": "bestEfforts",
+     "label": "Snelste stukken",
+     "type": "json",
+     "editable": false,
+     "schemaRef": "#/components/schemas/BestEfforts",
+     "description": "Snelste tijd (s) per afstand in meters, uit de per-seconde data; of null",
+     "required": false
+    }
+   ]
+  },
+  {
+   "name": "programs",
+   "label": "Schema’s",
+   "writable": false,
+   "creatable": false,
+   "deletable": false,
+   "titleField": "name",
+   "fields": [
+    {
+     "name": "name",
+     "label": "Naam",
+     "type": "text",
+     "editable": false,
+     "required": false
+    },
+    {
+     "name": "description",
+     "label": "Omschrijving",
+     "type": "textarea",
+     "editable": false,
+     "required": false
+    },
+    {
+     "name": "trainingCount",
+     "label": "Aantal trainingen",
+     "type": "integer",
+     "editable": false,
+     "min": 0,
+     "required": false
+    },
+    {
+     "name": "completedCount",
+     "label": "Afgerond",
+     "type": "integer",
+     "editable": false,
+     "min": 0,
+     "required": false
+    },
+    {
+     "name": "nextTraining",
+     "label": "Volgende training",
+     "type": "text",
+     "editable": false,
+     "required": false
+    },
+    {
+     "name": "trainings",
+     "label": "Trainingen",
+     "type": "json",
+     "editable": false,
+     "schemaRef": "#/components/schemas/ProgramTrainings",
+     "required": false
+    }
+   ]
+  }
+ ],
+ "openapi": {
+  "openapi": "3.1.0",
+  "info": {
+   "title": "Hardlopen admin-API",
+   "version": "1.8.0",
+   "description": "Server-naar-server-API voor beheer vanuit een dashboard. Gegenereerd uit het collectieregister; zie DOCS.md voor het versiebeleid.",
+   "x-app-version": "test"
+  },
+  "servers": [
+   {
+    "url": "/api/admin/v1"
+   }
+  ],
+  "security": [
+   {
+    "bearer": []
+   }
+  ],
+  "paths": {
+   "/meta": {
+    "get": {
+     "operationId": "getMeta",
+     "summary": "Contract: collecties en velden",
+     "x-scope": "read",
+     "responses": {
+      "200": {
+       "description": "OK",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Meta"
+         }
+        }
+       }
+      },
+      "401": {
+       "description": "Geen of ongeldig token",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "429": {
+       "description": "Te veel verzoeken",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "/summary": {
+    "get": {
+     "operationId": "getSummary",
+     "summary": "Kerncijfers (week, belasting, laatste loopje) voor Home Assistant",
+     "x-scope": "read",
+     "responses": {
+      "200": {
+       "description": "OK",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Summary"
+         }
+        }
+       }
+      },
+      "401": {
+       "description": "Geen of ongeldig token",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "429": {
+       "description": "Te veel verzoeken",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "/openapi.json": {
+    "get": {
+     "operationId": "getOpenApi",
+     "summary": "Dit document",
+     "x-scope": "read",
+     "responses": {
+      "200": {
+       "description": "OK",
+       "content": {
+        "application/json": {
+         "schema": {
+          "type": "object"
+         }
+        }
+       }
+      },
+      "401": {
+       "description": "Geen of ongeldig token",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "429": {
+       "description": "Te veel verzoeken",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "/trainings": {
+    "get": {
+     "operationId": "listTrainings",
+     "summary": "Trainingen: lijst (oplopend op changedAt, inclusief tombstones)",
+     "x-scope": "read",
+     "parameters": [
+      {
+       "name": "since",
+       "in": "query",
+       "schema": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "description": "Alleen items met changedAt >= since (inclusief)"
+      },
+      {
+       "name": "limit",
+       "in": "query",
+       "schema": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 500,
+        "default": 100
+       }
+      },
+      {
+       "name": "cursor",
+       "in": "query",
+       "schema": {
+        "type": "string"
+       },
+       "description": "nextCursor van de vorige pagina"
+      }
+     ],
+     "responses": {
+      "200": {
+       "description": "OK",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/TrainingsList"
+         }
+        }
+       }
+      },
+      "400": {
+       "description": "Ongeldige parameter",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "401": {
+       "description": "Geen of ongeldig token",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "429": {
+       "description": "Te veel verzoeken",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      }
+     }
+    },
+    "post": {
+     "operationId": "createTrainings",
+     "summary": "Trainingen: nieuw item (server kiest id en version)",
+     "x-scope": "write",
+     "requestBody": {
+      "required": true,
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TrainingsInput"
+        }
+       }
+      }
+     },
+     "responses": {
+      "201": {
+       "description": "Aangemaakt",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/TrainingsItem"
+         }
+        }
+       }
+      },
+      "400": {
+       "description": "Ongeldige invoer",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "401": {
+       "description": "Geen of ongeldig token",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "403": {
+       "description": "Token heeft geen write-scope",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "429": {
+       "description": "Te veel verzoeken",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "/trainings/{id}": {
+    "get": {
+     "operationId": "getTrainings",
+     "summary": "Trainingen: één item",
+     "x-scope": "read",
+     "parameters": [
+      {
+       "name": "id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "200": {
+       "description": "OK (ook een tombstone)",
+       "content": {
+        "application/json": {
+         "schema": {
+          "oneOf": [
+           {
+            "$ref": "#/components/schemas/TrainingsItem"
+           },
+           {
+            "$ref": "#/components/schemas/Tombstone"
+           }
+          ]
+         }
+        }
+       }
+      },
+      "401": {
+       "description": "Geen of ongeldig token",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "404": {
+       "description": "Niet gevonden",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "429": {
+       "description": "Te veel verzoeken",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      }
+     }
+    },
+    "put": {
+     "operationId": "updateTrainings",
+     "summary": "Trainingen: wijzigen (ontbrekende velden blijven ongewijzigd)",
+     "x-scope": "write",
+     "parameters": [
+      {
+       "name": "id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       }
+      },
+      {
+       "name": "If-Match",
+       "in": "header",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "description": "version van het item zoals laatst opgehaald"
+      }
+     ],
+     "requestBody": {
+      "required": true,
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TrainingsInput"
+        }
+       }
+      }
+     },
+     "responses": {
+      "200": {
+       "description": "OK",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/TrainingsItem"
+         }
+        }
+       }
+      },
+      "400": {
+       "description": "Ongeldige invoer",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "401": {
+       "description": "Geen of ongeldig token",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "403": {
+       "description": "Token heeft geen write-scope",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "404": {
+       "description": "Niet gevonden",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "412": {
+       "description": "version_conflict: current bevat het huidige item",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "428": {
+       "description": "If-Match ontbreekt",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "429": {
+       "description": "Te veel verzoeken",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      }
+     }
+    },
+    "delete": {
+     "operationId": "deleteTrainings",
+     "summary": "Trainingen: verwijderen (schrijft een tombstone)",
+     "x-scope": "write",
+     "parameters": [
+      {
+       "name": "id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       }
+      },
+      {
+       "name": "If-Match",
+       "in": "header",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "description": "version van het item zoals laatst opgehaald"
+      }
+     ],
+     "responses": {
+      "204": {
+       "description": "Verwijderd"
+      },
+      "401": {
+       "description": "Geen of ongeldig token",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "403": {
+       "description": "Token heeft geen write-scope",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "404": {
+       "description": "Niet gevonden",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "412": {
+       "description": "version_conflict",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "428": {
+       "description": "If-Match ontbreekt",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "429": {
+       "description": "Te veel verzoeken",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "/history": {
+    "get": {
+     "operationId": "listHistory",
+     "summary": "Geschiedenis: lijst (oplopend op changedAt, inclusief tombstones)",
+     "x-scope": "read",
+     "parameters": [
+      {
+       "name": "since",
+       "in": "query",
+       "schema": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "description": "Alleen items met changedAt >= since (inclusief)"
+      },
+      {
+       "name": "limit",
+       "in": "query",
+       "schema": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 500,
+        "default": 100
+       }
+      },
+      {
+       "name": "cursor",
+       "in": "query",
+       "schema": {
+        "type": "string"
+       },
+       "description": "nextCursor van de vorige pagina"
+      }
+     ],
+     "responses": {
+      "200": {
+       "description": "OK",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/HistoryList"
+         }
+        }
+       }
+      },
+      "400": {
+       "description": "Ongeldige parameter",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "401": {
+       "description": "Geen of ongeldig token",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "429": {
+       "description": "Te veel verzoeken",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      }
+     }
+    },
+    "post": {
+     "operationId": "createHistory",
+     "summary": "Geschiedenis: nieuw item (server kiest id en version)",
+     "x-scope": "write",
+     "requestBody": {
+      "required": true,
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HistoryInput"
+        }
+       }
+      }
+     },
+     "responses": {
+      "201": {
+       "description": "Aangemaakt",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/HistoryItem"
+         }
+        }
+       }
+      },
+      "400": {
+       "description": "Ongeldige invoer",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "401": {
+       "description": "Geen of ongeldig token",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "403": {
+       "description": "Token heeft geen write-scope",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "429": {
+       "description": "Te veel verzoeken",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "/history/{id}": {
+    "get": {
+     "operationId": "getHistory",
+     "summary": "Geschiedenis: één item",
+     "x-scope": "read",
+     "parameters": [
+      {
+       "name": "id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "200": {
+       "description": "OK (ook een tombstone)",
+       "content": {
+        "application/json": {
+         "schema": {
+          "oneOf": [
+           {
+            "$ref": "#/components/schemas/HistoryItem"
+           },
+           {
+            "$ref": "#/components/schemas/Tombstone"
+           }
+          ]
+         }
+        }
+       }
+      },
+      "401": {
+       "description": "Geen of ongeldig token",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "404": {
+       "description": "Niet gevonden",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "429": {
+       "description": "Te veel verzoeken",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      }
+     }
+    },
+    "put": {
+     "operationId": "updateHistory",
+     "summary": "Geschiedenis: wijzigen (ontbrekende velden blijven ongewijzigd)",
+     "x-scope": "write",
+     "parameters": [
+      {
+       "name": "id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       }
+      },
+      {
+       "name": "If-Match",
+       "in": "header",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "description": "version van het item zoals laatst opgehaald"
+      }
+     ],
+     "requestBody": {
+      "required": true,
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HistoryInput"
+        }
+       }
+      }
+     },
+     "responses": {
+      "200": {
+       "description": "OK",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/HistoryItem"
+         }
+        }
+       }
+      },
+      "400": {
+       "description": "Ongeldige invoer",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "401": {
+       "description": "Geen of ongeldig token",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "403": {
+       "description": "Token heeft geen write-scope",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "404": {
+       "description": "Niet gevonden",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "412": {
+       "description": "version_conflict: current bevat het huidige item",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "428": {
+       "description": "If-Match ontbreekt",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "429": {
+       "description": "Te veel verzoeken",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      }
+     }
+    },
+    "delete": {
+     "operationId": "deleteHistory",
+     "summary": "Geschiedenis: verwijderen (schrijft een tombstone)",
+     "x-scope": "write",
+     "parameters": [
+      {
+       "name": "id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       }
+      },
+      {
+       "name": "If-Match",
+       "in": "header",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "description": "version van het item zoals laatst opgehaald"
+      }
+     ],
+     "responses": {
+      "204": {
+       "description": "Verwijderd"
+      },
+      "401": {
+       "description": "Geen of ongeldig token",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "403": {
+       "description": "Token heeft geen write-scope",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "404": {
+       "description": "Niet gevonden",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "412": {
+       "description": "version_conflict",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "428": {
+       "description": "If-Match ontbreekt",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "429": {
+       "description": "Te veel verzoeken",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "/profile": {
+    "get": {
+     "operationId": "listProfile",
+     "summary": "Profiel: lijst (oplopend op changedAt, inclusief tombstones)",
+     "x-scope": "read",
+     "parameters": [
+      {
+       "name": "since",
+       "in": "query",
+       "schema": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "description": "Alleen items met changedAt >= since (inclusief)"
+      },
+      {
+       "name": "limit",
+       "in": "query",
+       "schema": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 500,
+        "default": 100
+       }
+      },
+      {
+       "name": "cursor",
+       "in": "query",
+       "schema": {
+        "type": "string"
+       },
+       "description": "nextCursor van de vorige pagina"
+      }
+     ],
+     "responses": {
+      "200": {
+       "description": "OK",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/ProfileList"
+         }
+        }
+       }
+      },
+      "400": {
+       "description": "Ongeldige parameter",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "401": {
+       "description": "Geen of ongeldig token",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "429": {
+       "description": "Te veel verzoeken",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "/profile/{id}": {
+    "get": {
+     "operationId": "getProfile",
+     "summary": "Profiel: één item",
+     "x-scope": "read",
+     "parameters": [
+      {
+       "name": "id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "200": {
+       "description": "OK (ook een tombstone)",
+       "content": {
+        "application/json": {
+         "schema": {
+          "oneOf": [
+           {
+            "$ref": "#/components/schemas/ProfileItem"
+           },
+           {
+            "$ref": "#/components/schemas/Tombstone"
+           }
+          ]
+         }
+        }
+       }
+      },
+      "401": {
+       "description": "Geen of ongeldig token",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "404": {
+       "description": "Niet gevonden",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "429": {
+       "description": "Te veel verzoeken",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      }
+     }
+    },
+    "put": {
+     "operationId": "updateProfile",
+     "summary": "Profiel: wijzigen (ontbrekende velden blijven ongewijzigd)",
+     "x-scope": "write",
+     "parameters": [
+      {
+       "name": "id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       }
+      },
+      {
+       "name": "If-Match",
+       "in": "header",
+       "required": true,
+       "schema": {
+        "type": "string"
+       },
+       "description": "version van het item zoals laatst opgehaald"
+      }
+     ],
+     "requestBody": {
+      "required": true,
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProfileInput"
+        }
+       }
+      }
+     },
+     "responses": {
+      "200": {
+       "description": "OK",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/ProfileItem"
+         }
+        }
+       }
+      },
+      "400": {
+       "description": "Ongeldige invoer",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "401": {
+       "description": "Geen of ongeldig token",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "403": {
+       "description": "Token heeft geen write-scope",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "404": {
+       "description": "Niet gevonden",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "412": {
+       "description": "version_conflict: current bevat het huidige item",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "428": {
+       "description": "If-Match ontbreekt",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "429": {
+       "description": "Te veel verzoeken",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "/activities": {
+    "get": {
+     "operationId": "listActivities",
+     "summary": "Activiteiten (Strava): lijst (oplopend op changedAt, inclusief tombstones)",
+     "x-scope": "read",
+     "parameters": [
+      {
+       "name": "since",
+       "in": "query",
+       "schema": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "description": "Alleen items met changedAt >= since (inclusief)"
+      },
+      {
+       "name": "limit",
+       "in": "query",
+       "schema": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 500,
+        "default": 100
+       }
+      },
+      {
+       "name": "cursor",
+       "in": "query",
+       "schema": {
+        "type": "string"
+       },
+       "description": "nextCursor van de vorige pagina"
+      }
+     ],
+     "responses": {
+      "200": {
+       "description": "OK",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/ActivitiesList"
+         }
+        }
+       }
+      },
+      "400": {
+       "description": "Ongeldige parameter",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "401": {
+       "description": "Geen of ongeldig token",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "429": {
+       "description": "Te veel verzoeken",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "/activities/{id}": {
+    "get": {
+     "operationId": "getActivities",
+     "summary": "Activiteiten (Strava): één item",
+     "x-scope": "read",
+     "parameters": [
+      {
+       "name": "id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "200": {
+       "description": "OK (ook een tombstone)",
+       "content": {
+        "application/json": {
+         "schema": {
+          "oneOf": [
+           {
+            "$ref": "#/components/schemas/ActivitiesItem"
+           },
+           {
+            "$ref": "#/components/schemas/Tombstone"
+           }
+          ]
+         }
+        }
+       }
+      },
+      "401": {
+       "description": "Geen of ongeldig token",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "404": {
+       "description": "Niet gevonden",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "429": {
+       "description": "Te veel verzoeken",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "/programs": {
+    "get": {
+     "operationId": "listPrograms",
+     "summary": "Schema’s: lijst (oplopend op changedAt, inclusief tombstones)",
+     "x-scope": "read",
+     "parameters": [
+      {
+       "name": "since",
+       "in": "query",
+       "schema": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "description": "Alleen items met changedAt >= since (inclusief)"
+      },
+      {
+       "name": "limit",
+       "in": "query",
+       "schema": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 500,
+        "default": 100
+       }
+      },
+      {
+       "name": "cursor",
+       "in": "query",
+       "schema": {
+        "type": "string"
+       },
+       "description": "nextCursor van de vorige pagina"
+      }
+     ],
+     "responses": {
+      "200": {
+       "description": "OK",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/ProgramsList"
+         }
+        }
+       }
+      },
+      "400": {
+       "description": "Ongeldige parameter",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "401": {
+       "description": "Geen of ongeldig token",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "429": {
+       "description": "Te veel verzoeken",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "/programs/{id}": {
+    "get": {
+     "operationId": "getPrograms",
+     "summary": "Schema’s: één item",
+     "x-scope": "read",
+     "parameters": [
+      {
+       "name": "id",
+       "in": "path",
+       "required": true,
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "200": {
+       "description": "OK (ook een tombstone)",
+       "content": {
+        "application/json": {
+         "schema": {
+          "oneOf": [
+           {
+            "$ref": "#/components/schemas/ProgramsItem"
+           },
+           {
+            "$ref": "#/components/schemas/Tombstone"
+           }
+          ]
+         }
+        }
+       }
+      },
+      "401": {
+       "description": "Geen of ongeldig token",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "404": {
+       "description": "Niet gevonden",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      },
+      "429": {
+       "description": "Te veel verzoeken",
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Error"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "components": {
+   "securitySchemes": {
+    "bearer": {
+     "type": "http",
+     "scheme": "bearer",
+     "description": "admin_token_read (scope read) of admin_token_write (scopes read + write)"
+    }
+   },
+   "schemas": {
+    "TrainingStep": {
+     "type": "object",
+     "required": [
+      "type",
+      "kind",
+      "duration"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "type": {
+       "const": "step"
+      },
+      "kind": {
+       "type": "string",
+       "enum": [
+        "warmup",
+        "run",
+        "fast",
+        "easy",
+        "walk",
+        "rest",
+        "cooldown",
+        "drill"
+       ],
+       "description": "Soort stap"
+      },
+      "duration": {
+       "type": "integer",
+       "minimum": 5,
+       "maximum": 14400,
+       "description": "Duur in seconden"
+      },
+      "label": {
+       "type": "string",
+       "maxLength": 40
+      },
+      "target": {
+       "type": "string",
+       "enum": [
+        "easy",
+        "marathon",
+        "threshold",
+        "interval",
+        "repetition",
+        "sp200",
+        "sp400",
+        "sp800"
+       ],
+       "description": "Optioneel doeltempo (trainingszone)"
+      },
+      "distance": {
+       "type": "integer",
+       "minimum": 10,
+       "maximum": 100000,
+       "description": "Optioneel doel in meters"
+      }
+     }
+    },
+    "TrainingRepeat": {
+     "type": "object",
+     "required": [
+      "type",
+      "times",
+      "steps"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "type": {
+       "const": "repeat"
+      },
+      "times": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 99
+      },
+      "steps": {
+       "type": "array",
+       "minItems": 1,
+       "maxItems": 20,
+       "items": {
+        "$ref": "#/components/schemas/TrainingStep"
+       }
+      }
+     }
+    },
+    "TrainingItems": {
+     "type": "array",
+     "minItems": 1,
+     "maxItems": 50,
+     "description": "Stappen en herhaalblokken (één niveau diep), samen maximaal 8 uur",
+     "items": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/TrainingStep"
+       },
+       {
+        "$ref": "#/components/schemas/TrainingRepeat"
+       }
+      ]
+     }
+    },
+    "BestEfforts": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "additionalProperties": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "description": "Sleutel = afstand in meters (400, 1000, 3000, 5000, 10000, 21098), waarde = snelste tijd in seconden"
+    },
+    "ProgramTrainings": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "presetId": {
+        "type": "string"
+       },
+       "trainingId": {
+        "type": "string",
+        "description": "Zoals in history.trainingId: 'preset-<presetId>'"
+       },
+       "week": {
+        "type": "integer"
+       },
+       "session": {
+        "type": "integer"
+       },
+       "name": {
+        "type": "string"
+       },
+       "summary": {
+        "type": "string"
+       },
+       "totalDuration": {
+        "type": "integer",
+        "description": "Seconden"
+       },
+       "completed": {
+        "type": "boolean"
+       },
+       "completedAt": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "description": "Epoch ms van het laatste afgeronde loopje"
+       }
+      }
+     }
+    },
+    "Summary": {
+     "type": "object",
+     "properties": {
+      "generatedAt": {
+       "type": "integer",
+       "format": "int64"
+      },
+      "weekKm": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "weekRuns": {
+       "type": "integer"
+      },
+      "weekMinutes": {
+       "type": "integer"
+      },
+      "weekPlanned": {
+       "type": "integer"
+      },
+      "weekPlannedDone": {
+       "type": "integer"
+      },
+      "streakWeeks": {
+       "type": "integer"
+      },
+      "acwr": {
+       "type": [
+        "number",
+        "null"
+       ],
+       "description": "Belasting 7 dagen / gemiddelde van 28 dagen"
+      },
+      "loadStatus": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "enum": [
+        "laag",
+        "goed",
+        "opletten",
+        "hoog",
+        null
+       ]
+      },
+      "lastRunAt": {
+       "type": [
+        "integer",
+        "null"
+       ],
+       "format": "int64"
+      },
+      "lastRunName": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "lastRunKm": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "lastRunPace": {
+       "type": [
+        "integer",
+        "null"
+       ],
+       "description": "Seconden per km"
+      },
+      "lastRunAvgHr": {
+       "type": [
+        "integer",
+        "null"
+       ]
+      },
+      "predicted5k": {
+       "type": [
+        "integer",
+        "null"
+       ],
+       "description": "Seconden"
+      },
+      "nextTrainingDate": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "description": "JJJJ-MM-DD"
+      },
+      "nextTrainingName": {
+       "type": [
+        "string",
+        "null"
+       ]
+      }
+     }
+    },
+    "Error": {
+     "type": "object",
+     "required": [
+      "error"
+     ],
+     "properties": {
+      "error": {
+       "type": "string"
+      },
+      "message": {
+       "type": "string",
+       "description": "Nederlandstalige uitleg"
+      },
+      "current": {
+       "description": "Bij version_conflict: het huidige item"
+      }
+     }
+    },
+    "Tombstone": {
+     "type": "object",
+     "required": [
+      "id",
+      "version",
+      "deleted"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "readOnly": true
+      },
+      "version": {
+       "type": "integer",
+       "format": "int64",
+       "readOnly": true,
+       "description": "Gelijk aan updatedAt; meesturen als If-Match"
+      },
+      "updatedAt": {
+       "type": "integer",
+       "format": "int64",
+       "readOnly": true,
+       "description": "Epoch ms, laatste wijziging (klok van het toestel of de server)"
+      },
+      "changedAt": {
+       "type": "integer",
+       "format": "int64",
+       "readOnly": true,
+       "description": "Epoch ms, servertijd van de laatste wijziging; hierop filtert ?since="
+      },
+      "deleted": {
+       "const": true
+      }
+     }
+    },
+    "Field": {
+     "type": "object",
+     "required": [
+      "name",
+      "label",
+      "type",
+      "editable"
+     ],
+     "properties": {
+      "name": {
+       "type": "string"
+      },
+      "label": {
+       "type": "string"
+      },
+      "type": {
+       "type": "string",
+       "description": "Vaste lijst; nieuwe types alleen met een minor-versie"
+      },
+      "editable": {
+       "type": "boolean"
+      },
+      "required": {
+       "type": "boolean"
+      },
+      "maxLength": {
+       "type": "integer"
+      },
+      "min": {
+       "type": "number"
+      },
+      "max": {
+       "type": "number"
+      },
+      "options": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "value": {},
+         "label": {
+          "type": "string"
+         }
+        }
+       }
+      },
+      "collection": {
+       "type": "string"
+      },
+      "schemaRef": {
+       "type": "string"
+      },
+      "description": {
+       "type": "string"
+      }
+     }
+    },
+    "Meta": {
+     "type": "object",
+     "properties": {
+      "contractVersion": {
+       "type": "string"
+      },
+      "app": {
+       "type": "string"
+      },
+      "appVersion": {
+       "type": "string"
+      },
+      "serverTime": {
+       "type": "integer",
+       "format": "int64"
+      },
+      "collections": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string"
+         },
+         "label": {
+          "type": "string"
+         },
+         "writable": {
+          "type": "boolean"
+         },
+         "creatable": {
+          "type": "boolean"
+         },
+         "deletable": {
+          "type": "boolean"
+         },
+         "titleField": {
+          "type": "string"
+         },
+         "count": {
+          "type": "integer"
+         },
+         "fields": {
+          "type": "array",
+          "items": {
+           "$ref": "#/components/schemas/Field"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "TrainingsItem": {
+     "type": "object",
+     "title": "Trainingen",
+     "required": [
+      "id",
+      "version",
+      "name",
+      "items"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "readOnly": true
+      },
+      "version": {
+       "type": "integer",
+       "format": "int64",
+       "readOnly": true,
+       "description": "Gelijk aan updatedAt; meesturen als If-Match"
+      },
+      "updatedAt": {
+       "type": "integer",
+       "format": "int64",
+       "readOnly": true,
+       "description": "Epoch ms, laatste wijziging (klok van het toestel of de server)"
+      },
+      "changedAt": {
+       "type": "integer",
+       "format": "int64",
+       "readOnly": true,
+       "description": "Epoch ms, servertijd van de laatste wijziging; hierop filtert ?since="
+      },
+      "name": {
+       "type": "string",
+       "maxLength": 80,
+       "title": "Naam",
+       "x-field-type": "text",
+       "x-editable": true
+      },
+      "notes": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "maxLength": 1000,
+       "title": "Notities",
+       "x-field-type": "textarea",
+       "x-editable": true
+      },
+      "items": {
+       "$ref": "#/components/schemas/TrainingItems",
+       "title": "Stappen",
+       "x-field-type": "json",
+       "x-editable": true
+      },
+      "totalDuration": {
+       "type": [
+        "integer",
+        "null"
+       ],
+       "description": "Seconden",
+       "readOnly": true,
+       "title": "Totale duur",
+       "x-field-type": "duration",
+       "x-editable": false
+      }
+     },
+     "x-collection": "trainings",
+     "x-title-field": "name"
+    },
+    "TrainingsList": {
+     "type": "object",
+     "required": [
+      "items",
+      "nextCursor",
+      "serverTime"
+     ],
+     "properties": {
+      "items": {
+       "type": "array",
+       "items": {
+        "oneOf": [
+         {
+          "$ref": "#/components/schemas/TrainingsItem"
+         },
+         {
+          "$ref": "#/components/schemas/Tombstone"
+         }
+        ]
+       }
+      },
+      "nextCursor": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "serverTime": {
+       "type": "integer",
+       "format": "int64"
+      }
+     }
+    },
+    "TrainingsInput": {
+     "type": "object",
+     "description": "Alleen velden met editable: true worden overgenomen; andere sleutels worden genegeerd.",
+     "properties": {
+      "name": {
+       "type": "string",
+       "maxLength": 80,
+       "title": "Naam",
+       "x-field-type": "text",
+       "x-editable": true
+      },
+      "notes": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "maxLength": 1000,
+       "title": "Notities",
+       "x-field-type": "textarea",
+       "x-editable": true
+      },
+      "items": {
+       "$ref": "#/components/schemas/TrainingItems",
+       "title": "Stappen",
+       "x-field-type": "json",
+       "x-editable": true
+      }
+     },
+     "additionalProperties": true
+    },
+    "HistoryItem": {
+     "type": "object",
+     "title": "Geschiedenis",
+     "required": [
+      "id",
+      "version",
+      "startedAt",
+      "elapsed",
+      "planned"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "readOnly": true
+      },
+      "version": {
+       "type": "integer",
+       "format": "int64",
+       "readOnly": true,
+       "description": "Gelijk aan updatedAt; meesturen als If-Match"
+      },
+      "updatedAt": {
+       "type": "integer",
+       "format": "int64",
+       "readOnly": true,
+       "description": "Epoch ms, laatste wijziging (klok van het toestel of de server)"
+      },
+      "changedAt": {
+       "type": "integer",
+       "format": "int64",
+       "readOnly": true,
+       "description": "Epoch ms, servertijd van de laatste wijziging; hierop filtert ?since="
+      },
+      "name": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "maxLength": 80,
+       "title": "Naam",
+       "x-field-type": "text",
+       "x-editable": true
+      },
+      "startedAt": {
+       "type": "integer",
+       "format": "int64",
+       "description": "Epoch-milliseconden",
+       "minimum": 1,
+       "title": "Gestart",
+       "x-field-type": "datetime",
+       "x-editable": true
+      },
+      "elapsed": {
+       "type": "integer",
+       "description": "Seconden",
+       "minimum": 0,
+       "maximum": 86400,
+       "title": "Gelopen tijd",
+       "x-field-type": "duration",
+       "x-editable": true
+      },
+      "planned": {
+       "type": "integer",
+       "description": "Seconden",
+       "minimum": 0,
+       "maximum": 86400,
+       "title": "Geplande tijd",
+       "x-field-type": "duration",
+       "x-editable": true
+      },
+      "completed": {
+       "type": "boolean",
+       "title": "Afgerond",
+       "x-field-type": "boolean",
+       "x-editable": true
+      },
+      "trainingId": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "x-collection": "trainings",
+       "maxLength": 64,
+       "description": "Id uit trainings, of 'preset-<presetId>' voor een voorbeeld- of schematraining (zie programs)",
+       "title": "Training",
+       "x-field-type": "reference",
+       "x-editable": true
+      },
+      "rpe": {
+       "type": [
+        "integer",
+        "null"
+       ],
+       "minimum": 1,
+       "maximum": 10,
+       "description": "Ervaren inspanning 1-10, of null",
+       "title": "Inspanning (RPE)",
+       "x-field-type": "integer",
+       "x-editable": true
+      },
+      "note": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "maxLength": 500,
+       "title": "Notitie",
+       "x-field-type": "textarea",
+       "x-editable": true
+      },
+      "painArea": {
+       "enum": [
+        "voet",
+        "enkel",
+        "achilles",
+        "kuit",
+        "scheen",
+        "knie",
+        "hamstring",
+        "bovenbeen",
+        "heup",
+        "rug",
+        "anders",
+        null
+       ],
+       "description": "Plek van pijn of klachten, of null (geen pijn)",
+       "title": "Pijn",
+       "x-field-type": "enum",
+       "x-editable": true
+      },
+      "painLevel": {
+       "type": [
+        "integer",
+        "null"
+       ],
+       "minimum": 1,
+       "maximum": 10,
+       "description": "Alleen met painArea; 1-10",
+       "title": "Pijnscore",
+       "x-field-type": "integer",
+       "x-editable": true
+      },
+      "distance": {
+       "type": [
+        "integer",
+        "null"
+       ],
+       "minimum": 100,
+       "maximum": 200000,
+       "description": "Gelopen afstand in meters, of null",
+       "title": "Afstand (m)",
+       "x-field-type": "integer",
+       "x-editable": true
+      },
+      "avgHr": {
+       "type": [
+        "integer",
+        "null"
+       ],
+       "minimum": 60,
+       "maximum": 230,
+       "description": "Gemiddelde hartslag (slagen/min), of null",
+       "title": "Gem. hartslag",
+       "x-field-type": "integer",
+       "x-editable": true
+      },
+      "activityId": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "description": "Id uit activities (bijv. 'strava-123') als het loopje met de hand aan een training is gekoppeld, anders null",
+       "readOnly": true,
+       "title": "Gekoppelde activiteit",
+       "x-field-type": "text",
+       "x-editable": false
+      }
+     },
+     "x-collection": "history",
+     "x-title-field": "name"
+    },
+    "HistoryList": {
+     "type": "object",
+     "required": [
+      "items",
+      "nextCursor",
+      "serverTime"
+     ],
+     "properties": {
+      "items": {
+       "type": "array",
+       "items": {
+        "oneOf": [
+         {
+          "$ref": "#/components/schemas/HistoryItem"
+         },
+         {
+          "$ref": "#/components/schemas/Tombstone"
+         }
+        ]
+       }
+      },
+      "nextCursor": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "serverTime": {
+       "type": "integer",
+       "format": "int64"
+      }
+     }
+    },
+    "HistoryInput": {
+     "type": "object",
+     "description": "Alleen velden met editable: true worden overgenomen; andere sleutels worden genegeerd.",
+     "properties": {
+      "name": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "maxLength": 80,
+       "title": "Naam",
+       "x-field-type": "text",
+       "x-editable": true
+      },
+      "startedAt": {
+       "type": "integer",
+       "format": "int64",
+       "description": "Epoch-milliseconden",
+       "minimum": 1,
+       "title": "Gestart",
+       "x-field-type": "datetime",
+       "x-editable": true
+      },
+      "elapsed": {
+       "type": "integer",
+       "description": "Seconden",
+       "minimum": 0,
+       "maximum": 86400,
+       "title": "Gelopen tijd",
+       "x-field-type": "duration",
+       "x-editable": true
+      },
+      "planned": {
+       "type": "integer",
+       "description": "Seconden",
+       "minimum": 0,
+       "maximum": 86400,
+       "title": "Geplande tijd",
+       "x-field-type": "duration",
+       "x-editable": true
+      },
+      "completed": {
+       "type": "boolean",
+       "title": "Afgerond",
+       "x-field-type": "boolean",
+       "x-editable": true
+      },
+      "trainingId": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "x-collection": "trainings",
+       "maxLength": 64,
+       "description": "Id uit trainings, of 'preset-<presetId>' voor een voorbeeld- of schematraining (zie programs)",
+       "title": "Training",
+       "x-field-type": "reference",
+       "x-editable": true
+      },
+      "rpe": {
+       "type": [
+        "integer",
+        "null"
+       ],
+       "minimum": 1,
+       "maximum": 10,
+       "description": "Ervaren inspanning 1-10, of null",
+       "title": "Inspanning (RPE)",
+       "x-field-type": "integer",
+       "x-editable": true
+      },
+      "note": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "maxLength": 500,
+       "title": "Notitie",
+       "x-field-type": "textarea",
+       "x-editable": true
+      },
+      "painArea": {
+       "enum": [
+        "voet",
+        "enkel",
+        "achilles",
+        "kuit",
+        "scheen",
+        "knie",
+        "hamstring",
+        "bovenbeen",
+        "heup",
+        "rug",
+        "anders",
+        null
+       ],
+       "description": "Plek van pijn of klachten, of null (geen pijn)",
+       "title": "Pijn",
+       "x-field-type": "enum",
+       "x-editable": true
+      },
+      "painLevel": {
+       "type": [
+        "integer",
+        "null"
+       ],
+       "minimum": 1,
+       "maximum": 10,
+       "description": "Alleen met painArea; 1-10",
+       "title": "Pijnscore",
+       "x-field-type": "integer",
+       "x-editable": true
+      },
+      "distance": {
+       "type": [
+        "integer",
+        "null"
+       ],
+       "minimum": 100,
+       "maximum": 200000,
+       "description": "Gelopen afstand in meters, of null",
+       "title": "Afstand (m)",
+       "x-field-type": "integer",
+       "x-editable": true
+      },
+      "avgHr": {
+       "type": [
+        "integer",
+        "null"
+       ],
+       "minimum": 60,
+       "maximum": 230,
+       "description": "Gemiddelde hartslag (slagen/min), of null",
+       "title": "Gem. hartslag",
+       "x-field-type": "integer",
+       "x-editable": true
+      }
+     },
+     "additionalProperties": true
+    },
+    "ProfileItem": {
+     "type": "object",
+     "title": "Profiel",
+     "required": [
+      "id",
+      "version"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "readOnly": true
+      },
+      "version": {
+       "type": "integer",
+       "format": "int64",
+       "readOnly": true,
+       "description": "Gelijk aan updatedAt; meesturen als If-Match"
+      },
+      "updatedAt": {
+       "type": "integer",
+       "format": "int64",
+       "readOnly": true,
+       "description": "Epoch ms, laatste wijziging (klok van het toestel of de server)"
+      },
+      "changedAt": {
+       "type": "integer",
+       "format": "int64",
+       "readOnly": true,
+       "description": "Epoch ms, servertijd van de laatste wijziging; hierop filtert ?since="
+      },
+      "raceDistance": {
+       "type": [
+        "integer",
+        "null"
+       ],
+       "minimum": 400,
+       "maximum": 100000,
+       "description": "Recente wedstrijd/tijdrit voor de zones (VDOT)",
+       "title": "Wedstrijdafstand (m)",
+       "x-field-type": "integer",
+       "x-editable": true
+      },
+      "raceTime": {
+       "type": [
+        "integer",
+        "null"
+       ],
+       "description": "Seconden",
+       "minimum": 60,
+       "maximum": 86400,
+       "title": "Wedstrijdtijd",
+       "x-field-type": "duration",
+       "x-editable": true
+      },
+      "raceDate": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "maxLength": 10,
+       "description": "JJJJ-MM-DD",
+       "title": "Wedstrijddatum",
+       "x-field-type": "text",
+       "x-editable": true
+      },
+      "maxHr": {
+       "type": [
+        "integer",
+        "null"
+       ],
+       "minimum": 120,
+       "maximum": 230,
+       "title": "Max. hartslag",
+       "x-field-type": "integer",
+       "x-editable": true
+      },
+      "restHr": {
+       "type": [
+        "integer",
+        "null"
+       ],
+       "minimum": 30,
+       "maximum": 110,
+       "title": "Rusthartslag",
+       "x-field-type": "integer",
+       "x-editable": true
+      },
+      "goalName": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "maxLength": 60,
+       "title": "Doel",
+       "x-field-type": "text",
+       "x-editable": true
+      },
+      "goalDistance": {
+       "type": [
+        "integer",
+        "null"
+       ],
+       "minimum": 400,
+       "maximum": 100000,
+       "title": "Doelafstand (m)",
+       "x-field-type": "integer",
+       "x-editable": true
+      },
+      "goalDate": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "maxLength": 10,
+       "description": "JJJJ-MM-DD",
+       "title": "Doeldatum",
+       "x-field-type": "text",
+       "x-editable": true
+      },
+      "goalTime": {
+       "type": [
+        "integer",
+        "null"
+       ],
+       "description": "Seconden",
+       "minimum": 60,
+       "maximum": 86400,
+       "title": "Streeftijd",
+       "x-field-type": "duration",
+       "x-editable": true
+      },
+      "daysPerWeek": {
+       "type": [
+        "integer",
+        "null"
+       ],
+       "minimum": 2,
+       "maximum": 6,
+       "title": "Loopdagen per week",
+       "x-field-type": "integer",
+       "x-editable": true
+      },
+      "activeProgram": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "maxLength": 40,
+       "description": "Sinds contract 1.7.0: id van het schema dat de loper volgt (bv. 'souplesse5k'), 'custom' = schema op maat, null = geen keuze",
+       "title": "Actief schema",
+       "x-field-type": "text",
+       "x-editable": true
+      },
+      "vdot": {
+       "type": [
+        "number",
+        "null"
+       ],
+       "description": "Berekend uit raceDistance en raceTime",
+       "readOnly": true,
+       "title": "VDOT",
+       "x-field-type": "number",
+       "x-editable": false
+      }
+     },
+     "x-collection": "profile",
+     "x-title-field": "goalName"
+    },
+    "ProfileList": {
+     "type": "object",
+     "required": [
+      "items",
+      "nextCursor",
+      "serverTime"
+     ],
+     "properties": {
+      "items": {
+       "type": "array",
+       "items": {
+        "oneOf": [
+         {
+          "$ref": "#/components/schemas/ProfileItem"
+         },
+         {
+          "$ref": "#/components/schemas/Tombstone"
+         }
+        ]
+       }
+      },
+      "nextCursor": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "serverTime": {
+       "type": "integer",
+       "format": "int64"
+      }
+     }
+    },
+    "ProfileInput": {
+     "type": "object",
+     "description": "Alleen velden met editable: true worden overgenomen; andere sleutels worden genegeerd.",
+     "properties": {
+      "raceDistance": {
+       "type": [
+        "integer",
+        "null"
+       ],
+       "minimum": 400,
+       "maximum": 100000,
+       "description": "Recente wedstrijd/tijdrit voor de zones (VDOT)",
+       "title": "Wedstrijdafstand (m)",
+       "x-field-type": "integer",
+       "x-editable": true
+      },
+      "raceTime": {
+       "type": [
+        "integer",
+        "null"
+       ],
+       "description": "Seconden",
+       "minimum": 60,
+       "maximum": 86400,
+       "title": "Wedstrijdtijd",
+       "x-field-type": "duration",
+       "x-editable": true
+      },
+      "raceDate": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "maxLength": 10,
+       "description": "JJJJ-MM-DD",
+       "title": "Wedstrijddatum",
+       "x-field-type": "text",
+       "x-editable": true
+      },
+      "maxHr": {
+       "type": [
+        "integer",
+        "null"
+       ],
+       "minimum": 120,
+       "maximum": 230,
+       "title": "Max. hartslag",
+       "x-field-type": "integer",
+       "x-editable": true
+      },
+      "restHr": {
+       "type": [
+        "integer",
+        "null"
+       ],
+       "minimum": 30,
+       "maximum": 110,
+       "title": "Rusthartslag",
+       "x-field-type": "integer",
+       "x-editable": true
+      },
+      "goalName": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "maxLength": 60,
+       "title": "Doel",
+       "x-field-type": "text",
+       "x-editable": true
+      },
+      "goalDistance": {
+       "type": [
+        "integer",
+        "null"
+       ],
+       "minimum": 400,
+       "maximum": 100000,
+       "title": "Doelafstand (m)",
+       "x-field-type": "integer",
+       "x-editable": true
+      },
+      "goalDate": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "maxLength": 10,
+       "description": "JJJJ-MM-DD",
+       "title": "Doeldatum",
+       "x-field-type": "text",
+       "x-editable": true
+      },
+      "goalTime": {
+       "type": [
+        "integer",
+        "null"
+       ],
+       "description": "Seconden",
+       "minimum": 60,
+       "maximum": 86400,
+       "title": "Streeftijd",
+       "x-field-type": "duration",
+       "x-editable": true
+      },
+      "daysPerWeek": {
+       "type": [
+        "integer",
+        "null"
+       ],
+       "minimum": 2,
+       "maximum": 6,
+       "title": "Loopdagen per week",
+       "x-field-type": "integer",
+       "x-editable": true
+      },
+      "activeProgram": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "maxLength": 40,
+       "description": "Sinds contract 1.7.0: id van het schema dat de loper volgt (bv. 'souplesse5k'), 'custom' = schema op maat, null = geen keuze",
+       "title": "Actief schema",
+       "x-field-type": "text",
+       "x-editable": true
+      }
+     },
+     "additionalProperties": true
+    },
+    "ActivitiesItem": {
+     "type": "object",
+     "title": "Activiteiten (Strava)",
+     "required": [
+      "id",
+      "version"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "readOnly": true
+      },
+      "version": {
+       "type": "integer",
+       "format": "int64",
+       "readOnly": true,
+       "description": "Gelijk aan updatedAt; meesturen als If-Match"
+      },
+      "updatedAt": {
+       "type": "integer",
+       "format": "int64",
+       "readOnly": true,
+       "description": "Epoch ms, laatste wijziging (klok van het toestel of de server)"
+      },
+      "changedAt": {
+       "type": "integer",
+       "format": "int64",
+       "readOnly": true,
+       "description": "Epoch ms, servertijd van de laatste wijziging; hierop filtert ?since="
+      },
+      "name": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "readOnly": true,
+       "title": "Naam",
+       "x-field-type": "text",
+       "x-editable": false
+      },
+      "sport": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "readOnly": true,
+       "title": "Soort",
+       "x-field-type": "text",
+       "x-editable": false
+      },
+      "startedAt": {
+       "type": [
+        "integer",
+        "null"
+       ],
+       "format": "int64",
+       "description": "Epoch-milliseconden",
+       "readOnly": true,
+       "title": "Gestart",
+       "x-field-type": "datetime",
+       "x-editable": false
+      },
+      "distance": {
+       "type": [
+        "integer",
+        "null"
+       ],
+       "readOnly": true,
+       "title": "Afstand (m)",
+       "x-field-type": "integer",
+       "x-editable": false
+      },
+      "movingTime": {
+       "type": [
+        "integer",
+        "null"
+       ],
+       "description": "Seconden",
+       "readOnly": true,
+       "title": "Beweegtijd",
+       "x-field-type": "duration",
+       "x-editable": false
+      },
+      "elapsedTime": {
+       "type": [
+        "integer",
+        "null"
+       ],
+       "description": "Seconden",
+       "readOnly": true,
+       "title": "Totale tijd",
+       "x-field-type": "duration",
+       "x-editable": false
+      },
+      "elevation": {
+       "type": [
+        "integer",
+        "null"
+       ],
+       "readOnly": true,
+       "title": "Hoogtemeters",
+       "x-field-type": "integer",
+       "x-editable": false
+      },
+      "avgHr": {
+       "type": [
+        "integer",
+        "null"
+       ],
+       "readOnly": true,
+       "title": "Gem. hartslag",
+       "x-field-type": "integer",
+       "x-editable": false
+      },
+      "maxHr": {
+       "type": [
+        "integer",
+        "null"
+       ],
+       "readOnly": true,
+       "title": "Max. hartslag",
+       "x-field-type": "integer",
+       "x-editable": false
+      },
+      "gearId": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "readOnly": true,
+       "title": "Schoen (Strava-id)",
+       "x-field-type": "text",
+       "x-editable": false
+      },
+      "source": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "description": "'strava' of 'health' (import uit Apple Health)",
+       "readOnly": true,
+       "title": "Bron",
+       "x-field-type": "text",
+       "x-editable": false
+      },
+      "bestEfforts": {
+       "$ref": "#/components/schemas/BestEfforts",
+       "description": "Snelste tijd (s) per afstand in meters, uit de per-seconde data; of null",
+       "readOnly": true,
+       "title": "Snelste stukken",
+       "x-field-type": "json",
+       "x-editable": false
+      }
+     },
+     "x-collection": "activities",
+     "x-title-field": "name"
+    },
+    "ActivitiesList": {
+     "type": "object",
+     "required": [
+      "items",
+      "nextCursor",
+      "serverTime"
+     ],
+     "properties": {
+      "items": {
+       "type": "array",
+       "items": {
+        "oneOf": [
+         {
+          "$ref": "#/components/schemas/ActivitiesItem"
+         },
+         {
+          "$ref": "#/components/schemas/Tombstone"
+         }
+        ]
+       }
+      },
+      "nextCursor": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "serverTime": {
+       "type": "integer",
+       "format": "int64"
+      }
+     }
+    },
+    "ProgramsItem": {
+     "type": "object",
+     "title": "Schema’s",
+     "required": [
+      "id",
+      "version"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "readOnly": true
+      },
+      "version": {
+       "type": "integer",
+       "format": "int64",
+       "readOnly": true,
+       "description": "Gelijk aan updatedAt; meesturen als If-Match"
+      },
+      "updatedAt": {
+       "type": "integer",
+       "format": "int64",
+       "readOnly": true,
+       "description": "Epoch ms, laatste wijziging (klok van het toestel of de server)"
+      },
+      "changedAt": {
+       "type": "integer",
+       "format": "int64",
+       "readOnly": true,
+       "description": "Epoch ms, servertijd van de laatste wijziging; hierop filtert ?since="
+      },
+      "name": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "readOnly": true,
+       "title": "Naam",
+       "x-field-type": "text",
+       "x-editable": false
+      },
+      "description": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "readOnly": true,
+       "title": "Omschrijving",
+       "x-field-type": "textarea",
+       "x-editable": false
+      },
+      "trainingCount": {
+       "type": [
+        "integer",
+        "null"
+       ],
+       "minimum": 0,
+       "readOnly": true,
+       "title": "Aantal trainingen",
+       "x-field-type": "integer",
+       "x-editable": false
+      },
+      "completedCount": {
+       "type": [
+        "integer",
+        "null"
+       ],
+       "minimum": 0,
+       "readOnly": true,
+       "title": "Afgerond",
+       "x-field-type": "integer",
+       "x-editable": false
+      },
+      "nextTraining": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "readOnly": true,
+       "title": "Volgende training",
+       "x-field-type": "text",
+       "x-editable": false
+      },
+      "trainings": {
+       "$ref": "#/components/schemas/ProgramTrainings",
+       "readOnly": true,
+       "title": "Trainingen",
+       "x-field-type": "json",
+       "x-editable": false
+      }
+     },
+     "x-collection": "programs",
+     "x-title-field": "name"
+    },
+    "ProgramsList": {
+     "type": "object",
+     "required": [
+      "items",
+      "nextCursor",
+      "serverTime"
+     ],
+     "properties": {
+      "items": {
+       "type": "array",
+       "items": {
+        "oneOf": [
+         {
+          "$ref": "#/components/schemas/ProgramsItem"
+         },
+         {
+          "$ref": "#/components/schemas/Tombstone"
+         }
+        ]
+       }
+      },
+      "nextCursor": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "serverTime": {
+       "type": "integer",
+       "format": "int64"
+      }
+     }
+    }
+   }
+  }
+ },
+ "items": {
+  "trainings": [
+   {
+    "input": {
+     "id": "train-0001",
+     "updatedAt": 1765000000000,
+     "changedAt": 1765000000005,
+     "name": "Duurloop",
+     "items": [
+      {
+       "type": "step",
+       "kind": "run",
+       "duration": 600
+      },
+      {
+       "type": "repeat",
+       "times": 3,
+       "steps": [
+        {
+         "type": "step",
+         "kind": "fast",
+         "duration": 60
+        },
+        {
+         "type": "step",
+         "kind": "walk",
+         "duration": 90
+        }
+       ]
+      }
+     ]
+    },
+    "output": {
+     "id": "train-0001",
+     "version": 1765000000000,
+     "updatedAt": 1765000000000,
+     "changedAt": 1765000000005,
+     "name": "Duurloop",
+     "notes": "",
+     "items": [
+      {
+       "type": "step",
+       "kind": "run",
+       "duration": 600
+      },
+      {
+       "type": "repeat",
+       "times": 3,
+       "steps": [
+        {
+         "type": "step",
+         "kind": "fast",
+         "duration": 60
+        },
+        {
+         "type": "step",
+         "kind": "walk",
+         "duration": 90
+        }
+       ]
+      }
+     ],
+     "totalDuration": 1050
+    }
+   },
+   {
+    "input": {
+     "id": "train-0002",
+     "updatedAt": 1765000000001,
+     "changedAt": 1765000000006,
+     "name": "Met notitie",
+     "notes": "rustig",
+     "items": [
+      {
+       "type": "step",
+       "kind": "run",
+       "duration": 300,
+       "distance": 1000,
+       "target": "easy"
+      }
+     ]
+    },
+    "output": {
+     "id": "train-0002",
+     "version": 1765000000001,
+     "updatedAt": 1765000000001,
+     "changedAt": 1765000000006,
+     "name": "Met notitie",
+     "notes": "rustig",
+     "items": [
+      {
+       "type": "step",
+       "kind": "run",
+       "duration": 300,
+       "distance": 1000,
+       "target": "easy"
+      }
+     ],
+     "totalDuration": 300
+    }
+   },
+   {
+    "input": {
+     "id": "train-0003",
+     "updatedAt": 1765000000002,
+     "changedAt": 1765000000007,
+     "deleted": true
+    },
+    "output": {
+     "id": "train-0003",
+     "version": 1765000000002,
+     "updatedAt": 1765000000002,
+     "changedAt": 1765000000007,
+     "deleted": true
+    }
+   }
+  ],
+  "history": [
+   {
+    "input": {
+     "id": "hist-0001",
+     "updatedAt": 1765000000000,
+     "changedAt": 1765000000001,
+     "trainingId": "preset-c25k-w1-t1",
+     "name": "Week 1",
+     "startedAt": 1764999995000,
+     "elapsed": 1500,
+     "planned": 1500,
+     "completed": true,
+     "rpe": 5,
+     "note": "goed",
+     "painArea": "knie",
+     "painLevel": 2,
+     "distance": 3000,
+     "avgHr": 150,
+     "activityId": "strava-1"
+    },
+    "output": {
+     "id": "hist-0001",
+     "version": 1765000000000,
+     "updatedAt": 1765000000000,
+     "changedAt": 1765000000001,
+     "name": "Week 1",
+     "startedAt": 1764999995000,
+     "elapsed": 1500,
+     "planned": 1500,
+     "completed": true,
+     "trainingId": "preset-c25k-w1-t1",
+     "rpe": 5,
+     "note": "goed",
+     "painArea": "knie",
+     "painLevel": 2,
+     "distance": 3000,
+     "avgHr": 150,
+     "activityId": "strava-1"
+    }
+   },
+   {
+    "input": {
+     "id": "hist-0002",
+     "updatedAt": 1765000000003,
+     "changedAt": 1765000000004,
+     "trainingId": null,
+     "name": "Los",
+     "startedAt": 1764999991000,
+     "elapsed": 600,
+     "planned": 0,
+     "completed": false,
+     "rpe": null,
+     "note": null,
+     "painArea": null,
+     "painLevel": null,
+     "distance": null,
+     "avgHr": null
+    },
+    "output": {
+     "id": "hist-0002",
+     "version": 1765000000003,
+     "updatedAt": 1765000000003,
+     "changedAt": 1765000000004,
+     "name": "Los",
+     "startedAt": 1764999991000,
+     "elapsed": 600,
+     "planned": 0,
+     "completed": false,
+     "trainingId": null,
+     "rpe": null,
+     "note": null,
+     "painArea": null,
+     "painLevel": null,
+     "distance": null,
+     "avgHr": null,
+     "activityId": null
+    }
+   },
+   {
+    "input": {
+     "id": "hist-0003",
+     "updatedAt": 1765000000004,
+     "changedAt": 1765000000009,
+     "trainingId": "preset-c25k-w1-t1",
+     "name": "Week 1 b",
+     "startedAt": 1765000100000,
+     "elapsed": 1500,
+     "planned": 1500,
+     "completed": true
+    },
+    "output": {
+     "id": "hist-0003",
+     "version": 1765000000004,
+     "updatedAt": 1765000000004,
+     "changedAt": 1765000000009,
+     "name": "Week 1 b",
+     "startedAt": 1765000100000,
+     "elapsed": 1500,
+     "planned": 1500,
+     "completed": true,
+     "trainingId": "preset-c25k-w1-t1",
+     "rpe": null,
+     "note": null,
+     "painArea": null,
+     "painLevel": null,
+     "distance": null,
+     "avgHr": null,
+     "activityId": null
+    }
+   }
+  ],
+  "profile": [
+   {
+    "input": {
+     "id": "athlete",
+     "updatedAt": 1765000000000,
+     "changedAt": 1765000000002,
+     "raceDistance": 5000,
+     "raceTime": 1800,
+     "maxHr": 190,
+     "restHr": 55,
+     "goalName": "Herfst 5 km",
+     "goalDistance": 5000,
+     "goalDate": "2027-05-01",
+     "goalTime": 1620,
+     "daysPerWeek": 3,
+     "activeProgram": "souplesse5k",
+     "raceDate": "2026-10-01"
+    },
+    "output": {
+     "id": "athlete",
+     "version": 1765000000000,
+     "updatedAt": 1765000000000,
+     "changedAt": 1765000000002,
+     "raceDistance": 5000,
+     "raceTime": 1800,
+     "raceDate": "2026-10-01",
+     "maxHr": 190,
+     "restHr": 55,
+     "goalName": "Herfst 5 km",
+     "goalDistance": 5000,
+     "goalDate": "2027-05-01",
+     "goalTime": 1620,
+     "daysPerWeek": 3,
+     "activeProgram": "souplesse5k",
+     "vdot": 30.8
+    }
+   }
+  ],
+  "activities": [
+   {
+    "input": {
+     "id": "strava-1",
+     "updatedAt": 1765000000000,
+     "changedAt": 1765000000003,
+     "name": "Ochtendloop",
+     "sport": "Run",
+     "startedAt": 1764999997000,
+     "distance": 5000,
+     "movingTime": 1500,
+     "elapsedTime": 1600,
+     "elevation": 12,
+     "avgHr": 150,
+     "maxHr": 175,
+     "gearId": "g1",
+     "bestEfforts": {
+      "1000": 280
+     }
+    },
+    "output": {
+     "id": "strava-1",
+     "version": 1765000000000,
+     "updatedAt": 1765000000000,
+     "changedAt": 1765000000003,
+     "name": "Ochtendloop",
+     "sport": "Run",
+     "startedAt": 1764999997000,
+     "distance": 5000,
+     "movingTime": 1500,
+     "elapsedTime": 1600,
+     "elevation": 12,
+     "avgHr": 150,
+     "maxHr": 175,
+     "gearId": "g1",
+     "bestEfforts": {
+      "1000": 280
+     },
+     "source": "strava"
+    }
+   },
+   {
+    "input": {
+     "id": "health-ab1",
+     "updatedAt": 1765000000000,
+     "changedAt": 1765000000003,
+     "name": "Health",
+     "sport": "Run",
+     "startedAt": 1764999996000,
+     "distance": 3000,
+     "movingTime": 900,
+     "elapsedTime": 900,
+     "source": "health"
+    },
+    "output": {
+     "id": "health-ab1",
+     "version": 1765000000000,
+     "updatedAt": 1765000000000,
+     "changedAt": 1765000000003,
+     "name": "Health",
+     "sport": "Run",
+     "startedAt": 1764999996000,
+     "distance": 3000,
+     "movingTime": 900,
+     "elapsedTime": 900,
+     "elevation": null,
+     "avgHr": null,
+     "maxHr": null,
+     "gearId": null,
+     "bestEfforts": null,
+     "source": "health"
+    }
+   }
+  ]
+ },
+ "programs": [
+  {
+   "id": "souplesse5k",
+   "version": 1,
+   "updatedAt": 1,
+   "changedAt": 1,
+   "name": "5 km sneller (Souplessemethode)",
+   "description": "8 weken, 2 trainingen per week, naar de Souplessemethode van Klaas Lok (Het duurloopmisverstand): korte intervallen snel maar ontspannen met herstel over dezelfde afstand (200 m snel, 200 m wandelen en dribbelen), in plaats van lange langzame duurlopen. Duur van de intervallen is afgestemd op ongeveer 35 minuten op de 5 km; kopieer en pas aan (✎) als je sneller of langzamer bent. Houd minstens één rustdag tussen de trainingen.",
+   "trainingCount": 16,
+   "completedCount": 0,
+   "nextTraining": "Week 1 – Training 1: 8 × 200 m",
+   "trainings": [
+    {
+     "presetId": "sp5k2-w1-t1",
+     "trainingId": "preset-sp5k2-w1-t1",
+     "week": 1,
+     "session": 1,
+     "name": "Week 1 – Training 1: 8 × 200 m",
+     "summary": "8 × ~200 m snel & ontspannen, 200 m herstel",
+     "totalDuration": 2220,
+     "completed": false,
+     "completedAt": null
+    },
+    {
+     "presetId": "sp5k2-w1-t2",
+     "trainingId": "preset-sp5k2-w1-t2",
+     "week": 1,
+     "session": 2,
+     "name": "Week 1 – Training 2: Wisselduurloop 30 min",
+     "summary": "30 min rustig met elke 5 min een versnelling",
+     "totalDuration": 1800,
+     "completed": false,
+     "completedAt": null
+    },
+    {
+     "presetId": "sp5k2-w2-t1",
+     "trainingId": "preset-sp5k2-w2-t1",
+     "week": 2,
+     "session": 1,
+     "name": "Week 2 – Training 1: 6 × 400 m",
+     "summary": "6 × ~400 m snel & ontspannen, 400 m herstel",
+     "totalDuration": 2880,
+     "completed": false,
+     "completedAt": null
+    },
+    {
+     "presetId": "sp5k2-w2-t2",
+     "trainingId": "preset-sp5k2-w2-t2",
+     "week": 2,
+     "session": 2,
+     "name": "Week 2 – Training 2: 4 × 800 m",
+     "summary": "4 × ~800 m snel & ontspannen, 800 m herstel",
+     "totalDuration": 3540,
+     "completed": false,
+     "completedAt": null
+    },
+    {
+     "presetId": "sp5k2-w3-t1",
+     "trainingId": "preset-sp5k2-w3-t1",
+     "week": 3,
+     "session": 1,
+     "name": "Week 3 – Training 1: 10 × 200 m",
+     "summary": "10 × ~200 m snel & ontspannen, 200 m herstel",
+     "totalDuration": 2550,
+     "completed": false,
+     "completedAt": null
+    },
+    {
+     "presetId": "sp5k2-w3-t2",
+     "trainingId": "preset-sp5k2-w3-t2",
+     "week": 3,
+     "session": 2,
+     "name": "Week 3 – Training 2: Wisselduurloop 35 min",
+     "summary": "35 min rustig met elke 5 min een versnelling",
+     "totalDuration": 2100,
+     "completed": false,
+     "completedAt": null
+    },
+    {
+     "presetId": "sp5k2-w4-t1",
+     "trainingId": "preset-sp5k2-w4-t1",
+     "week": 4,
+     "session": 1,
+     "name": "Week 4 – Training 1: 8 × 400 m",
+     "summary": "8 × ~400 m snel & ontspannen, 400 m herstel",
+     "totalDuration": 3540,
+     "completed": false,
+     "completedAt": null
+    },
+    {
+     "presetId": "sp5k2-w4-t2",
+     "trainingId": "preset-sp5k2-w4-t2",
+     "week": 4,
+     "session": 2,
+     "name": "Week 4 – Training 2: 5 × 800 m",
+     "summary": "5 × ~800 m snel & ontspannen, 800 m herstel",
+     "totalDuration": 4200,
+     "completed": false,
+     "completedAt": null
+    },
+    {
+     "presetId": "sp5k2-w5-t1",
+     "trainingId": "preset-sp5k2-w5-t1",
+     "week": 5,
+     "session": 1,
+     "name": "Week 5 – Training 1: 12 × 200 m",
+     "summary": "12 × ~200 m snel & ontspannen, 200 m herstel",
+     "totalDuration": 2880,
+     "completed": false,
+     "completedAt": null
+    },
+    {
+     "presetId": "sp5k2-w5-t2",
+     "trainingId": "preset-sp5k2-w5-t2",
+     "week": 5,
+     "session": 2,
+     "name": "Week 5 – Training 2: Wisselduurloop 40 min",
+     "summary": "40 min rustig met elke 5 min een versnelling",
+     "totalDuration": 2400,
+     "completed": false,
+     "completedAt": null
+    },
+    {
+     "presetId": "sp5k2-w6-t1",
+     "trainingId": "preset-sp5k2-w6-t1",
+     "week": 6,
+     "session": 1,
+     "name": "Week 6 – Training 1: 9 × 400 m",
+     "summary": "9 × ~400 m snel & ontspannen, 400 m herstel",
+     "totalDuration": 3870,
+     "completed": false,
+     "completedAt": null
+    },
+    {
+     "presetId": "sp5k2-w6-t2",
+     "trainingId": "preset-sp5k2-w6-t2",
+     "week": 6,
+     "session": 2,
+     "name": "Week 6 – Training 2: 6 × 800 m",
+     "summary": "6 × ~800 m snel & ontspannen, 800 m herstel",
+     "totalDuration": 4860,
+     "completed": false,
+     "completedAt": null
+    },
+    {
+     "presetId": "sp5k2-w7-t1",
+     "trainingId": "preset-sp5k2-w7-t1",
+     "week": 7,
+     "session": 1,
+     "name": "Week 7 – Training 1: 14 × 200 m",
+     "summary": "14 × ~200 m snel & ontspannen, 200 m herstel",
+     "totalDuration": 3210,
+     "completed": false,
+     "completedAt": null
+    },
+    {
+     "presetId": "sp5k2-w7-t2",
+     "trainingId": "preset-sp5k2-w7-t2",
+     "week": 7,
+     "session": 2,
+     "name": "Week 7 – Training 2: Wisselduurloop 40 min",
+     "summary": "40 min rustig met elke 5 min een versnelling",
+     "totalDuration": 2400,
+     "completed": false,
+     "completedAt": null
+    },
+    {
+     "presetId": "sp5k2-w8-t1",
+     "trainingId": "preset-sp5k2-w8-t1",
+     "week": 8,
+     "session": 1,
+     "name": "Week 8 – Training 1: 10 × 200 m",
+     "summary": "10 × ~200 m snel & ontspannen, 200 m herstel",
+     "totalDuration": 2550,
+     "completed": false,
+     "completedAt": null
+    },
+    {
+     "presetId": "sp5k2-w8-t2",
+     "trainingId": "preset-sp5k2-w8-t2",
+     "week": 8,
+     "session": 2,
+     "name": "Week 8 – Training 2: 5 km testloop",
+     "summary": "5 km zo snel als ontspannen lukt",
+     "totalDuration": 3300,
+     "completed": false,
+     "completedAt": null
+    }
+   ]
+  },
+  {
+   "id": "c25k",
+   "version": 1765000000009,
+   "updatedAt": 1765000000009,
+   "changedAt": 1765000000009,
+   "name": "Van 0 naar 5 km",
+   "description": "10 weken, 2 trainingen per week: van 1 minuut lopen naar 5 km rustig. Elke training begint met 5 minuten stevig wandelen en eindigt met 5 minuten rustig wandelen.",
+   "trainingCount": 20,
+   "completedCount": 1,
+   "nextTraining": "Week 1 – Training 2",
+   "trainings": [
+    {
+     "presetId": "c25k-w1-t1",
+     "trainingId": "preset-c25k-w1-t1",
+     "week": 1,
+     "session": 1,
+     "name": "Week 1 – Training 1",
+     "summary": "1 min lopen / 2 min wandelen × 8",
+     "totalDuration": 2040,
+     "completed": true,
+     "completedAt": 1765000100000
+    },
+    {
+     "presetId": "c25k-w1-t2",
+     "trainingId": "preset-c25k-w1-t2",
+     "week": 1,
+     "session": 2,
+     "name": "Week 1 – Training 2",
+     "summary": "1,5 min lopen / 2 min wandelen × 7",
+     "totalDuration": 2070,
+     "completed": false,
+     "completedAt": null
+    },
+    {
+     "presetId": "c25k-w2-t1",
+     "trainingId": "preset-c25k-w2-t1",
+     "week": 2,
+     "session": 1,
+     "name": "Week 2 – Training 1",
+     "summary": "2 min lopen / 2 min wandelen × 7",
+     "totalDuration": 2280,
+     "completed": false,
+     "completedAt": null
+    },
+    {
+     "presetId": "c25k-w2-t2",
+     "trainingId": "preset-c25k-w2-t2",
+     "week": 2,
+     "session": 2,
+     "name": "Week 2 – Training 2",
+     "summary": "3 min lopen / 2 min wandelen × 6",
+     "totalDuration": 2400,
+     "completed": false,
+     "completedAt": null
+    },
+    {
+     "presetId": "c25k-w3-t1",
+     "trainingId": "preset-c25k-w3-t1",
+     "week": 3,
+     "session": 1,
+     "name": "Week 3 – Training 1",
+     "summary": "4 min lopen / 2 min wandelen × 5",
+     "totalDuration": 2400,
+     "completed": false,
+     "completedAt": null
+    },
+    {
+     "presetId": "c25k-w3-t2",
+     "trainingId": "preset-c25k-w3-t2",
+     "week": 3,
+     "session": 2,
+     "name": "Week 3 – Training 2",
+     "summary": "5 min lopen / 2 min wandelen × 4",
+     "totalDuration": 2280,
+     "completed": false,
+     "completedAt": null
+    },
+    {
+     "presetId": "c25k-w4-t1",
+     "trainingId": "preset-c25k-w4-t1",
+     "week": 4,
+     "session": 1,
+     "name": "Week 4 – Training 1",
+     "summary": "6 min lopen / 2 min wandelen × 4",
+     "totalDuration": 2520,
+     "completed": false,
+     "completedAt": null
+    },
+    {
+     "presetId": "c25k-w4-t2",
+     "trainingId": "preset-c25k-w4-t2",
+     "week": 4,
+     "session": 2,
+     "name": "Week 4 – Training 2",
+     "summary": "8 min lopen / 2 min wandelen × 3",
+     "totalDuration": 2400,
+     "completed": false,
+     "completedAt": null
+    },
+    {
+     "presetId": "c25k-w5-t1",
+     "trainingId": "preset-c25k-w5-t1",
+     "week": 5,
+     "session": 1,
+     "name": "Week 5 – Training 1",
+     "summary": "10 min lopen / 2 min wandelen × 3",
+     "totalDuration": 2760,
+     "completed": false,
+     "completedAt": null
+    },
+    {
+     "presetId": "c25k-w5-t2",
+     "trainingId": "preset-c25k-w5-t2",
+     "week": 5,
+     "session": 2,
+     "name": "Week 5 – Training 2",
+     "summary": "12 min lopen / 2 min wandelen × 3",
+     "totalDuration": 3120,
+     "completed": false,
+     "completedAt": null
+    },
+    {
+     "presetId": "c25k-w6-t1",
+     "trainingId": "preset-c25k-w6-t1",
+     "week": 6,
+     "session": 1,
+     "name": "Week 6 – Training 1",
+     "summary": "15 min rustig lopen",
+     "totalDuration": 1500,
+     "completed": false,
+     "completedAt": null
+    },
+    {
+     "presetId": "c25k-w6-t2",
+     "trainingId": "preset-c25k-w6-t2",
+     "week": 6,
+     "session": 2,
+     "name": "Week 6 – Training 2",
+     "summary": "20 min rustig lopen",
+     "totalDuration": 1800,
+     "completed": false,
+     "completedAt": null
+    },
+    {
+     "presetId": "c25k-w7-t1",
+     "trainingId": "preset-c25k-w7-t1",
+     "week": 7,
+     "session": 1,
+     "name": "Week 7 – Training 1",
+     "summary": "20 min rustig lopen",
+     "totalDuration": 1800,
+     "completed": false,
+     "completedAt": null
+    },
+    {
+     "presetId": "c25k-w7-t2",
+     "trainingId": "preset-c25k-w7-t2",
+     "week": 7,
+     "session": 2,
+     "name": "Week 7 – Training 2",
+     "summary": "25 min rustig lopen",
+     "totalDuration": 2100,
+     "completed": false,
+     "completedAt": null
+    },
+    {
+     "presetId": "c25k-w8-t1",
+     "trainingId": "preset-c25k-w8-t1",
+     "week": 8,
+     "session": 1,
+     "name": "Week 8 – Training 1",
+     "summary": "25 min rustig lopen",
+     "totalDuration": 2100,
+     "completed": false,
+     "completedAt": null
+    },
+    {
+     "presetId": "c25k-w8-t2",
+     "trainingId": "preset-c25k-w8-t2",
+     "week": 8,
+     "session": 2,
+     "name": "Week 8 – Training 2",
+     "summary": "30 min rustig lopen",
+     "totalDuration": 2400,
+     "completed": false,
+     "completedAt": null
+    },
+    {
+     "presetId": "c25k-w9-t1",
+     "trainingId": "preset-c25k-w9-t1",
+     "week": 9,
+     "session": 1,
+     "name": "Week 9 – Training 1",
+     "summary": "30 min rustig lopen",
+     "totalDuration": 2400,
+     "completed": false,
+     "completedAt": null
+    },
+    {
+     "presetId": "c25k-w9-t2",
+     "trainingId": "preset-c25k-w9-t2",
+     "week": 9,
+     "session": 2,
+     "name": "Week 9 – Training 2",
+     "summary": "35 min rustig lopen",
+     "totalDuration": 2700,
+     "completed": false,
+     "completedAt": null
+    },
+    {
+     "presetId": "c25k-w10-t1",
+     "trainingId": "preset-c25k-w10-t1",
+     "week": 10,
+     "session": 1,
+     "name": "Week 10 – Training 1",
+     "summary": "25 min heel rustig lopen",
+     "totalDuration": 2100,
+     "completed": false,
+     "completedAt": null
+    },
+    {
+     "presetId": "c25k-w10-t2",
+     "trainingId": "preset-c25k-w10-t2",
+     "week": 10,
+     "session": 2,
+     "name": "Week 10 – Training 2: 5 km",
+     "summary": "🎉 5 km rustig proberen. Het blok duurt 40 minuten; ben je eerder bij 5 km, tik dan op ⏭ voor de cooling-down.",
+     "totalDuration": 3000,
+     "completed": false,
+     "completedAt": null
+    }
+   ]
+  }
+ ]
+}

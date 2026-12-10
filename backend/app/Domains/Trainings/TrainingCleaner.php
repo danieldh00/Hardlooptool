@@ -16,27 +16,27 @@ final class TrainingCleaner
 
     public const TARGETS = ['easy', 'marathon', 'threshold', 'interval', 'repetition', 'sp200', 'sp400', 'sp800'];
 
-    private const NAME_LENGTH = 80;
+    public const NAME_LENGTH = 80;
 
-    private const LABEL_LENGTH = 40;
+    public const LABEL_LENGTH = 40;
 
-    private const NOTES_LENGTH = 1000;
+    public const NOTES_LENGTH = 1000;
 
-    private const MAX_ITEMS = 50;
+    public const MAX_ITEMS = 50;
 
-    private const MAX_INNER_STEPS = 20;
+    public const MAX_INNER_STEPS = 20;
 
-    private const MAX_REPEAT = 99;
+    public const MAX_REPEAT = 99;
 
-    private const MIN_STEP = 5;
+    public const MIN_STEP = 5;
 
-    private const MAX_STEP = 4 * 3600;
+    public const MAX_STEP = 4 * 3600;
 
-    private const MAX_TOTAL = 8 * 3600;
+    public const MAX_TOTAL = 8 * 3600;
 
-    private const MIN_DISTANCE = 10;
+    public const MIN_DISTANCE = 10;
 
-    private const MAX_DISTANCE = 100000;
+    public const MAX_DISTANCE = 100000;
 
     private const MAX_PLANNED_DATES = 60;
 
@@ -218,7 +218,7 @@ final class TrainingCleaner
     /**
      * @param  list<array<string, mixed>>  $items
      */
-    private static function totalDuration(array $items): int
+    public static function totalDuration(array $items): int
     {
         $total = 0;
         foreach ($items as $item) {

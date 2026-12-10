@@ -59,4 +59,19 @@ final class TrainingCollection implements SyncCollection
     {
         return $this->table->maxChangedAt();
     }
+
+    public function find(string $id): ?array
+    {
+        return $this->table->find($id);
+    }
+
+    public function page(int $since, ?array $after, int $limit): array
+    {
+        return $this->table->page($since, $after, $limit);
+    }
+
+    public function liveCount(): int
+    {
+        return $this->table->liveCount();
+    }
 }
