@@ -361,6 +361,19 @@ a.icon { display: inline-flex; align-items: center; justify-content: center; tex
 /* Niet ingelogd: alleen het inlogscherm, geen navigatie. */
 body.locked .tabs { display: none; }
 
+/* Instellingen: hub met groepen en subpagina's. */
+.settings-group { color: var(--muted); font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; margin: 18px 4px 6px; }
+.settings-item { display: flex; align-items: center; gap: 12px; background: var(--panel); border: 1px solid var(--line); padding: 12px; margin-bottom: -1px; color: var(--text); text-decoration: none; }
+.settings-group + .settings-item { border-radius: var(--radius) var(--radius) 0 0; }
+.settings-item:has(+ .settings-group), .settings-item:last-of-type { border-radius: 0 0 var(--radius) var(--radius); margin-bottom: 0; }
+.settings-group + .settings-item:has(+ .settings-group), .settings-group + .settings-item:last-of-type { border-radius: var(--radius); }
+.settings-item .ic { font-size: 1.3rem; width: 28px; text-align: center; }
+.settings-item .tx { display: flex; flex-direction: column; min-width: 0; }
+.settings-item small { color: var(--muted); font-size: .8rem; }
+.settings-item .chev { margin-left: auto; color: var(--muted); }
+.back-link { display: inline-block; margin-top: 8px; text-decoration: none; }
+.settings-sub { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 18px 0 6px; }
+
 /* Route */
 .route .step-main { gap: 8px; }
 .route .step-main input[type="text"], .route .step-main .field { flex: 1; min-width: 0; }
