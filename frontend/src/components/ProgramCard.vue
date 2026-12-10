@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeader from '@/components/ui/PageHeader.vue'
 import AppCard from '@/components/ui/AppCard.vue'
 import HintText from '@/components/ui/HintText.vue'
 import { computed } from 'vue'
@@ -33,13 +34,12 @@ async function copy(presetId: string): Promise<void> {
 
 <template>
   <section>
-    <div class="section-head">
-      <h2>{{ followed ? '⭐ Mijn schema' : 'Schema' }}: {{ program.name }}</h2>
+    <PageHeader :title="`${followed ? '⭐ Mijn schema' : 'Schema'}: ${program.name}`">
       <FollowButton
         :id="program.id"
         :followed="followed === true"
       />
-    </div>
+    </PageHeader>
     <AppCard as="article" class="program">
       <p class="notes">
         {{ program.description }}
@@ -56,7 +56,7 @@ async function copy(presetId: string): Promise<void> {
       >
         <div>
           <strong>Volgende: {{ next.name }}</strong>
-          <span class="muted small">{{ next.summary || next.notes }} · {{ Workout.formatDuration(Workout.totalDuration(next)) }}</span>
+          <HintText as="span">{{ next.summary || next.notes }} · {{ Workout.formatDuration(Workout.totalDuration(next)) }}</HintText>
         </div>
         <AppButton
           variant="primary"
@@ -83,7 +83,7 @@ async function copy(presetId: string): Promise<void> {
             <span class="program-check">{{ isDone(training.presetId) ? '✅' : '○' }}</span>
             <div class="program-info">
               <strong>Training {{ training.session }}</strong>
-              <span class="muted small">{{ training.summary || training.notes }} · {{ Workout.formatDuration(Workout.totalDuration(training)) }}</span>
+              <HintText as="span">{{ training.summary || training.notes }} · {{ Workout.formatDuration(Workout.totalDuration(training)) }}</HintText>
             </div>
             <button
               class="icon"

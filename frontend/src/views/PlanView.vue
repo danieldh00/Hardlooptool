@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeader from '@/components/ui/PageHeader.vue'
 import AppCard from '@/components/ui/AppCard.vue'
 import HintText from '@/components/ui/HintText.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -84,15 +85,14 @@ onMounted(() => void showWeather())
 
 <template>
   <section>
-    <div class="section-head">
-      <h2>Planning</h2>
+    <PageHeader title="Planning">
       <AppButton
         size="small"
         to="/week"
       >
         📅 Deze week kiezen
       </AppButton>
-    </div>
+    </PageHeader>
     <p
       v-for="warning in warnings"
       :key="warning.code"
@@ -183,7 +183,7 @@ as="form" class="plan-form"
         <div class="plan-info">
           <span class="plan-day">{{ day === today ? 'Vandaag' : formatDay(day) }}{{ record.plannedTimes?.[day] ? ` · ${record.plannedTimes[day]}` : '' }}</span>
           <strong>{{ record.name }}</strong>
-          <span class="muted small">{{ Workout.outline(record) }}</span>
+          <HintText as="span">{{ Workout.outline(record) }}</HintText>
           <span
             class="plan-weather small"
             :title="titles[day]"

@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
+import ChipTag from '@/components/ui/ChipTag.vue'
 import { fetchStravaStatus, type Shoe } from '@/api/strava'
 import LoadLine from '@/components/LoadLine.vue'
 import ShoeList from '@/components/ShoeList.vue'
@@ -462,12 +463,12 @@ function removePlan(id: string): void {
             >
               <span class="plan-day">{{ formatDay(session.date) }}</span>
               <strong>{{ sessionName(session.name) }}</strong>
-              <span class="muted small">{{ Workout.outline(session) }}</span>
+              <HintText as="span">{{ Workout.outline(session) }}</HintText>
               <template
                 v-for="target in sessionTargets(session)"
                 :key="target"
               >
-                <span class="chip">{{ targetText(target as never, data.vdot) }}</span>{{ ' ' }}
+                <ChipTag>{{ targetText(target as never, data.vdot) }}</ChipTag>{{ ' ' }}
               </template>
             </div>
           </details>
@@ -489,7 +490,7 @@ function removePlan(id: string): void {
       >
         <div>
           <strong>{{ item.name }}</strong>
-          <span class="muted small">{{ item.finished }}/{{ item.count }} gedaan · {{ formatDay(item.first ?? '') }} – {{ formatDay(item.last ?? '') }}<template v-if="item.next"> · volgende: {{ formatDay(item.next.d) }}</template></span>
+          <HintText as="span">{{ item.finished }}/{{ item.count }} gedaan · {{ formatDay(item.first ?? '') }} – {{ formatDay(item.last ?? '') }}<template v-if="item.next"> · volgende: {{ formatDay(item.next.d) }}</template></HintText>
         </div>
         <AppButton
           variant="danger"

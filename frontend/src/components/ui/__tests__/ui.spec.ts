@@ -6,6 +6,7 @@ import ActionRow from '../ActionRow.vue'
 import AppButton from '../AppButton.vue'
 import AppCard from '../AppCard.vue'
 import BackLink from '../BackLink.vue'
+import ChipTag from '../ChipTag.vue'
 import FormField from '../FormField.vue'
 import HintText from '../HintText.vue'
 import PageHeader from '../PageHeader.vue'
@@ -116,5 +117,20 @@ describe('small pieces', () => {
     expect(mount(BackLink, { props: { to: '/x' }, slots: { default: '‹ Terug' }, global: { plugins } }).classes()).toContain('back-link')
     expect(mount(ActionRow, { slots: { default: 'x' } }).classes()).toContain('actions')
     expect(mount(SubHeading, { slots: { default: 'x' } }).classes()).toContain('settings-sub')
+  })
+})
+
+describe('ChipTag, HintText span and ToggleRow slot', () => {
+  it('renders a chip and an inline hint', () => {
+    const chip = mount(ChipTag, { slots: { default: 'x' }, attrs: { class: 'pain-chip' } })
+    expect(chip.classes()).toEqual(expect.arrayContaining(['chip', 'pain-chip']))
+    expect(mount(HintText, { props: { as: 'span' }, slots: { default: 'x' } }).element.tagName).toBe('SPAN')
+  })
+  it('passes attributes to the checkbox and renders rich label content', () => {
+    const wrapper = mount(ToggleRow, { props: { modelValue: false }, attrs: { name: 'run-1', disabled: true }, slots: { default: '<strong>Dag</strong>' } })
+    const input = wrapper.find('input')
+    expect(input.attributes('name')).toBe('run-1')
+    expect(input.attributes('disabled')).toBeDefined()
+    expect(wrapper.find('strong').text()).toBe('Dag')
   })
 })

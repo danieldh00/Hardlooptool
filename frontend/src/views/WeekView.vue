@@ -2,6 +2,8 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
+import ToggleRow from '@/components/ui/ToggleRow.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
 import HintText from '@/components/ui/HintText.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import { fetchAgendaWeek, type AgendaWeek } from '@/api/agenda'
@@ -146,8 +148,7 @@ onMounted(() => void showAgenda())
 
 <template>
   <section>
-    <div class="section-head">
-      <h2>Week {{ Stats.isoWeek(start) }}</h2>
+    <PageHeader :title="`Week ${String(Stats.isoWeek(start))}`">
       <div class="actions">
         <AppButton
           size="small"
@@ -164,7 +165,7 @@ onMounted(() => void showAgenda())
           ›
         </AppButton>
       </div>
-    </div>
+    </PageHeader>
     <HintText>
       {{ formatDay(start) }} t/m {{ formatDay(days[6] ?? start) }}. Vink de dagen aan waarop jullie rennen; de Souplessemethode gaat uit van 2 keer per week. Kies een tijd voor de gezamenlijke agenda (leeg = hele dag).
     </HintText>
@@ -188,14 +189,14 @@ onMounted(() => void showAgenda())
             v-if="states[day]"
             :class="['card', 'week-day', { past: day < today }]"
           >
-            <label class="toggle-row"><input
+            <ToggleRow
               v-model="states[day].checked"
-              type="checkbox"
               :name="`run-${day}`"
               :disabled="day < today"
               @change="toggle(day)"
             >
-              <span><strong>{{ day === today ? 'Vandaag' : formatDay(day) }}</strong><small v-if="plannedOn(day).length > 1">Ook gepland: {{ plannedOn(day).slice(1).map((training) => training.name).join(', ') }}</small></span></label>
+              <strong>{{ day === today ? 'Vandaag' : formatDay(day) }}</strong><small v-if="plannedOn(day).length > 1">Ook gepland: {{ plannedOn(day).slice(1).map((training) => training.name).join(', ') }}</small>
+            </ToggleRow>
             <div class="week-agenda small muted">
               <template v-if="agenda?.configured">
                 <template v-if="agendaItems(day).length">

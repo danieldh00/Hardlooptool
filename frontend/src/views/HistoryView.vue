@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PageHeader from '@/components/ui/PageHeader.vue'
+import ChipTag from '@/components/ui/ChipTag.vue'
 import { computed } from 'vue'
 
 import AppButton from '@/components/ui/AppButton.vue'
@@ -43,15 +45,14 @@ function remove(id: string): void {
 
 <template>
   <section>
-    <div class="section-head">
-      <h2>Geschiedenis</h2>
+    <PageHeader title="Geschiedenis">
       <AppButton
         size="small"
         @click="exportExcel"
       >
         📊 Excel
       </AppButton>
-    </div>
+    </PageHeader>
     <div class="head-actions">
       <AppButton
         size="small"
@@ -118,10 +119,11 @@ function remove(id: string): void {
                 v-if="run.rpe"
                 :class="['chip', 'rpe-chip', `rpe-${String(run.rpe)}`]"
               >RPE {{ run.rpe }}</span>
-              <span
-                v-if="run.painArea"
-                class="chip pain-chip"
-              >⚠️ {{ painLabel(run.painArea) }} {{ run.painLevel }}/10</span>
+              <ChipTag
+v-if="run.painArea"
+                class="pain-chip"
+               
+              >⚠️ {{ painLabel(run.painArea) }} {{ run.painLevel }}/10</ChipTag>
             </span>
             <span
               v-if="run.activity"
