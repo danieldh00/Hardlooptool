@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 
+import type { RunState } from './runner'
 import type { Activity, HistoryRecord, ProfileRecord, SyncMeta } from './types'
 import type { TrainingRecord } from './workout'
 
@@ -134,11 +135,7 @@ const DEFAULT_SETTINGS: Settings = {
 }
 
 /** The run in progress (position is derived from the wall clock, see CLAUDE.md "Hoe het lopen werkt"). */
-export interface ActiveRun {
-  name: string
-  finished?: boolean
-  [key: string]: unknown
-}
+export type ActiveRun = RunState
 
 export const Store = {
   trainings: collection<TrainingRecord>('trainings'),

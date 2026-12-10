@@ -36,6 +36,12 @@ async function mockEnvironment(page: Page, signedOut: boolean): Promise<void> {
 for (const screen of baselineScreens) {
   test(`baseline ${screen.name}`, async ({ page }, testInfo) => {
     await mockEnvironment(page, screen.signedOut ?? false)
+    page.on('dialog', (dialog) => void dialog.accept())
+    if (screen.seed) {
+      await page.addInitScript((entries) => {
+        for (const [key, value] of Object.entries(entries)) localStorage.setItem(`hl:${key}`, JSON.stringify(value))
+      }, screen.seed)
+    }
     await page.goto(`/${screen.hash}`)
     await page.waitForLoadState('networkidle')
     if (screen.click) await page.click(screen.click)

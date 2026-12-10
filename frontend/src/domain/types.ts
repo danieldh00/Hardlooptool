@@ -10,8 +10,9 @@ export interface SyncMeta {
 
 /** One step of the recorded run (see `stepLog` in the sync contract). */
 export interface StepLog {
-  steps: { kind: string; label: string; duration: number }[]
-  marks: [number, number, boolean][]
+  steps: { kind: string; label?: string; duration: number; distance?: number; target?: string; rep?: number; reps?: number }[]
+  /** [wall clock ms, elapsed ms, 1 = running / 0 = stopped] */
+  marks: [number, number, number][]
 }
 
 /** A finished (or abandoned) run from the app. */
