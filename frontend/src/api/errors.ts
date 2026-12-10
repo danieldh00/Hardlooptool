@@ -69,3 +69,8 @@ export function errorFromResponse(path: string, status: number, body: unknown): 
   const userMessage = userMessages[status] ?? 'Er ging iets mis. Probeer het later opnieuw.'
   return new ApiError(`Request to ${path} failed with HTTP ${String(status)}`, status, userMessage)
 }
+
+/** Message for a toast: the Dutch text of an API error, otherwise the fallback. */
+export function messageOf(error: unknown, fallback: string): string {
+  return error instanceof ApiError ? error.userMessage : fallback
+}

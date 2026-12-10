@@ -34,3 +34,10 @@ export type ActivityDetail = z.infer<typeof activityDetailSchema>
 export function fetchActivityDetail(id: string, client: ApiClient = api): Promise<ActivityDetail> {
   return client.request(`/api/activities/${encodeURIComponent(id)}/detail`, { schema: activityDetailSchema })
 }
+
+const importSchema = z.object({ imported: z.number(), skipped: z.number() })
+
+/** Sends summaries of runs (Apple Health import) in one batch. */
+export function importActivities(activities: unknown[], client: ApiClient = api): Promise<z.infer<typeof importSchema>> {
+  return client.request('/api/activities/import', { method: 'POST', body: { activities }, schema: importSchema })
+}
