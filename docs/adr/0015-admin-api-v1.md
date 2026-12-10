@@ -27,7 +27,7 @@ app publiceert contract 1.8.0 (`hardlopen/backend/src/admin/*`). Het dashboard m
   server is altijd nieuwer dan wat er ligt (`max(nu, oud + 1)`). Validatie via dezelfde cleaners als de sync.
 - Auditlog: elke schrijfactie komt in `audit_log` (`admin_api.write`) met token-naam, scope, methode, collectie, id en status, zonder
   inhoud en zonder token.
-- Nog niet in deze stap: `GET /summary` en het beheer van tokens in de app (`/api/access`).
+- `GET /summary` (sleutelcijfers voor sensoren) is een 1-op-1 port van `admin/summary.js`; contracttest tegen fixtures uit de oude code.
 
 ## Beheer in de app (`/api/access/*`)
 

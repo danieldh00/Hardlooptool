@@ -7,6 +7,7 @@
 return [
     'token_read' => env('ADMIN_TOKEN_READ', ''),
     'token_write' => env('ADMIN_TOKEN_WRITE', ''),
+    'timezone' => env('APP_TIMEZONE', 'Europe/Amsterdam'),
     'limits' => [
         'read' => 120,
         'write' => 30,
