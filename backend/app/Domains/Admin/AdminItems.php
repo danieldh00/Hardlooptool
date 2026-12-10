@@ -43,7 +43,8 @@ final class AdminItems
      */
     private static function training(array $r): array
     {
-        $items = is_array($r['items'] ?? null) ? $r['items'] : [];
+        /** @var list<array<string, mixed>> $items */
+        $items = is_array($r['items'] ?? null) ? array_values($r['items']) : [];
         $notes = $r['notes'] ?? '';
 
         return [

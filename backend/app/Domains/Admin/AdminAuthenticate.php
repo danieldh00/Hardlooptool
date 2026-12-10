@@ -73,7 +73,10 @@ final class AdminAuthenticate
     private function run(Request $request, Closure $next): Response
     {
         try {
-            return $next($request);
+            /** @var Response $response */
+            $response = $next($request);
+
+            return $response;
         } catch (AdminError|InvalidRecord $error) {
             return $error->render();
         }

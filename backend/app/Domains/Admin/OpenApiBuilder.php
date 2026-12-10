@@ -80,8 +80,9 @@ final class OpenApiBuilder
         if (! $field->editable) {
             $schema['readOnly'] = true;
         }
-        if (! $field->required && isset($schema['type']) && is_string($schema['type']) && $field->type !== 'boolean') {
-            $schema['type'] = [$schema['type'], 'null'];
+        $type = $schema['type'] ?? null;
+        if (! $field->required && is_string($type) && $field->type !== 'boolean') {
+            $schema['type'] = [$type, 'null'];
         }
 
         return $schema + ['title' => $field->label, 'x-field-type' => $field->type, 'x-editable' => $field->editable];

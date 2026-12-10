@@ -34,11 +34,11 @@ final class AdminContractTest extends AdminTestCase
         return json_decode((string) json_encode($value), true);
     }
 
-    private function seed(): void
+    private function seedRecords(): void
     {
         $fixture = $this->fixture();
+        /** @var array<string, list<array{input: array<string, mixed>, output: array<string, mixed>}>> $items */
         $items = $fixture['items'];
-        $this->assertIsArray($items);
         $collections = [
             'trainings' => app(TrainingCollection::class),
             'history' => app(HistoryCollection::class),
@@ -47,6 +47,7 @@ final class AdminContractTest extends AdminTestCase
         ];
         foreach ($collections as $name => $collection) {
             $this->assertInstanceOf(SyncCollection::class, $collection);
+            /** @var list<array<string, mixed>> $records */
             $records = [];
             foreach ($items[$name] as $case) {
                 $records[] = $case['input'];
@@ -57,7 +58,7 @@ final class AdminContractTest extends AdminTestCase
 
     public function test_meta_describes_the_same_contract(): void
     {
-        $this->seed();
+        $this->seedRecords();
         $fixture = $this->fixture();
         $meta = $this->getJson('/api/admin/v1/meta', $this->bearer($this->token('read')))->assertOk()->json();
         $this->assertIsArray($meta);
@@ -66,8 +67,8 @@ final class AdminContractTest extends AdminTestCase
         $this->assertSame('hardlopen', $meta['app']);
         $this->assertIsInt($meta['serverTime']);
 
+        /** @var list<array<string, mixed>> $expected */
         $expected = $fixture['collections'];
-        $this->assertIsArray($expected);
         $actual = $meta['collections'];
         $this->assertIsArray($actual);
         $this->assertCount(count($expected), $actual);
@@ -76,7 +77,7 @@ final class AdminContractTest extends AdminTestCase
             $this->assertIsArray($got);
             $count = $got['count'];
             unset($got['count']);
-            $this->assertEquals($this->normalised($collection), $this->normalised($got), "collection {$collection['name']}");
+            $this->assertEquals($this->normalised($collection), $this->normalised($got), 'collection '.(is_string($collection['name']) ? $collection['name'] : '?'));
             $this->assertIsInt($count);
         }
         // Live counts, tombstones excluded: 2 trainings, 3 runs, 1 profile, 2 activities, 2 programs.
@@ -93,14 +94,15 @@ final class AdminContractTest extends AdminTestCase
 
     public function test_every_item_is_identical_to_the_previous_output(): void
     {
-        $this->seed();
+        $this->seedRecords();
         $token = $this->bearer($this->token('read'));
+        /** @var array<string, list<array{input: array<string, mixed>, output: array<string, mixed>}>> $items */
         $items = $this->fixture()['items'];
-        $this->assertIsArray($items);
 
         foreach ($items as $collection => $cases) {
             foreach ($cases as $case) {
                 $id = $case['output']['id'];
+                $this->assertIsString($id);
                 $actual = $this->getJson("/api/admin/v1/{$collection}/{$id}", $token)->assertOk()->json();
                 $this->assertEquals($this->normalised($case['output']), $this->normalised($actual), "{$collection}/{$id}");
             }
@@ -109,7 +111,7 @@ final class AdminContractTest extends AdminTestCase
 
     public function test_programs_with_progress_are_identical(): void
     {
-        $this->seed();
+        $this->seedRecords();
         $actual = $this->getJson('/api/admin/v1/programs', $this->bearer($this->token('read')))->assertOk()->json('items');
 
         $this->assertEquals($this->normalised($this->fixture()['programs']), $this->normalised($actual));
@@ -119,7 +121,7 @@ final class AdminContractTest extends AdminTestCase
 
     public function test_list_pages_ascend_by_changed_at_and_include_tombstones(): void
     {
-        $this->seed();
+        $this->seedRecords();
         $token = $this->bearer($this->token('read'));
 
         $first = $this->getJson('/api/admin/v1/trainings?limit=2', $token)->assertOk();
