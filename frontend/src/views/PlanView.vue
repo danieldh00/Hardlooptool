@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import AppCard from '@/components/ui/AppCard.vue'
+import HintText from '@/components/ui/HintText.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
-import { RouterLink } from 'vue-router'
 
+import AppButton from '@/components/ui/AppButton.vue'
 import WatchLink from '@/components/WatchLink.vue'
 import { showToast, syncNow } from '@/composables/useAppState'
 import { allRuns, formatDay, isoDay, planTraining, unplanTraining, upcoming, visiblePrograms } from '@/domain/app-data'
@@ -84,12 +86,12 @@ onMounted(() => void showWeather())
   <section>
     <div class="section-head">
       <h2>Planning</h2>
-      <RouterLink
-        class="btn small"
+      <AppButton
+        size="small"
         to="/week"
       >
         📅 Deze week kiezen
-      </RouterLink>
+      </AppButton>
     </div>
     <p
       v-for="warning in warnings"
@@ -98,8 +100,9 @@ onMounted(() => void showWeather())
     >
       ⚠️ {{ warning.text }}
     </p>
-    <form
-      class="card plan-form"
+    <AppCard
+as="form" class="plan-form"
+     
       @submit.prevent="submit"
     >
       <select
@@ -155,17 +158,17 @@ onMounted(() => void showWeather())
           aria-label="Dag"
           required
         >
-        <button
-          class="btn primary"
+        <AppButton
+          variant="primary"
           type="submit"
         >
           Inplannen
-        </button>
+        </AppButton>
       </div>
-      <p class="muted small">
+      <HintText>
         Een voorbeeld of schematraining komt als kopie bij "Mijn trainingen" te staan.
-      </p>
-    </form>
+      </HintText>
+    </AppCard>
     <p
       v-if="rows.length === 0"
       class="muted"
@@ -191,12 +194,12 @@ onMounted(() => void showWeather())
             :id="record.id"
             small
           />
-          <RouterLink
-            class="btn small"
+          <AppButton
+            size="small"
             :to="`/run/${encodeURIComponent(record.id)}`"
           >
             ▶
-          </RouterLink>
+          </AppButton>
           <button
             class="icon"
             aria-label="Uit de planning halen"
@@ -213,8 +216,8 @@ onMounted(() => void showWeather())
     >
       🌤️ Stel bij Instellingen een plaats in om het weer bij je trainingen te zien.
     </p>
-    <p class="muted small">
+    <HintText>
       ⌚ <strong>Naar Watch</strong> downloadt de training als Apple-workout. Open het bestand op je iPhone en bewaar het; daarna staat hij in de Workout-app op je Watch en blijft hij daar staan. Je kunt dus alles voor de komende weken in één keer klaarzetten. Stappen met een afstand eindigen op de Watch op afstand, de rest op tijd.
-    </p>
+    </HintText>
   </section>
 </template>

@@ -2,6 +2,8 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
+import HintText from '@/components/ui/HintText.vue'
+import AppButton from '@/components/ui/AppButton.vue'
 import { fetchAgendaWeek, type AgendaWeek } from '@/api/agenda'
 import { ApiError } from '@/api/errors'
 import { isOnline, showToast, syncNow } from '@/composables/useAppState'
@@ -147,25 +149,25 @@ onMounted(() => void showAgenda())
     <div class="section-head">
       <h2>Week {{ Stats.isoWeek(start) }}</h2>
       <div class="actions">
-        <RouterLink
-          class="btn small"
+        <AppButton
+          size="small"
           :to="`/week?start=${Stats.addDays(start, -7)}`"
           aria-label="Vorige week"
         >
           ‹
-        </RouterLink>
-        <RouterLink
-          class="btn small"
+        </AppButton>
+        <AppButton
+          size="small"
           :to="`/week?start=${Stats.addDays(start, 7)}`"
           aria-label="Volgende week"
         >
           ›
-        </RouterLink>
+        </AppButton>
       </div>
     </div>
-    <p class="muted small">
+    <HintText>
       {{ formatDay(start) }} t/m {{ formatDay(days[6] ?? start) }}. Vink de dagen aan waarop jullie rennen; de Souplessemethode gaat uit van 2 keer per week. Kies een tijd voor de gezamenlijke agenda (leeg = hele dag).
-    </p>
+    </HintText>
     <p
       v-for="warning in warnings"
       :key="warning.code"
@@ -269,12 +271,12 @@ onMounted(() => void showAgenda())
           </li>
         </template>
       </ul>
-      <button
-        class="btn primary"
+      <AppButton
+        variant="primary"
         type="submit"
       >
         Opslaan
-      </button>
+      </AppButton>
     </form>
     <div class="agenda-note muted small">
       <template v-if="agendaNote">

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
+import AppCard from '@/components/ui/AppCard.vue'
 import LoadLine from '@/components/LoadLine.vue'
 import { allRuns, isoDay } from '@/domain/app-data'
 import * as Stats from '@/domain/stats'
@@ -24,7 +25,7 @@ const comma = (value: number): string => String(value).replace('.', ',')
 </script>
 
 <template>
-  <div class="card weeks">
+  <AppCard class="weeks">
     <div class="section-head">
       <h3>Weekoverzicht</h3>
       <span
@@ -53,5 +54,5 @@ const comma = (value: number): string => String(value).replace('.', ',')
     >
       ⚠️ Je meldt al twee weken pijn. Neem een paar dagen rust of loop rustiger, en ga bij aanhoudende klachten naar een fysiotherapeut.
     </p>
-  </div>
+  </AppCard>
 </template>

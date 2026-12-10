@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { RouterLink } from 'vue-router'
 
+import AppButton from '@/components/ui/AppButton.vue'
 import CustomPlanCard from '@/components/CustomPlanCard.vue'
 import GoalCard from '@/components/GoalCard.vue'
 import ProgramCard from '@/components/ProgramCard.vue'
@@ -51,12 +51,12 @@ const warnings = computed(() => Coach.warnings({ history: allRuns(), trainings: 
   <section>
     <div class="section-head">
       <h2>Mijn trainingen</h2>
-      <RouterLink
-        class="btn primary small"
+      <AppButton
+        variant="primary" size="small"
         to="/edit/new"
       >
         + Nieuw
-      </RouterLink>
+      </AppButton>
     </div>
     <p
       v-if="trainings.length === 0"

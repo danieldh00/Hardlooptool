@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
+import AppButton from '@/components/ui/AppButton.vue'
 import { fetchActivityDetail, type ActivityDetail } from '@/api/activities'
 import { ApiError } from '@/api/errors'
 import { showToast, syncNow } from '@/composables/useAppState'
@@ -19,7 +20,6 @@ import {
   ownTrainings,
   presetTrainingId,
 } from '@/domain/app-data'
-import AppButton from '@/components/ui/AppButton.vue'
 import AppCard from '@/components/ui/AppCard.vue'
 import HintText from '@/components/ui/HintText.vue'
 import SelectField from '@/components/ui/SelectField.vue'
@@ -242,12 +242,11 @@ const headLine = computed(() => {
     <p class="muted">
       Loopje niet gevonden.
     </p>
-    <RouterLink
-      class="btn"
+    <AppButton
       to="/history"
     >
       Terug
-    </RouterLink>
+    </AppButton>
   </template>
   <section
     v-else
@@ -260,9 +259,9 @@ const headLine = computed(() => {
       ← Geschiedenis
     </RouterLink>
     <h2>{{ run.name }}</h2>
-    <p class="muted small">
+    <HintText>
       {{ headLine }}
-    </p>
+    </HintText>
     <AppCard v-if="!activity">
       <p class="small">
         Voor de analyse per stap is per-seconde data nodig. Koppel Strava (Instellingen) en loop met je horloge mee; dit loopje heeft nog geen Strava-activiteit gevonden binnen 20 minuten van de start.

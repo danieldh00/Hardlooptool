@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
 
+import HintText from '@/components/ui/HintText.vue'
+
 /** Distance (km) and average heart rate fields, optional, for records and tempo at equal heart rate. */
 const distance = defineModel<string>('distance', { required: true })
 const avgHr = defineModel<string>('avgHr', { required: true })
@@ -29,7 +31,7 @@ const avgHr = defineModel<string>('avgHr', { required: true })
       >
     </label>
   </div>
-  <p class="muted small">
+  <HintText>
     Optioneel, van je horloge. Hiermee zie je records, je voorspelde 5 km-tijd en je tempo bij gelijke hartslag onder <RouterLink to="/progress">Progressie</RouterLink>.
-  </p>
+  </HintText>
 </template>
