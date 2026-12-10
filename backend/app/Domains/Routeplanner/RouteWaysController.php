@@ -1,0 +1,36 @@
+<?php
+
+namespace App\Domains\Routeplanner;
+
+use Illuminate\Http\JsonResponse;
+use RuntimeException;
+
+/**
+ * GET /api/roads: the walkable roads around a point, from the shared tile cache: {"ways": [{id, tags, geometry}], "cachedAt": epoch ms of the
+ * oldest tile used}.
+ */
+final class RouteWaysController
+{
+    public function __invoke(RouteWaysRequest $request, RouteTiles $tiles): JsonResponse
+    {
+        /** @var array{lat: numeric-string|float|int, lon: numeric-string|float|int, radius: numeric-string|int} $input */
+        $input = $request->validated();
+        $lat = (float) $input['lat'];
+        $lon = (float) $input['lon'];
+        $radius = (int) $input['radius'];
+
+        $covering = $tiles->covering($lat, $lon, $radius);
+        $max = config('routeplanner.max_tiles');
+        if (count($covering) > (is_int($max) ? $max : 64)) {
+            return new JsonResponse(['error' => 'too_large', 'message' => 'Het gebied is te groot.'], 422);
+        }
+
+        try {
+            $result = $tiles->ways($covering);
+        } catch (RuntimeException) {
+            return new JsonResponse(['error' => 'overpass_unavailable', 'message' => 'Wegenkaart tijdelijk niet beschikbaar, probeer het zo opnieuw.'], 502);
+        }
+
+        return (new JsonResponse(['ways' => $result['ways'], 'cachedAt' => $result['cachedAt']]))->header('Cache-Control', 'private, max-age=600');
+    }
+}

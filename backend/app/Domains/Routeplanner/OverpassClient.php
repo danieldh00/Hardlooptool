@@ -1,0 +1,82 @@
+<?php
+
+namespace App\Domains\Routeplanner;
+
+use Illuminate\Support\Facades\Http;
+use RuntimeException;
+use Throwable;
+
+/**
+ * Fetches the walkable roads in a bounding box from Overpass, trying the mirrors in turn.
+ */
+final class OverpassClient
+{
+    /**
+     * @return list<array{id: int, tags: array<string, mixed>, geometry: list<array{lat: float, lon: float}>}>
+     *
+     * @throws RuntimeException when no mirror answers
+     */
+    public function ways(float $south, float $west, float $north, float $east): array
+    {
+        $query = $this->query($south, $west, $north, $east);
+        $timeout = config('routeplanner.timeout_seconds');
+        $urls = config('routeplanner.overpass_urls');
+        $last = new RuntimeException('Overpass niet bereikbaar');
+
+        foreach (is_array($urls) ? $urls : [] as $url) {
+            if (! is_string($url)) {
+                continue;
+            }
+            try {
+                $json = Http::asForm()
+                    ->withHeaders(['User-Agent' => 'Hardlooptool-routeplanner'])
+                    ->timeout(is_int($timeout) ? $timeout : 45)
+                    ->post($url, ['data' => $query])
+                    ->throw()
+                    ->json();
+
+                return $this->parse($json);
+            } catch (Throwable $error) {
+                $last = new RuntimeException('Overpass niet bereikbaar: '.$error->getMessage(), 0, $error);
+            }
+        }
+
+        throw $last;
+    }
+
+    private function query(float $south, float $west, float $north, float $east): string
+    {
+        $highways = config('routeplanner.highways');
+        $filter = '^('.implode('|', is_array($highways) ? array_map(static fn (mixed $h): string => is_string($h) ? $h : '', $highways) : []).')$';
+
+        return sprintf('[out:json][timeout:40];way(%.6F,%.6F,%.6F,%.6F)["highway"~"%s"];out tags geom;', $south, $west, $north, $east, $filter);
+    }
+
+    /**
+     * @return list<array{id: int, tags: array<string, mixed>, geometry: list<array{lat: float, lon: float}>}>
+     */
+    private function parse(mixed $json): array
+    {
+        $elements = is_array($json) && is_array($json['elements'] ?? null) ? $json['elements'] : [];
+        $ways = [];
+        foreach ($elements as $element) {
+            if (! is_array($element) || ($element['type'] ?? null) !== 'way' || ! is_int($element['id'] ?? null) || ! is_array($element['geometry'] ?? null) || count($element['geometry']) < 2) {
+                continue;
+            }
+            $geometry = [];
+            foreach ($element['geometry'] as $point) {
+                if (is_array($point) && is_numeric($point['lat'] ?? null) && is_numeric($point['lon'] ?? null)) {
+                    $geometry[] = ['lat' => (float) $point['lat'], 'lon' => (float) $point['lon']];
+                }
+            }
+            if (count($geometry) < 2) {
+                continue;
+            }
+            /** @var array<string, mixed> $tags */
+            $tags = is_array($element['tags'] ?? null) ? $element['tags'] : [];
+            $ways[] = ['id' => $element['id'], 'tags' => $tags, 'geometry' => $geometry];
+        }
+
+        return $ways;
+    }
+}
