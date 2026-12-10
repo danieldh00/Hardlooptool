@@ -18,6 +18,8 @@ export const screens: Screen[] = [
   { name: 'edit', path: '/#/edit/new', view: 'src/views/EditorView.vue' },
   { name: 'plan', path: '/#/plan', view: 'src/views/PlanView.vue' },
   { name: 'history', path: '/#/history', view: 'src/views/HistoryView.vue' },
+  { name: 'week', path: '/#/week', view: 'src/views/WeekView.vue' },
+  { name: 'log-new', path: '/#/log/new', view: 'src/views/AddRunView.vue' },
   { name: 'login', path: '/#/login', view: 'src/views/LoginView.vue', visitor: 'guest' },
 ]
 

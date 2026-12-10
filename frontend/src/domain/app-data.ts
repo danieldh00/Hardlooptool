@@ -204,3 +204,44 @@ export function runLine(run: { distance?: number | null; elapsed: number; avgHr?
   if (run.avgHr) parts.push(`♥ ${String(run.avgHr)}`)
   return parts.join(' · ')
 }
+
+/** Week to plan: the coming week on Sunday, otherwise the current one. */
+export function planningWeekStart(today: string = isoDay()): string {
+  const weekday = new Date(`${today}T00:00:00Z`).getUTCDay()
+  return weekday === 0 ? Stats.addDays(today, 1) : Stats.weekStart(today)
+}
+
+/**
+ * Next trainings to suggest: from the followed programme (without a choice: the one in progress, else Souplesse),
+ * without what is done or already planned ahead. The Coach plan is already on dates.
+ */
+export function suggestionQueue(): string[] {
+  const followed = activeProgramId()
+  if (followed === CUSTOM_PROGRAM) return []
+  const done = completedPresetIds()
+  const plannedPresets = new Set(Store.trainings.all().filter((training) => training.fromPreset && upcoming(training).length).map((training) => training.fromPreset))
+  const started = Workout.PROGRAMS.filter((program) => program.trainings.some((training) => done.has(presetTrainingId(training.presetId))) && program.trainings.some((training) => !done.has(presetTrainingId(training.presetId))))
+  const program = Workout.PROGRAMS.find((candidate) => candidate.id === followed) ?? started[started.length - 1] ?? Workout.PROGRAMS.find((candidate) => candidate.id === 'souplesse5k') ?? Workout.PROGRAMS[0]
+  if (!program) return []
+  return program.trainings.filter((training) => !done.has(presetTrainingId(training.presetId)) && !plannedPresets.has(training.presetId)).map((training) => `preset:${training.presetId}`)
+}
+
+/** Picker reference of a training: a copy of a preset counts as that preset. */
+export const refOf = (training: Pick<TrainingRecord, 'id' | 'fromPreset'>): string => (training.fromPreset ? `preset:${training.fromPreset}` : training.id)
+
+/** "5,2" → 5200 m; empty → null; nonsense → undefined. */
+export function parseKm(value: string): number | null | undefined {
+  const text = value.trim().replace(',', '.')
+  if (!text) return null
+  const km = Number(text)
+  return Number.isFinite(km) && km >= 0.1 && km <= 200 ? Math.round(km * 1000) : undefined
+}
+
+/** Average heart rate 60-230; empty → null; nonsense → undefined. */
+export function parseHr(value: string | number): number | null | undefined {
+  // A number input bound with v-model gives a number once it holds a value.
+  const text = String(value).trim()
+  if (!text) return null
+  const bpm = Number(text)
+  return Number.isInteger(bpm) && bpm >= 60 && bpm <= 230 ? bpm : undefined
+}

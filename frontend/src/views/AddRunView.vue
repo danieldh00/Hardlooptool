@@ -1,0 +1,141 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { RouterLink, useRouter } from 'vue-router'
+
+import RunDataFields from '@/components/RunDataFields.vue'
+import { showToast, syncNow } from '@/composables/useAppState'
+import { isoDay, parseHr, parseKm } from '@/domain/app-data'
+import { Store } from '@/domain/storage'
+import { parseDuration } from '@/domain/workout'
+
+/** "Loopje toevoegen": a run without the app (race, loose run). */
+const router = useRouter()
+const now = new Date()
+const today = isoDay(now)
+const name = ref('Loopje')
+const day = ref(today)
+const time = ref(`${String(now.getHours()).padStart(2, '0')}:00`)
+const elapsedText = ref('')
+const distance = ref('')
+const avgHr = ref('')
+const rpe = ref(0)
+
+function submit(): void {
+  const elapsed = elapsedText.value.trim() ? parseDuration(elapsedText.value) : null
+  if (!elapsed) {
+    showToast('Vul de tijd in, bijv. 27:30')
+    return
+  }
+  const meters = parseKm(distance.value)
+  const bpm = parseHr(avgHr.value)
+  if (meters === undefined) {
+    showToast('Afstand tussen 0,1 en 200 km')
+    return
+  }
+  if (bpm === undefined) {
+    showToast('Hartslag tussen 60 en 230')
+    return
+  }
+  const [year, month, date] = day.value.split('-').map(Number)
+  const [hours, minutes] = (time.value || '12:00').split(':').map(Number)
+  const startedAt = new Date(year ?? 0, (month ?? 1) - 1, date, hours, minutes).getTime()
+  if (!Number.isFinite(startedAt) || startedAt > Date.now() + 60000) {
+    showToast('Kies een datum in het verleden')
+    return
+  }
+  Store.history.put({
+    trainingId: null,
+    name: name.value.trim().slice(0, 80) || 'Loopje',
+    startedAt,
+    elapsed,
+    planned: elapsed,
+    completed: true,
+    rpe: rpe.value || null,
+    note: null,
+    painArea: null,
+    painLevel: null,
+    distance: meters,
+    avgHr: bpm,
+  })
+  void syncNow()
+  showToast('Toegevoegd')
+  void router.push('/history')
+}
+</script>
+
+<template>
+  <section>
+    <h2>Loopje toevoegen</h2>
+    <p class="muted small">
+      Voor een wedstrijd of een loopje zonder de app. Telt mee voor je weekoverzicht, belasting en progressie.
+    </p>
+    <form
+      class="card log-form"
+      data-add
+      @submit.prevent="submit"
+    >
+      <label class="field">Naam
+        <input
+          v-model="name"
+          name="name"
+          type="text"
+          maxlength="80"
+          placeholder="Bijv. parkrun"
+        >
+      </label>
+      <div class="field-row">
+        <label class="field">Datum<input
+          v-model="day"
+          name="day"
+          type="date"
+          :max="today"
+          required
+        ></label>
+        <label class="field">Starttijd<input
+          v-model="time"
+          name="time"
+          type="time"
+          required
+        ></label>
+      </div>
+      <label class="field">Tijd<input
+        v-model="elapsedText"
+        name="elapsed"
+        type="text"
+        inputmode="numeric"
+        placeholder="u:mm:ss of mm:ss"
+      ></label>
+      <RunDataFields
+        v-model:distance="distance"
+        v-model:avg-hr="avgHr"
+      />
+      <fieldset class="rpe">
+        <legend>Hoe zwaar voelde het? <span class="muted small">optioneel</span></legend>
+        <div class="rpe-grid">
+          <label
+            v-for="n in 10"
+            :key="n"
+            :class="`rpe-${String(n)}`"
+          ><input
+            v-model.number="rpe"
+            type="radio"
+            name="rpe"
+            :value="n"
+          ><span>{{ n }}</span></label>
+        </div>
+      </fieldset>
+      <button
+        class="btn primary"
+        type="submit"
+      >
+        Toevoegen
+      </button>
+    </form>
+    <RouterLink
+      class="btn"
+      to="/history"
+    >
+      Annuleren
+    </RouterLink>
+  </section>
+</template>

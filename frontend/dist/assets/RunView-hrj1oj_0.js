@@ -1,0 +1,1 @@
+import{E as e,G as t,L as n,M as r,N as i,O as a,P as o,V as s,b as c,j as l}from"./index-Ds9rcxYY.js";var u=o({__name:`RunView`,setup(o){return(o,u)=>(n(),l(e,null,[u[1]||=a(`p`,{class:`muted`},` Het loopscherm wordt in een volgende fase overgezet. `,-1),i(t(c),{class:`btn`,to:`/`},{default:s(()=>[...u[0]||=[r(` Terug `,-1)]]),_:1})],64))}});export{u as default};
