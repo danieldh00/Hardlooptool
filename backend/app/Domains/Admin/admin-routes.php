@@ -8,6 +8,7 @@ use App\Domains\Admin\AdminMetaController;
 use App\Domains\Admin\AdminOpenApiController;
 use App\Domains\Admin\AdminShowController;
 use App\Domains\Admin\AdminStoreController;
+use App\Domains\Admin\AdminSummaryController;
 use App\Domains\Admin\AdminUpdateController;
 use Illuminate\Support\Facades\Route;
 
@@ -15,6 +16,7 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('admin/v1')->middleware(AdminAuthenticate::class)->group(function (): void {
     Route::get('meta', AdminMetaController::class)->name('admin.meta');
     Route::get('openapi.json', AdminOpenApiController::class)->name('admin.openapi');
+    Route::get('summary', AdminSummaryController::class)->name('admin.summary');
     Route::get('{collection}', AdminIndexController::class)->name('admin.index');
     Route::post('{collection}', AdminStoreController::class)->name('admin.store');
     Route::get('{collection}/{id}', AdminShowController::class)->name('admin.show');

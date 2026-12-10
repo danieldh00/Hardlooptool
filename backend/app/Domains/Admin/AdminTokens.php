@@ -108,6 +108,23 @@ final class AdminTokens
         return ['token' => $token, 'model' => $model];
     }
 
+    /**
+     * The tokens from the server configuration, for the overview in the app.
+     *
+     * @return list<array{name: string, scope: string}>
+     */
+    public function envList(): array
+    {
+        $list = [];
+        foreach (['write' => 'token_write', 'read' => 'token_read'] as $scope => $key) {
+            if ($this->envToken($key) !== null) {
+                $list[] = ['name' => 'admin_'.$key, 'scope' => $scope];
+            }
+        }
+
+        return $list;
+    }
+
     private function envToken(string $key): ?string
     {
         $value = config("admin.{$key}");

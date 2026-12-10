@@ -27,4 +27,14 @@ app publiceert contract 1.8.0 (`hardlopen/backend/src/admin/*`). Het dashboard m
   server is altijd nieuwer dan wat er ligt (`max(nu, oud + 1)`). Validatie via dezelfde cleaners als de sync.
 - Auditlog: elke schrijfactie komt in `audit_log` (`admin_api.write`) met token-naam, scope, methode, collectie, id en status, zonder
   inhoud en zonder token.
-- Nog niet in deze stap: `GET /summary` en het beheer van tokens in de app (`/api/access`).
+- `GET /summary` (sleutelcijfers voor sensoren) is een 1-op-1 port van `admin/summary.js`; contracttest tegen fixtures uit de oude code.
+
+## Beheer in de app (`/api/access/*`)
+
+- Voor het scherm Instellingen > API-toegang. Achter `auth:sanctum` (sessie van een ingelogde gebruiker), drie lagen zoals in de oude app:
+  ingelogd, ontgrendeld met het beheerderswachtwoord (30 minuten, in de sessie, vervalt bij een nieuw wachtwoord of uitloggen), en elke
+  wijziging (token maken, roteren, intrekken, wachtwoord wijzigen) vraagt het wachtwoord opnieuw.
+- Het beheerderswachtwoord (minimaal 12 tekens) staat als hash in `admin_settings`. Instellen of resetten bewijs je met het wachtwoord van je eigen
+  account (in de oude app de toegangscode; de API-sleutel heet daarom nog `accessCode`). Een reset trekt alle tokens in. Pogingen delen één emmer
+  (10 per 15 minuten).
+- Elke actie komt in het auditlog (`audit_log`, events `admin_access.*` en `admin_api.write`), nooit met token of wachtwoord.
