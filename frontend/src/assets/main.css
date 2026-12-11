@@ -491,6 +491,8 @@ body.locked .tabs { display: none; }
   .route-side h2 { margin-top: 0; }
   #route-result { min-width: 0; }
   #route-result .route-map { margin-top: 0; }
+}
+
 /* Home on desktop: today next to the week, then two columns (schema | own trainings). */
 @media (min-width: 900px) {
   .home-top { display: grid; grid-template-columns: 1.4fr 1fr; gap: var(--block-gap); align-items: stretch; margin-bottom: var(--block-gap); }
