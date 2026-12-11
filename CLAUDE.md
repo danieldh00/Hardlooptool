@@ -447,3 +447,9 @@ Playwright/Chromium staat in de cloud-sandbox klaar
   dat de Cloudflared-route (`246b612c-hardlopen:3200`) nog klopt. Wordt de
   repo opnieuw toegevoegd in plaats van hersteld, dan verandert de slug —
   zie hierboven.
+
+## Graphify (code-graph voor sessies)
+Hulpmiddel in de sessie: Graphify (`graphifyy`, vaste versie in `.claude/hooks/graphify-start.sh`) bouwt bij sessiestart een kennisgraaf van de code (SessionStart-hook, geen model, geen sleutel; installatie van uv en graphifyy via PyPI, op vaste versie; de hook slaat CI over). Het zit niet in het product.
+- `graphify def NAAM`, `graphify callers NAAM`, `graphify importers BESTAND`, `graphify outline BESTAND`, `graphify query "vraag"` geven file:line zonder brede greps. Leeg antwoord: val terug op `rg`.
+- `graphify-out/` staat in `.gitignore` en wordt nooit gecommit. Na grote wijzigingen: `graphify update .`.
+- Geen `graphify claude install` en geen Glob/Grep-hook.
