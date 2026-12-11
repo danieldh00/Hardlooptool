@@ -1,4 +1,4 @@
-<script setup lang="ts">
+<script setup lang="ts" generic="T extends boolean | string = boolean | string">
 import { RouterLink } from 'vue-router'
 
 /**
@@ -9,7 +9,7 @@ import { RouterLink } from 'vue-router'
  * Checkbox and radio rows take a `label` (or the default slot) and an optional `hint`.
  */
 defineOptions({ inheritAttrs: false })
-const model = defineModel<boolean | string>()
+const model = defineModel<T>()
 defineProps<{ to?: string; icon?: string; title?: string; type?: 'checkbox' | 'radio'; name?: string; value?: string; label?: string; hint?: string }>()
 </script>
 
