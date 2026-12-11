@@ -160,7 +160,9 @@ async function make(again: boolean): Promise<void> {
     state.routes = routes
     state.index = 0
     state.view = null
-    status.value = error ? MESSAGES[error] : ''
+    status.value = error === 'geen' && now.lit === 'strict'
+      ? `${MESSAGES.geen} Met "Alleen verlicht" valt veel weg: kies "Liever verlicht" of kortere afstand.`
+      : error ? MESSAGES[error] : ''
   } catch {
     status.value = 'Wegen ophalen lukte niet (geen verbinding of OpenStreetMap druk). Probeer het zo opnieuw.'
   } finally {
