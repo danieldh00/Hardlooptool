@@ -107,7 +107,7 @@ main { max-width: 640px; margin: 0 auto; padding: 0 var(--page-pad); }
 .resume span { display: block; font-size: .9rem; color: #bbf7d0; }
 
 .section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: .6rem; }
-.section-head h2 { margin-bottom: 0; }
+.section-head h2 { margin: 0; }
 .other-programs { margin-top: 16px; }
 .other-programs > summary { cursor: pointer; padding: 12px 0; }
 .other-programs > summary .muted { margin-left: 4px; }
@@ -432,9 +432,9 @@ body.locked .tabs { display: none; }
 .day-strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--sp-1); margin-bottom: var(--block-gap); }
 .day-cell { display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); min-width: 0; }
 .day-cell b { display: block; width: 100%; text-align: center; padding: var(--sp-2) 0; border-radius: 10px; background: var(--panel-2); color: var(--text); font-weight: 500; border: 1px solid transparent; }
-.day-cell.done b { background: var(--accent); color: var(--accent-text); }
-.day-cell.planned b { border-color: var(--accent); }
-.day-cell.today b { border-color: var(--text); }
+.day-cell.day-done b { background: var(--accent); color: var(--accent-text); }
+.day-cell.day-planned b { border-color: var(--accent); }
+.day-cell.day-today b { border-color: var(--text); }
 
 .segment-bar { display: flex; gap: 2px; height: 40px; }
 .segment-bar.large { height: 56px; }
