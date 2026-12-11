@@ -46,14 +46,20 @@ const weekRuns = computed(() => week.value.filter((day) => day.state === 'done')
 </script>
 
 <template>
-  <TodayCard />
-  <DayStrip :days="week" />
-  <div class="home-block week-stats">
-    <StatTile
-      :value="weekRuns"
-      label="loopjes deze week"
-    />
+  <div class="home-top">
+    <TodayCard />
+    <div class="home-week">
+      <DayStrip :days="week" />
+      <div class="home-block week-stats">
+        <StatTile
+          :value="weekRuns"
+          label="loopjes deze week"
+        />
+      </div>
+    </div>
   </div>
+  <div class="home-cols">
+  <div class="home-col">
   <GoalCard />
   <AlertNote
     v-for="warning in warnings"
@@ -78,6 +84,8 @@ const weekRuns = computed(() => week.value.filter((day) => day.state === 'done')
     :program="followedProgram"
     :followed="true"
   />
+  </div>
+  <div class="home-col">
   <section>
     <PageHeader title="Mijn trainingen">
       <AppButton
@@ -99,6 +107,8 @@ const weekRuns = computed(() => week.value.filter((day) => day.state === 'done')
       :training="training"
     />
   </section>
+  </div>
+  </div>
   <details
     v-if="followed"
     class="other-programs"
