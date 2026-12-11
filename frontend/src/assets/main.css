@@ -484,6 +484,15 @@ body.locked .tabs { display: none; }
   .plan-open { width: auto; align-self: flex-start; }
 }
 
+/* Route on desktop: form on the left, map and result on the right. */
+@media (min-width: 900px) {
+  .route-layout { display: grid; grid-template-columns: 360px 1fr; gap: var(--page-pad); align-items: start; }
+  .route-side { position: sticky; top: 80px; }
+  .route-side h2 { margin-top: 0; }
+  #route-result { min-width: 0; }
+  #route-result .route-map { margin-top: 0; }
+}
+
 /* Home on desktop: today next to the week, then two columns (schema | own trainings). */
 @media (min-width: 900px) {
   .home-top { display: grid; grid-template-columns: 1.4fr 1fr; gap: var(--block-gap); align-items: stretch; margin-bottom: var(--block-gap); }

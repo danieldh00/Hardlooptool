@@ -27,6 +27,8 @@ const status = ref('')
 const sheet = ref(false)
 const box = ref<HTMLElement | null>(null)
 const boxWidth = ref(340)
+/** Desktop (>= 900 px): the map fills the right-hand column. */
+const desktop = ref(false)
 const canShare = typeof navigator.canShare === 'function'
 
 const litOptions = [
@@ -37,6 +39,7 @@ const litOptions = [
 
 function measure(): void {
   boxWidth.value = box.value?.clientWidth || 340
+  desktop.value = window.innerWidth >= 900
 }
 onMounted(() => {
   measure()
@@ -45,8 +48,10 @@ onMounted(() => {
 onBeforeUnmount(() => { window.removeEventListener('resize', measure) })
 
 const route = computed(() => state.routes[state.index] ?? state.routes[0])
-const mapWidth = computed(() => (state.big ? boxWidth.value : Math.min(boxWidth.value, 600)))
-const mapHeight = computed(() => (state.big ? Math.max(320, Math.round(window.innerHeight * 0.65)) : 280))
+const mapWidth = computed(() => (state.big || desktop.value ? boxWidth.value : Math.min(boxWidth.value, 600)))
+const mapHeight = computed(() =>
+  state.big ? Math.max(320, Math.round(window.innerHeight * 0.65)) : desktop.value ? Math.max(420, window.innerHeight - 260) : 280,
+)
 const km1 = (meters: number): string => String(Math.round(meters / 100) / 10).replace('.', ',')
 const pct = (value: number): string => `${String(Math.round(value * 100))}%`
 const hasDoubled = computed(() => (route.value?.doubled.length ?? 0) > 0)
@@ -201,6 +206,8 @@ async function downloadGpx(share: boolean): Promise<void> {
 
 <template>
   <section class="route">
+    <div class="route-layout">
+    <div class="route-side">
     <h2>Route</h2>
     <HintText>Maakt een rondje vanaf je startpunt met wegen uit OpenStreetMap. Verlichting is het hoofdcriterium.</HintText>
     <form
@@ -293,6 +300,7 @@ async function downloadGpx(share: boolean): Promise<void> {
     <HintText id="route-status">
       {{ status }}
     </HintText>
+    </div>
     <div
       id="route-result"
       ref="box"
@@ -359,6 +367,7 @@ async function downloadGpx(share: boolean): Promise<void> {
           </AppButton>
         </div>
       </template>
+    </div>
     </div>
   </section>
 </template>
