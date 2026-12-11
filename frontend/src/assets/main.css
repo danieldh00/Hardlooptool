@@ -469,3 +469,17 @@ body.locked .tabs { display: none; }
   main.wide { max-width: 1200px; }
   .toast { bottom: var(--sp-5); }
 }
+
+/* Planning: list + detail on desktop; on a phone only the list shows. */
+.plan-detail { display: none; }
+@media (min-width: 900px) {
+  .plan-split { display: grid; grid-template-columns: 360px 1fr; gap: var(--block-gap); align-items: start; }
+  .plan-split .plan { margin: 0; }
+  .plan li { cursor: pointer; padding: var(--sp-3); border-radius: 12px; border-bottom: 0; }
+  .plan li.selected { background: var(--panel-2); }
+  .plan li .plan-actions { display: none; }
+  .plan-detail { display: flex; position: sticky; top: 80px; }
+  .plan-detail-stats { display: flex; gap: var(--sp-6); }
+  .plan-detail-actions { display: flex; flex-wrap: wrap; gap: var(--sp-3); }
+  .plan-open { width: auto; align-self: flex-start; }
+}

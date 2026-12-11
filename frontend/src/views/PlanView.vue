@@ -7,9 +7,12 @@ import HintText from '@/components/ui/HintText.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 
 import AppButton from '@/components/ui/AppButton.vue'
+import AppCard from '@/components/ui/AppCard.vue'
+import SegmentBar from '@/components/ui/SegmentBar.vue'
+import StatTile from '@/components/ui/StatTile.vue'
 import WatchLink from '@/components/WatchLink.vue'
 import { showToast, syncNow } from '@/composables/useAppState'
-import { allRuns, formatDay, isoDay, planTraining, unplanTraining, upcoming, visiblePrograms } from '@/domain/app-data'
+import { allRuns, formatDay, isoDay, planTraining, stripSegments, unplanTraining, upcoming, visiblePrograms } from '@/domain/app-data'
 import * as Coach from '@/domain/coach'
 import * as Stats from '@/domain/stats'
 import { Store, track } from '@/domain/storage'
@@ -34,6 +37,10 @@ const rows = computed(() =>
     .flatMap((record) => upcoming(record).map((day) => ({ day, record })))
     .sort((a, b) => a.day.localeCompare(b.day) || a.record.name.localeCompare(b.record.name, 'nl')),
 )
+/** Desktop: the row shown in the detail panel (first row until one is picked). */
+const selectedKey = ref('')
+const rowKey = (day: string, id: string): string => `${id}|${day}`
+const current = computed(() => rows.value.find(({ day, record }) => rowKey(day, record.id) === selectedKey.value) ?? rows.value[0] ?? null)
 const warnings = computed(() => {
   track()
   return Coach.warnings({ history: allRuns(), trainings: Store.trainings.all(), today })
@@ -202,10 +209,13 @@ onMounted(() => void showWeather())
     >
       Nog niets gepland.
     </p>
+    <div class="plan-split">
     <ul class="plan">
       <li
         v-for="{ day, record } in rows"
-        :key="`${record.id}|${day}`"
+        :key="rowKey(day, record.id)"
+        :class="{ selected: current !== null && rowKey(current.day, current.record.id) === rowKey(day, record.id) }"
+        @click="selectedKey = rowKey(day, record.id)"
       >
         <div class="plan-info">
           <span class="plan-day">{{ day === today ? 'Vandaag' : formatDay(day) }}{{ record.plannedTimes?.[day] ? ` · ${record.plannedTimes[day]}` : '' }}</span>
@@ -237,6 +247,41 @@ onMounted(() => void showWeather())
         </div>
       </li>
     </ul>
+    <AppCard
+      v-if="current"
+      class="plan-detail hero"
+    >
+      <span class="kicker">{{ current.day === today ? 'Vandaag' : formatDay(current.day) }}{{ current.record.plannedTimes?.[current.day] ? ` · ${current.record.plannedTimes[current.day]}` : '' }}</span>
+      <h2>{{ current.record.name }}</h2>
+      <SegmentBar
+        :segments="stripSegments(Workout.flatten(current.record))"
+        size="large"
+      />
+      <div class="plan-detail-stats">
+        <StatTile
+          :value="Workout.formatDuration(Workout.totalDuration(current.record))"
+          label="duur"
+        />
+        <StatTile
+          :value="Workout.flatten(current.record).length"
+          label="stappen"
+        />
+      </div>
+      <span class="muted small">{{ forecast[current.day] ?? '' }}</span>
+      <div class="plan-detail-actions">
+        <AppButton
+          variant="primary"
+          :to="`/run/${encodeURIComponent(current.record.id)}`"
+        >
+          ▶ Start training
+        </AppButton>
+        <WatchLink :id="current.record.id" />
+        <AppButton @click="unplan(current.record.id, current.day)">
+          Uit de planning halen
+        </AppButton>
+      </div>
+    </AppCard>
+    </div>
     <p
       v-if="!hasPlace"
       class="muted small"
