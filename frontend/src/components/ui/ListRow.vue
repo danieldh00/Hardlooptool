@@ -9,8 +9,13 @@ import { RouterLink } from 'vue-router'
  * Checkbox and radio rows take a `label` (or the default slot) and an optional `hint`.
  */
 defineOptions({ inheritAttrs: false })
-const model = defineModel<T>()
-defineProps<{ to?: string; icon?: string; title?: string; type?: 'checkbox' | 'radio'; name?: string; value?: string; label?: string; hint?: string }>()
+const props = defineProps<{ modelValue?: T; to?: string; icon?: string; title?: string; type?: 'checkbox' | 'radio'; name?: string; value?: string; label?: string; hint?: string }>()
+const emit = defineEmits<{ 'update:modelValue': [value: T] }>()
+
+function change(event: Event): void {
+  const input = event.target as HTMLInputElement
+  emit('update:modelValue', (props.type === 'radio' ? props.value : input.checked) as T)
+}
 </script>
 
 <template>
@@ -27,10 +32,11 @@ defineProps<{ to?: string; icon?: string; title?: string; type?: 'checkbox' | 'r
     :class="type === 'radio' ? 'radio-row' : 'toggle-row'"
   ><input
     v-bind="$attrs"
-    v-model="model"
     :type="type ?? 'checkbox'"
+    :checked="type === 'radio' ? modelValue === value : Boolean(modelValue)"
     :name="name"
     :value="value"
+    @change="change"
   >
     <span><slot>{{ label }}</slot><small v-if="hint">{{ hint }}</small></span></label>
 </template>
