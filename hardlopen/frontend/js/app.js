@@ -1506,7 +1506,11 @@
             Store.saveSettings({ routeStart: place });
             form.elements.start.value = place.name;
           },
-          () => toast('Locatie geweigerd of niet gevonden'),
+          (err) => toast(err.code === 1
+            ? 'Locatie geweigerd: sta locatie toe voor deze site, of typ een adres en tik op 🔎'
+            : err.code === 3
+              ? 'Locatie bepalen duurde te lang. Typ een adres en tik op 🔎'
+              : 'Locatie niet beschikbaar op dit toestel. Typ een adres en tik op 🔎'),
           { enableHighAccuracy: true, timeout: 15000 },
         );
       } else if (act === 'pick') {
