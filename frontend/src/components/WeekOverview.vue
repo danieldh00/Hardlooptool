@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
+import AlertNote from '@/components/ui/AlertNote.vue'
 import AppCard from '@/components/ui/AppCard.vue'
 import LoadLine from '@/components/LoadLine.vue'
 import { allRuns, isoDay } from '@/domain/app-data'
@@ -48,11 +49,8 @@ const comma = (value: number): string => String(value).replace('.', ',')
       </span>
     </div>
     <LoadLine />
-    <p
-      v-if="painAdvice"
-      class="warning small"
-    >
-      ⚠️ Je meldt al twee weken pijn. Neem een paar dagen rust of loop rustiger, en ga bij aanhoudende klachten naar een fysiotherapeut.
-    </p>
+    <AlertNote v-if="painAdvice">
+      Je meldt al twee weken pijn. Neem een paar dagen rust of loop rustiger, en ga bij aanhoudende klachten naar een fysiotherapeut.
+    </AlertNote>
   </AppCard>
 </template>

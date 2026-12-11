@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 
 import HintText from '@/components/ui/HintText.vue'
+import AlertNote from '@/components/ui/AlertNote.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import CustomPlanCard from '@/components/CustomPlanCard.vue'
@@ -26,13 +27,12 @@ const warnings = computed(() => Coach.warnings({ history: allRuns(), trainings: 
 
 <template>
   <GoalCard />
-  <p
+  <AlertNote
     v-for="warning in warnings"
     :key="warning.code"
-    class="warning small"
   >
-    ⚠️ {{ warning.text }}
-  </p>
+    {{ warning.text }}
+  </AlertNote>
   <RouterLink
     v-if="active && !active.finished"
     class="resume card"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AlertNote from '@/components/ui/AlertNote.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import AppCard from '@/components/ui/AppCard.vue'
 import HintText from '@/components/ui/HintText.vue'
@@ -93,13 +94,12 @@ onMounted(() => void showWeather())
         📅 Deze week kiezen
       </AppButton>
     </PageHeader>
-    <p
+    <AlertNote
       v-for="warning in warnings"
       :key="warning.code"
-      class="warning small"
     >
-      ⚠️ {{ warning.text }}
-    </p>
+      {{ warning.text }}
+    </AlertNote>
     <AppCard
 as="form" class="plan-form"
      

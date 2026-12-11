@@ -68,7 +68,8 @@ main { max-width: 640px; margin: 0 auto; padding: 0 16px; }
 .resume { border-color: var(--accent); background: #14532d; margin-top: 16px; }
 .resume span { display: block; font-size: .9rem; color: #bbf7d0; }
 
-.section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: .6rem; }
+.section-head h2 { margin-bottom: 0; }
 .other-programs { margin-top: 16px; }
 .other-programs > summary { cursor: pointer; padding: 12px 0; }
 .other-programs > summary .muted { margin-left: 4px; }
@@ -248,7 +249,7 @@ body.running { padding-bottom: env(safe-area-inset-bottom); }
 .week-bar span { display: block; height: 100%; background: var(--accent); }
 .week-time { grid-area: time; text-align: right; font-variant-numeric: tabular-nums; font-size: .9rem; }
 .week-meta { grid-area: meta; }
-.warning { background: #422006; border: 1px solid #a16207; color: #fef3c7; border-radius: 10px; padding: 8px 10px; margin: 10px 0 0; }
+.warning { background: #422006; border: 1px solid #a16207; color: #fef3c7; border-radius: 10px; padding: 8px 10px; margin: 10px 0; }
 
 /* Weer bij de planning, agendalink */
 .plan-weather { color: var(--muted); }
