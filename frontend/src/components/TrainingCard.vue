@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 
+import SegmentBar from '@/components/ui/SegmentBar.vue'
 import ChipTag from '@/components/ui/ChipTag.vue'
 import AppCard from '@/components/ui/AppCard.vue'
 import AppButton from '@/components/ui/AppButton.vue'
@@ -39,13 +40,7 @@ async function copy(): Promise<void> {
       <h3>{{ training.name }}</h3>
       <span class="total">{{ Workout.formatDuration(Workout.totalDuration(training)) }}</span>
     </div>
-    <div class="strip">
-      <span
-        v-for="(segment, index) in strip"
-        :key="index"
-        :style="{ flex: segment.flex, background: segment.color }"
-      />
-    </div>
+    <SegmentBar :segments="strip" />
     <div class="chips">
       <ChipTag
         v-for="chip in chips"

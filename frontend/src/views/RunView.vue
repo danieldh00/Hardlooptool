@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
+import SegmentBar from '@/components/ui/SegmentBar.vue'
 import ChipTag from '@/components/ui/ChipTag.vue'
 import HintText from '@/components/ui/HintText.vue'
 import AppButton from '@/components/ui/AppButton.vue'
@@ -331,13 +332,7 @@ onBeforeUnmount(() => {
     <p class="big-total">
       {{ Workout.formatDuration(Workout.totalDuration(training)) }}
     </p>
-    <div class="strip">
-      <span
-        v-for="(segment, index) in prestart.strip"
-        :key="index"
-        :style="{ flex: segment.flex, background: segment.color }"
-      />
-    </div>
+    <SegmentBar :segments="prestart.strip" size="large" />
     <div class="chips">
       <ChipTag
         v-for="chip in prestart.chips"
