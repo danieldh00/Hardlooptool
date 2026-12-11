@@ -75,6 +75,27 @@ const hub = computed(() => {
     <template v-else>
       <h2>Instellingen</h2>
       <HintText>Piepjes, weer en dit toestel gelden alleen hier; koppelingen en meldingen horen bij je account.</HintText>
+      <div class="settings-group">
+        Overzicht
+      </div>
+      <SettingsItem
+        to="/history"
+        icon="📅"
+        title="Geschiedenis"
+        hint="Alle loopjes en je dagboek"
+      />
+      <SettingsItem
+        to="/progress"
+        icon="📈"
+        title="Progressie"
+        hint="Records en tempo bij gelijke hartslag"
+      />
+      <SettingsItem
+        to="/week"
+        icon="🗓️"
+        title="Weekplanning"
+        hint="Dagen en tijden voor deze week"
+      />
       <template
         v-for="row in hub"
         :key="'group' in row ? row.group : row.key"

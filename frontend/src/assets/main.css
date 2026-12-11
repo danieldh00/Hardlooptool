@@ -127,7 +127,7 @@ main { max-width: 640px; margin: 0 auto; padding: 0 var(--page-pad); }
 
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  min-height: 44px; padding: 0 16px; border-radius: 10px;
+  min-height: 52px; padding: 0 16px; border-radius: 10px;
   border: 1px solid var(--line); background: var(--panel-2); color: var(--text);
   font: inherit; font-weight: 600; text-decoration: none; cursor: pointer;
 }
@@ -420,3 +420,30 @@ body.locked .tabs { display: none; }
 .route .route-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
 .route-stats .card { flex: 1; min-width: 0; text-align: center; margin-bottom: 0; padding: 10px 6px; }
 @media (max-width: 420px) { .tabs a { font-size: .66rem; min-width: 0; } }
+
+/* Redesign components: StatTile, DayStrip, SegmentBar, SheetPanel, hero card. */
+.stat-tile { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+.stat-tile .num { font-size: 2rem; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stat-tile.large .num { font-size: 4rem; }
+.stat-tile .num small { font-size: .45em; font-weight: 500; margin-left: 4px; color: var(--muted); }
+
+.day-strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--sp-1); margin-bottom: var(--block-gap); }
+.day-cell { display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); min-width: 0; }
+.day-cell b { display: block; width: 100%; text-align: center; padding: var(--sp-2) 0; border-radius: 10px; background: var(--panel-2); color: var(--text); font-weight: 500; border: 1px solid transparent; }
+.day-cell.done b { background: var(--accent); color: var(--accent-text); }
+.day-cell.planned b { border-color: var(--accent); }
+.day-cell.today b { border-color: var(--text); }
+
+.segment-bar { display: flex; gap: 2px; height: 40px; }
+.segment-bar.large { height: 56px; }
+.segment-bar i { border-radius: 6px; min-width: 2px; }
+
+.hero { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-5) var(--page-pad); }
+.hero h2 { margin: 0; font-size: 1.6rem; }
+.hero .kicker, .kicker { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.home-block { margin-bottom: var(--block-gap); }
+
+.sheet-backdrop { position: fixed; inset: 0; z-index: 20; background: rgba(0, 0, 0, .55); display: flex; align-items: flex-end; justify-content: center; }
+.sheet { width: 100%; max-width: 640px; max-height: 85vh; overflow: auto; background: var(--panel); border-top: 1px solid var(--line); border-radius: var(--radius) var(--radius) 0 0; padding: var(--page-pad) var(--page-pad) calc(var(--page-pad) + env(safe-area-inset-bottom)); }
+.sheet header { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--sp-4); }
+.sheet-close { min-width: 44px; min-height: 44px; background: none; border: 0; color: var(--muted); font-size: 1.1rem; }
