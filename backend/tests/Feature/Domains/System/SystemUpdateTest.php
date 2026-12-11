@@ -129,13 +129,14 @@ final class SystemUpdateTest extends TestCase
 
     public function test_latest_release_is_read_from_github_and_a_failure_keeps_the_old_value(): void
     {
-        Http::fake(['api.github.com/*' => Http::response(['tag_name' => 'v2.0.1', 'html_url' => 'https://github.com/x/y/releases/tag/v2.0.1', 'published_at' => '2026-12-11T05:00:00Z'])]);
+        Http::fake(['api.github.com/*' => Http::sequence()
+            ->push(['tag_name' => 'v2.0.1', 'html_url' => 'https://github.com/x/y/releases/tag/v2.0.1', 'published_at' => '2026-12-11T05:00:00Z'])
+            ->push('', 500)]);
         $latest = app(LatestRelease::class);
 
         $this->assertTrue($latest->refresh());
         $this->assertSame('2.0.1', $this->cachedVersion($latest));
 
-        Http::fake(['api.github.com/*' => Http::response('', 500)]);
         $this->assertFalse($latest->refresh());
         $this->assertSame('2.0.1', $this->cachedVersion($latest));
     }
