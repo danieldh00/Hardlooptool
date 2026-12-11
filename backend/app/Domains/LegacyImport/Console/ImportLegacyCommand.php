@@ -14,7 +14,8 @@ final class ImportLegacyCommand extends Command
 {
     protected $signature = 'hardlopen:import
         {--file= : Snapshot-bestand (JSON van GET /api/sync van de oude app) in plaats van de legacy-database}
-        {--dry-run : Alles uitvoeren en vergelijken, daarna terugdraaien}';
+        {--dry-run : Alles uitvoeren en vergelijken, daarna terugdraaien}
+        {--json : Alleen het resultaat als JSON op stdout (voor scripts/import-rapport.py)}';
 
     protected $description = 'Importeert de gegevens van de oude Hardlooptool (idempotent, met telling en vergelijking)';
 
@@ -25,6 +26,12 @@ final class ImportLegacyCommand extends Command
         $source = is_string($file) && $file !== '' ? new FileLegacySource($file) : new DatabaseLegacySource;
 
         $result = $importer->run($source, $dryRun);
+
+        if ($this->option('json')) {
+            $this->line((string) json_encode(['dryRun' => $dryRun] + $result, JSON_UNESCAPED_UNICODE));
+
+            return $result['ok'] ? self::SUCCESS : self::FAILURE;
+        }
 
         $this->line($dryRun ? 'Droogloop: er is niets opgeslagen.' : 'Import uitgevoerd.');
         $rows = [];

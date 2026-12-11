@@ -12,7 +12,7 @@ Bijgewerkt: 2026-12-10.
 | 1 | Auth en gebruikers | fundament klaar: inloggen, "Ingelogd blijven", auditlog |
 | 2 | Domeinen één voor één | backend: datamodel, `/api/sync` en `hardlopen:import` voor trainingen, geschiedenis, profiel, activiteiten (ADR 0014); admin-API `/api/admin/v1` contract 1.8.0 (ADR 0015, tokenbeheer in de app, `/summary`); routeplanner-wegencache `GET /api/roads` (ADR 0021); Vue-views, runner en export volgen |
 | 3 | Achtergrondtaken, mail, koppelingen (Strava, agenda, push) | Strava, agenda en push (ADR 0020) in PR; mail volgt |
-| 4 | Cutover | plan in `docs/CUTOVER.md`; wacht op expliciet akkoord |
+| 4 | Cutover | plan in `docs/CUTOVER.md`; servertaak 0010 (controle en omzetten) klaar; Daniël draait hem |
 | 5 | Oude code verwijderen | wacht op expliciet akkoord |
 
 ## Open punten fase 0

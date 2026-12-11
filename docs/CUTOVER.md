@@ -33,3 +33,15 @@ en gebeurt pas na expliciet akkoord van Daniël (ADR 0002). Dit document is de p
 4. Vergelijking opnieuw (nul verschil), dan verkeer omzetten.
 5. Controle: inloggen, trainingen, geschiedenis, exports, kalenderfeed, meldingen. Terugval: verkeer terug naar de oude app.
 6. Pas na een rustige periode en nieuw akkoord: oude code en oude database opruimen.
+
+## Uitvoeren met servertaak 0010
+
+`ops/servertaken/0010-overstap.sh <stack> controle` is de droogloop (oude app blijft draaien, niets wordt opgeslagen):
+back-up van de oude database, hersteltest in een wegwerpdatabase met aantallen per tabel, daarna `hardlopen:import --dry-run`
+op die kopie. Resultaat staat in `<stackmap>/overstap/<tijd>/` (`oud.dump`, `aantallen.tsv`, `import.json`, `import-rapport.xlsx`).
+Alle verschillen moeten nul zijn voordat je verder gaat.
+
+`… <stack> omzetten --ja` stopt de oude app, maakt een verse dump, importeert echt (inclusief admin-API-tokens, zodat het
+dashboard zonder nieuwe tokens blijft werken) en laat de oude app uit. Mislukt er iets, dan start de oude app vanzelf weer.
+Daarna de route van de publieke hostnaam naar de web-container van de nieuwe stack zetten (stap 4 hierboven). Het
+beheerderswachtwoord (ander hash-formaat), Strava, agenda, push en de iCal-feedlink worden na de overstap opnieuw ingesteld.
