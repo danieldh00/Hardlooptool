@@ -117,6 +117,7 @@ export interface Settings {
   routeStart: { name: string; lat: number; lon: number } | null
   routePrefs: Record<string, unknown> | null
   runTime?: string
+  theme: 'A' | 'B' | 'C'
 }
 
 const DEFAULT_SETTINGS: Settings = {
@@ -132,6 +133,7 @@ const DEFAULT_SETTINGS: Settings = {
   weatherPlace: null,
   routeStart: null,
   routePrefs: null,
+  theme: 'A',
 }
 
 /** The run in progress (position is derived from the wall clock, see CLAUDE.md "Hoe het lopen werkt"). */
