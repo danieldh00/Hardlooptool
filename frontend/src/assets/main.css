@@ -418,7 +418,9 @@ body.locked .tabs { display: none; }
 .route .step-main { gap: 8px; }
 .route .step-main input[type="text"], .route .step-main .field { flex: 1; min-width: 0; }
 .route .route-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
-.route-stats .card { flex: 1; min-width: 0; text-align: center; margin-bottom: 0; padding: 10px 6px; }
+.route-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-3); }
+.route-stats .num { font-size: 1.5rem; }
+.route-prefs-open { width: 100%; margin-top: var(--sp-3); }
 @media (max-width: 420px) { .tabs a { font-size: .66rem; min-width: 0; } }
 
 /* Redesign components: StatTile, DayStrip, SegmentBar, SheetPanel, hero card. */
