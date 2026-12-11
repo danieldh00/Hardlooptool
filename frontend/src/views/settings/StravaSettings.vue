@@ -7,7 +7,7 @@ import ActionRow from '@/components/ui/ActionRow.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import FormField from '@/components/ui/FormField.vue'
 import HintText from '@/components/ui/HintText.vue'
-import ToggleRow from '@/components/ui/ToggleRow.vue'
+import ListRow from '@/components/ui/ListRow.vue'
 import ShoeList from '@/components/ShoeList.vue'
 import { showToast, syncNow } from '@/composables/useAppState'
 import { formatDate, formatTime } from '@/domain/app-data'
@@ -130,7 +130,8 @@ async function toggleHook(on: boolean): Promise<void> {
               Ontkoppelen
             </AppButton>
           </ActionRow>
-          <ToggleRow
+          <ListRow
+        type="checkbox"
             :model-value="hook"
             label="Automatisch bijwerken"
             hint="Strava meldt een nieuw loopje meteen aan de app (webhook), ook als de app dicht is. Aanzetten kan alleen via het publieke https-adres."

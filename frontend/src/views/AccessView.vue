@@ -26,7 +26,7 @@ import AppCard from '@/components/ui/AppCard.vue'
 import FormField from '@/components/ui/FormField.vue'
 import HintText from '@/components/ui/HintText.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
-import RadioRow from '@/components/ui/RadioRow.vue'
+import ListRow from '@/components/ui/ListRow.vue'
 import { showToast } from '@/composables/useAppState'
 import { formatDate, formatTime } from '@/domain/app-data'
 import { session } from '@/session'
@@ -272,15 +272,17 @@ async function copyToken(): Promise<void> {
             placeholder="bv. Dashboard"
             required
           />
-          <RadioRow
-            v-model="tokenForm.scope"
+          <ListRow
+        v-model="tokenForm.scope"
+            type="radio"
             name="scope"
             value="read"
             label="Lezen"
             hint="Alleen ophalen (meta, trainingen, geschiedenis…)."
           />
-          <RadioRow
-            v-model="tokenForm.scope"
+          <ListRow
+        v-model="tokenForm.scope"
+            type="radio"
             name="scope"
             value="write"
             label="Lezen en schrijven"

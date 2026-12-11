@@ -9,7 +9,7 @@ import HintText from '@/components/ui/HintText.vue'
 import SelectField from '@/components/ui/SelectField.vue'
 import SheetPanel from '@/components/ui/SheetPanel.vue'
 import StatTile from '@/components/ui/StatTile.vue'
-import ToggleRow from '@/components/ui/ToggleRow.vue'
+import ListRow from '@/components/ui/ListRow.vue'
 import { showToast } from '@/composables/useAppState'
 import * as RoutePlan from '@/domain/routeplan'
 import { Store } from '@/domain/storage'
@@ -265,18 +265,21 @@ async function downloadGpx(share: boolean): Promise<void> {
         name="lit"
         :options="litOptions"
       />
-      <ToggleRow
-      v-model="prefs.avoidBusy"
+      <ListRow
+        v-model="prefs.avoidBusy"
+      type="checkbox"
       label="Drukke wegen mijden"
       hint="Provinciale en doorgaande wegen"
       />
-      <ToggleRow
-      v-model="prefs.forestPaths"
+      <ListRow
+        v-model="prefs.forestPaths"
+      type="checkbox"
       label="Bospaden toestaan"
       hint="Onverharde paadjes door bos en heide; verlichting blijft apart gelden"
       />
-      <ToggleRow
-      v-model="prefs.pavedOnly"
+      <ListRow
+        v-model="prefs.pavedOnly"
+      type="checkbox"
       label="Alleen verharde paden"
       />
       <AppButton

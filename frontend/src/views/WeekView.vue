@@ -2,7 +2,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
-import ToggleRow from '@/components/ui/ToggleRow.vue'
+import ListRow from '@/components/ui/ListRow.vue'
 import AlertNote from '@/components/ui/AlertNote.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import HintText from '@/components/ui/HintText.vue'
@@ -189,14 +189,15 @@ onMounted(() => void showAgenda())
             v-if="states[day]"
             :class="['card', 'week-day', { past: day < today }]"
           >
-            <ToggleRow
-              v-model="states[day].checked"
+            <ListRow
+        v-model="states[day].checked"
+              type="checkbox"
               :name="`run-${day}`"
               :disabled="day < today"
               @change="toggle(day)"
             >
               <strong>{{ day === today ? 'Vandaag' : formatDay(day) }}</strong><small v-if="plannedOn(day).length > 1">Ook gepland: {{ plannedOn(day).slice(1).map((training) => training.name).join(', ') }}</small>
-            </ToggleRow>
+            </ListRow>
             <div class="week-agenda small muted">
               <template v-if="agenda?.configured">
                 <template v-if="agendaItems(day).length">
