@@ -179,7 +179,7 @@ body.running { padding-bottom: env(safe-area-inset-bottom); }
 .run-top { display: flex; justify-content: space-between; color: var(--muted); font-size: .95rem; }
 .now {
   --kind: #16a34a;
-  background: var(--kind); border-radius: 22px; padding: 22px 16px 16px; text-align: center; color: #fff;
+  background: var(--kind); border-radius: calc(var(--radius) + 6px); padding: 22px 16px 16px; text-align: center; color: #fff;
   transition: background .4s;
 }
 .now.paused { opacity: .55; }
@@ -194,7 +194,7 @@ body.running { padding-bottom: env(safe-area-inset-bottom); }
 .next i { margin: 0 6px 1px 4px; }
 .run-times { display: flex; justify-content: space-between; color: var(--muted); font-variant-numeric: tabular-nums; font-size: .95rem; }
 .controls { display: flex; justify-content: center; gap: 18px; }
-.controls button { width: 76px; height: 76px; border-radius: 50%; border: 0; background: var(--panel-2); color: var(--text); font-size: 1.8rem; cursor: pointer; }
+.controls button { width: 80px; height: 80px; border-radius: 50%; border: 0; background: var(--panel-2); color: var(--text); font-size: 1.8rem; cursor: pointer; }
 .controls .toggle { width: 96px; height: 96px; background: var(--text); color: var(--bg); font-size: 2.2rem; }
 .stop { align-self: center; }
 .unlock-hint { text-align: center; color: #fde68a; margin: 0; }
