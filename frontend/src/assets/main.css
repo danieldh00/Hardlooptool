@@ -10,7 +10,45 @@
   --danger: #ef4444;
   --radius: 14px;
   --tabs-h: 64px;
+  /* Spacing scale (8-point grid) and layout margins. */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --page-pad: 20px;
+  --block-gap: 16px;
+  --topbar-bg: rgba(15, 23, 42, .92);
   color-scheme: dark;
+}
+
+/* Themes: only tokens differ (see Instellingen > Weergave). A is the default above. */
+:root[data-theme='B'] {
+  --bg: #000000;
+  --panel: #111214;
+  --panel-2: #1b1d20;
+  --line: #24272b;
+  --text: #ffffff;
+  --muted: #8b9199;
+  --accent: #c6f432;
+  --accent-text: #111111;
+  --radius: 12px;
+  --topbar-bg: rgba(0, 0, 0, .92);
+}
+
+:root[data-theme='C'] {
+  --bg: #f6f1e9;
+  --panel: #fffdf9;
+  --panel-2: #efe8dc;
+  --line: #e1d8c8;
+  --text: #1d1a16;
+  --muted: #6f675b;
+  --accent: #e4572e;
+  --accent-text: #ffffff;
+  --radius: 20px;
+  --topbar-bg: rgba(246, 241, 233, .92);
+  color-scheme: light;
 }
 
 * { box-sizing: border-box; }
@@ -35,15 +73,15 @@ h3 { font-size: 1.05rem; margin: 0; }
 
 .topbar {
   position: sticky; top: 0; z-index: 5;
-  padding: calc(env(safe-area-inset-top) + 10px) 16px 10px;
-  background: rgba(15, 23, 42, .92);
+  padding: calc(env(safe-area-inset-top) + 10px) var(--page-pad) 10px;
+  background: var(--topbar-bg);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--line);
 }
 .brand { display: inline-flex; align-items: center; gap: 8px; color: var(--text); text-decoration: none; font-weight: 700; font-size: 1.1rem; }
 .brand img { border-radius: 7px; }
 
-main { max-width: 640px; margin: 0 auto; padding: 0 16px; }
+main { max-width: 640px; margin: 0 auto; padding: 0 var(--page-pad); }
 
 .status { background: #78350f; color: #fef3c7; padding: 8px 16px; font-size: .9rem; text-align: center; }
 .status a { color: #fde68a; }

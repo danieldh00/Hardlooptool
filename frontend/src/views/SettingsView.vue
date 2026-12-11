@@ -13,6 +13,7 @@ import { session } from '@/session'
 
 import AccountSettings from './settings/AccountSettings.vue'
 import AgendaSettings from './settings/AgendaSettings.vue'
+import DisplaySettings from './settings/DisplaySettings.vue'
 import ExportSettings from './settings/ExportSettings.vue'
 import HealthSettings from './settings/HealthSettings.vue'
 import PushSettings from './settings/PushSettings.vue'
@@ -34,6 +35,7 @@ interface Page {
   note?: boolean
 }
 const pages = computed<Record<string, Page>>(() => ({
+  weergave: { icon: '🎨', title: 'Weergave', group: 'Training', hint: 'Kleurthema van de app', component: DisplaySettings },
   signalen: { icon: '🔊', title: 'Signalen en geluid', group: 'Training', hint: 'Piepjes, spraak, trillen, scherm uit', component: SignalsSettings },
   weer: { icon: '🌤️', title: 'Weer', group: 'Training', hint: weatherPlace.value ? weatherPlace.value.name : 'Nog geen plaats', component: WeatherSettings },
   strava: { icon: '🏃', title: 'Strava', group: 'Koppelingen', hint: 'Loopjes automatisch ophalen', component: StravaSettings },
