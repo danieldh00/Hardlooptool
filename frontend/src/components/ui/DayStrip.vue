@@ -19,7 +19,7 @@ defineProps<{ days: StripDay[] }>()
       v-for="item in days"
       :key="item.day"
       class="day-cell"
-      :class="item.state"
+      :class="item.state ? `day-${item.state}` : undefined"
       role="listitem"
     >
       <span class="muted small">{{ item.label }}</span>

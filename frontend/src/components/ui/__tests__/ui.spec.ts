@@ -159,7 +159,7 @@ describe('DayStrip', () => {
   it('renders a cell per day with its state class', () => {
     const wrapper = mount(DayStrip, { props: { days: [{ day: '2026-12-07', label: 'ma', text: '✓', state: 'done' }, { day: '2026-12-08', label: 'di', text: '8' }] } })
     expect(wrapper.findAll('.day-cell')).toHaveLength(2)
-    expect(wrapper.find('.day-cell').classes()).toContain('done')
+    expect(wrapper.find('.day-cell').classes()).toContain('day-done')
   })
 })
 
