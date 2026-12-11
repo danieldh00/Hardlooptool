@@ -10,3 +10,6 @@ backend/.phpunit.result.cache
 frontend/dist/
 frontend/test-results/
 frontend/coverage/
+
+# Graphify (code-graph, lokaal gebouwd door .claude/hooks/graphify-start.sh)
+graphify-out/
