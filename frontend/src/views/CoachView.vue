@@ -13,6 +13,8 @@ import AppCard from '@/components/ui/AppCard.vue'
 import FormField from '@/components/ui/FormField.vue'
 import HintText from '@/components/ui/HintText.vue'
 import SelectField from '@/components/ui/SelectField.vue'
+import SheetPanel from '@/components/ui/SheetPanel.vue'
+import StatTile from '@/components/ui/StatTile.vue'
 import { isOnline, showToast, syncNow } from '@/composables/useAppState'
 import { allRuns, CUSTOM_PROGRAM, currentVdot, daysUntil, formatDay, isoDay, plansList, profile, saveProfile, targetText } from '@/domain/app-data'
 import * as Coach from '@/domain/coach'
@@ -39,6 +41,9 @@ const data = computed(() => {
     warnings: Coach.warnings({ history: allRuns(), trainings: Store.trainings.all(), today }),
   }
 })
+const levelSheet = ref(false)
+const goalSheet = ref(false)
+const predicted5k = computed(() => (data.value.vdot ? Zones.predictTime(data.value.vdot, 5000) : null))
 const vdotText = (value: number): string => String(value).replace('.', ',')
 const goalDistances = Zones.RACE_DISTANCES.filter((distance) => distance.meters >= 5000)
 const distanceOptions = (list: typeof Zones.RACE_DISTANCES): { value: string; label: string }[] => list.map((distance) => ({ value: String(distance.meters), label: distance.label }))
@@ -95,6 +100,7 @@ function saveLevel(): void {
     maxHr: level.maxHr ? Number(level.maxHr) : null,
     restHr: level.restHr ? Number(level.restHr) : null,
   })
+  levelSheet.value = false
   saved()
 }
 
@@ -107,6 +113,7 @@ function saveGoal(): void {
     goalDate: goal.goalDate || null,
     goalTime,
   })
+  goalSheet.value = false
   saved()
 }
 
@@ -194,11 +201,39 @@ function removePlan(id: string): void {
       {{ warning.text }}
     </AlertNote>
 
-    <AppCard
-      as="form"
+    <AppCard class="hero">
+      <span class="kicker">Souplesse · 2× per week</span>
+      <div class="route-stats">
+        <StatTile
+          :value="predicted5k ? Workout.formatDuration(predicted5k) : '–'"
+          label="voorspelde 5 km"
+        />
+        <StatTile
+          :value="data.vdot ? vdotText(data.vdot) : '–'"
+          label="VDOT"
+        />
+      </div>
+      <HintText v-if="!data.vdot">
+        Vul een recente wedstrijd of tijdrit in voor je tempo's.
+      </HintText>
+      <div class="actions">
+        <AppButton
+          variant="primary"
+          @click="levelSheet = true"
+        >
+          Niveau aanpassen
+        </AppButton>
+        <AppButton @click="goalSheet = true">
+          Wedstrijddoel
+        </AppButton>
+      </div>
+    </AppCard>
+    <SheetPanel
+      :open="levelSheet"
       title="Mijn niveau"
-      @submit.prevent="saveLevel"
+      @close="levelSheet = false"
     >
+    <form @submit.prevent="saveLevel">
       <HintText>
         Vul een recente wedstrijd of tijdrit in (voluit gelopen, liefst 5 of 10 km). Daaruit volgen je tempo's voor de Souplessemethode (Klaas Lok).
       </HintText>
@@ -255,7 +290,9 @@ function removePlan(id: string): void {
       >
         Opslaan
       </AppButton>
-    </AppCard>
+    </form>
+
+    </SheetPanel>
 
     <AppCard
       v-if="data.vdot && data.paces"
@@ -333,11 +370,12 @@ function removePlan(id: string): void {
       </AppCard>
     </div>
 
-    <AppCard
-      as="form"
+    <SheetPanel
+      :open="goalSheet"
       title="Wedstrijddoel"
-      @submit.prevent="saveGoal"
+      @close="goalSheet = false"
     >
+    <form @submit.prevent="saveGoal">
       <FormField
         v-model="goal.goalName"
         label="Naam"
@@ -382,7 +420,8 @@ function removePlan(id: string): void {
       >
         Opslaan
       </AppButton>
-    </AppCard>
+    </form>
+    </SheetPanel>
 
     <AppCard title="Belasting">
       <LoadLine />
