@@ -133,11 +133,18 @@ final class SystemUpdateTest extends TestCase
         $latest = app(LatestRelease::class);
 
         $this->assertTrue($latest->refresh());
-        $this->assertSame('2.0.1', $latest->cached()['version'] ?? null);
+        $this->assertSame('2.0.1', $this->cachedVersion($latest));
 
         Http::fake(['api.github.com/*' => Http::response('', 500)]);
         $this->assertFalse($latest->refresh());
-        $this->assertSame('2.0.1', $latest->cached()['version'] ?? null);
+        $this->assertSame('2.0.1', $this->cachedVersion($latest));
+    }
+
+    private function cachedVersion(LatestRelease $latest): ?string
+    {
+        $cached = $latest->cached();
+
+        return $cached === null ? null : $cached['version'];
     }
 
     public function test_an_unexpected_tag_is_ignored(): void
