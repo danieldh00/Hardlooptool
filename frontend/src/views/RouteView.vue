@@ -84,6 +84,12 @@ async function findClick(): Promise<void> {
   }
 }
 
+function geoMessage(code: number): string {
+  if (code === 1) return 'Locatie geweigerd: sta locatie toe voor deze site, of typ een adres en tik op 🔎'
+  if (code === 3) return 'Locatie bepalen duurde te lang. Typ een adres en tik op 🔎'
+  return 'Locatie niet beschikbaar op dit toestel. Typ een adres en tik op 🔎'
+}
+
 function here(): void {
   if (!('geolocation' in navigator)) {
     showToast('Locatie niet beschikbaar op dit toestel')
@@ -95,7 +101,7 @@ function here(): void {
       Store.saveSettings({ routeStart: place })
       startName.value = place.name
     },
-    () => { showToast('Locatie geweigerd of niet gevonden') },
+    (err) => { showToast(geoMessage(err.code)) },
     { enableHighAccuracy: true, timeout: 15000 },
   )
 }
