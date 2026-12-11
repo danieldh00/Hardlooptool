@@ -23,6 +23,9 @@ const tabs = [
 /** The first path segment decides the active tab (`/edit/x` belongs to no tab, like the legacy app). */
 const section = computed(() => (typeof route.name === 'string' ? route.name : ''))
 
+/** Screens with a desktop layout use the full content width; the rest stays a readable column. */
+const wide = computed(() => ['home', 'plan', 'route'].includes(section.value))
+
 watch(
   () => route.name === 'run',
   (running) => {
@@ -93,7 +96,10 @@ onBeforeUnmount(() => {
   >
     {{ statusText }}
   </div>
-  <main id="app">
+  <main
+    id="app"
+    :class="{ wide }"
+  >
     <RouterView />
   </main>
   <TabBar
