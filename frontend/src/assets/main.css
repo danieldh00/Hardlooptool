@@ -450,3 +450,22 @@ body.locked .tabs { display: none; }
 .sheet header { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--sp-4); }
 .sheet-close { min-width: 44px; min-height: 44px; background: none; border: 0; color: var(--muted); font-size: 1.1rem; }
 .plan-open { width: 100%; margin-bottom: var(--block-gap); }
+
+/* Desktop (>= 900 px): the tab bar becomes a slim left rail; below 900 px nothing changes. */
+@media (min-width: 900px) {
+  body { padding-bottom: 0; padding-left: 72px; }
+  body.running, body.locked { padding-left: 0; }
+  .tabs {
+    top: 0; right: auto; width: 72px; height: 100vh;
+    flex-direction: column; justify-content: flex-start; gap: var(--sp-2);
+    padding: var(--sp-5) var(--sp-2);
+    border-top: 0; border-right: 1px solid var(--line);
+  }
+  .tabs a { flex: none; height: 64px; border-radius: 12px; font-size: .72rem; }
+  .tabs a:hover { background: var(--panel-2); }
+  .tabs a.active { background: var(--panel-2); color: var(--accent); font-weight: 600; }
+  .topbar { padding-left: var(--sp-6); padding-right: var(--sp-6); }
+  main { padding: 0 var(--sp-6); }
+  main.wide { max-width: 1200px; }
+  .toast { bottom: var(--sp-5); }
+}
