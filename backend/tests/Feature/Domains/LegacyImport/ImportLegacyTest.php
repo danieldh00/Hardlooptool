@@ -174,7 +174,7 @@ final class ImportLegacyTest extends TestCase
     {
         $this->writeSnapshot();
 
-        $this->artisan('hardlopen:import', ['--file' => $this->file, '--dry-run' => true, '--json' => true])
+        $this->importCommand(['--file' => $this->file, '--dry-run' => true, '--json' => true])
             ->expectsOutputToContain('"dryRun":true')
             ->doesntExpectOutputToContain('Droogloop')
             ->assertSuccessful();
