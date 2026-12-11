@@ -169,4 +169,14 @@ final class ImportLegacyTest extends TestCase
         $this->assertSame('eeld', $row->hint);
         $this->assertSame(1, DB::table('admin_tokens')->count());
     }
+
+    public function test_json_option_prints_only_the_result(): void
+    {
+        $this->writeSnapshot();
+
+        $this->importCommand(['--file' => $this->file, '--dry-run' => true, '--json' => true])
+            ->expectsOutputToContain('"dryRun":true')
+            ->doesntExpectOutputToContain('Droogloop')
+            ->assertSuccessful();
+    }
 }
