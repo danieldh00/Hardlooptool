@@ -22,6 +22,12 @@ return [
     'version' => env('APP_VERSION', '0.0.0'),
 
     /*
+    | Image channel of this stack (`stable` = releases, `master` = every merge). Set by the stack's compose file.
+    */
+
+    'channel' => env('APP_CHANNEL'),
+
+    /*
     | Proxies trusted for X-Forwarded-* headers (the web container behind Cloudflare Tunnel on apps01).
     | Comma-separated IPs or CIDR ranges, or '*' to trust the calling proxy (the container: PHP-FPM is
     | reachable from the web container only). Empty means: trust no proxy.

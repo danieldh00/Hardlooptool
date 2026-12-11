@@ -21,6 +21,11 @@ return [
         'client_secret' => (string) env('GRAPH_CLIENT_SECRET', ''),
     ],
 
+    'github' => [
+        // Public repository whose latest release the app compares with (Settings > Version and updates).
+        'repository' => env('GITHUB_REPOSITORY', 'danieldh00/Hardlooptool'),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],

@@ -18,6 +18,7 @@ import HealthSettings from './settings/HealthSettings.vue'
 import PushSettings from './settings/PushSettings.vue'
 import SignalsSettings from './settings/SignalsSettings.vue'
 import StravaSettings from './settings/StravaSettings.vue'
+import VersionSettings from './settings/VersionSettings.vue'
 import WeatherSettings from './settings/WeatherSettings.vue'
 
 /** "Instellingen": a hub with groups of links and one sub page per topic (`#/settings/<page>`). */
@@ -40,6 +41,7 @@ const pages = computed<Record<string, Page>>(() => ({
   meldingen: { icon: '🔔', title: 'Meldingen', group: 'Planning en meldingen', hint: 'Pushmeldingen op dit toestel', component: PushSettings },
   agenda: { icon: '📅', title: 'Agenda', group: 'Planning en meldingen', hint: 'Abonneerlink en Microsoft 365', component: AgendaSettings },
   account: { icon: '🔐', title: 'Wachtwoord en API-toegang', group: 'Account en data', hint: 'Inloggen, tokens, koppeling testen', component: AccountSettings, note: true },
+  versie: { icon: '⬇️', title: 'Versie en updates', group: 'Account en data', hint: 'Welke versie draait, nu bijwerken', component: VersionSettings, note: true },
   export: { icon: '📊', title: 'Exporteren naar Excel', group: 'Account en data', hint: 'Geschiedenis en planning', component: ExportSettings, note: true },
 }))
 

@@ -21,6 +21,7 @@ x-laravel-env: &laravel-env
   APP_URL: ${APP_URL:?APP_URL ontbreekt}
   APP_KEY_FILE: /run/secrets/app_key
   APP_LOCALE: nl
+  APP_CHANNEL: ${IMAGE_CHANNEL:-}
   LOG_CHANNEL: stderr
   LOG_LEVEL: ${LOG_LEVEL:-info}
   DB_CONNECTION: pgsql
