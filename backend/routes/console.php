@@ -4,6 +4,7 @@ use App\Domains\Calendar\SyncCalendarJob;
 use App\Domains\Integrations\IntegrationLog;
 use App\Domains\Push\SendDuePushJob;
 use App\Domains\Strava\SyncStravaJob;
+use App\Domains\System\CheckLatestReleaseJob;
 use Illuminate\Support\Facades\Schedule;
 
 /*
@@ -23,3 +24,6 @@ Schedule::job(new SyncCalendarJob)->everyFifteenMinutes()->withoutOverlapping(10
 
 // Push: every minute check what is due (training day reminder, Sunday question, load warning).
 Schedule::job(new SendDuePushJob)->everyMinute()->withoutOverlapping(5);
+
+// System: once an hour look for a newer release (shown in Settings > Version and updates).
+Schedule::job(new CheckLatestReleaseJob)->hourly()->withoutOverlapping(10);

@@ -1,0 +1,12 @@
+# Installs to /etc/systemd/system/ (servertaak 0011 --installeren). Instance = stack name, e.g. hardlopen-prod.
+[Unit]
+Description=Hardlopen-stack %i: updateaanvragen uit de app uitvoeren
+Wants=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/hardlopen/%i/repo/ops/servertaken/0011-update-aanvraag.sh %i
+# An update can take a while (pull, migrations, health check).
+TimeoutStartSec=30min
+Nice=10

@@ -116,10 +116,19 @@ een lege plaatshouder. Afvinklijst om mail aan te zetten (eenmalig per tenant, d
 | `0007-host-beveiligen.sh [--apply]` | host (geen stack): automatische updates (ook Docker Engine), SSH alleen met sleutels, NTP; meldt poorten die naar buiten luisteren |
 | `0008-vanaf-pve-inrichten.sh <sha> [opties]` | op de PVE-host: alles hieronder in één keer, via de guest agent |
 | `0009-apps01-inrichten.sh` | in de VM (aangeroepen door 0008): Docker, 0001, `.env`, tunnel, 0002, timer, `/up` |
+| `0011-update-aanvraag.sh <stack> [--installeren]` | voert "Nu bijwerken" uit de app uit (draait 0002) en schrijft de uitkomst terug; `--installeren` zet de minuuttimer neer (eenmalig, ADR 0022) |
 | `0010-overstap.sh` | `<stack> controle` (droogloop) of `<stack> omzetten --ja`: oude data back-uppen, hersteltest, importeren, Excel-rapport (docs/CUTOVER.md) |
 
 App-wijzigingen komen vanzelf binnen via images. Wijzigingen in `ops/` vragen servertaak 0003 met
 de nieuwe SHA (staat in de PR).
+
+## Bijwerken vanuit de app (ADR 0022)
+
+Instellingen > Versie en updates toont de draaiende versie en start een update. Eenmalig per stack activeren:
+
+- [ ] `sudo /opt/hardlopen/<stack>/repo/ops/servertaken/0003-repo-bijwerken.sh <stack> <sha>` (repo met servertaak 0011 en de units; `<sha>` staat in de PR)
+- [ ] `sudo /opt/hardlopen/<stack>/repo/ops/servertaken/0011-update-aanvraag.sh <stack> --installeren`
+- [ ] Controle: `systemctl list-timers 'hardlopen-aanvraag@*'`; in de app "Nu bijwerken" geeft binnen een minuut "Klaar" of de foutregel van 0002.
 
 ## Host beveiligen (audit M0-03)
 
