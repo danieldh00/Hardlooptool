@@ -8,7 +8,6 @@ use App\Domains\Admin\AdminError;
 use App\Domains\Audit\AuditLog;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 
 /**
  * Settings > "Versie en updates": show the running version, look for a release, ask for an update.
@@ -31,7 +30,7 @@ final class SystemController
     public function update(AccessConfirmRequest $request, AdminAccess $access, VersionInfo $info, AuditLog $audit): JsonResponse
     {
         $user = $request->user();
-        if (! $user instanceof User) {
+        if ($user instanceof User === false) {
             abort(401);
         }
         $password = $request->validated('password');
