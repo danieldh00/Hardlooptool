@@ -12,8 +12,11 @@ import CustomPlanCard from '@/components/CustomPlanCard.vue'
 import GoalCard from '@/components/GoalCard.vue'
 import ProgramCard from '@/components/ProgramCard.vue'
 import TrainingCard from '@/components/TrainingCard.vue'
-import { activeProgramId, allRuns, CUSTOM_PROGRAM, isoDay, ownTrainings, plansList } from '@/domain/app-data'
+import { activeProgramId, allRuns, CUSTOM_PROGRAM, isoDay, ownTrainings, plansList, profile } from '@/domain/app-data'
 import * as Coach from '@/domain/coach'
+import AppCard from '@/components/ui/AppCard.vue'
+import { prediction } from '@/domain/progress'
+import { formatDuration } from '@/domain/workout'
 import * as Stats from '@/domain/stats'
 import { Store, track } from '@/domain/storage'
 import { PRESETS, PROGRAMS } from '@/domain/workout'
@@ -42,6 +45,23 @@ const week = computed<StripDay[]>(() => {
     return { day, label, text: state === 'done' ? '✓' : String(Number(day.slice(8))), state }
   })
 })
+/** Desktop dashboard tiles: predicted 5 km, VDOT, load status, runs in the last 4 weeks. */
+const tiles = computed(() => {
+  track()
+  const today = isoDay()
+  const runs = allRuns()
+  const predicted = prediction(runs, { profile: profile() })
+  const load = Coach.loadSummary({ history: runs, today })
+  const since = Stats.addDays(today, -27)
+  const recent = runs.filter((run) => Stats.dayOf(run.startedAt) >= since).length
+  const loadText = { laag: 'Rustig', goed: 'Goed', opletten: 'Let op', hoog: 'Te hoog' }
+  return [
+    { value: predicted?.time ? formatDuration(predicted.time) : '–', label: 'voorspelde 5 km' },
+    { value: predicted ? String(predicted.vdot).replace('.', ',') : '–', label: 'VDOT' },
+    { value: load.status ? loadText[load.status] : '–', label: 'weekbelasting' },
+    { value: recent, label: 'loopjes laatste 4 weken' },
+  ]
+})
 const weekRuns = computed(() => week.value.filter((day) => day.state === 'done').length)
 </script>
 
@@ -57,6 +77,17 @@ const weekRuns = computed(() => week.value.filter((day) => day.state === 'done')
         />
       </div>
     </div>
+  </div>
+  <div class="home-tiles">
+    <AppCard
+      v-for="tile in tiles"
+      :key="tile.label"
+    >
+      <StatTile
+        :value="tile.value"
+        :label="tile.label"
+      />
+    </AppCard>
   </div>
   <div class="home-cols">
   <div class="home-col">

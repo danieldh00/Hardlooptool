@@ -8,6 +8,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 
 import AppButton from '@/components/ui/AppButton.vue'
 import AppCard from '@/components/ui/AppCard.vue'
+import MonthGrid, { type MonthEvent } from '@/components/ui/MonthGrid.vue'
 import SegmentBar from '@/components/ui/SegmentBar.vue'
 import StatTile from '@/components/ui/StatTile.vue'
 import WatchLink from '@/components/WatchLink.vue'
@@ -41,6 +42,19 @@ const rows = computed(() =>
 const selectedKey = ref('')
 const rowKey = (day: string, id: string): string => `${id}|${day}`
 const current = computed(() => rows.value.find(({ day, record }) => rowKey(day, record.id) === selectedKey.value) ?? rows.value[0] ?? null)
+/** Month calendar: every planned day with the training names; a day with a run counts as done. */
+const monthEvents = computed(() => {
+  const ran = new Set(allRuns().map((run) => Stats.dayOf(run.startedAt)))
+  const events: Record<string, MonthEvent[]> = {}
+  for (const record of all.value) {
+    for (const day of record.plannedDates ?? []) (events[day] ??= []).push({ text: record.name, done: ran.has(day) })
+  }
+  return events
+})
+function pickDay(day: string): void {
+  const row = rows.value.find((item) => item.day === day)
+  if (row) selectedKey.value = rowKey(day, row.record.id)
+}
 const warnings = computed(() => {
   track()
   return Coach.warnings({ history: allRuns(), trainings: Store.trainings.all(), today })
@@ -122,13 +136,25 @@ onMounted(() => void showWeather())
     >
       {{ warning.text }}
     </AlertNote>
-    <DayStrip :days="week" />
+    <div class="plan-desk">
+    <DayStrip
+      class="pd-week"
+      :days="week"
+    />
     <AppButton
-      class="plan-open"
+      class="plan-open pd-add"
       @click="sheet = true"
     >
       + Training inplannen
     </AppButton>
+    <AppCard class="pd-month">
+      <MonthGrid
+        :today="today"
+        :events="monthEvents"
+        :selected="current?.day"
+        @select="pickDay"
+      />
+    </AppCard>
     <SheetPanel
       :open="sheet"
       title="Training inplannen"
@@ -209,8 +235,7 @@ onMounted(() => void showWeather())
     >
       Nog niets gepland.
     </p>
-    <div class="plan-split">
-    <ul class="plan">
+    <ul class="plan pd-list">
       <li
         v-for="{ day, record } in rows"
         :key="rowKey(day, record.id)"
@@ -249,7 +274,7 @@ onMounted(() => void showWeather())
     </ul>
     <AppCard
       v-if="current"
-      class="plan-detail hero"
+      class="plan-detail pd-detail hero"
     >
       <span class="kicker">{{ current.day === today ? 'Vandaag' : formatDay(current.day) }}{{ current.record.plannedTimes?.[current.day] ? ` · ${current.record.plannedTimes[current.day]}` : '' }}</span>
       <h2>{{ current.record.name }}</h2>

@@ -451,54 +451,75 @@ body.locked .tabs { display: none; }
 .sheet-close { min-width: 44px; min-height: 44px; background: none; border: 0; color: var(--muted); font-size: 1.1rem; }
 .plan-open { width: 100%; margin-bottom: var(--block-gap); }
 
-/* Desktop (>= 900 px): the tab bar becomes a slim left rail; below 900 px nothing changes. */
+/* Desktop (>= 900 px): the tab bar becomes a left sidebar with labels; below 900 px nothing changes. */
 @media (min-width: 900px) {
-  body { padding-bottom: 0; padding-left: 72px; }
+  body { padding-bottom: 0; padding-left: 240px; }
   body.running, body.locked { padding-left: 0; }
   .tabs {
-    top: 0; right: auto; width: 72px; height: 100vh;
+    top: 0; right: auto; width: 240px; height: 100vh;
     flex-direction: column; justify-content: flex-start; gap: var(--sp-2);
-    padding: var(--sp-5) var(--sp-2);
+    padding: var(--sp-5) var(--sp-4);
     border-top: 0; border-right: 1px solid var(--line);
   }
-  .tabs a { flex: none; height: 64px; border-radius: 12px; font-size: .72rem; }
+  .tabs::before { content: 'Hardlopen'; color: var(--accent); font-weight: 700; font-size: 1.15rem; padding: 0 var(--sp-3) var(--sp-4); }
+  .tabs a { flex: none; flex-direction: row; justify-content: flex-start; gap: var(--sp-3); height: 48px; padding: 0 var(--sp-3); border-radius: 12px; font-size: .95rem; }
+  .tabs a span { width: 24px; text-align: center; font-size: 1.15rem; }
   .tabs a:hover { background: var(--panel-2); }
-  .tabs a.active { background: var(--panel-2); color: var(--accent); font-weight: 600; }
-  .topbar { padding-left: var(--sp-6); padding-right: var(--sp-6); }
-  main { padding: 0 var(--sp-6); }
+  .tabs a.active { background: var(--panel-2); color: var(--text); font-weight: 600; }
+  body:not(.running):not(.locked) .topbar { display: none; }
+  body:not(.running):not(.locked) main { padding-top: var(--sp-6); }
   main.wide { max-width: 1200px; }
   .toast { bottom: var(--sp-5); }
 }
 
-/* Planning: list + detail on desktop; on a phone only the list shows. */
-.plan-detail { display: none; }
+/* Planning: on desktop month calendar + list on the left, week and detail on the right; a phone shows week, button and list. */
+.plan-detail, .pd-month { display: none; }
+.plan-desk { display: flex; flex-direction: column; }
 @media (min-width: 900px) {
-  .plan-split { display: grid; grid-template-columns: 360px 1fr; gap: var(--block-gap); align-items: start; }
-  .plan-split .plan { margin: 0; }
+  .plan-desk { display: grid; grid-template-columns: 1fr 380px; grid-template-rows: auto auto 1fr auto; gap: var(--block-gap); align-items: start; }
+  .pd-month { display: flex; grid-column: 1; grid-row: 1 / 4; }
+  .pd-week { grid-column: 2; grid-row: 1; margin-bottom: 0; }
+  .pd-add { grid-column: 2; grid-row: 2; margin-bottom: 0; width: 100%; }
+  .pd-detail { grid-column: 2; grid-row: 3 / 5; display: flex; position: sticky; top: var(--sp-5); }
+  .pd-list { grid-column: 1; grid-row: 4; margin: 0; }
   .plan li { cursor: pointer; padding: var(--sp-3); border-radius: 12px; border-bottom: 0; }
   .plan li.selected { background: var(--panel-2); }
   .plan li .plan-actions { display: none; }
-  .plan-detail { display: flex; position: sticky; top: 80px; }
   .plan-detail-stats { display: flex; gap: var(--sp-6); }
   .plan-detail-actions { display: flex; flex-wrap: wrap; gap: var(--sp-3); }
-  .plan-open { width: auto; align-self: flex-start; }
 }
 
 /* Route on desktop: form on the left, map and result on the right. */
 @media (min-width: 900px) {
   .route-layout { display: grid; grid-template-columns: 360px 1fr; gap: var(--page-pad); align-items: start; }
-  .route-side { position: sticky; top: 80px; }
+  .route-side { position: sticky; top: var(--sp-5); }
   .route-side h2 { margin-top: 0; }
   #route-result { min-width: 0; }
   #route-result .route-map { margin-top: 0; }
 }
 
-/* Home on desktop: today next to the week, then two columns (schema | own trainings). */
+.home-tiles { display: none; }
+/* Home on desktop: stat tiles row; today next to the week, then two columns (schema | own trainings). */
 @media (min-width: 900px) {
   .home-top { display: grid; grid-template-columns: 1.4fr 1fr; gap: var(--block-gap); align-items: stretch; margin-bottom: var(--block-gap); }
   .home-top .hero { margin-bottom: 0; }
   .home-week { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--page-pad); display: flex; flex-direction: column; gap: var(--sp-3); }
   .home-week .day-strip, .home-week .home-block { margin-bottom: 0; }
+  .home-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--block-gap); margin-bottom: var(--block-gap); }
+  .home-tiles .card { margin-bottom: 0; }
   .home-cols { display: grid; grid-template-columns: 1fr 1fr; gap: var(--block-gap); align-items: start; }
   .home-col { min-width: 0; }
 }
+
+/* Month calendar (Planning, desktop). */
+.month-grid { display: flex; flex-direction: column; gap: var(--sp-3); }
+.month-head { display: flex; justify-content: space-between; align-items: center; }
+.month-head h3 { text-transform: capitalize; }
+.month-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.month-days > span { text-align: center; }
+.month-cell { min-height: 84px; display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-1); padding: var(--sp-2); text-align: left; background: var(--panel-2); color: var(--text); border: 1px solid transparent; border-radius: 10px; font: inherit; cursor: pointer; }
+.month-cell.other { color: var(--muted); background: transparent; }
+.month-cell.today { border-color: var(--accent); }
+.month-cell.selected { border-color: var(--text); }
+.month-cell i { font-style: normal; font-size: .75rem; font-weight: 600; padding: 2px 6px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.month-cell i.done { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
