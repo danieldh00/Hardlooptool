@@ -418,7 +418,9 @@ body.locked .tabs { display: none; }
 .route .step-main { gap: 8px; }
 .route .step-main input[type="text"], .route .step-main .field { flex: 1; min-width: 0; }
 .route .route-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
-.route-stats .card { flex: 1; min-width: 0; text-align: center; margin-bottom: 0; padding: 10px 6px; }
+.route-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-3); }
+.route-stats .num { font-size: 1.5rem; }
+.route-prefs-open { width: 100%; margin-top: var(--sp-3); }
 @media (max-width: 420px) { .tabs a { font-size: .66rem; min-width: 0; } }
 
 /* Redesign components: StatTile, DayStrip, SegmentBar, SheetPanel, hero card. */
@@ -447,3 +449,4 @@ body.locked .tabs { display: none; }
 .sheet { width: 100%; max-width: 640px; max-height: 85vh; overflow: auto; background: var(--panel); border-top: 1px solid var(--line); border-radius: var(--radius) var(--radius) 0 0; padding: var(--page-pad) var(--page-pad) calc(var(--page-pad) + env(safe-area-inset-bottom)); }
 .sheet header { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--sp-4); }
 .sheet-close { min-width: 44px; min-height: 44px; background: none; border: 0; color: var(--muted); font-size: 1.1rem; }
+.plan-open { width: 100%; margin-bottom: var(--block-gap); }

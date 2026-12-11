@@ -7,6 +7,8 @@ import AppCard from '@/components/ui/AppCard.vue'
 import FormField from '@/components/ui/FormField.vue'
 import HintText from '@/components/ui/HintText.vue'
 import SelectField from '@/components/ui/SelectField.vue'
+import SheetPanel from '@/components/ui/SheetPanel.vue'
+import StatTile from '@/components/ui/StatTile.vue'
 import ToggleRow from '@/components/ui/ToggleRow.vue'
 import { showToast } from '@/composables/useAppState'
 import * as RoutePlan from '@/domain/routeplan'
@@ -22,6 +24,7 @@ const prefs = reactive<RoutePlan.RoutePrefs>({ ...RoutePlan.DEFAULT_PREFS, ...(s
 const startName = ref(stored.routeStart?.name ?? '')
 const km = ref<string | number>(prefs.km)
 const status = ref('')
+const sheet = ref(false)
 const box = ref<HTMLElement | null>(null)
 const boxWidth = ref(340)
 const canShare = typeof navigator.canShare === 'function'
@@ -236,27 +239,13 @@ async function downloadGpx(share: boolean): Promise<void> {
           max="30"
           step="0.5"
         />
-        <SelectField
-          v-model="prefs.lit"
-          label="Verlichting"
-          name="lit"
-          :options="litOptions"
-        />
       </div>
-      <ToggleRow
-        v-model="prefs.avoidBusy"
-        label="Drukke wegen mijden"
-        hint="Provinciale en doorgaande wegen"
-      />
-      <ToggleRow
-        v-model="prefs.forestPaths"
-        label="Bospaden toestaan"
-        hint="Onverharde paadjes door bos en heide; verlichting blijft apart gelden"
-      />
-      <ToggleRow
-        v-model="prefs.pavedOnly"
-        label="Alleen verharde paden"
-      />
+      <AppButton
+        class="route-prefs-open"
+        @click="sheet = true"
+      >
+        ⚙ Voorkeuren: {{ litOptions.find((o) => o.value === prefs.lit)?.label }}{{ prefs.forestPaths ? ' · bospaden' : '' }}
+      </AppButton>
       <AppButton
         variant="primary"
         type="submit"
@@ -265,6 +254,39 @@ async function downloadGpx(share: boolean): Promise<void> {
         Maak routes
       </AppButton>
     </form>
+    <SheetPanel
+      :open="sheet"
+      title="Voorkeuren"
+      @close="sheet = false"
+    >
+      <SelectField
+        v-model="prefs.lit"
+        label="Verlichting"
+        name="lit"
+        :options="litOptions"
+      />
+      <ToggleRow
+      v-model="prefs.avoidBusy"
+      label="Drukke wegen mijden"
+      hint="Provinciale en doorgaande wegen"
+      />
+      <ToggleRow
+      v-model="prefs.forestPaths"
+      label="Bospaden toestaan"
+      hint="Onverharde paadjes door bos en heide; verlichting blijft apart gelden"
+      />
+      <ToggleRow
+      v-model="prefs.pavedOnly"
+      label="Alleen verharde paden"
+      />
+      <AppButton
+        variant="primary"
+        style="width:100%;margin-top:8px"
+        @click="sheet = false"
+      >
+        Klaar
+      </AppButton>
+    </SheetPanel>
     <HintText id="route-status">
       {{ status }}
     </HintText>
@@ -300,17 +322,21 @@ async function downloadGpx(share: boolean): Promise<void> {
             &nbsp; <span style="color:#d946ef">━</span> dubbel gelopen
           </template>
         </p>
-        <div class="route-stats step-main">
-          <AppCard>
-            <strong>{{ km1(route.stats.distance) }} km</strong><br><small>afstand</small>
-          </AppCard>
-          <AppCard>
-            <strong>{{ pct(route.stats.litYes + route.stats.litAssumed) }}</strong><br><small>{{ `verlicht (${pct(route.stats.litYes)} bevestigd)` }}</small>
-          </AppCard>
-          <AppCard>
-            <strong>{{ pct(route.stats.litDark) }}</strong><br><small>donker</small>
-          </AppCard>
-        </div>
+        <AppCard class="route-stats">
+          <StatTile
+            :value="km1(route.stats.distance)"
+            unit="km"
+            label="afstand"
+          />
+          <StatTile
+            :value="pct(route.stats.litYes + route.stats.litAssumed)"
+            :label="`verlicht (${pct(route.stats.litYes)} bevestigd)`"
+          />
+          <StatTile
+            :value="pct(route.stats.litDark)"
+            label="donker"
+          />
+        </AppCard>
         <HintText>{{ notes }}</HintText>
         <div class="step-main">
           <AppButton @click="downloadGpx(false)">

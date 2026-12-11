@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import AlertNote from '@/components/ui/AlertNote.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
-import AppCard from '@/components/ui/AppCard.vue'
+import DayStrip, { type StripDay } from '@/components/ui/DayStrip.vue'
+import SheetPanel from '@/components/ui/SheetPanel.vue'
 import HintText from '@/components/ui/HintText.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 
@@ -19,6 +20,7 @@ import * as Workout from '@/domain/workout'
 const today = isoDay()
 const training = ref('')
 const date = ref(today)
+const sheet = ref(false)
 const forecast = reactive<Record<string, string>>({})
 const titles = reactive<Record<string, string>>({})
 
@@ -35,6 +37,18 @@ const rows = computed(() =>
 const warnings = computed(() => {
   track()
   return Coach.warnings({ history: allRuns(), trainings: Store.trainings.all(), today })
+})
+const WEEKDAYS = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo']
+/** Current week: done = a run that day, planned = a planned training, today = the current day. */
+const week = computed<StripDay[]>(() => {
+  const start = Stats.weekStart(today)
+  const ran = new Set(allRuns().map((run) => Stats.dayOf(run.startedAt)))
+  return WEEKDAYS.map((label, index) => {
+    const day = Stats.addDays(start, index)
+    const planned = all.value.some((record) => (record.plannedDates ?? []).includes(day))
+    const state = ran.has(day) ? 'done' : day === today ? 'today' : planned ? 'planned' : undefined
+    return { day, label, text: state === 'done' ? '✓' : String(Number(day.slice(8))), state }
+  })
 })
 const programs = computed(() => visiblePrograms())
 const hasPlace = computed(() => {
@@ -73,6 +87,7 @@ function submit(): void {
   }
   void syncNow()
   showToast('Ingepland')
+  sheet.value = false
   void showWeather()
 }
 
@@ -100,9 +115,20 @@ onMounted(() => void showWeather())
     >
       {{ warning.text }}
     </AlertNote>
-    <AppCard
-as="form" class="plan-form"
-     
+    <DayStrip :days="week" />
+    <AppButton
+      class="plan-open"
+      @click="sheet = true"
+    >
+      + Training inplannen
+    </AppButton>
+    <SheetPanel
+      :open="sheet"
+      title="Training inplannen"
+      @close="sheet = false"
+    >
+    <form
+      class="plan-form"
       @submit.prevent="submit"
     >
       <select
@@ -168,7 +194,8 @@ as="form" class="plan-form"
       <HintText>
         Een voorbeeld of schematraining komt als kopie bij "Mijn trainingen" te staan.
       </HintText>
-    </AppCard>
+    </form>
+    </SheetPanel>
     <p
       v-if="rows.length === 0"
       class="muted"
