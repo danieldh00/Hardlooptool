@@ -5,13 +5,17 @@ import HintText from '@/components/ui/HintText.vue'
 import AlertNote from '@/components/ui/AlertNote.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import AppButton from '@/components/ui/AppButton.vue'
+import DayStrip, { type StripDay } from '@/components/ui/DayStrip.vue'
+import StatTile from '@/components/ui/StatTile.vue'
+import TodayCard from '@/components/TodayCard.vue'
 import CustomPlanCard from '@/components/CustomPlanCard.vue'
 import GoalCard from '@/components/GoalCard.vue'
 import ProgramCard from '@/components/ProgramCard.vue'
 import TrainingCard from '@/components/TrainingCard.vue'
 import { activeProgramId, allRuns, CUSTOM_PROGRAM, isoDay, ownTrainings, plansList } from '@/domain/app-data'
 import * as Coach from '@/domain/coach'
-import { Store } from '@/domain/storage'
+import * as Stats from '@/domain/stats'
+import { Store, track } from '@/domain/storage'
 import { PRESETS, PROGRAMS } from '@/domain/workout'
 
 /** "Trainingen": goal, warnings, followed schema, own trainings, other schemas and examples. */
@@ -23,9 +27,33 @@ const showCustomOther = computed(() => plansList().length > 0 && followed.value 
 const others = computed(() => PROGRAMS.filter((program) => program.id !== followed.value))
 const otherCount = computed(() => others.value.length + (showCustomOther.value ? 1 : 0))
 const warnings = computed(() => Coach.warnings({ history: allRuns(), trainings: Store.trainings.all(), today: isoDay() }))
+
+const WEEKDAYS = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo']
+/** Current week: done = a run that day, planned = a planned training, today = the current day. */
+const week = computed<StripDay[]>(() => {
+  track()
+  const today = isoDay()
+  const start = Stats.weekStart(today)
+  const ran = new Set(allRuns().map((run) => Stats.dayOf(run.startedAt)))
+  return WEEKDAYS.map((label, index) => {
+    const day = Stats.addDays(start, index)
+    const planned = Store.trainings.all().some((training) => (training.plannedDates ?? []).includes(day))
+    const state = ran.has(day) ? 'done' : day === today ? 'today' : planned ? 'planned' : undefined
+    return { day, label, text: state === 'done' ? '✓' : String(Number(day.slice(8))), state }
+  })
+})
+const weekRuns = computed(() => week.value.filter((day) => day.state === 'done').length)
 </script>
 
 <template>
+  <TodayCard />
+  <DayStrip :days="week" />
+  <div class="home-block week-stats">
+    <StatTile
+      :value="weekRuns"
+      label="loopjes deze week"
+    />
+  </div>
   <GoalCard />
   <AlertNote
     v-for="warning in warnings"

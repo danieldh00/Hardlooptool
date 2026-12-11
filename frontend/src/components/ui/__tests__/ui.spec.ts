@@ -16,6 +16,11 @@ import SelectField from '../SelectField.vue'
 import SettingsItem from '../SettingsItem.vue'
 import SubHeading from '../SubHeading.vue'
 import ToggleRow from '../ToggleRow.vue'
+import DayStrip from '../DayStrip.vue'
+import SegmentBar from '../SegmentBar.vue'
+import SheetPanel from '../SheetPanel.vue'
+import StatTile from '../StatTile.vue'
+import TabBar from '../TabBar.vue'
 
 const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<div />' } }, { path: '/x', component: { template: '<div />' } }] })
 const plugins = [router]
@@ -141,5 +146,51 @@ describe('AlertNote', () => {
     const wrapper = mount(AlertNote, { slots: { default: 'pas op' } })
     expect(wrapper.classes()).toEqual(['warning', 'small'])
     expect(wrapper.text()).toBe('⚠️ pas op')
+  })
+})
+
+describe('StatTile', () => {
+  it('shows value, unit and label', () => {
+    const wrapper = mount(StatTile, { props: { value: '5,2', unit: 'km', label: 'rondje' } })
+    expect(wrapper.find('.num').text()).toBe('5,2km')
+    expect(wrapper.text()).toContain('rondje')
+  })
+})
+
+describe('DayStrip', () => {
+  it('renders a cell per day with its state class', () => {
+    const wrapper = mount(DayStrip, { props: { days: [{ day: '2026-12-07', label: 'ma', text: '✓', state: 'done' }, { day: '2026-12-08', label: 'di', text: '8' }] } })
+    expect(wrapper.findAll('.day-cell')).toHaveLength(2)
+    expect(wrapper.find('.day-cell').classes()).toContain('done')
+  })
+})
+
+describe('SegmentBar', () => {
+  it('renders one block per segment with its flex and colour', () => {
+    const wrapper = mount(SegmentBar, { props: { segments: [{ flex: 0.25, color: '#fff' }, { flex: 0.75, color: '#000' }] } })
+    expect(wrapper.findAll('i')).toHaveLength(2)
+    expect(wrapper.findAll('i')[1]?.attributes('style')).toContain('flex: 0.75')
+  })
+})
+
+describe('TabBar', () => {
+  it('marks the active tab', () => {
+    const tabs = [{ to: '/', icon: 'a', label: 'Home', name: 'home' }, { to: '/x', icon: 'b', label: 'Plan', name: 'plan' }]
+    const wrapper = mount(TabBar, { props: { tabs, active: 'plan' }, global: { plugins } })
+    expect(wrapper.findAll('a')[1]?.classes()).toContain('active')
+    expect(wrapper.findAll('a')[0]?.classes()).not.toContain('active')
+  })
+})
+
+describe('SheetPanel', () => {
+  it('shows only when open and closes on the button and Escape', async () => {
+    const wrapper = mount(SheetPanel, { props: { open: false, title: 'Filter' }, slots: { default: '<p>x</p>' } })
+    expect(wrapper.find('.sheet').exists()).toBe(false)
+    await wrapper.setProps({ open: true })
+    expect(wrapper.find('.sheet').attributes('role')).toBe('dialog')
+    await wrapper.find('.sheet-close').trigger('click')
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    expect(wrapper.emitted('close')).toHaveLength(2)
+    wrapper.unmount()
   })
 })
