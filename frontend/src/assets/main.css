@@ -447,3 +447,4 @@ body.locked .tabs { display: none; }
 .sheet { width: 100%; max-width: 640px; max-height: 85vh; overflow: auto; background: var(--panel); border-top: 1px solid var(--line); border-radius: var(--radius) var(--radius) 0 0; padding: var(--page-pad) var(--page-pad) calc(var(--page-pad) + env(safe-area-inset-bottom)); }
 .sheet header { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--sp-4); }
 .sheet-close { min-width: 44px; min-height: 44px; background: none; border: 0; color: var(--muted); font-size: 1.1rem; }
+.plan-open { width: 100%; margin-bottom: var(--block-gap); }
