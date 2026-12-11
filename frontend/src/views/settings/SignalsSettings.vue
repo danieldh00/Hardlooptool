@@ -3,10 +3,9 @@ import { computed } from 'vue'
 
 import AppButton from '@/components/ui/AppButton.vue'
 import FormField from '@/components/ui/FormField.vue'
-import RadioRow from '@/components/ui/RadioRow.vue'
+import ListRow from '@/components/ui/ListRow.vue'
 import SelectField from '@/components/ui/SelectField.vue'
 import SubHeading from '@/components/ui/SubHeading.vue'
-import ToggleRow from '@/components/ui/ToggleRow.vue'
 import { useSetting } from '@/composables/useSetting'
 import * as Cues from '@/domain/audio'
 import { Store } from '@/domain/storage'
@@ -28,26 +27,31 @@ const leadInOptions = [0, 3, 5, 10, 15].map((n) => ({ value: n, label: n ? `${St
 
 <template>
   <SubHeading>Tijdens het lopen</SubHeading>
-  <ToggleRow
-    v-model="beeps"
+  <ListRow
+        v-model="beeps"
+    type="checkbox"
     label="Piepjes bij elke nieuwe stap"
   />
-  <ToggleRow
-    v-model="countdown"
+  <ListRow
+        v-model="countdown"
+    type="checkbox"
     label="Aftellen (3-2-1) voor elke wissel"
   />
-  <ToggleRow
-    v-model="halfway"
+  <ListRow
+        v-model="halfway"
+    type="checkbox"
     label="Dubbel piepje halverwege een stap"
     hint="Alleen bij stappen van een minuut of langer"
   />
-  <ToggleRow
-    v-model="speech"
+  <ListRow
+        v-model="speech"
+    type="checkbox"
     label="Gesproken aankondiging"
     hint="Bijv. &quot;Wandelen, 1 minuut en 30 seconden, ronde 3 van 8&quot;"
   />
-  <ToggleRow
-    v-model="vibrate"
+  <ListRow
+        v-model="vibrate"
+    type="checkbox"
     label="Trillen"
     hint="Werkt op Android; iPhone ondersteunt dit niet in de browser"
   />
@@ -76,15 +80,17 @@ const leadInOptions = [0, 3, 5, 10, 15].map((n) => ({ value: n, label: n ? `${St
     :options="leadInOptions"
   />
   <SubHeading>Scherm uit / muziek</SubHeading>
-  <RadioRow
-    v-model="audioMode"
+  <ListRow
+        v-model="audioMode"
+    type="radio"
     name="audioMode"
     value="background"
     label="Blijft werken met scherm uit"
     hint="Aanbevolen. Op iPhone pauzeert dit wel muziek uit een andere app."
   />
-  <RadioRow
-    v-model="audioMode"
+  <ListRow
+        v-model="audioMode"
+    type="radio"
     name="audioMode"
     value="mix"
     label="Over mijn muziek heen"

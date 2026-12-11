@@ -11,11 +11,9 @@ import ChipTag from '../ChipTag.vue'
 import FormField from '../FormField.vue'
 import HintText from '../HintText.vue'
 import PageHeader from '../PageHeader.vue'
-import RadioRow from '../RadioRow.vue'
 import SelectField from '../SelectField.vue'
-import SettingsItem from '../SettingsItem.vue'
 import SubHeading from '../SubHeading.vue'
-import ToggleRow from '../ToggleRow.vue'
+import ListRow from '../ListRow.vue'
 import DayStrip from '../DayStrip.vue'
 import SegmentBar from '../SegmentBar.vue'
 import SheetPanel from '../SheetPanel.vue'
@@ -94,18 +92,18 @@ describe('SelectField', () => {
   })
 })
 
-describe('ToggleRow and RadioRow', () => {
+describe('ListRow checkbox and radio', () => {
   it('toggles and shows the hint', async () => {
-    const wrapper = mount(ToggleRow, { props: { label: 'Piepjes', hint: 'Uitleg', modelValue: false } })
+    const wrapper = mount(ListRow, { props: { type: 'checkbox', label: 'Piepjes', hint: 'Uitleg', modelValue: false } })
     expect(wrapper.find('small').text()).toBe('Uitleg')
     await wrapper.find('input').setValue(true)
     expect(wrapper.emitted('update:modelValue')?.[0]).toEqual([true])
   })
   it('has no hint element without a hint', () => {
-    expect(mount(ToggleRow, { props: { label: 'x', modelValue: true } }).find('small').exists()).toBe(false)
+    expect(mount(ListRow, { props: { type: 'checkbox', label: 'x', modelValue: true } }).find('small').exists()).toBe(false)
   })
   it('selects a radio value', async () => {
-    const wrapper = mount(RadioRow, { props: { name: 'mode', value: 'mix', label: 'Mix', hint: 'h', modelValue: 'background' } })
+    const wrapper = mount(ListRow, { props: { type: 'radio', name: 'mode', value: 'mix', label: 'Mix', hint: 'h', modelValue: 'background' } })
     await wrapper.find('input').setValue(true)
     expect(wrapper.emitted('update:modelValue')?.[0]).toEqual(['mix'])
     expect(wrapper.find('small').text()).toBe('h')
@@ -114,7 +112,7 @@ describe('ToggleRow and RadioRow', () => {
 
 describe('small pieces', () => {
   it('renders a settings item as a link', () => {
-    const wrapper = mount(SettingsItem, { props: { to: '/x', icon: '🔊', title: 'Signalen', hint: 'Piepjes' }, global: { plugins } })
+    const wrapper = mount(ListRow, { props: { to: '/x', icon: '🔊', title: 'Signalen', hint: 'Piepjes' }, global: { plugins } })
     expect(wrapper.attributes('href')).toBe('/x')
     expect(wrapper.find('b').text()).toBe('Signalen')
   })
@@ -126,14 +124,14 @@ describe('small pieces', () => {
   })
 })
 
-describe('ChipTag, HintText span and ToggleRow slot', () => {
+describe('ChipTag, HintText span and ListRow slot', () => {
   it('renders a chip and an inline hint', () => {
     const chip = mount(ChipTag, { slots: { default: 'x' }, attrs: { class: 'pain-chip' } })
     expect(chip.classes()).toEqual(expect.arrayContaining(['chip', 'pain-chip']))
     expect(mount(HintText, { props: { as: 'span' }, slots: { default: 'x' } }).element.tagName).toBe('SPAN')
   })
   it('passes attributes to the checkbox and renders rich label content', () => {
-    const wrapper = mount(ToggleRow, { props: { modelValue: false }, attrs: { name: 'run-1', disabled: true }, slots: { default: '<strong>Dag</strong>' } })
+    const wrapper = mount(ListRow, { props: { type: 'checkbox', modelValue: false }, attrs: { name: 'run-1', disabled: true }, slots: { default: '<strong>Dag</strong>' } })
     const input = wrapper.find('input')
     expect(input.attributes('name')).toBe('run-1')
     expect(input.attributes('disabled')).toBeDefined()

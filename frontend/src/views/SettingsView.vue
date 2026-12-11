@@ -6,7 +6,7 @@ import AppButton from '@/components/ui/AppButton.vue'
 import BackLink from '@/components/ui/BackLink.vue'
 import HintText from '@/components/ui/HintText.vue'
 import ActionRow from '@/components/ui/ActionRow.vue'
-import SettingsItem from '@/components/ui/SettingsItem.vue'
+import ListRow from '@/components/ui/ListRow.vue'
 import { online } from '@/composables/useAppState'
 import { useSetting } from '@/composables/useSetting'
 import { session } from '@/session'
@@ -78,19 +78,19 @@ const hub = computed(() => {
       <div class="settings-group">
         Overzicht
       </div>
-      <SettingsItem
+      <ListRow
         to="/history"
         icon="📅"
         title="Geschiedenis"
         hint="Alle loopjes en je dagboek"
       />
-      <SettingsItem
+      <ListRow
         to="/progress"
         icon="📈"
         title="Progressie"
         hint="Records en tempo bij gelijke hartslag"
       />
-      <SettingsItem
+      <ListRow
         to="/week"
         icon="🗓️"
         title="Weekplanning"
@@ -106,7 +106,7 @@ const hub = computed(() => {
         >
           {{ row.group }}
         </div>
-        <SettingsItem
+        <ListRow
           v-else
           :to="`/settings/${row.key}`"
           :icon="row.page.icon"

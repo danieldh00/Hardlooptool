@@ -7,7 +7,7 @@ import ActionRow from '@/components/ui/ActionRow.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import FormField from '@/components/ui/FormField.vue'
 import HintText from '@/components/ui/HintText.vue'
-import ToggleRow from '@/components/ui/ToggleRow.vue'
+import ListRow from '@/components/ui/ListRow.vue'
 import { showToast } from '@/composables/useAppState'
 import { session } from '@/session'
 
@@ -136,7 +136,8 @@ async function change<K extends keyof PushPrefs>(key: K, value: PushPrefs[K]): P
       <HintText v-if="!supported">
         Op iPhone werken meldingen alleen als de app op je beginscherm staat (Deel → Zet op beginscherm), vanaf iOS 16.4.
       </HintText>
-      <ToggleRow
+      <ListRow
+        type="checkbox"
         :model-value="prefs.trainingDay"
         label="Herinnering op een trainingsdag"
         @update:model-value="(value) => change('trainingDay', value)"
@@ -148,7 +149,8 @@ async function change<K extends keyof PushPrefs>(key: K, value: PushPrefs[K]): P
         type="time"
         @update:model-value="(value) => change('dayTime', String(value))"
       />
-      <ToggleRow
+      <ListRow
+        type="checkbox"
         :model-value="prefs.weekly"
         label="Zondagavond: welke dagen rennen we deze week?"
         @update:model-value="(value) => change('weekly', value)"
@@ -160,7 +162,8 @@ async function change<K extends keyof PushPrefs>(key: K, value: PushPrefs[K]): P
         type="time"
         @update:model-value="(value) => change('weeklyTime', String(value))"
       />
-      <ToggleRow
+      <ListRow
+        type="checkbox"
         :model-value="prefs.load"
         label="Waarschuwing als je belasting te snel oploopt"
         hint="Gecontroleerd bij de dagelijkse herinnering, hooguit eens per week per soort"
