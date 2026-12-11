@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
+import AlertNote from '../AlertNote.vue'
 import ActionRow from '../ActionRow.vue'
 import AppButton from '../AppButton.vue'
 import AppCard from '../AppCard.vue'
@@ -132,5 +133,13 @@ describe('ChipTag, HintText span and ToggleRow slot', () => {
     expect(input.attributes('name')).toBe('run-1')
     expect(input.attributes('disabled')).toBeDefined()
     expect(wrapper.find('strong').text()).toBe('Dag')
+  })
+})
+
+describe('AlertNote', () => {
+  it('renders the warning block with the sign and the slot', () => {
+    const wrapper = mount(AlertNote, { slots: { default: 'pas op' } })
+    expect(wrapper.classes()).toEqual(['warning', 'small'])
+    expect(wrapper.text()).toBe('⚠️ pas op')
   })
 })

@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import ToggleRow from '@/components/ui/ToggleRow.vue'
+import AlertNote from '@/components/ui/AlertNote.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import HintText from '@/components/ui/HintText.vue'
 import AppButton from '@/components/ui/AppButton.vue'
@@ -169,13 +170,12 @@ onMounted(() => void showAgenda())
     <HintText>
       {{ formatDay(start) }} t/m {{ formatDay(days[6] ?? start) }}. Vink de dagen aan waarop jullie rennen; de Souplessemethode gaat uit van 2 keer per week. Kies een tijd voor de gezamenlijke agenda (leeg = hele dag).
     </HintText>
-    <p
+    <AlertNote
       v-for="warning in warnings"
       :key="warning.code"
-      class="warning small"
     >
-      ⚠️ {{ warning.text }}
-    </p>
+      {{ warning.text }}
+    </AlertNote>
     <form
       class="week-form"
       @submit.prevent="submit"

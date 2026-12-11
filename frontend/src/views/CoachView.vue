@@ -6,6 +6,7 @@ import ChipTag from '@/components/ui/ChipTag.vue'
 import { fetchStravaStatus, type Shoe } from '@/api/strava'
 import LoadLine from '@/components/LoadLine.vue'
 import ShoeList from '@/components/ShoeList.vue'
+import AlertNote from '@/components/ui/AlertNote.vue'
 import ActionRow from '@/components/ui/ActionRow.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppCard from '@/components/ui/AppCard.vue'
@@ -186,13 +187,12 @@ function removePlan(id: string): void {
 <template>
   <section class="coach">
     <h2>Coach</h2>
-    <p
+    <AlertNote
       v-for="warning in data.warnings"
       :key="warning.code"
-      class="warning small"
     >
-      ⚠️ {{ warning.text }}
-    </p>
+      {{ warning.text }}
+    </AlertNote>
 
     <AppCard
       as="form"
@@ -262,12 +262,9 @@ function removePlan(id: string): void {
       title="Jouw tempo's"
       :note="`VDOT ${vdotText(data.vdot)}`"
     >
-      <p
-        v-if="data.athlete.raceDate && daysUntil(data.athlete.raceDate) < -120"
-        class="warning small"
-      >
+      <AlertNote v-if="data.athlete.raceDate && daysUntil(data.athlete.raceDate) < -120">
         Je racetijd is ouder dan 4 maanden: loop een nieuwe tijdrit voor actuele tempo's.
-      </p>
+      </AlertNote>
       <table class="zones">
         <template
           v-for="(zone, key) in Zones.SOUPLESSE_ZONES"

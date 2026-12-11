@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import AppCard from '@/components/ui/AppCard.vue'
 import AppButton from '@/components/ui/AppButton.vue'
+import ToggleRow from '@/components/ui/ToggleRow.vue'
 import { login } from '@/api/auth'
 import { useSubmit } from '@/composables/useSubmit'
 import { refreshSession, safeRedirect } from '@/session'
@@ -69,13 +70,10 @@ as="form" class="login"
     >
       {{ fieldError('password') }}
     </p>
-    <label class="small">
-      <input
-        v-model="remember"
-        type="checkbox"
-      >
-      Ingelogd blijven (90 dagen op dit toestel)
-    </label>
+    <ToggleRow
+      v-model="remember"
+      label="Ingelogd blijven (90 dagen op dit toestel)"
+    />
     <AppButton
       variant="primary"
       type="submit"
