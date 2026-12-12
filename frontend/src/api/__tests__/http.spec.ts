@@ -1,5 +1,5 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
-import { z } from 'zod'
+import { z } from 'zod/mini'
 
 import { ApiContractError, ApiError, ApiValidationError, errorFromResponse } from '../errors'
 import { createApiClient, readCookie } from '../http'

@@ -1,40 +1,40 @@
-import { z } from 'zod'
+import { z } from 'zod/mini'
 
 import { api, type ApiClient } from './http'
 
 /** API access for the dashboard (`/api/access/*`): password, unlocking, tokens, audit log and overview. */
-const statusSchema = z.object({ passwordSet: z.boolean(), unlocked: z.boolean(), unlockedUntil: z.number().nullish() })
+const statusSchema = z.object({ passwordSet: z.boolean(), unlocked: z.boolean(), unlockedUntil: z.nullish(z.number()) })
 const tokenSchema = z.object({
   id: z.string(),
   name: z.string(),
   scope: z.string(),
   hint: z.string(),
-  createdAt: z.number().nullish(),
-  lastUsedAt: z.number().nullish(),
-  lastSyncAt: z.number().nullish(),
-  revokedAt: z.number().nullish(),
-  rotatedTo: z.string().nullish(),
+  createdAt: z.nullish(z.number()),
+  lastUsedAt: z.nullish(z.number()),
+  lastSyncAt: z.nullish(z.number()),
+  revokedAt: z.nullish(z.number()),
+  rotatedTo: z.nullish(z.string()),
 })
-const tokensSchema = z.object({ items: z.array(tokenSchema), env: z.array(z.object({ scope: z.string() })).default([]) })
+const tokensSchema = z.object({ items: z.array(tokenSchema), env: z._default(z.array(z.object({ scope: z.string() })), []) })
 const auditSchema = z.object({
-  items: z.array(z.object({ ts: z.number().nullish(), action: z.string(), target: z.string().nullish(), status: z.union([z.string(), z.number()]).nullish(), actor: z.string().nullish() })),
+  items: z.array(z.object({ ts: z.nullish(z.number()), action: z.string(), target: z.nullish(z.string()), status: z.nullish(z.union([z.string(), z.number()])), actor: z.nullish(z.string()) })),
 })
 const createdSchema = z.object({ token: z.string(), item: tokenSchema })
 const overviewSchema = z.object({
   enabled: z.boolean(),
   appVersion: z.string(),
   contractVersion: z.string(),
-  lastSyncAt: z.number().nullish(),
-  lastUsedAt: z.number().nullish(),
+  lastSyncAt: z.nullish(z.number()),
+  lastUsedAt: z.nullish(z.number()),
   activeTokens: z.number(),
-  envTokens: z.array(z.unknown()).default([]),
+  envTokens: z._default(z.array(z.unknown()), []),
   collections: z.array(
-    z.object({ name: z.string(), label: z.string().nullish(), count: z.union([z.number(), z.string()]), creatable: z.boolean().optional(), writable: z.boolean().optional(), deletable: z.boolean().optional() }),
+    z.object({ name: z.string(), label: z.nullish(z.string()), count: z.union([z.number(), z.string()]), creatable: z.optional(z.boolean()), writable: z.optional(z.boolean()), deletable: z.optional(z.boolean()) }),
   ),
 })
-const resetSchema = z.object({ revoked: z.number().optional() }).loose()
-const okSchema = z.object({}).loose()
-const metaSchema = z.object({ contractVersion: z.string(), collections: z.array(z.unknown()) }).loose()
+const resetSchema = z.looseObject({ revoked: z.optional(z.number()) })
+const okSchema = z.looseObject({})
+const metaSchema = z.looseObject({ contractVersion: z.string(), collections: z.array(z.unknown()) })
 
 export type AccessStatus = z.infer<typeof statusSchema>
 export type AccessToken = z.infer<typeof tokenSchema>

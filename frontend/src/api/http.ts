@@ -1,11 +1,9 @@
-import type { z } from 'zod'
-
-import { ApiContractError, ApiError, errorFromResponse } from './errors'
+import { ApiContractError, ApiError, errorFromResponse, type Validator } from './errors'
 
 /**
  * Small JSON client for the Laravel API on the same origin.
  *
- * - Every response body is validated with a Zod schema; a mismatch throws `ApiContractError`.
+ * - Every response body is validated with a schema (Zod mini, or a small guard on the startup path); a mismatch throws `ApiContractError`.
  * - Mutating requests carry Sanctum's CSRF token: the `XSRF-TOKEN` cookie is fetched from
  *   `/sanctum/csrf-cookie` when missing and sent back as the `X-XSRF-TOKEN` header.
  *   On HTTP 419 (token expired) the cookie is refreshed once and the request retried.
@@ -23,7 +21,7 @@ interface BaseRequestOptions {
 
 /** With a schema the result is the validated, typed body. */
 export interface RequestOptions<T> extends BaseRequestOptions {
-  schema: z.ZodType<T>
+  schema: Validator<T>
 }
 
 /** Without a schema (204 No Content) the result is `void`, so no unvalidated typed data exists. */

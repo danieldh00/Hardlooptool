@@ -1,15 +1,15 @@
-import { z } from 'zod'
+import { z } from 'zod/mini'
 
 import { api, type ApiClient } from './http'
 
 /** Roads around a point from the server's shared cache (`/api/roads`); the server asks Overpass for missing tiles. */
 const waySchema = z.object({
-  id: z.number().optional(),
+  id: z.optional(z.number()),
   tags: z.record(z.string(), z.string()),
   geometry: z.array(z.object({ lat: z.number(), lon: z.number() })),
 })
 
-const roadsSchema = z.object({ ways: z.array(waySchema), cachedAt: z.number().nullish(), pending: z.number().optional() })
+const roadsSchema = z.object({ ways: z.array(waySchema), cachedAt: z.nullish(z.number()), pending: z.optional(z.number()) })
 
 export type RoadsAnswer = z.infer<typeof roadsSchema>
 
@@ -47,7 +47,7 @@ const warmSchema = z.object({
   total: z.number(),
   missing: z.number(),
   radius: z.number(),
-  error: z.string().nullish(),
+  error: z.nullish(z.string()),
 })
 
 export type WarmStatus = z.infer<typeof warmSchema>

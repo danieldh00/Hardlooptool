@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import { z } from 'zod/mini'
 
 import { Store } from '@/domain/storage'
 import type { Activity, HistoryRecord } from '@/domain/types'
@@ -14,14 +14,14 @@ import { api, type ApiClient } from './http'
 const recordSchema = z.looseObject({
   id: z.string(),
   updatedAt: z.number(),
-  deleted: z.boolean().optional(),
+  deleted: z.optional(z.boolean()),
 })
 
 const syncResultSchema = z.object({
   trainings: z.array(recordSchema),
   history: z.array(recordSchema),
-  profile: z.array(recordSchema).default([]),
-  activities: z.array(recordSchema).default([]),
+  profile: z._default(z.array(recordSchema), []),
+  activities: z._default(z.array(recordSchema), []),
 })
 
 function stripDirty<T extends { dirty?: boolean }>(record: T): Omit<T, 'dirty'> {
@@ -54,7 +54,4 @@ export function sync(client: ApiClient = api): Promise<void> {
   return syncing
 }
 
-/** Number of local changes waiting to be sent. */
-export function pendingChanges(): number {
-  return Store.trainings.dirty().length + Store.history.dirty().length + Store.profile.dirty().length
-}
+export { pendingChanges } from './pending'

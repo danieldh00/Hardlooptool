@@ -1,28 +1,28 @@
-import { z } from 'zod'
+import { z } from 'zod/mini'
 
 import { api, type ApiClient } from './http'
 
 /** Strava link (`/api/strava/*`): status with shoes, API-app settings, sync, webhook and disconnect. */
 const shoeSchema = z.object({
-  id: z.string().optional(),
+  id: z.optional(z.string()),
   name: z.string(),
   distance: z.number(),
-  retired: z.boolean().optional(),
-  primary: z.boolean().optional(),
+  retired: z.optional(z.boolean()),
+  primary: z.optional(z.boolean()),
 })
 
 export const stravaStatusSchema = z.object({
-  configured: z.boolean().optional(),
-  source: z.string().nullable().optional(),
-  clientId: z.string().nullable().optional(),
+  configured: z.optional(z.boolean()),
+  source: z.optional(z.nullable(z.string())),
+  clientId: z.optional(z.nullable(z.string())),
   connected: z.boolean(),
-  athlete: z.string().nullable().optional(),
-  lastSync: z.number().nullable().optional(),
-  shoes: z.array(shoeSchema).default([]),
-  webhook: z.boolean().optional(),
+  athlete: z.optional(z.nullable(z.string())),
+  lastSync: z.optional(z.nullable(z.number())),
+  shoes: z._default(z.array(shoeSchema), []),
+  webhook: z.optional(z.boolean()),
 })
 
-const okSchema = z.object({}).loose()
+const okSchema = z.looseObject({})
 
 export type StravaStatus = z.infer<typeof stravaStatusSchema>
 export type Shoe = z.infer<typeof shoeSchema>

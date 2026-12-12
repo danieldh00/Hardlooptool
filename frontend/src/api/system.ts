@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import { z } from 'zod/mini'
 
 import { api, type ApiClient } from './http'
 
@@ -7,20 +7,20 @@ const updateSchema = z.object({
   status: z.enum(['pending', 'running', 'done', 'failed']),
   stalled: z.boolean(),
   fromVersion: z.string(),
-  message: z.string().nullish(),
+  message: z.nullish(z.string()),
   requestedAt: z.number(),
-  finishedAt: z.number().nullish(),
+  finishedAt: z.nullish(z.number()),
 })
 
 const versionSchema = z.object({
   version: z.string(),
-  commit: z.string().nullable(),
-  channel: z.enum(['stable', 'master']).nullable(),
-  latest: z.object({ version: z.string(), url: z.string(), publishedAt: z.string().nullish(), checkedAt: z.number() }).nullable(),
-  updateAvailable: z.boolean().nullable(),
-  update: updateSchema.nullable(),
+  commit: z.nullable(z.string()),
+  channel: z.nullable(z.enum(['stable', 'master'])),
+  latest: z.nullable(z.object({ version: z.string(), url: z.string(), publishedAt: z.nullish(z.string()), checkedAt: z.number() })),
+  updateAvailable: z.nullable(z.boolean()),
+  update: z.nullable(updateSchema),
 })
-const okSchema = z.object({}).loose()
+const okSchema = z.looseObject({})
 
 export type VersionInfo = z.infer<typeof versionSchema>
 export type UpdateRequest = z.infer<typeof updateSchema>
