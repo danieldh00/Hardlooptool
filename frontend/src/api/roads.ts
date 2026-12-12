@@ -48,6 +48,9 @@ const warmSchema = z.object({
   missing: z.number(),
   radius: z.number(),
   error: z.nullish(z.string()),
+  age: z.optional(z.number()),
+  lat: z.nullish(z.number()),
+  lon: z.nullish(z.number()),
 })
 
 export type WarmStatus = z.infer<typeof warmSchema>
