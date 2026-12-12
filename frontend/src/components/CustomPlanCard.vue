@@ -54,7 +54,7 @@ const plan = computed(() => {
           </AppButton>
         </div>
         <p v-else>
-          <strong>🎉 Schema afgerond!</strong>
+          <strong>Schema afgerond!</strong>
         </p>
       </template>
       <p

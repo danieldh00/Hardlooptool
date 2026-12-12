@@ -52,7 +52,7 @@ const sourceText = computed(() => {
     >
       <h3>Nog geen gegevens</h3>
       <p class="small">
-        Vul bij een loopje de <strong>afstand</strong> en je <strong>gemiddelde hartslag</strong> in (✎ in de geschiedenis, of direct na het lopen). Staat het niet in de app, voeg het dan toe met <RouterLink to="/log/new">＋ Loopje</RouterLink>.
+        Vul bij een loopje de <strong>afstand</strong> en je <strong>gemiddelde hartslag</strong> in (potlood in de geschiedenis, of direct na het lopen). Staat het niet in de app, voeg het dan toe met <RouterLink to="/log/new">＋ Loopje</RouterLink>.
       </p>
       <HintText>
         Zodra er een automatische koppeling met je horloge is, komen deze gegevens vanzelf binnen.

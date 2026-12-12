@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/components/ui/AppIcon.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import AppCard from '@/components/ui/AppCard.vue'
 import HintText from '@/components/ui/HintText.vue'
@@ -62,11 +63,11 @@ async function copy(presetId: string): Promise<void> {
           variant="primary"
           :to="`/run/${encodeURIComponent(`preset:${next.presetId}`)}`"
         >
-          ▶ Start
+          <AppIcon name="play" /> Start
         </AppButton>
       </div>
       <p v-else>
-        <strong>🎉 Schema afgerond!</strong>
+        <strong>Schema afgerond!</strong>
       </p>
       <details>
         <summary>Alle trainingen</summary>
@@ -80,7 +81,7 @@ async function copy(presetId: string): Promise<void> {
             :key="training.presetId"
             :class="['program-row', { done: isDone(training.presetId) }]"
           >
-            <span class="program-check">{{ isDone(training.presetId) ? '✅' : '○' }}</span>
+            <span class="program-check"><AppIcon :name="isDone(training.presetId) ? 'check' : 'dot'" /></span>
             <div class="program-info">
               <strong>Training {{ training.session }}</strong>
               <HintText as="span">{{ training.summary || training.notes }} · {{ Workout.formatDuration(Workout.totalDuration(training)) }}</HintText>
@@ -91,13 +92,13 @@ async function copy(presetId: string): Promise<void> {
               title="Kopiëren en aanpassen"
               @click="copy(training.presetId)"
             >
-              ✎
+              <AppIcon name="edit" />
             </button>
             <AppButton
               size="small"
               :to="`/run/${encodeURIComponent(`preset:${training.presetId}`)}`"
             >
-              ▶
+              <AppIcon name="play" />
             </AppButton>
           </div>
         </template>

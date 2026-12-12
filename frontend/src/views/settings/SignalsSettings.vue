@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/components/ui/AppIcon.vue'
 import { computed } from 'vue'
 
 import AppButton from '@/components/ui/AppButton.vue'
@@ -97,6 +98,6 @@ const leadInOptions = [0, 3, 5, 10, 15].map((n) => ({ value: n, label: n ? `${St
     hint="Scherm moet aan blijven; de app houdt het scherm wakker waar de browser dat toestaat."
   />
   <AppButton @click="Cues.test(Store.settings())">
-    🔊 Geluid testen
+    <AppIcon name="volume" /> Geluid testen
   </AppButton>
 </template>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/components/ui/AppIcon.vue'
 import { ref, watch } from 'vue'
 
 import { KINDS, TARGETS } from '@/domain/workout'
@@ -118,7 +119,7 @@ function setKind(event: Event): void {
         ><span>s</span>
       </div>
     </div>
-    <label class="step-watch">🎯 Tempo
+    <label class="step-watch"><AppIcon name="coach" /> Tempo
       <select
         data-field="target"
         aria-label="Doeltempo"
@@ -192,7 +193,7 @@ function setKind(event: Event): void {
           aria-label="Verwijderen"
           @click="emit('remove')"
         >
-          ✕
+          <AppIcon name="close" />
         </button>
       </div>
     </div>

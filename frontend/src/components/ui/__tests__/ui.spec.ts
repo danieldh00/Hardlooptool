@@ -143,7 +143,7 @@ describe('AlertNote', () => {
   it('renders the warning block with the sign and the slot', () => {
     const wrapper = mount(AlertNote, { slots: { default: 'pas op' } })
     expect(wrapper.classes()).toEqual(['warning', 'small'])
-    expect(wrapper.text()).toBe('⚠️ pas op')
+    expect(wrapper.text()).toBe('pas op')
   })
 })
 

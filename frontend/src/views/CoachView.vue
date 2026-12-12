@@ -339,7 +339,7 @@ function removePlan(id: string): void {
         </tr>
       </table>
       <HintText>
-        Stappen met een doeltempo (🎯 in de editor) tonen en noemen dit tempo tijdens het lopen.
+        Stappen met een doeltempo (vlag-icoon in de editor) tonen en noemen dit tempo tijdens het lopen.
       </HintText>
     </AppCard>
     <AppCard

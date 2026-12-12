@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/components/ui/AppIcon.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
@@ -93,7 +94,7 @@ const current = computed(() => {
     color: kindInfo(step.kind).color,
     label: step.label,
     rep: step.rep ? `Ronde ${String(step.rep)} van ${String(step.reps)}` : '',
-    target: target ? `🎯 ${target}` : '',
+    target: target || '',
     time: Workout.formatDuration(Math.ceil(pos.stepRemainingMs / 1000)),
     next: next ? { color: kindInfo(next.kind).color, label: next.label, duration: Workout.formatDuration(next.duration) } : null,
     count: step.kind === 'ready' ? '' : `Stap ${String(realIndex)}/${String(realSteps)}`,
@@ -413,7 +414,7 @@ onBeforeUnmount(() => {
         aria-label="Vorige stap"
         @click="control('prev')"
       >
-        ⏮
+        <AppIcon name="prev" />
       </button>
       <button
         data-act="toggle"
@@ -421,14 +422,14 @@ onBeforeUnmount(() => {
         aria-label="Pauze/verder"
         @click="control('toggle')"
       >
-        {{ current.running ? '⏸' : '▶' }}
+        <AppIcon :name="current.running ? 'pause' : 'play'" />
       </button>
       <button
         data-act="skip"
         aria-label="Volgende stap"
         @click="control('skip')"
       >
-        ⏭
+        <AppIcon name="next" />
       </button>
     </div>
     <AppButton
@@ -436,13 +437,13 @@ onBeforeUnmount(() => {
       data-act="stop"
       @click="control('stop')"
     >
-      ■ Stoppen
+      <AppIcon name="stop" /> Stoppen
     </AppButton>
     <p
       class="unlock-hint"
       :hidden="!showUnlockHint"
     >
-      Tik op ▶ om het geluid weer aan te zetten
+      Tik op afspelen om het geluid weer aan te zetten
     </p>
   </div>
 
@@ -451,7 +452,7 @@ onBeforeUnmount(() => {
     class="done"
   >
     <div class="done-icon">
-      {{ done.completed ? '🏁' : '■' }}
+      <AppIcon :name="done.completed ? 'flag' : 'stop'" />
     </div>
     <h2>{{ done.completed ? 'Training voltooid!' : 'Training gestopt' }}</h2>
     <p class="big-total">

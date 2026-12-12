@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/components/ui/AppIcon.vue'
 import { ref } from 'vue'
 
 import { importActivities } from '@/api/activities'
@@ -62,7 +63,7 @@ async function pick(event: Event): Promise<void> {
     Log in om te importeren.
   </HintText>
   <template v-else>
-    <label class="btn health-pick">📥 export.zip kiezen<input
+    <label class="btn health-pick"><AppIcon name="upload" /> export.zip kiezen<input
       type="file"
       name="health"
       accept=".zip,.xml,application/zip,text/xml"

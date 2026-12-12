@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/components/ui/AppIcon.vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
 import { fetchAccessStatus, unlockAccess } from '@/api/access'
@@ -162,13 +163,13 @@ async function update(): Promise<void> {
         :disabled="busy || running"
         @click="update"
       >
-        ⬇️ Nu bijwerken
+        <AppIcon name="download" /> Nu bijwerken
       </AppButton>
       <AppButton
         :disabled="busy"
         @click="lookForRelease"
       >
-        🔄 Controleren
+        <AppIcon name="refresh" /> Controleren
       </AppButton>
     </ActionRow>
     <HintText>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/components/ui/AppIcon.vue'
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -58,7 +59,7 @@ async function copy(): Promise<void> {
       v-if="planned.length"
       class="muted small"
     >
-      📆 Gepland: {{ planned.map(formatDay).join(', ') }}
+      <AppIcon name="calendar" /> Gepland: {{ planned.map(formatDay).join(', ') }}
     </p>
     <div class="actions">
       <AppButton
