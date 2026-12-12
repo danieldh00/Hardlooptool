@@ -17,7 +17,8 @@ ARG CADDY_VERSION=v2.11.9
 # XCADDY_SETCAP=0: the builder image would add cap_net_bind_service=+ep, which cannot exec under
 # cap_drop ALL + no-new-privileges (port 8080 needs no capability).
 RUN XCADDY_SETCAP=0 xcaddy build ${CADDY_VERSION} --output /usr/bin/caddy \
-    --replace golang.org/x/net=golang.org/x/net@v0.62.0
+    --replace golang.org/x/net=golang.org/x/net@v0.62.0 \
+    --replace github.com/klauspost/compress=github.com/klauspost/compress@v1.20.2
 
 FROM caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0 AS runtime
 # Pick up Alpine security fixes released after the base image digest (Trivy gate in CI).
