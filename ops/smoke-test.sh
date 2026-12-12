@@ -89,7 +89,7 @@ ok "queued mail is processed by the queue worker with the default log mailer"
 CURL_IMAGE=curlimages/curl:8.23.0@sha256:3fb7e13e5d179a845c97d78204f3f1064d1907037f26a3ebf91710571151fd93
 mkdir -m 777 "$WORK/jar"
 OWNER=gebruiker@example.test OWNER_PW="smoke-$(head -c 12 /dev/urandom | base64 | tr -d '/+=')"
-# Runs in `queue`: the only Laravel service with egress, so the HIBP check of the password really runs.
+# Runs in `queue`: a Laravel service with egress, so the HIBP check of the password really runs.
 printf '%s\n' "$OWNER_PW" | compose exec -T queue php artisan auth:create-user "$OWNER" --password-stdin >/dev/null ||
   fail "auth:create-user"
 if printf '%s\n' "$OWNER_PW" | compose exec -T queue php artisan auth:create-user "$OWNER" --password-stdin >/dev/null 2>&1; then
