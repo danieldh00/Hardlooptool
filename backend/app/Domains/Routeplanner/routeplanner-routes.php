@@ -9,7 +9,8 @@ Route::middleware(['auth:sanctum', 'throttle:20,1,route-ways'])->group(function 
     Route::get('/roads', RouteWaysController::class)->name('route.ways');
 });
 
-// Preload of a large area: each call works up to the time budget, so the limit is per call, not per tile.
-Route::middleware(['auth:sanctum', 'throttle:60,1,route-warm'])->group(function (): void {
-    Route::post('/roads/warm', RouteWarmController::class)->name('route.warm');
+// Preload of a large area in the background: start (one run at a time) and progress.
+Route::middleware(['auth:sanctum', 'throttle:30,1,route-warm'])->group(function (): void {
+    Route::post('/roads/warm', [RouteWarmController::class, 'start'])->name('route.warm');
+    Route::get('/roads/warm', [RouteWarmController::class, 'show'])->name('route.warm.status');
 });
