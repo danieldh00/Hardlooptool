@@ -2,7 +2,7 @@ import { ref } from 'vue'
 
 import { ApiError } from '@/api/errors'
 import { pendingChanges } from '@/api/pending'
-import { track } from '@/domain/storage'
+import { Store, track } from '@/domain/storage'
 
 /**
  * App-wide state of the legacy shell: online/offline, sync and the toast. A 401 during sync is handled
@@ -37,6 +37,26 @@ export function updateStatus(): void {
     : pending > 0
       ? `Offline — ${String(pending)} wijziging(en) worden later bewaard`
       : 'Offline — alles werkt gewoon door'
+}
+
+let earlySyncRunning = false
+
+/**
+ * Starts the first sync while the session check and the screen code load (one network round instead of two). The
+ * app shell skips its own first sync while this one runs; if it fails (signed out), signing in syncs as usual.
+ */
+export function startEarlySync(): void {
+  // A device that never synced is probably signed out: leave it to the sign-in flow.
+  if (Store.lastSync() === 0) return
+  earlySyncRunning = true
+  void syncNow().finally(() => {
+    earlySyncRunning = false
+  })
+}
+
+/** True while the sync started by `startEarlySync` is still running. */
+export function earlySyncBusy(): boolean {
+  return earlySyncRunning
 }
 
 /** Syncs now. Never throws: offline means "later". */

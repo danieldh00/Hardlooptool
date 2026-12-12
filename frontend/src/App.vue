@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 
 import TabBar from '@/components/ui/TabBar.vue'
-import { online, statusText, syncNow, toast, updateStatus } from '@/composables/useAppState'
+import { earlySyncBusy, online, statusText, syncNow, toast, updateStatus } from '@/composables/useAppState'
 import { session } from '@/session'
 
 /**
@@ -54,7 +54,8 @@ function onOffline(): void {
 watch(
   () => session.user,
   (user) => {
-    if (user !== null) void syncNow()
+    // The sync started in main.ts is already on its way; only sync again when there is none.
+    if (user !== null && !earlySyncBusy()) void syncNow()
   },
   { immediate: true },
 )

@@ -2,7 +2,7 @@ import type { RouteLocationNormalizedLoaded, RouteLocationNormalized, RouteLocat
 
 import type { AuthFailure } from '@/api/http'
 
-import { refreshSession, session } from '@/session'
+import { loadSession, session } from '@/session'
 
 /**
  * Navigation guard (ADR 0004):
@@ -14,7 +14,7 @@ import { refreshSession, session } from '@/session'
 export async function authGuard(to: RouteLocationNormalized): Promise<true | RouteLocationRaw> {
   if (!session.loaded) {
     try {
-      await refreshSession()
+      await loadSession()
     } catch {
       // API unreachable: show the requested page; its own API calls will report the error.
       return true

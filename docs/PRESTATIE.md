@@ -25,3 +25,20 @@ Eisen en werkwijze voor de eerste lading en navigatie. Meting: `frontend/e2e/per
 - Validatie met `zod/mini` (nooit de volledige `zod`). Op het opstartpad (sessie, foutafhandeling) geen schemabibliotheek:
   kleine guards die voldoen aan `Validator<T>` (`src/api/errors.ts`).
 - Controleer een PR die de bundel raakt met een bundelanalyse (`vite build` toont de groottes per chunk).
+
+## Parallel laden (netwerkrondes)
+
+Doel: hooguit 3 opeenvolgende rondes. 1: `index.html`. 2: hoofdbundel, CSS en (via `modulepreload` in `index.html`, door
+`vite.config.ts` toegevoegd) het startscherm met de sync-client. 3: `/api/me`, de code van het scherm uit de adresbalk
+(`router/preload.ts`) en de eerste sync (`startEarlySync`) tegelijk. De navigatieguard wacht op dezelfde sessie-aanvraag
+(`loadSession`) in plaats van een tweede te sturen. Na het eerste scherm haalt de app de overige tabschermen op een rustig
+moment op, zodat een menuklik niet op het netwerk wacht.
+
+## Cache en app-shell
+
+- Gehashte bestanden in `/assets/*` zijn `immutable` voor een jaar, `index.html` is `no-cache` (`ops/docker/web/Caddyfile`). Een nieuwe
+  versie heeft nieuwe bestandsnamen, dus bij een update is niets verouderd. Er is bewust geen service worker: die voegt hier
+  niets toe (data staat al offline in `localStorage`) en maakt updates riskanter.
+- `index.html` bevat een skelet van kopbalk en tabbalk met dezelfde klassen als `App.vue`; `app-shell.spec.ts` bewaakt dat de tabs gelijk blijven.
+- Er zijn geen webfonts (systeemlettertypen), dus er valt niets te preloaden.
+- Publieke pagina's buiten de login bestaan niet; de SPA draait alleen achter de login (eis 6 is hier niet van toepassing).
