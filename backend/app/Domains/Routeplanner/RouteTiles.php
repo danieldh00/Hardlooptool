@@ -58,6 +58,7 @@ final class RouteTiles
         $missing = 0;
         $fetched = 0;
         $failed = false;
+        $didFetch = false;
         $deadline = microtime(true) + $this->budget();
         $last = null;
         foreach ($tiles as [$x, $y]) {
