@@ -56,11 +56,37 @@ final class CalendarTest extends TestCase
         ]]])->assertOk();
         Http::fake([
             'login.microsoftonline.com/*' => Http::response(['access_token' => 'tok', 'expires_in' => 3600]),
-            'graph.microsoft.com/*' => Http::response(['id' => 'event-1'], 201),
+            'graph.microsoft.com/*' => static fn ($request) => $request->method() === 'GET' ? Http::response(['value' => []]) : Http::response(['id' => 'event-1'], 201),
         ]);
 
         $this->actingAs($user)->postJson('/api/agenda/sync')->assertOk()->assertJsonPath('created', 1);
         $this->actingAs($user)->postJson('/api/agenda/sync')->assertOk()->assertJsonPath('created', 0)->assertJsonPath('updated', 0);
+        $this->actingAs($user)->getJson('/api/agenda/status')->assertJsonPath('events', 1);
+    }
+
+    public function test_sync_adopts_existing_events_and_removes_extra_copies(): void
+    {
+        Cache::flush();
+        app(CalendarConfig::class)->save(new CalendarSettings('contoso.example', '11111111-2222-3333-4444-555555555555', 'geheim', 'agenda@example.test'));
+        $day = now('Europe/Amsterdam')->addDays(3)->format('Y-m-d');
+        $user = User::factory()->create();
+        $this->actingAs($user)->postJson('/api/sync', ['trainings' => [[
+            'id' => 'training-1', 'updatedAt' => (int) (microtime(true) * 1000), 'name' => 'Duurloop',
+            'items' => [['type' => 'step', 'kind' => 'run', 'duration' => 1800]], 'plannedDates' => [$day],
+        ]]])->assertOk();
+        $existing = static fn (string $id, string $icon): array => ['id' => $id, 'subject' => $icon.' Hardlopen: Duurloop', 'isCancelled' => false, 'start' => ['dateTime' => $day.'T00:00:00.0000000']];
+        Http::fake([
+            'login.microsoftonline.com/*' => Http::response(['access_token' => 'tok', 'expires_in' => 3600]),
+            'graph.microsoft.com/*' => static fn ($request) => $request->method() === 'GET'
+                ? Http::response(['value' => [$existing('a', '🏃'), $existing('b', '🏃'), $existing('c', '✅')]])
+                : Http::response(['id' => 'nieuw'], $request->method() === 'DELETE' ? 204 : 200),
+        ]);
+
+        $this->actingAs($user)->postJson('/api/agenda/sync')->assertOk()
+            ->assertJsonPath('created', 0)->assertJsonPath('updated', 1)->assertJsonPath('deleted', 2);
+        Http::assertSent(static fn ($request): bool => $request->method() === 'DELETE' && str_ends_with($request->url(), '/events/b'));
+        Http::assertSent(static fn ($request): bool => $request->method() === 'DELETE' && str_ends_with($request->url(), '/events/c'));
+        Http::assertNotSent(static fn ($request): bool => $request->method() === 'POST' && str_contains($request->url(), '/events'));
         $this->actingAs($user)->getJson('/api/agenda/status')->assertJsonPath('events', 1);
     }
 
