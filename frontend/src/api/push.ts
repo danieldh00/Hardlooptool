@@ -1,27 +1,27 @@
-import { z } from 'zod'
+import { z } from 'zod/mini'
 
 import { api, type ApiClient } from './http'
 
 /** Web Push (`/api/push/*`): public key, preferences, subscriptions. */
 const prefsSchema = z.object({
-  trainingDay: z.boolean().default(false),
-  dayTime: z.string().default('08:00'),
-  weekly: z.boolean().default(false),
-  weeklyTime: z.string().default('19:00'),
-  load: z.boolean().default(false),
+  trainingDay: z._default(z.boolean(), false),
+  dayTime: z._default(z.string(), '08:00'),
+  weekly: z._default(z.boolean(), false),
+  weeklyTime: z._default(z.string(), '19:00'),
+  load: z._default(z.boolean(), false),
 })
 
 export const pushConfigSchema = z.object({
   publicKey: z.string(),
-  devices: z.number().default(0),
+  devices: z._default(z.number(), 0),
   prefs: prefsSchema,
 })
 
 export type PushConfig = z.infer<typeof pushConfigSchema>
 export type PushPrefs = z.infer<typeof prefsSchema>
 
-const okSchema = z.object({}).loose()
-const testSchema = z.object({ sent: z.union([z.boolean(), z.number()]).optional() }).loose()
+const okSchema = z.looseObject({})
+const testSchema = z.looseObject({ sent: z.optional(z.union([z.boolean(), z.number()])) })
 
 export const fetchPushConfig = (client: ApiClient = api): Promise<PushConfig> => client.request('/api/push/config', { schema: pushConfigSchema })
 

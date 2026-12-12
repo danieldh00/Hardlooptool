@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 
 import { ApiError } from '@/api/errors'
-import { pendingChanges, sync } from '@/api/sync'
+import { pendingChanges } from '@/api/pending'
 import { track } from '@/domain/storage'
 
 /**
@@ -42,6 +42,8 @@ export function updateStatus(): void {
 /** Syncs now. Never throws: offline means "later". */
 export async function syncNow(): Promise<void> {
   try {
+    // Loaded on first use: keeps the sync client and its schemas out of the main bundle.
+    const { sync } = await import('@/api/sync')
     await sync()
     online.value = true
   } catch (error) {

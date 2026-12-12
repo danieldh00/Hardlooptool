@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import { z } from 'zod/mini'
 
 import { api, type ApiClient } from './http'
 
@@ -6,27 +6,27 @@ import { api, type ApiClient } from './http'
 const streamsSchema = z.object({
   t: z.array(z.number()),
   d: z.array(z.number()),
-  hr: z.array(z.number().nullable()).nullish(),
-  alt: z.array(z.number().nullable()).nullish(),
-  cad: z.array(z.number().nullable()).nullish(),
+  hr: z.nullish(z.array(z.nullable(z.number()))),
+  alt: z.nullish(z.array(z.nullable(z.number()))),
+  cad: z.nullish(z.array(z.nullable(z.number()))),
 })
 
 const lapSchema = z.object({
   start: z.number(),
   end: z.number(),
   distance: z.number(),
-  name: z.string().nullish(),
+  name: z.nullish(z.string()),
 })
 
 /** Laps, streams and best efforts of one activity (`/api/activities/{id}/detail`). */
 export const activityDetailSchema = z.object({
-  activity: z
-    .object({
-      laps: z.array(lapSchema).nullish(),
-      bestEfforts: z.record(z.string(), z.number()).nullish(),
-    })
-    .nullish(),
-  streams: streamsSchema.nullish(),
+  activity: z.nullish(
+    z.object({
+      laps: z.nullish(z.array(lapSchema)),
+      bestEfforts: z.nullish(z.record(z.string(), z.number())),
+    }),
+  ),
+  streams: z.nullish(streamsSchema),
 })
 
 export type ActivityDetail = z.infer<typeof activityDetailSchema>

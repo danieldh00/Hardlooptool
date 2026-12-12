@@ -1,17 +1,38 @@
-import { z } from 'zod'
-
 /**
  * Error types thrown by the API client. Views catch `ApiError` and show `userMessage`;
  * the technical `message` is meant for logs and tests.
  */
 
 /** Shape of Laravel's validation error body (HTTP 422). */
-const validationBodySchema = z.object({
-  message: z.string(),
-  errors: z.record(z.string(), z.array(z.string())),
-})
+function validationBodyOf(body: unknown): { errors: FieldErrors } | null {
+  if (!isRecord(body) || typeof body.message !== 'string' || !isRecord(body.errors)) return null
+  const errors: FieldErrors = {}
+  for (const [field, messages] of Object.entries(body.errors)) {
+    if (!Array.isArray(messages) || !messages.every((m) => typeof m === 'string')) return null
+    errors[field] = messages
+  }
+  return { errors }
+}
 
 export type FieldErrors = Record<string, string[]>
+
+/** A single problem found while validating a response body. */
+export interface ValidationIssue {
+  readonly message: string
+  readonly path?: readonly PropertyKey[]
+}
+
+/**
+ * What the API client needs from a response validator. Zod (mini) schemas satisfy this, and so do the small
+ * hand-written guards used on the startup path, which keeps the validation library out of the main bundle.
+ */
+export interface Validator<T> {
+  safeParse(input: unknown): { success: true; data: T } | { success: false; error: { issues: readonly ValidationIssue[] } }
+}
+
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
 
 /** `status` is the HTTP status, or 0 only for a network failure (no response at all). */
 export class ApiError extends Error {
@@ -36,12 +57,12 @@ export class ApiValidationError extends ApiError {
   }
 }
 
-/** The response did not match the expected Zod schema: a contract break between API and SPA. */
+/** The response did not match the expected schema: a contract break between API and SPA. */
 export class ApiContractError extends ApiError {
   constructor(
     readonly path: string,
     status: number,
-    readonly issues: z.core.$ZodIssue[],
+    readonly issues: readonly ValidationIssue[],
   ) {
     super(`Response of ${path} has an unexpected shape`, status, 'De server gaf een onverwacht antwoord.')
     this.name = 'ApiContractError'
@@ -58,17 +79,17 @@ const userMessages: Record<number, string> = {
 }
 
 function dutchMessageOf(body: unknown): string | undefined {
-  const parsed = z.object({ message: z.string().min(1).max(500) }).safeParse(body)
-  return parsed.success ? parsed.data.message : undefined
+  const message = isRecord(body) ? body.message : undefined
+  return typeof message === 'string' && message.length >= 1 && message.length <= 500 ? message : undefined
 }
 
 /** Builds the right error for a non-2xx response. `body` is the parsed JSON, or undefined. */
 export function errorFromResponse(path: string, status: number, body: unknown): ApiError {
   if (status === 422) {
-    const parsed = validationBodySchema.safeParse(body)
-    if (parsed.success) {
+    const parsed = validationBodyOf(body)
+    if (parsed !== null) {
       // Laravel's summary message may be English until backend translations exist; field messages go via fieldErrors.
-      return new ApiValidationError(parsed.data.errors, 'Controleer de invoer.')
+      return new ApiValidationError(parsed.errors, 'Controleer de invoer.')
     }
   }
   // 424 = calendar (Microsoft) failure: the server already sends a Dutch, user-readable message.
