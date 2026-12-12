@@ -11,7 +11,7 @@ function follow(programId: string): void {
   saveProfile({ activeProgram: programId || null })
   void syncNow()
   showToast(programId ? 'Dit schema volg je nu' : 'Je volgt geen schema meer')
-  scroller().scrollTo(0, 0)
+  scroller().scrollTop = 0
 }
 
 </script>

@@ -53,7 +53,7 @@ async function keepScroll(change: () => void): Promise<void> {
   const scroll = el.scrollTop
   change()
   await nextTick()
-  el.scrollTo(0, scroll)
+  el.scrollTop = scroll
 }
 
 function move(list: unknown[], index: number, direction: 'up' | 'down'): void {
