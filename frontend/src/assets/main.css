@@ -53,7 +53,7 @@
 
 * { box-sizing: border-box; }
 
-html, body { margin: 0; background: var(--bg); color: var(--text); }
+html, body { margin: 0; background: var(--bg); color: var(--text); overscroll-behavior: none; }
 
 body {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
@@ -446,10 +446,27 @@ body.locked .tabs { display: none; }
 .home-block { margin-bottom: var(--block-gap); }
 
 .sheet-backdrop { position: fixed; inset: 0; z-index: 20; background: rgba(0, 0, 0, .55); display: flex; align-items: flex-end; justify-content: center; }
-.sheet { width: 100%; max-width: 640px; max-height: 85vh; overflow: auto; background: var(--panel); border-top: 1px solid var(--line); border-radius: var(--radius) var(--radius) 0 0; padding: var(--page-pad) var(--page-pad) calc(var(--page-pad) + env(safe-area-inset-bottom)); }
+.sheet { width: 100%; max-width: 640px; max-height: 85vh; max-height: 85dvh; overflow: auto; background: var(--panel); border-top: 1px solid var(--line); border-radius: var(--radius) var(--radius) 0 0; padding: var(--page-pad) var(--page-pad) calc(var(--page-pad) + env(safe-area-inset-bottom)); }
 .sheet header { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--sp-4); }
 .sheet-close { min-width: 44px; min-height: 44px; background: none; border: 0; color: var(--muted); font-size: 1.1rem; }
 .plan-open { width: 100%; margin-bottom: var(--block-gap); }
+
+/* Phone/tablet (< 900 px): fixed app shell. The page itself never scrolls or rubber-bands; only <main> scrolls
+   between the topbar and the tab bar, and the shell fills the full (dynamic) viewport. */
+@media (max-width: 899.98px) {
+  html, body { height: 100%; overflow: hidden; }
+  body { padding-bottom: 0; position: fixed; inset: 0; width: 100%; }
+  #root { position: fixed; inset: 0; display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+  #root > .topbar, #root > .status { flex: none; position: relative; }
+  #root > main {
+    flex: 1 1 auto; min-height: 0; width: 100%;
+    overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+    padding-left: max(var(--page-pad), env(safe-area-inset-left));
+    padding-right: max(var(--page-pad), env(safe-area-inset-right));
+    padding-bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom) + 16px);
+  }
+  body.running #root > main, body.locked #root > main { padding-bottom: calc(env(safe-area-inset-bottom) + 16px); }
+}
 
 /* Desktop (>= 900 px): the tab bar becomes a left sidebar with labels; below 900 px nothing changes. */
 @media (min-width: 900px) {

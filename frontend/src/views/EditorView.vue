@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { scroller } from '@/scroller'
 import { computed, nextTick, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -48,10 +49,11 @@ const strip = computed(() => (draft.value.items.length ? stripSegments(Workout.f
 
 /** Keeps the scroll position when the list changes (the legacy editor redrew everything). */
 async function keepScroll(change: () => void): Promise<void> {
-  const scroll = window.scrollY
+  const el = scroller()
+  const scroll = el.scrollTop
   change()
   await nextTick()
-  window.scrollTo(0, scroll)
+  el.scrollTo(0, scroll)
 }
 
 function move(list: unknown[], index: number, direction: 'up' | 'down'): void {

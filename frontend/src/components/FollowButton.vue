@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { scroller } from '@/scroller'
 import AppButton from '@/components/ui/AppButton.vue'
 import { saveProfile } from '@/domain/app-data'
 import { showToast, syncNow } from '@/composables/useAppState'
@@ -10,7 +11,7 @@ function follow(programId: string): void {
   saveProfile({ activeProgram: programId || null })
   void syncNow()
   showToast(programId ? 'Dit schema volg je nu' : 'Je volgt geen schema meer')
-  window.scrollTo(0, 0)
+  scroller().scrollTo(0, 0)
 }
 
 </script>
