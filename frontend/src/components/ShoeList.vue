@@ -7,7 +7,7 @@ import type { Shoe } from '@/api/strava'
 const props = defineProps<{ shoes: Shoe[] }>()
 
 function state(km: number): { icon: string; text: string } {
-  return km >= 800 ? { icon: '🔴', text: 'vervangen' } : km >= 600 ? { icon: '🟡', text: 'binnenkort vervangen' } : { icon: '🟢', text: '' }
+  return km >= 800 ? { icon: 'bad', text: 'vervangen' } : km >= 600 ? { icon: 'warn', text: 'binnenkort vervangen' } : { icon: 'ok', text: '' }
 }
 
 const rows = computed(() =>
@@ -29,7 +29,7 @@ const rows = computed(() =>
       v-for="row in rows"
       :key="row.key"
     >
-      <span>{{ row.icon }} {{ row.name }}<template v-if="row.primary">{{ ' ' }}<small class="muted">(standaard)</small></template></span>
+      <span><i :class="['shoe-dot', row.icon]" /> {{ row.name }}<template v-if="row.primary">{{ ' ' }}<small class="muted">(standaard)</small></template></span>
       <span>{{ row.km }} km<template v-if="row.text"> · {{ row.text }}</template></span>
     </li>
   </ul>

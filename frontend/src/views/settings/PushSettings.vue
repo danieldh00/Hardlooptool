@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/components/ui/AppIcon.vue'
 import { onMounted, reactive, ref } from 'vue'
 
 import { messageOf } from '@/api/errors'
@@ -112,7 +113,7 @@ async function change<K extends keyof PushPrefs>(key: K, value: PushPrefs[K]): P
     </HintText>
     <template v-else>
       <p class="small">
-        {{ subscribed ? '✅ Meldingen staan aan op dit toestel.' : 'Meldingen staan uit op dit toestel.' }} <template v-if="config.devices">
+        {{ subscribed ? 'Meldingen staan aan op dit toestel.' : 'Meldingen staan uit op dit toestel.' }} <template v-if="config.devices">
           {{ config.devices }} toestel{{ config.devices === 1 ? '' : 'len' }} ontvangt meldingen.
         </template>
       </p>
@@ -130,7 +131,7 @@ async function change<K extends keyof PushPrefs>(key: K, value: PushPrefs[K]): P
           variant="primary"
           @click="enable"
         >
-          🔔 Meldingen aanzetten
+          <AppIcon name="bell" /> Meldingen aanzetten
         </AppButton>
       </ActionRow>
       <HintText v-if="!supported">

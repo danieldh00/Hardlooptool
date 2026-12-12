@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/components/ui/AppIcon.vue'
 import { computed, onMounted, ref } from 'vue'
 
 import {
@@ -221,7 +222,7 @@ async function copyToken(): Promise<void> {
       />
       <template v-else-if="data && audit">
         <p class="small">
-          🔓 Ontgrendeld tot {{ status.unlockedUntil ? formatTime(status.unlockedUntil) : '' }}. <AppButton
+          <AppIcon name="unlock" /> Ontgrendeld tot {{ status.unlockedUntil ? formatTime(status.unlockedUntil) : '' }}. <AppButton
             size="small"
             @click="lock"
           >
@@ -349,7 +350,7 @@ async function copyToken(): Promise<void> {
         </details>
         <ActionRow>
           <AppButton to="/settings/koppeling">
-            🔌 Koppeling testen
+            <AppIcon name="plug" /> Koppeling testen
           </AppButton>
         </ActionRow>
         <details class="access-details">

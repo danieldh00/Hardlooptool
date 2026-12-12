@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/components/ui/AppIcon.vue'
 import { onMounted, onUnmounted, reactive, ref } from 'vue'
 
 import {
@@ -170,7 +171,7 @@ async function startSetup(): Promise<void> {
       >
       <ActionRow>
         <AppButton :href="feedUrl.replace(/^https?:/, 'webcal:')">
-          📆 Abonneren
+          <AppIcon name="calendar" /> Abonneren
         </AppButton>
         <AppButton @click="copy(feedUrl, 'Link gekopieerd')">
           Link kopiëren
@@ -209,7 +210,7 @@ async function startSetup(): Promise<void> {
       </p>
       <ActionRow>
         <AppButton @click="sync">
-          🔄 Nu bijwerken
+          <AppIcon name="refresh" /> Nu bijwerken
         </AppButton>
         <AppButton
           v-if="status.source === 'app'"

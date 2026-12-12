@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/components/ui/AppIcon.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import { exportExcel } from '@/composables/useExport'
 
@@ -7,6 +8,6 @@ import { exportExcel } from '@/composables/useExport'
 
 <template>
   <AppButton @click="exportExcel">
-    📊 Geschiedenis en planning naar Excel
+    <AppIcon name="download" /> Geschiedenis en planning naar Excel
   </AppButton>
 </template>

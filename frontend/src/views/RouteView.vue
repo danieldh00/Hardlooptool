@@ -449,7 +449,7 @@ async function downloadGpx(share: boolean): Promise<void> {
         <HintText>{{ notes }}</HintText>
         <div class="step-main">
           <AppButton @click="downloadGpx(false)">
-            ⬇ GPX
+            <AppIcon name="download" /> GPX
           </AppButton>
           <AppButton
             v-if="canShare"

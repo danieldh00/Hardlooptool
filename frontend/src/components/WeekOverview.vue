@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/components/ui/AppIcon.vue'
 import { computed } from 'vue'
 
 import AlertNote from '@/components/ui/AlertNote.vue'
@@ -32,7 +33,9 @@ const comma = (value: number): string => String(value).replace('.', ',')
       <span
         v-if="streak >= 2"
         class="streak"
-      >🔥 {{ streak }} weken op rij</span>
+      >
+        <AppIcon name="flame" /> {{ streak }} weken op rij
+      </span>
     </div>
     <div
       v-for="(week, index) in weeks"
@@ -45,7 +48,7 @@ const comma = (value: number): string => String(value).replace('.', ',')
       </div>
       <span class="week-time">{{ week.seconds ? formatDuration(week.seconds) : '–' }}</span>
       <span class="week-meta muted small">
-        {{ week.runs }} loopje{{ week.runs === 1 ? '' : 's' }}{{ week.km ? ` · ${comma(week.km)} km` : '' }}{{ week.planned ? ` · ${String(week.plannedDone)}/${String(week.planned)} gepland` : '' }}{{ week.avgRpe ? ` · RPE ${comma(week.avgRpe)}` : '' }}{{ week.pain ? ` · ⚠️ ${String(week.pain)}× pijn` : '' }}
+        {{ week.runs }} loopje{{ week.runs === 1 ? '' : 's' }}{{ week.km ? ` · ${comma(week.km)} km` : '' }}{{ week.planned ? ` · ${String(week.plannedDone)}/${String(week.planned)} gepland` : '' }}{{ week.avgRpe ? ` · RPE ${comma(week.avgRpe)}` : '' }}{{ week.pain ? ` · ${String(week.pain)}× pijn` : '' }}
       </span>
     </div>
     <LoadLine />

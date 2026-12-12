@@ -382,7 +382,7 @@ a.icon { display: inline-flex; align-items: center; justify-content: center; tex
 .an-tip { font-size: .9rem; }
 .an-warn { border-color: #f59e0b; background: #451a03; color: #fde68a; }
 .an-good { border-color: #16a34a; background: #052e16; color: #bbf7d0; }
-.health-pick { display: inline-block; cursor: pointer; }
+.health-pick { cursor: pointer; }
 
 /* API-toegang (js/access.js) */
 .access-form { margin: 0 0 12px; }
@@ -586,3 +586,29 @@ main { padding-top: var(--block-gap); }
 .tabs a { justify-content: flex-start; padding-top: 10px; gap: 4px; }
 .tabs a span { height: 24px; align-items: center; justify-content: center; }
 @media (min-width: 900px) { .tabs a { padding-top: 0; justify-content: flex-start; } }
+
+/* Alignment pass: one control height (40 px fields, small buttons, icon buttons), centred icons, no emoji. */
+.btn .app-icon { margin-right: 0; }
+.btn.small { min-height: 40px; }
+.icon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; flex: none; }
+.icon .app-icon { width: 1.15em; height: 1.15em; vertical-align: baseline; }
+.planning .chip .icon { width: 24px; height: 24px; }
+.sheet-close { display: inline-flex; align-items: center; justify-content: center; }
+.plan-add input, .plan-add select, .plan-add .btn { min-height: 48px; }
+.back-link, .analysis .back { display: inline-flex; align-items: center; min-height: 32px; }
+.toggle-row input, .radio-row input { width: 24px; height: 24px; }
+.settings-item .ic { display: inline-flex; align-items: center; justify-content: center; color: var(--accent); }
+.settings-item .ic .app-icon { width: 24px; height: 24px; vertical-align: baseline; }
+.program-check { display: inline-flex; align-items: center; justify-content: center; color: var(--accent); }
+.warning { display: flex; gap: 8px; align-items: flex-start; }
+.warning .app-icon { color: #fbbf24; margin-top: .1em; }
+.shoe-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; background: var(--muted); }
+.shoe-dot.ok { background: var(--accent); }
+.shoe-dot.warn { background: #eab308; }
+.shoe-dot.bad { background: var(--danger); }
+.controls button { display: flex; align-items: center; justify-content: center; padding: 0; }
+.controls button .app-icon { width: 1.1em; height: 1.1em; vertical-align: baseline; }
+.done-icon { display: flex; justify-content: center; color: var(--accent); }
+.done-icon .app-icon { width: 1em; height: 1em; vertical-align: baseline; }
+.streak, .step-watch, .planning h3 { display: inline-flex; align-items: center; gap: 6px; }
+.step button .app-icon, .step-main button .app-icon { vertical-align: baseline; }

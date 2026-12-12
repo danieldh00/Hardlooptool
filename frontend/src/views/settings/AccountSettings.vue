@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/components/ui/AppIcon.vue'
 import ActionRow from '@/components/ui/ActionRow.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import HintText from '@/components/ui/HintText.vue'
@@ -13,7 +14,7 @@ import SubHeading from '@/components/ui/SubHeading.vue'
   </HintText>
   <ActionRow>
     <AppButton to="/settings/api">
-      🔐 Wachtwoord instellen of wijzigen
+      <AppIcon name="lock" /> Wachtwoord instellen of wijzigen
     </AppButton>
   </ActionRow>
   <SubHeading>Koppelingen / API-toegang</SubHeading>
@@ -22,10 +23,10 @@ import SubHeading from '@/components/ui/SubHeading.vue'
   </HintText>
   <ActionRow>
     <AppButton to="/settings/api">
-      🔑 API-toegang
+      <AppIcon name="key" /> API-toegang
     </AppButton>
     <AppButton to="/settings/koppeling">
-      🔌 Koppeling testen
+      <AppIcon name="plug" /> Koppeling testen
     </AppButton>
   </ActionRow>
 </template>
