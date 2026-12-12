@@ -73,11 +73,11 @@ h3 { font-size: 1.05rem; margin: 0; }
 
 .topbar {
   position: sticky; top: 0; z-index: 5;
-  padding: calc(env(safe-area-inset-top) + 4px) var(--page-pad) 8px;
+  padding: calc(env(safe-area-inset-top) + 14px) var(--page-pad) 10px;
   background: var(--topbar-bg);
   border-bottom: 1px solid var(--line);
 }
-.brand { display: inline-flex; align-items: center; gap: 8px; color: var(--text); text-decoration: none; font-weight: 700; font-size: 1.1rem; }
+.brand { display: inline-flex; align-items: center; line-height: 28px; gap: 8px; color: var(--text); text-decoration: none; font-weight: 700; font-size: 1.1rem; }
 .brand img { border-radius: 7px; }
 
 main { max-width: 640px; margin: 0 auto; padding: 0 var(--page-pad); }
