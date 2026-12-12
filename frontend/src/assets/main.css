@@ -616,5 +616,8 @@ main { padding-top: var(--block-gap); }
 /* iOS standalone: when the viewport ends above the screen edge, the canvas below the tab bar must not show a darker strip.
    The canvas (html) takes the tab bar colour; body keeps the page colour and fills the viewport. */
 html { background: var(--panel); }
+/* Short pages: iOS standalone resolves position: fixed against a shorter viewport when the document cannot scroll
+   (tab bar floats 59 px above the edge). A page that is always 2 px taller than the viewport scrolls, so the tab bar sits on the edge. */
 body { min-height: 100vh; }
+@media (max-width: 899.98px) { body { min-height: calc(100vh + 2px); min-height: calc(100lvh + 2px); } }
 @media (min-width: 900px) { html { background: var(--bg); } }
