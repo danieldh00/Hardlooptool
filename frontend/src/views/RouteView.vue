@@ -167,7 +167,7 @@ async function make(again: boolean): Promise<void> {
       const relaxedGraph = RoutePlan.buildGraph(ways, { ...now, lit: 'prefer' })
       ;({ routes, error } = await RoutePlan.generateLoops(relaxedGraph, start, now.km, { seed: state.seed, onProgress: progress }))
       relaxed = routes.length > 0
-      if (relaxed) state.graphKey = null
+      if (relaxed) state.graphKey = ''
     }
     state.routes = routes
     state.index = 0
