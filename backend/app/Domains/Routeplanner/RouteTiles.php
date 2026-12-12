@@ -88,6 +88,51 @@ final class RouteTiles
     }
 
     /**
+     * Fills the cache for the tiles without returning the roads (preload of a large area). Fresh tiles are skipped; missing or
+     * stale ones are fetched until the time budget is spent. Safe to repeat until `missing` is 0.
+     *
+     * @param  list<array{0: int, 1: int}>  $tiles
+     * @return array{total: int, missing: int, fetched: int}
+     *
+     * @throws RuntimeException when nothing could be fetched and tiles are missing
+     */
+    public function fill(array $tiles): array
+    {
+        $missing = 0;
+        $fetched = 0;
+        $failed = false;
+        $didFetch = false;
+        $deadline = microtime(true) + $this->budget();
+        $last = null;
+        foreach ($tiles as [$x, $y]) {
+            $key = self::KEY."{$x}:{$y}";
+            $stored = $this->read($key);
+            if ($stored !== null && $stored['fetchedAt'] >= now()->subDays($this->ttlDays())->getTimestamp()) {
+                continue;
+            }
+            try {
+                $this->tile($x, $y, $failed ? 0.0 : $deadline, $didFetch);
+            } catch (RuntimeException $error) {
+                $last = $error;
+                $failed = true;
+                $missing++;
+
+                continue;
+            }
+            if ($didFetch) {
+                $fetched++;
+            } elseif ($stored === null) {
+                $missing++;
+            }
+        }
+        if ($missing > 0 && $fetched === 0) {
+            throw $last ?? new RuntimeException('Overpass niet bereikbaar');
+        }
+
+        return ['total' => count($tiles), 'missing' => $missing, 'fetched' => $fetched];
+    }
+
+    /**
      * @return array{ways: list<array{id: int, tags: array<string, mixed>, geometry: list<array{lat: float, lon: float}>}>, fetchedAt: int}
      */
     private function tile(int $x, int $y, ?float $deadline, bool &$didFetch = false): array

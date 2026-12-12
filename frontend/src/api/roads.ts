@@ -41,3 +41,38 @@ export async function fetchRoadsComplete(
   }
   throw new Error('Wegenkaart nog niet compleet')
 }
+
+const warmSchema = z.object({ total: z.number(), missing: z.number(), fetched: z.number() })
+
+export type WarmAnswer = z.infer<typeof warmSchema>
+
+/** One preload round: the server fills as many road tiles of the circle as its time budget allows. */
+export function warmRoads(lat: number, lon: number, radius: number, client: ApiClient = api): Promise<WarmAnswer> {
+  return client.request('/api/roads/warm', {
+    method: 'POST',
+    body: { lat: Number(lat.toFixed(5)), lon: Number(lon.toFixed(5)), radius: Math.round(radius) },
+    schema: warmSchema,
+  })
+}
+
+/**
+ * Preloads the whole circle, round after round, until nothing is missing. `onProgress(done, total)` after each round; gives up
+ * after 3 rounds without progress. `shouldStop` lets the user cancel.
+ */
+export async function warmArea(
+  lat: number,
+  lon: number,
+  radius: number,
+  onProgress: (done: number, total: number) => void,
+  shouldStop: () => boolean = () => false,
+  client: ApiClient = api,
+): Promise<WarmAnswer> {
+  let stalled = 0
+  for (;;) {
+    const answer = await warmRoads(lat, lon, radius, client)
+    onProgress(answer.total - answer.missing, answer.total)
+    if (answer.missing === 0 || shouldStop()) return answer
+    stalled = answer.fetched === 0 ? stalled + 1 : 0
+    if (stalled >= 3) throw new Error('Gebied laden stokt')
+  }
+}

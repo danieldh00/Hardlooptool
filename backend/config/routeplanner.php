@@ -15,11 +15,10 @@ return [
     'tile_lat' => 0.02,
     'tile_lon' => 0.03,
     'ttl_days' => 30,
-    // Areas that the nightly `routeplanner:warm` keeps in the cache (radius in metres; 6000 covers routes up to 30 km).
-    'warm_areas' => [
-        ['name' => "'t Harde", 'lat' => 52.41, 'lon' => 5.89, 'radius' => 6000],
-    ],
     'max_tiles' => 64,
+    // Largest radius (m) for the preload action and the most tiles it may cover (20 km radius is about 400 tiles).
+    'warm_max_radius' => 20000,
+    'warm_max_tiles' => 600,
     // One request stays under the web server's 60 s read timeout: after the budget the rest of the tiles is left for a retry.
     'budget_seconds' => 35,
     'timeout_seconds' => 25,
