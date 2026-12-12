@@ -170,4 +170,47 @@ final class RouteWaysTest extends TestCase
         $this->refake(['*' => Http::response($this->overpass())]);
         $this->getJson(self::QUERY)->assertOk()->assertJsonMissingPath('pending');
     }
+
+    public function test_preload_fills_the_cache_in_rounds_and_a_route_request_then_needs_no_overpass(): void
+    {
+        $this->signIn();
+        Http::fake(['*' => Http::response($this->overpass())]);
+        $body = ['lat' => 52.31, 'lon' => 5.32, 'radius' => 9000];
+
+        $first = $this->postJson('/api/roads/warm', $body)->assertOk();
+        $this->assertSame(0, $first->json('missing'));
+        $this->assertGreaterThan(10, $first->json('total'));
+        $this->assertSame($first->json('total'), $first->json('fetched'));
+
+        $sent = Http::recorded()->count();
+        $again = $this->postJson('/api/roads/warm', $body)->assertOk();
+        $this->assertSame(0, $again->json('fetched'));
+        $this->assertSame($sent, Http::recorded()->count());
+
+        $this->getJson(self::QUERY)->assertOk();
+        $this->assertSame($sent, Http::recorded()->count());
+    }
+
+    public function test_preload_is_validated_and_needs_login(): void
+    {
+        $this->postJson('/api/roads/warm', ['lat' => 52.3, 'lon' => 5.3, 'radius' => 9000])->assertUnauthorized();
+
+        $this->signIn();
+        Http::fake(['*' => Http::response('down', 503)]);
+        $this->postJson('/api/roads/warm', ['lat' => 52.3, 'lon' => 5.3, 'radius' => 20001])->assertStatus(422)->assertJsonValidationErrors(['radius']);
+        $this->postJson('/api/roads/warm', ['lat' => 52.3, 'lon' => 5.3, 'radius' => 20000])->assertStatus(502);
+    }
+
+    public function test_preload_reports_what_is_still_missing_when_overpass_drops_out(): void
+    {
+        $this->signIn();
+        $calls = 0;
+        Http::fake(['*' => function () use (&$calls) {
+            return ++$calls <= 3 ? Http::response($this->overpass()) : Http::response('busy', 429);
+        }]);
+
+        $partial = $this->postJson('/api/roads/warm', ['lat' => 52.31, 'lon' => 5.32, 'radius' => 6000])->assertOk();
+        $this->assertSame(3, $partial->json('fetched'));
+        $this->assertGreaterThan(0, $partial->json('missing'));
+    }
 }

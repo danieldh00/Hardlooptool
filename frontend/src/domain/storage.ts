@@ -115,6 +115,7 @@ export interface Settings {
   volume: number
   weatherPlace: { name: string; lat: number; lon: number } | null
   routeStart: { name: string; lat: number; lon: number } | null
+  routeWarmKm?: number
   routePrefs: Record<string, unknown> | null
   runTime?: string
   theme: 'A' | 'B' | 'C'

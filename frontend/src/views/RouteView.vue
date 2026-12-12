@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 
-import { fetchRoadsComplete } from '@/api/roads'
+import { fetchRoadsComplete, warmArea } from '@/api/roads'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppCard from '@/components/ui/AppCard.vue'
 import FormField from '@/components/ui/FormField.vue'
@@ -24,6 +24,10 @@ const prefs = reactive<RoutePlan.RoutePrefs>({ ...RoutePlan.DEFAULT_PREFS, ...(s
 const startName = ref(stored.routeStart?.name ?? '')
 const km = ref<string | number>(prefs.km)
 const status = ref('')
+/** Preload of a large area around the start into the server cache. */
+const warmKm = ref<string | number>(stored.routeWarmKm ?? 20)
+const warming = ref(false)
+let stopWarm = false
 const sheet = ref(false)
 const box = ref<HTMLElement | null>(null)
 const boxWidth = ref(340)
@@ -124,6 +128,35 @@ async function loadWays(start: RoutePlan.LatLon, radius: number): Promise<RouteP
   } catch {
     status.value = 'Wegen ophalen via de server lukte niet, direct proberen…'
     return RoutePlan.fetchAreaDirect(start, radius)
+  }
+}
+
+async function warm(): Promise<void> {
+  if (warming.value) {
+    stopWarm = true
+    return
+  }
+  const radiusKm = Math.min(20, Math.max(2, Number(String(warmKm.value).replace(',', '.')) || 20))
+  warming.value = true
+  stopWarm = false
+  try {
+    status.value = 'Startpunt zoeken…'
+    const start = await find()
+    if (!start) {
+      status.value = 'Vul een startadres in of tik op 📍.'
+      return
+    }
+    Store.saveSettings({ routeWarmKm: radiusKm })
+    const done = await warmArea(start.lat, start.lon, radiusKm * 1000, (count, total) => {
+      status.value = `Gebied van ${String(radiusKm)} km laden: ${String(count)} van ${String(total)} stukjes kaart. Je kunt de pagina openlaten of stoppen en later verdergaan.`
+    }, () => stopWarm)
+    status.value = done.missing === 0
+      ? `Klaar: het gebied van ${String(radiusKm)} km rond je start staat in het geheugen van de server. Nieuwe routes daar zijn nu snel.`
+      : `Gestopt: ${String(done.total - done.missing)} van ${String(done.total)} stukjes kaart staan klaar. Tik opnieuw om verder te gaan.`
+  } catch {
+    status.value = 'Gebied laden lukte niet helemaal (OpenStreetMap geeft geen antwoord). Wat al binnen is blijft bewaard; probeer het later opnieuw.'
+  } finally {
+    warming.value = false
   }
 }
 
@@ -275,6 +308,24 @@ async function downloadGpx(share: boolean): Promise<void> {
         Maak routes
       </AppButton>
     </form>
+    <div class="step-main route-warm">
+      <FormField
+        v-model="warmKm"
+        label="Gebied vooraf laden, straal (km)"
+        name="warmKm"
+        type="number"
+        inputmode="decimal"
+        min="2"
+        max="20"
+        step="1"
+      />
+      <AppButton
+        size="small"
+        @click="warm"
+      >
+        {{ warming ? 'Stoppen' : 'Laden' }}
+      </AppButton>
+    </div>
     <SheetPanel
       :open="sheet"
       title="Voorkeuren"
