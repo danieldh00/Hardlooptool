@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/components/ui/AppIcon.vue'
 import { onBeforeUnmount, watch } from 'vue'
 
 /** Bottom sheet for filters, choices and confirmations. Closes on the backdrop, the close button and Escape. */
@@ -43,7 +44,7 @@ onBeforeUnmount(() => {
           aria-label="Sluiten"
           @click="emit('close')"
         >
-          ✕
+          <AppIcon name="close" />
         </button>
       </header>
       <slot />

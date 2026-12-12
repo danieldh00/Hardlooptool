@@ -35,16 +35,16 @@ interface Page {
   note?: boolean
 }
 const pages = computed<Record<string, Page>>(() => ({
-  weergave: { icon: '🎨', title: 'Weergave', group: 'Training', hint: 'Kleurthema van de app', component: DisplaySettings },
-  signalen: { icon: '🔊', title: 'Signalen en geluid', group: 'Training', hint: 'Piepjes, spraak, trillen, scherm uit', component: SignalsSettings },
-  weer: { icon: '🌤️', title: 'Weer', group: 'Training', hint: weatherPlace.value ? weatherPlace.value.name : 'Nog geen plaats', component: WeatherSettings },
-  strava: { icon: '🏃', title: 'Strava', group: 'Koppelingen', hint: 'Loopjes automatisch ophalen', component: StravaSettings },
-  health: { icon: '❤️', title: 'Apple Health import', group: 'Koppelingen', hint: 'Oude loopjes importeren', component: HealthSettings },
-  meldingen: { icon: '🔔', title: 'Meldingen', group: 'Planning en meldingen', hint: 'Pushmeldingen op dit toestel', component: PushSettings },
-  agenda: { icon: '📅', title: 'Agenda', group: 'Planning en meldingen', hint: 'Abonneerlink en Microsoft 365', component: AgendaSettings },
-  account: { icon: '🔐', title: 'Wachtwoord en API-toegang', group: 'Account en data', hint: 'Inloggen, tokens, koppeling testen', component: AccountSettings, note: true },
-  versie: { icon: '⬇️', title: 'Versie en updates', group: 'Account en data', hint: 'Welke versie draait, nu bijwerken', component: VersionSettings, note: true },
-  export: { icon: '📊', title: 'Exporteren naar Excel', group: 'Account en data', hint: 'Geschiedenis en planning', component: ExportSettings, note: true },
+  weergave: { icon: 'palette', title: 'Weergave', group: 'Training', hint: 'Kleurthema van de app', component: DisplaySettings },
+  signalen: { icon: 'volume', title: 'Signalen en geluid', group: 'Training', hint: 'Piepjes, spraak, trillen, scherm uit', component: SignalsSettings },
+  weer: { icon: 'cloud', title: 'Weer', group: 'Training', hint: weatherPlace.value ? weatherPlace.value.name : 'Nog geen plaats', component: WeatherSettings },
+  strava: { icon: 'activity', title: 'Strava', group: 'Koppelingen', hint: 'Loopjes automatisch ophalen', component: StravaSettings },
+  health: { icon: 'heart', title: 'Apple Health import', group: 'Koppelingen', hint: 'Oude loopjes importeren', component: HealthSettings },
+  meldingen: { icon: 'bell', title: 'Meldingen', group: 'Planning en meldingen', hint: 'Pushmeldingen op dit toestel', component: PushSettings },
+  agenda: { icon: 'calendar', title: 'Agenda', group: 'Planning en meldingen', hint: 'Abonneerlink en Microsoft 365', component: AgendaSettings },
+  account: { icon: 'lock', title: 'Wachtwoord en API-toegang', group: 'Account en data', hint: 'Inloggen, tokens, koppeling testen', component: AccountSettings, note: true },
+  versie: { icon: 'download', title: 'Versie en updates', group: 'Account en data', hint: 'Welke versie draait, nu bijwerken', component: VersionSettings, note: true },
+  export: { icon: 'download', title: 'Exporteren naar Excel', group: 'Account en data', hint: 'Geschiedenis en planning', component: ExportSettings, note: true },
 }))
 
 const key = computed(() => (typeof route.params.page === 'string' && route.params.page in pages.value ? route.params.page : null))
@@ -80,19 +80,19 @@ const hub = computed(() => {
       </div>
       <ListRow
         to="/history"
-        icon="📅"
+        icon="history"
         title="Geschiedenis"
         hint="Alle loopjes en je dagboek"
       />
       <ListRow
         to="/progress"
-        icon="📈"
+        icon="chart"
         title="Progressie"
         hint="Records en tempo bij gelijke hartslag"
       />
       <ListRow
         to="/week"
-        icon="🗓️"
+        icon="plan"
         title="Weekplanning"
         hint="Dagen en tijden voor deze week"
       />

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/components/ui/AppIcon.vue'
 import { computed, ref } from 'vue'
 
 import AppButton from '@/components/ui/AppButton.vue'
@@ -146,7 +147,7 @@ function wheel(event: WheelEvent): void {
         :aria-label="big ? 'Kleiner' : 'Groter'"
         @click="emit('toggleBig')"
       >
-        {{ big ? '🗗' : '🗖' }}
+        <AppIcon :name="big ? 'shrink' : 'expand'" />
       </AppButton>
     </div>
     <span style="position:absolute;right:4px;bottom:2px;font-size:10px;background:rgba(255,255,255,.8);color:#111;padding:0 4px;border-radius:4px">© OpenStreetMap</span>

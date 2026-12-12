@@ -4,7 +4,7 @@ import AppButton from '@/components/ui/AppButton.vue'
 import { saveProfile } from '@/domain/app-data'
 import { showToast, syncNow } from '@/composables/useAppState'
 
-/** "⭐ Dit schema volgen" / "Niet meer volgen": stores the followed programme in the profile. */
+/** "Dit schema volgen" / "Niet meer volgen": stores the followed programme in the profile. */
 const props = defineProps<{ id: string; followed: boolean }>()
 
 function follow(programId: string): void {

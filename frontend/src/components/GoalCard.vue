@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/components/ui/AppIcon.vue'
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 
@@ -24,7 +25,7 @@ const goal = computed(() => {
     class="card goal"
     to="/coach"
   >
-    <strong>🎯 {{ goal.p.goalName || `Doel: ${goal.distance}` }}</strong>
+    <strong><AppIcon name="flag" /> {{ goal.p.goalName || `Doel: ${goal.distance}` }}</strong>
     <span>{{ goal.days === 0 ? 'Vandaag!' : `Nog ${goal.days} dag${goal.days === 1 ? '' : 'en'}` }} · {{ formatDay(goal.date) }}{{ goal.distance && goal.p.goalName ? ` · ${goal.distance}` : '' }}</span>
     <span
       v-if="goal.prediction"

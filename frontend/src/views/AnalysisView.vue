@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/components/ui/AppIcon.vue'
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
@@ -344,7 +345,7 @@ const headLine = computed(() => {
             size="small"
             @click="link"
           >
-            ✓ Koppelen en afvinken
+            <AppIcon name="check" /> Koppelen en afvinken
           </AppButton>
           <HintText>
             Koppelen zet dit loopje bij de training: die telt dan als gedaan in je schema en planning.
@@ -355,7 +356,7 @@ const headLine = computed(() => {
         v-if="linkedByHand"
         class="an-linked small"
       >
-        🔗 Gekoppeld aan deze training. <AppButton
+        <AppIcon name="link" /> Gekoppeld aan deze training. <AppButton
           size="small"
           @click="unlink"
         >

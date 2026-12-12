@@ -1,6 +1,8 @@
 <script setup lang="ts" generic="T extends boolean | string = boolean | string">
 import { RouterLink } from 'vue-router'
 
+import AppIcon from '@/components/ui/AppIcon.vue'
+
 /**
  * The one list row. Three kinds:
  * - `to` (+ icon, title, hint): link row with chevron (settings hub)
@@ -25,7 +27,7 @@ function change(event: Event): void {
     :to="to"
     v-bind="$attrs"
   >
-    <span class="ic">{{ icon }}</span><span class="tx"><b>{{ title }}</b><small>{{ hint }}</small></span><span class="chev">›</span>
+    <span class="ic"><AppIcon :name="icon ?? ''" /></span><span class="tx"><b>{{ title }}</b><small>{{ hint }}</small></span><span class="chev">›</span>
   </RouterLink>
   <label
     v-else

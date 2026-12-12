@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/components/ui/AppIcon.vue'
 import { scroller } from '@/scroller'
 import { computed, nextTick, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -229,7 +230,7 @@ async function save(): Promise<void> {
                 aria-label="Blok verwijderen"
                 @click="keepScroll(() => removeItem(index))"
               >
-                ✕
+                <AppIcon name="close" />
               </button>
             </div>
           </div>
@@ -274,7 +275,7 @@ async function save(): Promise<void> {
       Vul bij een stap een afstand in om hem op de Apple Watch op afstand te laten eindigen. In deze app loopt de stap altijd op de ingestelde tijd.
     </HintText>
     <div class="planning">
-      <h3>📆 Inplannen</h3>
+      <h3><AppIcon name="calendar" /> Inplannen</h3>
       <div class="chips">
         <template v-if="draft.plannedDates.length">
           <ChipTag
@@ -287,7 +288,7 @@ async function save(): Promise<void> {
             type="button"
             aria-label="Dag verwijderen"
             @click="removePlanDate(date)"
-          >✕</button></ChipTag>
+          ><AppIcon name="close" /></button></ChipTag>
         </template>
         <span
           v-else

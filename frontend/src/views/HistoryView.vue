@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/components/ui/AppIcon.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import ChipTag from '@/components/ui/ChipTag.vue'
 import { computed } from 'vue'
@@ -50,7 +51,7 @@ function remove(id: string): void {
         size="small"
         @click="exportExcel"
       >
-        📊 Excel
+        <AppIcon name="download" /> Excel
       </AppButton>
     </PageHeader>
     <div class="head-actions">
@@ -58,13 +59,13 @@ function remove(id: string): void {
         size="small"
         to="/progress"
       >
-        📈 Progressie
+        <AppIcon name="chart" /> Progressie
       </AppButton>
       <AppButton
         size="small"
         to="/log/new"
       >
-        ＋ Loopje toevoegen
+        + Loopje toevoegen
       </AppButton>
     </div>
     <WeekOverview />
@@ -84,7 +85,7 @@ function remove(id: string): void {
           class="strava-run"
         >
           <div>
-            <strong>{{ run.activity.source === 'health' ? '❤️' : '🟧' }} {{ run.name }}</strong>
+            <strong><AppIcon :name="run.activity.source === 'health' ? 'heart' : 'activity'" /> {{ run.name }}</strong>
             <span class="muted">{{ formatDate(run.startedAt) }}, {{ formatTime(run.startedAt) }} · {{ run.activity.source === 'health' ? 'Apple Health' : 'Strava' }}</span>
             <span class="small">{{ activityLine(run.activity) }}</span>
           </div>
@@ -95,7 +96,7 @@ function remove(id: string): void {
               aria-label="Aan training koppelen"
               title="Aan training koppelen"
             >
-              🔗
+              <AppIcon name="link" />
             </RouterLink><RouterLink
               v-if="run.activity.source !== 'health'"
               class="icon"
@@ -103,13 +104,13 @@ function remove(id: string): void {
               aria-label="Analyse"
               title="Analyse"
             >
-              📊
+              <AppIcon name="chart" />
             </RouterLink>
           </div>
         </li>
         <li v-else>
           <div>
-            <strong>{{ run.completed ? '✅' : '⏹' }} {{ run.name }}</strong>
+            <strong><AppIcon :name="run.completed ? 'check' : 'stop'" /> {{ run.name }}</strong>
             <span class="muted">{{ formatDate(run.startedAt) }}, {{ formatTime(run.startedAt) }}</span>
             <span
               v-if="run.rpe || run.painArea"
@@ -123,12 +124,14 @@ function remove(id: string): void {
 v-if="run.painArea"
                 class="pain-chip"
                
-              >⚠️ {{ painLabel(run.painArea) }} {{ run.painLevel }}/10</ChipTag>
+              ><AppIcon name="alert" /> {{ painLabel(run.painArea) }} {{ run.painLevel }}/10</ChipTag>
             </span>
             <span
               v-if="run.activity"
               class="small"
-            >🟧 {{ activityLine(run.activity) }}</span>
+            >
+              <AppIcon name="activity" /> {{ activityLine(run.activity) }}
+            </span>
             <span
               v-else-if="runLine(run)"
               class="small"
@@ -147,7 +150,7 @@ v-if="run.painArea"
               aria-label="Analyse"
               title="Analyse"
             >
-              📊
+              <AppIcon name="chart" />
             </RouterLink>
             <RouterLink
               class="icon"
@@ -155,14 +158,14 @@ v-if="run.painArea"
               aria-label="Gevoel en notitie"
               title="Gevoel en notitie"
             >
-              ✎
+              <AppIcon name="edit" />
             </RouterLink>
             <button
               class="icon"
               aria-label="Verwijderen"
               @click="remove(run.id)"
             >
-              ✕
+              <AppIcon name="close" />
             </button>
           </div>
         </li>

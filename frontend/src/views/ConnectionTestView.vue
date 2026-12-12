@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/components/ui/AppIcon.vue'
 import { onMounted, ref } from 'vue'
 
 import { fetchAccessStatus, fetchOverview, probeAdminApi, type AccessOverview, type AccessStatus, type Reachability } from '@/api/access'
@@ -23,7 +24,7 @@ const reach = ref<Reachability | null>(null)
 const token = ref('')
 const probeText = ref('')
 const baseUrl = new URL('api/admin/v1', location.href).href
-const ICONS = { ok: '✅', off: '⚪', access: '🔒', warn: '⚠️' }
+const ICONS = { ok: 'check', off: 'dot', access: 'lock', warn: 'alert' }
 
 const when = (ms: number | null | undefined): string => (ms ? `${formatDate(ms)} ${formatTime(ms)}` : 'nooit')
 const rights = (c: AccessOverview['collections'][number]): string => ['lezen', c.creatable ? 'aanmaken' : '', c.writable ? 'wijzigen' : '', c.deletable ? 'verwijderen' : ''].filter(Boolean).join(', ')
@@ -69,10 +70,10 @@ async function testToken(): Promise<void> {
   probeText.value = 'Bezig…'
   const result = await probeAdminApi(token.value.trim())
   token.value = ''
-  if (result.status === 200) probeText.value = `✅ Token werkt: contract ${result.meta?.contractVersion ?? '?'}, ${String(result.meta?.collections.length ?? 0)} collecties.`
-  else if (result.status === 401) probeText.value = '❌ Token wordt geweigerd (ingetrokken, geroteerd of verkeerd gekopieerd).'
-  else if (result.state === 'access') probeText.value = '🔒 Cloudflare Access houdt dit verzoek tegen; test vanaf het dashboard met het service token.'
-  else probeText.value = `⚠️ HTTP ${String(result.status)}`
+  if (result.status === 200) probeText.value = `Token werkt: contract ${result.meta?.contractVersion ?? '?'}, ${String(result.meta?.collections.length ?? 0)} collecties.`
+  else if (result.status === 401) probeText.value = 'Token wordt geweigerd (ingetrokken, geroteerd of verkeerd gekopieerd).'
+  else if (result.state === 'access') probeText.value = 'Cloudflare Access houdt dit verzoek tegen; test vanaf het dashboard met het service token.'
+  else probeText.value = `HTTP ${String(result.status)}`
 }
 </script>
 
@@ -118,9 +119,9 @@ async function testToken(): Promise<void> {
     </template>
     <template v-else-if="info && reach">
       <AppCard>
-        <p><strong>{{ info.enabled ? '✅ Admin-API staat aan' : '⚪ Admin-API staat uit' }}</strong></p>
+        <p><strong><AppIcon :name="info.enabled ? 'check' : 'dot'" /> {{ info.enabled ? 'Admin-API staat aan' : 'Admin-API staat uit' }}</strong></p>
         <p class="small">
-          {{ ICONS[reach.state] }} {{ reach.text }}
+          <AppIcon :name="ICONS[reach.state]" /> {{ reach.text }}
         </p>
         <p class="small muted">
           Basis-URL voor het dashboard:
@@ -198,7 +199,7 @@ async function testToken(): Promise<void> {
       </div>
       <ActionRow>
         <AppButton @click="load">
-          🔄 Opnieuw testen
+          <AppIcon name="refresh" /> Opnieuw testen
         </AppButton>
       </ActionRow>
     </template>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/components/ui/AppIcon.vue'
 import { ref } from 'vue'
 
 import ActionRow from '@/components/ui/ActionRow.vue'
@@ -81,7 +82,7 @@ function switchOff(): void {
   </form>
   <ActionRow>
     <AppButton @click="useLocation">
-      📍 Mijn locatie
+      <AppIcon name="pin" /> Mijn locatie
     </AppButton>
     <AppButton
       v-if="place"

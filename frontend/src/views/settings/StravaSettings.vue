@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/components/ui/AppIcon.vue'
 import { onMounted, ref } from 'vue'
 
 import { messageOf } from '@/api/errors'
@@ -124,7 +125,7 @@ async function toggleHook(on: boolean): Promise<void> {
           <ShoeList :shoes="status.shoes" />
           <ActionRow>
             <AppButton @click="syncNowFromStrava">
-              🔄 Nu ophalen
+              <AppIcon name="refresh" /> Nu ophalen
             </AppButton>
             <AppButton @click="disconnect">
               Ontkoppelen
