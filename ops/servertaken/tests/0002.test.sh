@@ -32,7 +32,11 @@ case "$1" in
              disconnect) echo "$3 $4" >>"$FAKE_STATE/disconnects" ;; esac ;;
   container) [ -e "$FAKE_STATE/cf" ] || exit 1; [[ " $* " != *" --format "* ]] || cat "$FAKE_STATE/cf" ;;
   image) echo "${@: -1}@sha256:$(cat "$FAKE_STATE/digest")" | sed 's/:master@/@/' ;;
-  compose) if [[ " $* " == *" up "* ]]; then echo up >>"$FAKE_STATE/ups"; echo "$*" >"$FAKE_STATE/lastup"; [ ! -e "$FAKE_STATE/fail" ] || exit 1; if [ -e "$FAKE_STATE/failonce" ]; then rm "$FAKE_STATE/failonce"; exit 1; fi; fi; exit 0 ;;
+  compose) if [[ " $* " == *" exec "* ]]; then path="${@: -1}"; path="${path#http://127.0.0.1:8080}"
+             case "$path" in /up|/) c=200 ;; /sanctum/csrf-cookie) c=204 ;; *) c=401 ;; esac
+             [[ ! -e "$FAKE_STATE/routegone" || "$path" != /api/watch/* ]] || c=404
+             echo "  HTTP/1.1 $c Fake" >&2; [ "$c" -lt 400 ] || exit 1; exit 0; fi
+           if [[ " $* " == *" up "* ]]; then echo up >>"$FAKE_STATE/ups"; echo "$*" >"$FAKE_STATE/lastup"; [ ! -e "$FAKE_STATE/fail" ] || exit 1; if [ -e "$FAKE_STATE/failonce" ]; then rm "$FAKE_STATE/failonce"; exit 1; fi; fi; exit 0 ;;
   *) exit 0 ;;
 esac
 SH
@@ -40,7 +44,7 @@ chmod +x "$WORK/bin/docker"
 # Fake id: root unless $FAKE_STATE/uid says otherwise.
 printf '#!/usr/bin/env bash\ncat "%s/uid" 2>/dev/null || echo 0\n' "$FAKE_STATE" >"$WORK/bin/id"
 chmod +x "$WORK/bin/id"
-export PATH="$WORK/bin:$PATH" DOCKER_DATA_ROOT="$WORK"
+export PATH="$WORK/bin:$PATH" DOCKER_DATA_ROOT="$WORK" POST_DEPLOY_RETRY_SLEEP=0
 run() { bash "$TASK" hardlopen-test "$@" >"$WORK/out" 2>&1; }
 ups() { wc -l <"$FAKE_STATE/ups" 2>/dev/null | tr -d ' ' || echo 0; }
 pass() { echo "ok - $*"; }
@@ -58,7 +62,13 @@ pass "broken update rolls back and is recorded"
 n=$(ups); if run; then fail "known broken must fail"; fi; [ "$(ups)" = "$n" ] || fail "known broken must not restart"
 pass "known broken digest is skipped and fails visibly"
 
-rm "$FAKE_STATE/fail"; run --force || fail "force"; grep -q 'sha256:bbb' "$STACK_DIR/images.env" || fail "forced"
+rm "$FAKE_STATE/fail"
+# Containers healthy but a route is gone (like /api/watch once was): the update must roll back.
+touch "$FAKE_STATE/routegone"; if run --force; then fail "missing route must fail the update"; fi
+grep -q 'functionele check mislukt: /api/watch/' "$WORK/out" || fail "missing route reported"
+grep -q 'sha256:aaa' "$STACK_DIR/images.env" || fail "rolled back on missing route"
+rm "$FAKE_STATE/routegone"; pass "healthy containers with a missing route roll back"
+run --force || fail "force"; grep -q 'sha256:bbb' "$STACK_DIR/images.env" || fail "forced"
 [ ! -e "$STACK_DIR/images.failed.env" ] || fail "failed file cleared"; pass "--force retries and clears the failure"
 grep -qx 'ghcr.io/x/app@sha256:aaa ghcr.io/x/app:prev-hardlopen-test' "$FAKE_STATE/tags" || fail "prev app tagged"
 pass "previous images are tagged locally for rollback"

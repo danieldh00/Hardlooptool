@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Servertaak 0002 — stack bijwerken naar de nieuwste images van zijn kanaal.
 # Doel:      kanaal-tag (master of stable) oplossen naar een digest; bij een nieuwe digest: pull,
-#            migraties (service migrate), herstart en healthcheck. Faalt de start, dan terug naar
+#            migraties (service migrate), herstart, healthcheck en functionele check (routes, lib.sh
+#            post_deploy_check). Faalt de start of de check, dan terug naar
 #            de vorige digests.
 # Gebruik:   ops/servertaken/0002-stack-bijwerken.sh <hardlopen-test|hardlopen-prod> [--force]
 #            Draait ook automatisch via hardlopen-update@<stack>.timer (ops/systemd/).
@@ -158,7 +159,7 @@ fi
 printf '%s\n' "$new_env" >"$STACK_DIR/images.env"
 log "nieuw: ${new_app##*@} / ${new_web##*@}"
 
-if compose "${PROFILE[@]}" up -d --remove-orphans --wait --wait-timeout 240; then
+if compose "${PROFILE[@]}" up -d --remove-orphans --wait --wait-timeout 240 && post_deploy_check; then
   log "bijgewerkt en gezond"
   rm -f "$STACK_DIR/images.failed.env"
   # Keep the previous images local for a rollback without the registry: a local tag stops
