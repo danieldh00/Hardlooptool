@@ -357,6 +357,16 @@ function nearestNode(graph: Graph, point: LatLon, minComponentLength: number): {
   return { node: best, distance: bestDist }
 }
 
+/** Distance in metres from a point to the nearest vertex of any walkable way, whatever the preferences; null without roads. */
+export function nearestWayDistance(ways: Way[], point: LatLon): number | null {
+  let best = Infinity
+  for (const way of ways) {
+    if (!classifyWay(way.tags)) continue
+    for (const p of way.geometry) best = Math.min(best, distance(point.lat, point.lon, p.lat, p.lon))
+  }
+  return Number.isFinite(best) ? best : null
+}
+
 /** Point at `meters` from `from` in direction `bearing` (radians, 0 = north). */
 export function pointAt(from: LatLon, bearing: number, meters: number): LatLon {
   return {

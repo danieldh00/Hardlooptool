@@ -217,9 +217,9 @@ async function make(again: boolean): Promise<void> {
     const progress = (done: number): void => { status.value = `Routes uitrekenen… ${String(Math.round(done * 100))}%` }
     let { routes, error } = await RoutePlan.generateLoops(state.graph, start, now.km, { seed: state.seed, onProgress: progress })
     let relaxed = false
-    if (error === 'geen' && now.lit === 'strict') {
-      // Not enough lit roads for this distance: try again with unlit roads allowed but costly, and say so.
-      status.value = 'Geen verlicht rondje van deze lengte, ruimere zoekopdracht…'
+    if (error && now.lit === 'strict') {
+      // No lit loop of this length, no lit road near the start or no connected lit network: try again with unlit roads allowed but costly, and say so.
+      status.value = 'Geen verlicht rondje vanaf dit startpunt, ruimere zoekopdracht…'
       ways ??= await loadWays(start, radius)
       const relaxedGraph = RoutePlan.buildGraph(ways, { ...now, lit: 'prefer' })
       ;({ routes, error } = await RoutePlan.generateLoops(relaxedGraph, start, now.km, { seed: state.seed, onProgress: progress }))
@@ -229,6 +229,14 @@ async function make(again: boolean): Promise<void> {
     state.routes = routes
     state.index = 0
     state.view = null
+    if (error === 'start') {
+      ways ??= await loadWays(start, radius)
+      const near = RoutePlan.nearestWayDistance(ways, start)
+      status.value = near === null
+        ? 'Rond dit startpunt zijn geen wegen gevonden. Controleer het adres.'
+        : `Het dichtstbijzijnde pad ligt ${km1(near)} km van je startpunt${start.name ? ` (${start.name})` : ''}. Controleer het adres of tik op de locatieknop.`
+      return
+    }
     status.value = relaxed
       ? `Geen rondje van ${String(now.km)} km met alleen verlichte wegen (OpenStreetMap kent te weinig verlichte wegen rond je start). Dit zijn de beste routes met zo veel mogelijk verlichting; het rood is onverlicht.`
       : error ? MESSAGES[error] : ''

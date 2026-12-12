@@ -55,6 +55,14 @@ describe('routeplan', () => {
     expect(routeplan.toGpx(first, 'Rondje 3 km')).toBe(old.toGpx(legacy.routes[0], 'Rondje 3 km'))
   })
 
+  it('measures the distance to the nearest road whatever the preferences', () => {
+    const ways: Way[] = [{ tags: { highway: 'residential', lit: 'no' }, geometry: [pt(0, 0), pt(1, 0)] }, { tags: { highway: 'motorway' }, geometry: [pt(0, 5), pt(1, 5)] }]
+    const d = routeplan.nearestWayDistance(ways, pt(0, 2))
+    expect(d).toBeGreaterThan(150)
+    expect(d).toBeLessThan(250)
+    expect(routeplan.nearestWayDistance([], pt(0, 0))).toBeNull()
+  })
+
   it('reports an error without roads', async () => {
     const result = await routeplan.generateLoops(routeplan.buildGraph([], {}), pt(1, 1), 5)
     expect(result.routes).toEqual([])
