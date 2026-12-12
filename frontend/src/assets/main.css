@@ -523,3 +523,57 @@ body.locked .tabs { display: none; }
 .month-cell.selected { border-color: var(--text); }
 .month-cell i { font-style: normal; font-size: .75rem; font-weight: 600; padding: 2px 6px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .month-cell i.done { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+
+/* Mobile polish: icons, header spacing, week tiles, schema fold, segment legend, plan rows. */
+.app-icon { width: 1.25em; height: 1.25em; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: -.25em; flex: none; }
+.tabs a span { display: flex; line-height: 1; }
+.tabs a span .app-icon { width: 24px; height: 24px; vertical-align: baseline; }
+.tabs a.active { color: var(--accent); font-weight: 600; }
+.btn .app-icon { margin-right: 6px; vertical-align: -.3em; }
+.brand img { border-radius: 7px; }
+main { padding-top: var(--block-gap); }
+
+.week-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-2); }
+.week-stats .stat-tile { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: var(--sp-3); }
+.week-stats .stat-tile .num { font-size: 1.6rem; }
+
+.segment-legend { list-style: none; display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); margin: 0; padding: 0; font-size: .8rem; color: var(--muted); }
+.segment-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+
+.schema-fold { margin-bottom: var(--block-gap); }
+.schema-fold > summary { display: flex; align-items: center; gap: var(--sp-3); list-style: none; cursor: pointer; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--sp-4); }
+.schema-fold > summary::-webkit-details-marker { display: none; }
+.schema-fold-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.schema-fold .program-progress { height: 6px; margin: var(--sp-2) 0 var(--sp-1); }
+.schema-fold > summary .app-icon { color: var(--muted); transition: transform .15s; }
+.schema-fold[open] > summary .app-icon { transform: rotate(90deg); }
+.schema-fold[open] > summary { margin-bottom: var(--block-gap); }
+
+.plan-date { display: none; }
+.plan-more, .plan-go { display: inline-flex; align-items: center; justify-content: center; border: 0; text-decoration: none; cursor: pointer; }
+.plan-more { width: 32px; height: 44px; background: none; color: var(--muted); }
+.plan-go { width: 44px; height: 44px; border-radius: 50%; background: var(--panel-2); color: var(--text); }
+.plan-go.primary { background: var(--accent); color: var(--accent-text); }
+.plan-time:empty { display: none; }
+.sheet-menu { display: flex; flex-direction: column; gap: var(--sp-3); }
+.sheet-menu .btn { justify-content: flex-start; min-height: 52px; width: 100%; }
+.sheet-menu .danger-item { color: var(--danger); border-color: transparent; }
+.sheet-menu .plan-add { margin-top: 0; }
+.sheet-menu .plan-add .btn { width: auto; flex: none; }
+
+@media (max-width: 899px) {
+  .plan li { flex-direction: row; align-items: center; gap: var(--sp-3); padding: var(--sp-3); margin-bottom: var(--sp-2); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+  .plan li.today { border-color: var(--accent); }
+  .plan-date { display: flex; flex-direction: column; align-items: center; width: 40px; flex: none; line-height: 1.1; }
+  .plan-date small { font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .plan-date b { font-size: 1.4rem; }
+  .plan li.today .plan-date small { color: var(--accent); }
+  .plan-day { display: none; }
+  .plan-info { flex: 1; }
+  .plan-info strong { font-size: .95rem; }
+  .plan-actions { gap: 0; flex: none; }
+}
+@media (min-width: 900px) {
+  .plan-actions { display: none; }
+}
+.plan-more .app-icon, .tabs a span .app-icon.dots { stroke-width: 3; width: 28px; height: 28px; }

@@ -135,7 +135,7 @@ function setKind(event: Event): void {
         </option>
       </select>
     </label>
-    <label class="step-watch">⌚ Afstand
+    <label class="step-watch">Afstand
       <input
         v-model="distance"
         data-field="dist"

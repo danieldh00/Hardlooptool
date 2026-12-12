@@ -13,11 +13,11 @@ import { session } from '@/session'
 const route = useRoute()
 
 const tabs = [
-  { to: '/', icon: '🏠', label: 'Home', name: 'home' },
-  { to: '/plan', icon: '📆', label: 'Plan', name: 'plan' },
-  { to: '/route', icon: '🗺️', label: 'Route', name: 'route' },
-  { to: '/coach', icon: '🎯', label: 'Coach', name: 'coach' },
-  { to: '/settings', icon: '⋯', label: 'Meer', name: 'settings' },
+  { to: '/', icon: 'home', label: 'Home', name: 'home' },
+  { to: '/plan', icon: 'plan', label: 'Plan', name: 'plan' },
+  { to: '/route', icon: 'route', label: 'Route', name: 'route' },
+  { to: '/coach', icon: 'coach', label: 'Coach', name: 'coach' },
+  { to: '/settings', icon: 'more', label: 'Meer', name: 'settings' },
 ] as const
 
 /** The first path segment decides the active tab (`/edit/x` belongs to no tab, like the legacy app). */
@@ -82,7 +82,7 @@ onBeforeUnmount(() => {
       class="brand"
     >
       <img
-        src="/icons/icon-192.png"
+        src="/icons/icon.svg"
         alt=""
         width="28"
         height="28"

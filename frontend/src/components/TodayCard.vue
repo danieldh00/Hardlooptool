@@ -3,8 +3,9 @@ import { computed } from 'vue'
 
 import AppButton from '@/components/ui/AppButton.vue'
 import AppCard from '@/components/ui/AppCard.vue'
+import AppIcon from '@/components/ui/AppIcon.vue'
 import SegmentBar from '@/components/ui/SegmentBar.vue'
-import { formatDay, isoDay, stripSegments, suggestionQueue } from '@/domain/app-data'
+import { formatDay, isoDay, stripSegments, suggestionQueue, summaryChips } from '@/domain/app-data'
 import { Store, track } from '@/domain/storage'
 import * as Workout from '@/domain/workout'
 import type { Preset, TrainingRecord } from '@/domain/workout'
@@ -41,12 +42,20 @@ const label = computed(() => {
       :segments="stripSegments(Workout.flatten(next.training))"
       size="large"
     />
-    <span class="muted small">≈ {{ Workout.formatDuration(Workout.totalDuration(next.training)) }}</span>
+    <ul class="segment-legend">
+      <li
+        v-for="chip in summaryChips(next.training)"
+        :key="chip.kind"
+      >
+        <i :style="{ background: chip.color }" />{{ chip.label }} {{ chip.duration }}
+      </li>
+    </ul>
+    <span class="muted small">≈ {{ Workout.formatDuration(Workout.totalDuration(next.training)) }} totaal</span>
     <AppButton
       variant="primary"
       :to="`/run/${encodeURIComponent(next.ref)}`"
     >
-      ▶ Start training
+      <AppIcon name="play" /> Start training
     </AppButton>
   </AppCard>
 </template>
