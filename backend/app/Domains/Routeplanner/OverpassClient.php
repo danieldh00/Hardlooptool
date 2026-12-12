@@ -12,9 +12,8 @@ use Throwable;
 final class OverpassClient
 {
     /**
-     * @return list<array{id: int, tags: array<string, mixed>, geometry: list<array{lat: float, lon: float}>}>
-     *
      * @param  float|null  $deadline  microtime(true) after which no new mirror is tried
+     * @return list<array{id: int, tags: array<string, mixed>, geometry: list<array{lat: float, lon: float}>}>
      *
      * @throws RuntimeException when no mirror answers
      */

@@ -43,10 +43,10 @@ final class RouteTiles
      * The roads of the tiles, each way once (a road over a tile edge is in both tiles), plus when the oldest tile was fetched
      * (epoch ms).
      *
-     * @param  list<array{0: int, 1: int}>  $tiles
      * Missing tiles are fetched until the time budget is spent (a request must stay under the web server's read timeout); the
      * rest is reported in `missing` so the caller can ask again. What was fetched stays cached, so every retry makes progress.
      *
+     * @param  list<array{0: int, 1: int}>  $tiles
      * @return array{ways: list<array<string, mixed>>, cachedAt: int, missing: int, fetched: int}
      *
      * @throws RuntimeException when nothing could be fetched and not every tile was cached
@@ -89,7 +89,7 @@ final class RouteTiles
     /**
      * @return array{ways: list<array{id: int, tags: array<string, mixed>, geometry: list<array{lat: float, lon: float}>}>, fetchedAt: int}
      */
-    private function tile(int $x, int $y, ?float $deadline, ?bool &$didFetch = null): array
+    private function tile(int $x, int $y, ?float $deadline, bool &$didFetch = false): array
     {
         $didFetch = false;
         $key = self::KEY."{$x}:{$y}";
