@@ -57,6 +57,11 @@ const userMessages: Record<number, string> = {
   429: 'Te veel verzoeken. Probeer het zo opnieuw.',
 }
 
+function dutchMessageOf(body: unknown): string | undefined {
+  const parsed = z.object({ message: z.string().min(1).max(500) }).safeParse(body)
+  return parsed.success ? parsed.data.message : undefined
+}
+
 /** Builds the right error for a non-2xx response. `body` is the parsed JSON, or undefined. */
 export function errorFromResponse(path: string, status: number, body: unknown): ApiError {
   if (status === 422) {
@@ -66,7 +71,9 @@ export function errorFromResponse(path: string, status: number, body: unknown): 
       return new ApiValidationError(parsed.data.errors, 'Controleer de invoer.')
     }
   }
-  const userMessage = userMessages[status] ?? 'Er ging iets mis. Probeer het later opnieuw.'
+  // 424 = calendar (Microsoft) failure: the server already sends a Dutch, user-readable message.
+  const serverMessage = status === 424 ? dutchMessageOf(body) : undefined
+  const userMessage = serverMessage ?? userMessages[status] ?? 'Er ging iets mis. Probeer het later opnieuw.'
   return new ApiError(`Request to ${path} failed with HTTP ${String(status)}`, status, userMessage)
 }
 
