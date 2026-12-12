@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 
-import { fetchRoadsComplete, startWarm, warmStatus, type WarmStatus } from '@/api/roads'
+import { fetchRoadsComplete, startWarm, warmStatus, warmStep, type WarmStatus } from '@/api/roads'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import AppCard from '@/components/ui/AppCard.vue'
@@ -136,12 +136,19 @@ async function loadWays(start: RoutePlan.LatLon, radius: number): Promise<RouteP
 }
 
 let warmTimer: number | undefined
+/** After this many seconds without progress the queue worker is taken as not running and the page drives the loading itself. */
+const QUEUE_SILENT_SECONDS = 45
+/** True once this page runs the loading itself; stays on until the run ends. */
+let driving = false
 
 function showWarm(now: WarmStatus): void {
   const done = now.total - now.missing
   if (now.state === 'running') {
     warming.value = true
-    status.value = `Gebied van ${String(Math.round(now.radius / 1000))} km wordt op de achtergrond geladen: ${String(done)} van ${String(now.total)} stukjes kaart. Je mag de app sluiten; de server laadt door.`
+    const stuck = driving || (now.age ?? 0) > QUEUE_SILENT_SECONDS
+    status.value = stuck
+      ? `De wachtrij van de server reageert niet (${String(now.age)} s zonder voortgang). Het gebied van ${String(Math.round(now.radius / 1000))} km wordt nu geladen zolang deze pagina openstaat: ${String(done)} van ${String(now.total)} stukjes kaart.`
+      : `Gebied van ${String(Math.round(now.radius / 1000))} km wordt op de achtergrond geladen: ${String(done)} van ${String(now.total)} stukjes kaart. Je mag de app sluiten; de server laadt door.`
   } else if (now.state === 'done') {
     warming.value = false
     status.value = `Klaar: het gebied van ${String(Math.round(now.radius / 1000))} km staat in het geheugen van de server. Nieuwe routes daar zijn nu snel.`
@@ -154,10 +161,19 @@ function showWarm(now: WarmStatus): void {
 /** Polls the server while a preload runs; stops by itself when it is done or the page is left. */
 async function pollWarm(): Promise<void> {
   window.clearTimeout(warmTimer)
+  let delay = 5000
   try {
-    const now = await warmStatus()
+    let now = await warmStatus()
+    if (now.state === 'running' && ((now.age ?? 0) > QUEUE_SILENT_SECONDS || driving) && now.lat != null && now.lon != null) {
+      driving = true
+      showWarm(now)
+      // The queue does not pick the job up: do one round here (takes up to ~35 s), then look again right away.
+      now = await warmStep(now.lat, now.lon, now.radius)
+      delay = 500
+    }
     showWarm(now)
-    if (now.state === 'running') warmTimer = window.setTimeout(() => { void pollWarm() }, 5000)
+    if (now.state !== 'running') driving = false
+    if (now.state === 'running') warmTimer = window.setTimeout(() => { void pollWarm() }, delay)
   } catch {
     warmTimer = window.setTimeout(() => { void pollWarm() }, 15000)
   }

@@ -282,4 +282,45 @@ final class RouteWaysTest extends TestCase
         $this->refake(['*' => Http::response($this->overpass(3))]);
         $this->getJson(self::QUERY)->assertOk()->assertJsonPath('ways.0.id', 3);
     }
+
+    public function test_the_page_can_drive_the_loading_itself_when_the_queue_is_silent(): void
+    {
+        $this->signIn();
+        Bus::fake();
+        Http::fake(['*' => Http::response($this->overpass())]);
+        $body = ['lat' => 52.31, 'lon' => 5.32, 'radius' => 4000];
+
+        // Started, but no worker ever runs the job: the status keeps its age and shows the centre of the area.
+        $this->postJson('/api/roads/warm', $body)->assertStatus(202);
+        $this->travel(2)->minutes();
+        $silent = $this->getJson('/api/roads/warm')->assertOk()->assertJson(['state' => 'running', 'lat' => 52.31, 'lon' => 5.32]);
+        $this->assertGreaterThanOrEqual(100, $silent->json('age'));
+
+        // The page does the round itself: tiles really are fetched and cached, the run ends as done.
+        $step = $this->postJson('/api/roads/warm/step', $body)->assertOk()->assertJson(['state' => 'done', 'missing' => 0, 'age' => 0]);
+        $this->assertGreaterThan(5, $step->json('total'));
+        $sent = Http::recorded()->count();
+        $this->assertGreaterThanOrEqual($step->json('total'), $sent);
+        $this->getJson('/api/roads?lat=52.31&lon=5.32&radius=1500')->assertOk()->assertJsonCount(1, 'ways');
+        $this->assertSame($sent, Http::recorded()->count());
+    }
+
+    public function test_a_step_that_gets_nothing_from_overpass_ends_as_failed_with_the_reason(): void
+    {
+        $this->signIn();
+        Http::fake(['*' => Http::response('down', 503)]);
+        $body = ['lat' => 52.31, 'lon' => 5.32, 'radius' => 4000];
+
+        $this->postJson('/api/roads/warm/step', $body)->assertOk()->assertJson(['state' => 'running']);
+        $this->postJson('/api/roads/warm/step', $body)->assertOk()->assertJson(['state' => 'running']);
+        $last = $this->postJson('/api/roads/warm/step', $body)->assertOk()->assertJson(['state' => 'failed']);
+        $this->assertNotEmpty($last->json('error'));
+    }
+
+    public function test_the_step_is_validated_and_needs_login(): void
+    {
+        $this->postJson('/api/roads/warm/step', ['lat' => 52.3, 'lon' => 5.3, 'radius' => 4000])->assertUnauthorized();
+        $this->signIn();
+        $this->postJson('/api/roads/warm/step', ['lat' => 52.3, 'lon' => 5.3, 'radius' => 30000])->assertStatus(422);
+    }
 }

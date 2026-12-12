@@ -33,6 +33,22 @@ final class WarmAreaStatus
         return $value;
     }
 
+    /** The centre of the area being loaded, so the page can continue the same run from another session. */
+    public function rememberCenter(float $lat, float $lon): void
+    {
+        Cache::put(self::KEY.':center', ['lat' => $lat, 'lon' => $lon], now()->addDays(2));
+    }
+
+    /**
+     * @return array{lat: float, lon: float}|null
+     */
+    public function center(): ?array
+    {
+        $value = Cache::get(self::KEY.':center');
+
+        return is_array($value) && is_float($value['lat'] ?? null) && is_float($value['lon'] ?? null) ? ['lat' => $value['lat'], 'lon' => $value['lon']] : null;
+    }
+
     public function isRunning(): bool
     {
         return ($this->get()['state'] ?? null) === 'running';

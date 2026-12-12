@@ -65,3 +65,12 @@ export function startWarm(lat: number, lon: number, radius: number, client: ApiC
 export function warmStatus(client: ApiClient = api): Promise<WarmStatus> {
   return client.request('/api/roads/warm', { schema: warmSchema })
 }
+
+/** One preload round in this request, for when the server's queue does not pick the background job up. */
+export function warmStep(lat: number, lon: number, radius: number, client: ApiClient = api): Promise<WarmStatus> {
+  return client.request('/api/roads/warm/step', {
+    method: 'POST',
+    body: { lat: Number(lat.toFixed(5)), lon: Number(lon.toFixed(5)), radius: Math.round(radius) },
+    schema: warmSchema,
+  })
+}
