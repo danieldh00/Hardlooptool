@@ -150,4 +150,25 @@ pass "empty graph_client_secret placeholder is created once and never overwritte
 pass "0002 creates no OAuth key (the app does, ADR 0019)"
 
 [ "$(wc -l <"$FAKE_STATE/rms")" = 2 ] || fail "own mode never removes cloudflared"; pass "own mode keeps its cloudflared"
+# Channel master: a new origin/master commit updates the repo and forces `compose up`, even with the same digests.
+git -c init.defaultBranch=master init -q --bare "$WORK/origin.git"
+mkdir -p "$WORK/seed/ops/servertaken"; cp "$TASK" "$HERE/../lib.sh" "$WORK/seed/ops/servertaken/"; touch "$WORK/seed/ops/compose.yaml"
+git -C "$WORK/seed" -c init.defaultBranch=master init -q
+git -C "$WORK/seed" -c user.name=t -c user.email=t@t add -A; git -C "$WORK/seed" -c user.name=t -c user.email=t@t commit -qm one
+git -C "$WORK/seed" push -q "$WORK/origin.git" master
+rm -rf "$STACK_DIR/repo"; git clone -q "$WORK/origin.git" "$STACK_DIR/repo"
+run || fail "synced repo, same commit"; n=$(ups); run || fail "no-op"; [ "$(ups)" = "$n" ] || fail "same commit must not restart"
+pass "same repo commit and digest is a no-op"
+echo "# infra" >>"$WORK/seed/ops/compose.yaml"
+git -C "$WORK/seed" -c user.name=t -c user.email=t@t commit -qam two; git -C "$WORK/seed" push -q "$WORK/origin.git" master
+run || fail "repo update"; [ "$(ups)" = "$((n+1))" ] || fail "new ops commit must run compose up once"
+grep -q "infra" "$STACK_DIR/repo/ops/compose.yaml" || fail "repo not updated"
+pass "new origin/master commit updates the repo and restarts the stack"
+n=$(ups); run || fail "after update"; [ "$(ups)" = "$n" ] || fail "must settle after update"
+pass "settles after the repo update"
+git -C "$STACK_DIR/repo" checkout -q HEAD~1; sed -i 's/^IMAGE_CHANNEL=.*/IMAGE_CHANNEL=stable/' "$STACK_DIR/.env"
+n=$(ups); run || fail "stable"; [ "$(git -C "$STACK_DIR/repo" rev-parse HEAD)" != "$(git -C "$STACK_DIR/repo" rev-parse origin/master)" ] || fail "stable must not move the repo"
+pass "channel stable leaves the repo alone"
+sed -i 's/^IMAGE_CHANNEL=.*/IMAGE_CHANNEL=master/' "$STACK_DIR/.env"
+
 echo "all 0002 tests passed"

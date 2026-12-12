@@ -6,7 +6,7 @@
 # Gebruik:   ops/servertaken/0002-stack-bijwerken.sh <hardlopen-test|hardlopen-prod> [--force]
 #            Draait ook automatisch via hardlopen-update@<stack>.timer (ops/systemd/).
 # Vereist:   0001 uitgevoerd en .env ingevuld; root (de stackmap en .env zijn alleen voor root leesbaar).
-# Idempotent: zonder nieuwe digest gebeurt er niets. Mislukte digests (images.failed.env) worden
+# Idempotent: zonder nieuwe digest of nieuwe ops-commit (kanaal master) gebeurt er niets. Mislukte digests (images.failed.env) worden
 #            overgeslagen tot --force of een nieuwere image; de run faalt dan zichtbaar.
 # Let op:    migraties gaan alleen vooruit. Een teruggerolde image draait op het nieuwe schema;
 #            migraties zijn daarom altijd achterwaarts compatibel (docs/WERKWIJZE.md, skill /nieuwe-migratie).
@@ -24,6 +24,29 @@ flock -n 9 || { log "andere update loopt al"; exit 0; }
 require_disk
 
 IMAGE_CHANNEL="$(env_get IMAGE_CHANNEL "$STACK_DIR/.env")"
+
+# Channel master follows origin/master for ops/ too (compose, servertaken), so infra changes need no manual 0003.
+# Stable keeps its pinned repo commit (0003 with a release SHA). Best effort: a failing fetch only warns. After a
+# checkout this script restarts itself once, because bash must not read a file that changed underneath it.
+REPO_CHANGED=
+if [ "$IMAGE_CHANNEL" = master ] && [ -d "$REPO_DIR/.git" ] && [ -z "${HARDLOOPEN_REPO_SYNCED:-}" ]; then
+  if git -C "$REPO_DIR" fetch --quiet origin master 2>/dev/null; then
+    repo_new="$(git -C "$REPO_DIR" rev-parse FETCH_HEAD)"
+    repo_old="$(git -C "$REPO_DIR" rev-parse HEAD)"
+    if [ "$repo_new" != "$repo_old" ]; then
+      if git -C "$REPO_DIR" -c advice.detachedHead=false checkout --quiet "$repo_new"; then
+        log "repo bijgewerkt: ${repo_old:0:7} naar ${repo_new:0:7}"
+        export HARDLOOPEN_REPO_SYNCED=1 HARDLOOPEN_REPO_CHANGED=1
+        exec "$REPO_DIR/ops/servertaken/0002-stack-bijwerken.sh" "$STACK" ${FORCE:+"$FORCE"}
+      else
+        log "waarschuwing: repo kon niet naar ${repo_new:0:7} (lokale wijzigingen?); ops blijft op ${repo_old:0:7}" >&2
+      fi
+    fi
+  else
+    log "waarschuwing: repo ophalen mislukt; ops blijft ongewijzigd" >&2
+  fi
+fi
+[ -z "${HARDLOOPEN_REPO_CHANGED:-}" ] || REPO_CHANGED=1
 APP_IMAGE_REPO="$(env_get APP_IMAGE_REPO "$STACK_DIR/.env")"
 WEB_IMAGE_REPO="$(env_get WEB_IMAGE_REPO "$STACK_DIR/.env")"
 [[ "$IMAGE_CHANNEL" =~ ^(master|stable)$ ]] || die "IMAGE_CHANNEL moet master of stable zijn"
@@ -53,6 +76,7 @@ optional_secret graph_client_secret
 
 # A detected mode switch forces a `compose up` even without new images (web needs the new port/alias).
 MODE_SWITCHED=
+[ -z "$REPO_CHANGED" ] || MODE_SWITCHED=1 # new compose.yaml: `up` recreates services whose config changed
 # Switching from own to shared/loopback: --remove-orphans skips services of a disabled profile, so the
 # stack's own cloudflared would keep running with the old token. Remove it explicitly.
 if [ "$TUNNEL_MODE" != own ]; then

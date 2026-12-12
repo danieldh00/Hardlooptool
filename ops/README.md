@@ -120,8 +120,11 @@ een lege plaatshouder. Afvinklijst om mail aan te zetten (eenmalig per tenant, d
 | `0011-update-aanvraag.sh <stack> [--installeren]` | voert "Nu bijwerken" uit de app uit (draait 0002) en schrijft de uitkomst terug; `--installeren` zet de minuuttimer neer (eenmalig, ADR 0023) |
 | `0010-overstap.sh` | `<stack> controle` (droogloop) of `<stack> omzetten --ja`: oude data back-uppen, hersteltest, importeren, Excel-rapport (docs/CUTOVER.md) |
 
-App-wijzigingen komen vanzelf binnen via images. Wijzigingen in `ops/` vragen servertaak 0003 met
-de nieuwe SHA (staat in de PR).
+App-wijzigingen komen vanzelf binnen via images. Bij kanaal `master` volgt servertaak 0002 ook `origin/master` voor
+`ops/` (compose, servertaken): een nieuwe commit zet de repo-map bij en herstart de stack één keer (`docker compose up`
+maakt alleen diensten met gewijzigde config opnieuw aan). Bij kanaal `stable` blijft de repo op de vastgezette commit:
+daar vraagt een wijziging in `ops/` servertaak 0003 met de release-SHA. Faalt het ophalen of staan er lokale wijzigingen
+in de repo-map, dan waarschuwt 0002 en draait ops ongewijzigd door.
 
 ## Bijwerken vanuit de app (ADR 0023)
 
