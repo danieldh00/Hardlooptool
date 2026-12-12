@@ -15,6 +15,10 @@ Bijgewerkt: 2026-12-10.
 | 4 | Cutover | plan in `docs/CUTOVER.md`; servertaak 0010 (controle en omzetten) klaar; Daniël draait hem |
 | 5 | Oude code verwijderen | wacht op expliciet akkoord |
 
+## Prestatie
+
+Budget en meting: `docs/PRESTATIE.md` (CI-job `Perf`). Hoofdbundel 44,8 KB gzip; eerste lading niet trager dan 1,2x de oude app.
+
 ## Open punten fase 0
 
 - Backend-tests lokaal niet gedraaid (sandbox heeft PHP 8.3, doel is 8.5); CI is leidend.

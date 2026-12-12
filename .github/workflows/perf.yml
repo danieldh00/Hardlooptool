@@ -1,0 +1,70 @@
+# Performance check (docs/PRESTATIE.md): old app against the SPA per screen, on desktop and mobile 4G.
+# Fails the PR when the main bundle is over 50 KB gzip or a first load is over 1.2x the old app.
+# The table (old / before this PR / after) goes to the job summary and is uploaded as an artifact.
+# Every third-party action is pinned to a full commit SHA.
+name: Perf
+
+on:
+  pull_request:
+    paths:
+      - 'frontend/**'
+      - 'hardlopen/frontend/**'
+      - '.github/workflows/perf.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: perf-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '24'
+
+jobs:
+  perf:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Dependencies
+        run: npm ci
+      - name: Playwright browser (version from package-lock)
+        run: npx playwright install --with-deps chromium
+      - name: Build (this PR)
+        run: npm run build-only
+      - name: Build (base branch, for the "before" column)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git worktree add ../../base-checkout "origin/${BASE_REF}"
+          cd ../../base-checkout/frontend
+          npm ci
+          npx vite build --outDir "${RUNNER_TEMP}/base-dist"
+      - name: Measure (5 runs, median)
+        run: |
+          if [ -d "${RUNNER_TEMP}/base-dist" ]; then
+            npm run perf -- --runs 5 --base-dist "${RUNNER_TEMP}/base-dist"
+          else
+            npm run perf -- --runs 5
+          fi
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: perf
+          path: frontend/e2e/perf/out/
+          if-no-files-found: ignore

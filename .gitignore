@@ -13,3 +13,4 @@ frontend/coverage/
 
 # Graphify (code-graph, lokaal gebouwd door .claude/hooks/graphify-start.sh)
 graphify-out/
+frontend/e2e/perf/out/
