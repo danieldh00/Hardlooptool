@@ -3,6 +3,7 @@
 use App\Domains\Calendar\SyncCalendarJob;
 use App\Domains\Integrations\IntegrationLog;
 use App\Domains\Push\SendDuePushJob;
+use App\Domains\Routeplanner\Console\WarmRoadsCommand;
 use App\Domains\Strava\SyncStravaJob;
 use App\Domains\System\CheckLatestReleaseJob;
 use Illuminate\Support\Facades\Schedule;
@@ -27,3 +28,6 @@ Schedule::job(new SendDuePushJob)->everyMinute()->withoutOverlapping(5);
 
 // System: once an hour look for a newer release (shown in Settings > Version and updates).
 Schedule::job(new CheckLatestReleaseJob)->hourly()->withoutOverlapping(10);
+
+// Routeplanner: every night fill and refresh the road tiles around the home area (only missing or older than ttl_days are fetched).
+Schedule::command(WarmRoadsCommand::class)->dailyAt('04:10')->withoutOverlapping(60);

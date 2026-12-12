@@ -170,4 +170,30 @@ final class RouteWaysTest extends TestCase
         $this->refake(['*' => Http::response($this->overpass())]);
         $this->getJson(self::QUERY)->assertOk()->assertJsonMissingPath('pending');
     }
+
+    public function test_the_warm_command_fills_the_cache_so_a_route_request_needs_no_overpass(): void
+    {
+        $this->signIn();
+        config(['routeplanner.warm_areas' => [['name' => 'test', 'lat' => 52.31, 'lon' => 5.32, 'radius' => 1500]]]);
+        Http::fake(['*' => Http::response($this->overpass())]);
+
+        $this->artisan('routeplanner:warm')->assertSuccessful();
+        $sent = Http::recorded()->count();
+        $this->assertGreaterThan(0, $sent);
+
+        $this->getJson(self::QUERY)->assertOk()->assertJsonCount(1, 'ways');
+        $this->assertSame($sent, Http::recorded()->count());
+
+        // A second run finds everything fresh.
+        $this->artisan('routeplanner:warm')->assertSuccessful();
+        $this->assertSame($sent, Http::recorded()->count());
+    }
+
+    public function test_the_warm_command_fails_when_overpass_is_down(): void
+    {
+        config(['routeplanner.warm_areas' => [['name' => 'test', 'lat' => 52.31, 'lon' => 5.32, 'radius' => 1500]]]);
+        Http::fake(['*' => Http::response('down', 503)]);
+
+        $this->artisan('routeplanner:warm')->assertFailed();
+    }
 }
