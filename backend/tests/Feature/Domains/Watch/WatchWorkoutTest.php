@@ -16,7 +16,7 @@ final class WatchWorkoutTest extends TestCase
 
     public function test_needs_login(): void
     {
-        $this->get('/api/watch/abc.workout')->assertUnauthorized();
+        $this->getJson('/api/watch/abc.workout')->assertUnauthorized();
     }
 
     public function test_own_training_downloads_as_workout_file(): void
