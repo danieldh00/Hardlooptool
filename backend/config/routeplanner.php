@@ -16,6 +16,8 @@ return [
     'tile_lon' => 0.03,
     'ttl_days' => 30,
     'max_tiles' => 64,
-    'timeout_seconds' => 45,
+    // One request stays under the web server's 60 s read timeout: after the budget the rest of the tiles is left for a retry.
+    'budget_seconds' => 35,
+    'timeout_seconds' => 25,
     'highways' => ['footway', 'path', 'pedestrian', 'cycleway', 'track', 'residential', 'living_street', 'service', 'unclassified', 'tertiary', 'secondary', 'primary', 'tertiary_link', 'secondary_link', 'primary_link', 'road'],
 ];

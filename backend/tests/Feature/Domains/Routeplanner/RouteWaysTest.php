@@ -147,4 +147,27 @@ final class RouteWaysTest extends TestCase
         $this->assertSame(5, $fresh->json('ways.0.id'));
         $this->assertEqualsWithDelta(now()->getTimestamp() * 1000, $fresh->json('cachedAt'), 5000);
     }
+
+    public function test_a_slow_area_is_filled_over_several_requests(): void
+    {
+        $this->signIn();
+        config(['routeplanner.budget_seconds' => 0.001]);
+        Http::fake(['*' => Http::response($this->overpass())]);
+
+        // Budget gone before the first tile: nothing fetched, so a plain 502.
+        $this->getJson(self::QUERY)->assertStatus(502);
+
+        // Enough budget for tiles to be fetched, but Overpass fails after the first one: 202 with what is still missing.
+        config(['routeplanner.budget_seconds' => 35]);
+        $calls = 0;
+        $this->refake(['*' => function () use (&$calls) {
+            return ++$calls === 1 ? Http::response($this->overpass()) : Http::response('busy', 429);
+        }]);
+        $partial = $this->getJson(self::QUERY)->assertStatus(202);
+        $this->assertGreaterThan(0, $partial->json('pending'));
+
+        // The fetched tile stays cached: the next round only asks for the rest and completes.
+        $this->refake(['*' => Http::response($this->overpass())]);
+        $this->getJson(self::QUERY)->assertOk()->assertJsonMissingPath('pending');
+    }
 }

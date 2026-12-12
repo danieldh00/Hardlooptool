@@ -44,30 +44,54 @@ final class RouteTiles
      * (epoch ms).
      *
      * @param  list<array{0: int, 1: int}>  $tiles
-     * @return array{ways: list<array<string, mixed>>, cachedAt: int}
+     * Missing tiles are fetched until the time budget is spent (a request must stay under the web server's read timeout); the
+     * rest is reported in `missing` so the caller can ask again. What was fetched stays cached, so every retry makes progress.
      *
-     * @throws RuntimeException when a tile is not cached and Overpass does not answer
+     * @return array{ways: list<array<string, mixed>>, cachedAt: int, missing: int, fetched: int}
+     *
+     * @throws RuntimeException when nothing could be fetched and not every tile was cached
      */
     public function ways(array $tiles): array
     {
         $ways = [];
         $oldest = null;
+        $missing = 0;
+        $fetched = 0;
+        $failed = false;
+        $deadline = microtime(true) + $this->budget();
+        $last = null;
         foreach ($tiles as [$x, $y]) {
-            $tile = $this->tile($x, $y);
+            try {
+                $tile = $this->tile($x, $y, $failed ? 0.0 : $deadline, $didFetch);
+            } catch (RuntimeException $error) {
+                $last = $error;
+                $failed = true;
+                $missing++;
+
+                continue;
+            }
+            if ($didFetch) {
+                $fetched++;
+            }
             $oldest = $oldest === null ? $tile['fetchedAt'] : min($oldest, $tile['fetchedAt']);
             foreach ($tile['ways'] as $way) {
                 $ways[$way['id']] = $way;
             }
         }
 
-        return ['ways' => array_values($ways), 'cachedAt' => ($oldest ?? now()->getTimestamp()) * 1000];
+        if ($missing > 0 && $fetched === 0) {
+            throw $last ?? new RuntimeException('Overpass niet bereikbaar');
+        }
+
+        return ['ways' => array_values($ways), 'cachedAt' => ($oldest ?? now()->getTimestamp()) * 1000, 'missing' => $missing, 'fetched' => $fetched];
     }
 
     /**
      * @return array{ways: list<array{id: int, tags: array<string, mixed>, geometry: list<array{lat: float, lon: float}>}>, fetchedAt: int}
      */
-    private function tile(int $x, int $y): array
+    private function tile(int $x, int $y, ?float $deadline, ?bool &$didFetch = null): array
     {
+        $didFetch = false;
         $key = self::KEY."{$x}:{$y}";
         $stored = $this->read($key);
         $fresh = now()->subDays($this->ttlDays())->getTimestamp();
@@ -77,8 +101,15 @@ final class RouteTiles
 
         $tileLat = $this->size('tile_lat', 0.02);
         $tileLon = $this->size('tile_lon', 0.03);
+        if ($deadline !== null && $deadline - microtime(true) < 3) {
+            // Out of time: leave this tile for the next request (a stale tile is still fine to use).
+            if ($stored !== null) {
+                return ['ways' => $stored['ways'], 'fetchedAt' => $stored['fetchedAt']];
+            }
+            throw new RuntimeException('Tijdbudget op');
+        }
         try {
-            $ways = $this->overpass->ways($y * $tileLat, $x * $tileLon, ($y + 1) * $tileLat, ($x + 1) * $tileLon);
+            $ways = $this->overpass->ways($y * $tileLat, $x * $tileLon, ($y + 1) * $tileLat, ($x + 1) * $tileLon, $deadline);
         } catch (RuntimeException $error) {
             if ($stored !== null) {
                 return ['ways' => $stored['ways'], 'fetchedAt' => $stored['fetchedAt']];
@@ -86,6 +117,7 @@ final class RouteTiles
             throw $error;
         }
         $fetchedAt = now()->getTimestamp();
+        $didFetch = true;
         Cache::put($key, base64_encode((string) gzencode(json_encode(['fetchedAt' => $fetchedAt, 'ways' => $ways], JSON_THROW_ON_ERROR))), now()->addDays(self::KEEP_DAYS));
 
         return ['ways' => $ways, 'fetchedAt' => $fetchedAt];
@@ -105,6 +137,13 @@ final class RouteTiles
 
         /** @var array{fetchedAt: int, ways: list<array{id: int, tags: array<string, mixed>, geometry: list<array{lat: float, lon: float}>}>} $data */
         return $data;
+    }
+
+    private function budget(): float
+    {
+        $seconds = config('routeplanner.budget_seconds');
+
+        return is_numeric($seconds) && (float) $seconds > 0 ? (float) $seconds : 35.0;
     }
 
     private function ttlDays(): int

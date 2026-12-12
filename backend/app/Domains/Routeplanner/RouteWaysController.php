@@ -31,6 +31,11 @@ final class RouteWaysController
             return new JsonResponse(['error' => 'overpass_unavailable', 'message' => 'Wegenkaart tijdelijk niet beschikbaar, probeer het zo opnieuw.'], 502);
         }
 
+        if ($result['missing'] > 0) {
+            // Progress was made but not every tile is cached yet: the client asks again (cached tiles are instant).
+            return (new JsonResponse(['pending' => $result['missing'], 'ways' => [], 'cachedAt' => null], 202))->header('Cache-Control', 'no-store');
+        }
+
         return (new JsonResponse(['ways' => $result['ways'], 'cachedAt' => $result['cachedAt']]))->header('Cache-Control', 'private, max-age=600');
     }
 }
