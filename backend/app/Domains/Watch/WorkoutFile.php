@@ -165,7 +165,7 @@ final class WorkoutFile
             $n >>= 7;
         }
 
-        return $out.chr($n);
+        return $out.chr($n & 0x7F);
     }
 
     private static function varintField(int $field, int $n): string
