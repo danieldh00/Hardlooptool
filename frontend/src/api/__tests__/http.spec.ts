@@ -1,7 +1,7 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import { z } from 'zod'
 
-import { ApiContractError, ApiError, ApiValidationError } from '../errors'
+import { ApiContractError, ApiError, ApiValidationError, errorFromResponse } from '../errors'
 import { createApiClient, readCookie } from '../http'
 
 interface Call {
@@ -182,5 +182,16 @@ describe('api client types', () => {
     expectTypeOf(deleteItem).returns.toEqualTypeOf<Promise<void>>()
     expectTypeOf(getItem).returns.toEqualTypeOf<Promise<{ id: string; name: string }>>()
     expect(typeof unvalidated).toBe('function')
+  })
+})
+
+describe('errorFromResponse 424', () => {
+  it('shows the server message of a calendar failure', () => {
+    const error = errorFromResponse('/api/agenda/setup', 424, { error: 'graph_setup_failed', message: 'Microsoft is niet bereikbaar vanaf de server.' })
+    expect(error.userMessage).toBe('Microsoft is niet bereikbaar vanaf de server.')
+  })
+
+  it('falls back to the generic text without a message', () => {
+    expect(errorFromResponse('/api/agenda/setup', 424, undefined).userMessage).toBe('Er ging iets mis. Probeer het later opnieuw.')
   })
 })

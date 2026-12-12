@@ -139,7 +139,7 @@ async function startSetup(): Promise<void> {
   } catch (error) {
     setup.value = null
     setupFailed.value = true
-    setupMessage.value = error instanceof Error ? error.message : 'Inrichten mislukt'
+    setupMessage.value = messageOf(error, error instanceof Error ? error.message : 'Inrichten mislukt')
     if (id) await cancelAgendaSetup(id).catch(() => undefined)
   } finally {
     busy.value = false
