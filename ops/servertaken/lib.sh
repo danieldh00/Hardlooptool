@@ -64,6 +64,40 @@ compose() {
   docker compose -f "$COMPOSE_FILE" "${COMPOSE_OVERRIDES[@]}" --env-file "$STACK_DIR/.env" --env-file "$STACK_DIR/images.env" "$@"
 }
 
+# Functional check after a deploy: asks the running stack (through the web container, like the tunnel does) for
+# routes that must exist. A guest gets 401 on routes behind login, a missing route gives 404, so this catches
+# routes that vanished in an update. Retries because containers can be healthy a moment before routes answer.
+# Rows: "<expected status> <path>". Add a row when a main feature gets a route.
+POST_DEPLOY_CHECKS='200 /up
+200 /
+204 /sanctum/csrf-cookie
+401 /api/me
+401 /api/sync
+401 /api/watch/post-deploy-check.workout
+401 /api/strava/status
+401 /api/push/config
+401 /api/agenda/status
+401 /api/roads
+401 /api/integrations/log
+401 /api/system/version'
+post_deploy_check() {
+  local attempt want path out got
+  local -a failed
+  for attempt in 1 2 3; do
+    failed=()
+    while read -r want path; do
+      out="$(compose exec -T web wget -S -qO /dev/null --header='Accept: application/json' "http://127.0.0.1:8080$path" 2>&1)" || true
+      got="$(grep -oE 'HTTP/[0-9.]+ [0-9]+' <<<"$out" | tail -n1 | awk '{print $2}')"
+      [ "$got" = "$want" ] || failed+=("$path: verwacht $want, kreeg ${got:-geen antwoord}")
+    done <<<"$POST_DEPLOY_CHECKS"
+    [ ${#failed[@]} -gt 0 ] || { log "functionele check ok ($(wc -l <<<"$POST_DEPLOY_CHECKS") routes)"; return 0; }
+    [ "$attempt" = 3 ] || sleep "${POST_DEPLOY_RETRY_SLEEP:-5}"
+  done
+  local f
+  for f in "${failed[@]}"; do log "functionele check mislukt: $f"; done
+  return 1
+}
+
 # Host-wide settings for backups and monitoring (never in the repo): /etc/hardlopen/backup.env, mode 0600.
 # Template: ops/backup.env.example. Exports RESTIC_* and provider variables for restic.
 BACKUP_ENV="${BACKUP_ENV:-/etc/hardlopen/backup.env}"
