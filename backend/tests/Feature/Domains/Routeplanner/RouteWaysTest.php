@@ -213,7 +213,7 @@ final class RouteWaysTest extends TestCase
         app()->call([new WarmAreaJob(52.31, 5.32, 9000), 'handle']);
 
         $this->assertSame('done', $status->get()['state'] ?? null);
-        $this->assertSame(0, $status->get()['missing'] ?? -1);
+        $this->assertSame(0, $status->get()['missing']);
         Bus::assertNotDispatched(WarmAreaJob::class);
         $sent = Http::recorded()->count();
         $this->getJson(self::QUERY)->assertOk();
@@ -231,13 +231,13 @@ final class RouteWaysTest extends TestCase
 
         app()->call([new WarmAreaJob(52.31, 5.32, 6000), 'handle']);
         $this->assertSame('running', $status->get()['state'] ?? null);
-        $this->assertGreaterThan(0, $status->get()['missing'] ?? 0);
+        $this->assertGreaterThan(0, $status->get()['missing']);
         Bus::assertDispatched(WarmAreaJob::class, 1);
 
         // Overpass stays down: three rounds without progress end the run as failed.
         $this->refake(['*' => Http::response('down', 503)]);
         app()->call([new WarmAreaJob(52.31, 5.32, 6000, 2), 'handle']);
-        $this->assertSame('failed', $status->get()['state'] ?? null);
+        $this->assertSame('failed', $status->get()['state']);
         Bus::assertDispatched(WarmAreaJob::class, 1);
     }
 
