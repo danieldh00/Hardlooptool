@@ -215,17 +215,25 @@ async function make(again: boolean): Promise<void> {
     if (!state.graph) return
     state.seed = again ? state.seed + 1 : 1
     const progress = (done: number): void => { status.value = `Routes uitrekenen… ${String(Math.round(done * 100))}%` }
-    let { routes, error } = await RoutePlan.generateLoops(state.graph, start, now.km, { seed: state.seed, onProgress: progress })
-    let relaxed = false
-    if (error && now.lit === 'strict') {
-      // No lit loop of this length, no lit road near the start or no connected lit network: try again with unlit roads allowed but costly, and say so.
+    /** Loops for the roads: with "only lit" and no result, once more with unlit roads allowed but costly. */
+    const solve = async (graph: RoutePlan.Graph, roads: RoutePlan.Way[] | null): Promise<{ routes: RoutePlan.Route[]; error: RoutePlan.RouteError | null; relaxed: boolean }> => {
+      const first = await RoutePlan.generateLoops(graph, start, now.km, { seed: state.seed, onProgress: progress })
+      if (!first.error || now.lit !== 'strict') return { ...first, relaxed: false }
+      // No lit loop of this length, no lit road near the start or no connected lit network.
       status.value = 'Geen verlicht rondje vanaf dit startpunt, ruimere zoekopdracht…'
-      ways ??= await loadWays(start, radius)
-      const relaxedGraph = RoutePlan.buildGraph(ways, { ...now, lit: 'prefer' })
-      ;({ routes, error } = await RoutePlan.generateLoops(relaxedGraph, start, now.km, { seed: state.seed, onProgress: progress }))
-      relaxed = routes.length > 0
-      if (relaxed) state.graphKey = ''
+      const relaxedWays = roads ?? await loadWays(start, radius)
+      const second = await RoutePlan.generateLoops(RoutePlan.buildGraph(relaxedWays, { ...now, lit: 'prefer' }), start, now.km, { seed: state.seed, onProgress: progress })
+      return { ...second, relaxed: second.routes.length > 0 }
     }
+    let { routes, error, relaxed } = await solve(state.graph, ways)
+    if ((error === 'netwerk' || error === 'start') && !relaxed) {
+      // The server's road data gave no usable network: ask OpenStreetMap directly (own browser cache) before giving up.
+      status.value = 'Wegenkaart van de server onbruikbaar, direct bij OpenStreetMap proberen…'
+      ways = await RoutePlan.fetchAreaDirect(start, radius)
+      state.graph = RoutePlan.buildGraph(ways, now)
+      ;({ routes, error, relaxed } = await solve(state.graph, ways))
+    }
+    if (relaxed) state.graphKey = ''
     state.routes = routes
     state.index = 0
     state.view = null

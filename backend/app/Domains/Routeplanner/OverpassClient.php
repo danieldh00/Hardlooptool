@@ -66,7 +66,14 @@ final class OverpassClient
      */
     private function parse(mixed $json): array
     {
-        $elements = is_array($json) && is_array($json['elements'] ?? null) ? $json['elements'] : [];
+        // Overpass answers 200 with an empty list and a "remark" when a query times out or runs out of memory: that is no result.
+        if (! is_array($json) || ! is_array($json['elements'] ?? null)) {
+            throw new RuntimeException('Overpass-antwoord zonder elementen');
+        }
+        if (is_string($json['remark'] ?? null) && str_contains(strtolower($json['remark']), 'runtime error')) {
+            throw new RuntimeException('Overpass-fout: '.mb_substr($json['remark'], 0, 120));
+        }
+        $elements = $json['elements'];
         $ways = [];
         foreach ($elements as $element) {
             if (! is_array($element) || ($element['type'] ?? null) !== 'way' || ! is_int($element['id'] ?? null) || ! is_array($element['geometry'] ?? null) || count($element['geometry']) < 2) {
