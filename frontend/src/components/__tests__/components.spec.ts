@@ -165,6 +165,13 @@ describe('GoalCard, LoadLine, WeekOverview, WatchLink', () => {
     await flushPromises()
     const preset = mount(WatchLink, { ...options(), props: { id: 'preset-x', small: true } })
     await preset.get('a').trigger('click')
+    const known = mount(WatchLink, { ...options(), props: { id: 'preset-pyramid' } })
+    const url = new URL(known.get('a').attributes('href') ?? '', 'http://x')
+    expect(url.pathname).toBe('/api/watch/preset-pyramid.workout')
+    const plan = JSON.parse(atob(url.searchParams.get('plan')?.replaceAll('-', '+').replaceAll('_', '/') ?? '')) as { name: string; blocks: unknown[] }
+    expect(plan.name).toBe('Piramide 1-2-3-2-1')
+    expect(plan.blocks.length).toBeGreaterThan(0)
+    expect(saved.id && wrapper.get('a').attributes('href')).toBe(`/api/watch/${saved.id}.workout`)
   })
 })
 

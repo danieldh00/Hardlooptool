@@ -5,6 +5,7 @@ import AppIcon from '@/components/ui/AppIcon.vue'
 
 import { online, showToast, syncNow } from '@/composables/useAppState'
 import { Store } from '@/domain/storage'
+import { findPreset, toWatchPlan } from '@/domain/workout'
 
 /**
  * Link to the Apple `.workout` file of a training. `id` is an own training or 'preset-<presetId>'.
@@ -19,7 +20,16 @@ const state = computed(() => {
   return record && sent !== record.updatedAt ? ' (gewijzigd)' : ' ✓'
 })
 
-const href = computed(() => `/api/watch/${encodeURIComponent(props.id)}.workout`)
+// Presets only exist in the SPA, so their plan travels in the query; own trainings are read from the server.
+const href = computed(() => {
+  const base = `/api/watch/${encodeURIComponent(props.id)}.workout`
+  if (!props.id.startsWith('preset-')) return base
+  const preset = findPreset(props.id.slice(7))
+  if (!preset) return base
+  const bytes = new TextEncoder().encode(JSON.stringify(toWatchPlan(preset)))
+  const encoded = btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
+  return `${base}?plan=${encoded}`
+})
 
 async function onClick(event: MouseEvent): Promise<void> {
   const link = event.currentTarget as HTMLAnchorElement
