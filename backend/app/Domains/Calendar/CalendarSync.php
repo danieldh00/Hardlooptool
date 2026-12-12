@@ -192,9 +192,9 @@ final class CalendarSync
         $history = $this->records($snapshot['history'] ?? null);
         $desired = EventPlanner::desired($trainings, $history, $today, self::TIME_ZONE, $appUrl);
         $counts = ['created' => 0, 'updated' => 0, 'deleted' => 0];
-        $changes = 0;
 
         try {
+            $changes = $this->reconcile($config, $state, $desired, $from, $counts);
             foreach ($state['events'] as $key => $mapped) {
                 if (isset($desired[$key])) {
                     continue;
@@ -257,6 +257,128 @@ final class CalendarSync
         }
 
         return ['configured' => true] + $counts;
+    }
+
+    /**
+     * Looks at what is really in the calendar before anything is created, so a lost or reset state (new connection,
+     * events from the previous app) never leads to double events. Events of ours are recognised by subject
+     * ("🏃/✅ Hardlopen: <name>") and day. Per planned training the first matching event is adopted (the stored one
+     * first); extra copies are deleted. Stored events that are gone from the calendar are forgotten, so they are
+     * made again. Events that match no planned training are left alone. Returns the number of changes made.
+     *
+     * @param  array{events: array<string, array{id: string, hash: string, day: string}>}  $state
+     * @param  array<string, array{day: string, event: array<string, mixed>, hash: string}>  $desired
+     * @param  array{created: int, updated: int, deleted: int}  $counts
+     */
+    private function reconcile(CalendarSettings $config, array &$state, array $desired, string $from, array &$counts): int
+    {
+        $remote = $this->listOurEvents($config, $from);
+        if ($remote === null) {
+            return 0;
+        }
+        $changes = 0;
+        $wanted = [];
+        foreach ($desired as $key => $want) {
+            $wanted[self::identity(is_string($want['event']['subject'] ?? null) ? $want['event']['subject'] : '', $want['day'])][] = $key;
+        }
+        $byIdentity = [];
+        foreach ($remote as $e) {
+            $byIdentity[self::identity($e['subject'], $e['day'])][] = $e['id'];
+        }
+        $remoteIds = array_column($remote, 'id');
+        foreach ($state['events'] as $key => $mapped) {
+            if ($mapped['day'] >= $from && ! in_array($mapped['id'], $remoteIds, true) && isset($desired[$key])) {
+                unset($state['events'][$key]); // deleted by hand: made again below
+            }
+        }
+        foreach ($wanted as $identity => $keys) {
+            $ids = $byIdentity[$identity] ?? [];
+            $used = [];
+            foreach ($keys as $key) {
+                $stored = $state['events'][$key]['id'] ?? null;
+                if (is_string($stored) && in_array($stored, $ids, true)) {
+                    $used[$stored] = true;
+                }
+            }
+            foreach ($keys as $key) {
+                if (isset($state['events'][$key])) {
+                    continue;
+                }
+                foreach ($ids as $id) {
+                    if (! isset($used[$id])) {
+                        $used[$id] = true;
+                        // Empty hash: the next step brings the adopted event up to date with a PATCH.
+                        $state['events'][$key] = ['id' => $id, 'hash' => '', 'day' => $desired[$key]['day']];
+                        break;
+                    }
+                }
+            }
+            foreach ($ids as $id) {
+                if (isset($used[$id])) {
+                    continue;
+                }
+                if ($changes++ >= self::MAX_CHANGES) {
+                    break 2;
+                }
+                $r = $this->graph->call($config, 'DELETE', $this->graph->mailboxPath($config).'/events/'.rawurlencode($id));
+                if ($r['status'] !== 204 && $r['status'] !== 404) {
+                    throw $this->graph->failure($r['status']);
+                }
+                $counts['deleted']++;
+            }
+        }
+
+        return $changes;
+    }
+
+    /** Subject without the done/planned icon, plus the day: the identity of a planned training in the calendar. */
+    private static function identity(string $subject, string $day): string
+    {
+        return mb_strtolower((string) preg_replace('/^.*?Hardlopen: /u', '', $subject, 1)).'|'.$day;
+    }
+
+    /**
+     * Events from the app in the planning window, or null when the list is incomplete (then nothing is concluded from it).
+     *
+     * @return list<array{id: string, subject: string, day: string}>|null
+     */
+    private function listOurEvents(CalendarSettings $config, string $from): ?array
+    {
+        $query = http_build_query([
+            'startDateTime' => $from.'T00:00:00',
+            'endDateTime' => EventPlanner::addDays($this->today(), EventPlanner::AHEAD_DAYS + 1).'T00:00:00',
+            '$select' => 'id,subject,start,isCancelled',
+            '$top' => '200',
+        ]);
+        $path = $this->graph->calendarPath($config).'/calendarView?'.$query;
+        $out = [];
+        for ($page = 0; $page < 10; $page++) {
+            $r = $this->graph->call($config, 'GET', $path, null, ['Prefer' => 'outlook.timezone="W. Europe Standard Time"']);
+            if ($r['status'] !== 200) {
+                throw $this->graph->failure($r['status']);
+            }
+            $value = $r['data']['value'] ?? [];
+            foreach (is_array($value) ? $value : [] as $e) {
+                $subject = is_array($e) && is_string($e['subject'] ?? null) ? $e['subject'] : '';
+                $startAt = is_array($e) && is_array($e['start'] ?? null) && is_string($e['start']['dateTime'] ?? null) ? $e['start']['dateTime'] : '';
+                if (! is_array($e) || ! is_string($e['id'] ?? null) || ($e['isCancelled'] ?? false) === true
+                    || preg_match('/^(🏃|✅) Hardlopen: /u', $subject) !== 1 || $startAt === '') {
+                    continue;
+                }
+                $out[] = ['id' => $e['id'], 'subject' => $subject, 'day' => substr($startAt, 0, 10)];
+            }
+            $next = $r['data']['@odata.nextLink'] ?? null;
+            if (! is_string($next)) {
+                return $out;
+            }
+            $pos = strpos($next, '/v1.0');
+            if (! str_starts_with($next, 'https://graph.microsoft.com/') || $pos === false) {
+                return null;
+            }
+            $path = substr($next, $pos + 5);
+        }
+
+        return null;
     }
 
     /**
