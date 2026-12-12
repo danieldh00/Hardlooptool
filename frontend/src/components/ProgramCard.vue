@@ -34,7 +34,7 @@ async function copy(presetId: string): Promise<void> {
 
 <template>
   <section>
-    <PageHeader :title="`${followed ? '⭐ Mijn schema' : 'Schema'}: ${program.name}`">
+    <PageHeader :title="`${followed ? 'Mijn schema' : 'Schema'}: ${program.name}`">
       <FollowButton
         :id="program.id"
         :followed="followed === true"

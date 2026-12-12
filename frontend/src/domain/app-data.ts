@@ -245,3 +245,28 @@ export function parseHr(value: string | number): number | null | undefined {
   const bpm = Number(text)
   return Number.isInteger(bpm) && bpm >= 60 && bpm <= 230 ? bpm : undefined
 }
+
+const KIND_SHORT: Record<StepKind, string> = {
+  warmup: 'warming-up', run: 'hardlopen', fast: 'snel', easy: 'dribbel', walk: 'wandelen', rest: 'rust', cooldown: 'cooldown', drill: 'oefening',
+}
+
+/** Readable build-up for lists: "6 × (400 m snel + 0:20 rust + 1:40 dribbel) · ≈ 37 min". Warm-up and cool-down are left out (the total covers them). */
+export function describeTraining(training: Pick<Workout.Training, 'items'>): string {
+  const amount = (step: Workout.Step): string => (step.distance ? Workout.formatDistance(step.distance) : Workout.formatDuration(step.duration))
+  const parts: string[] = []
+  for (const item of training.items) {
+    if (item.type === 'repeat') parts.push(`${String(item.times)} × (${item.steps.map((step) => `${amount(step)} ${KIND_SHORT[step.kind]}`).join(' + ')})`)
+    else if (item.kind !== 'warmup' && item.kind !== 'cooldown') parts.push(`${amount(item)} ${KIND_SHORT[item.kind]}`)
+  }
+  parts.push(`≈ ${String(Math.round(Workout.totalDuration(training) / 60))} min`)
+  return parts.join(' · ')
+}
+
+/** Runs, kilometres and time of the current week (Monday up to and including today). */
+export function weekTotals(): { runs: number; km: string; time: string } {
+  const start = Stats.weekStart(isoDay())
+  const runs = allRuns().filter((run) => Stats.dayOf(run.startedAt) >= start)
+  const meters = runs.reduce((sum, run) => sum + (run.distance ?? 0), 0)
+  const seconds = runs.reduce((sum, run) => sum + (run.elapsed || 0), 0)
+  return { runs: runs.length, km: String(Math.round(meters / 100) / 10).replace('.', ','), time: Workout.formatDuration(seconds) }
+}

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
+import AppIcon from '@/components/ui/AppIcon.vue'
+
 import { online, showToast, syncNow } from '@/composables/useAppState'
 import { Store } from '@/domain/storage'
 
@@ -51,5 +53,5 @@ async function onClick(event: MouseEvent): Promise<void> {
     :data-watch="id"
     :href="href"
     @click="onClick"
-  >⌚ Naar Watch{{ state }}</a>
+  ><AppIcon name="watch" /> Naar Watch{{ state }}</a>
 </template>

@@ -12,9 +12,10 @@ import CustomPlanCard from '@/components/CustomPlanCard.vue'
 import GoalCard from '@/components/GoalCard.vue'
 import ProgramCard from '@/components/ProgramCard.vue'
 import TrainingCard from '@/components/TrainingCard.vue'
-import { activeProgramId, allRuns, CUSTOM_PROGRAM, isoDay, ownTrainings, plansList, profile } from '@/domain/app-data'
+import { activeProgramId, allRuns, completedPresetIds, CUSTOM_PROGRAM, isoDay, ownTrainings, plansList, presetTrainingId, profile, weekTotals } from '@/domain/app-data'
 import * as Coach from '@/domain/coach'
 import AppCard from '@/components/ui/AppCard.vue'
+import AppIcon from '@/components/ui/AppIcon.vue'
 import { prediction } from '@/domain/progress'
 import { formatDuration } from '@/domain/workout'
 import * as Stats from '@/domain/stats'
@@ -62,7 +63,21 @@ const tiles = computed(() => {
     { value: recent, label: 'loopjes laatste 4 weken' },
   ]
 })
-const weekRuns = computed(() => week.value.filter((day) => day.state === 'done').length)
+const totals = computed(() => {
+  track()
+  return weekTotals()
+})
+/** One-line summary of the followed schema: progress and the week of the next training. */
+const programSummary = computed(() => {
+  track()
+  const program = followedProgram.value
+  if (!program) return null
+  const done = completedPresetIds()
+  const count = program.trainings.filter((training) => done.has(presetTrainingId(training.presetId))).length
+  const next = program.trainings.find((training) => !done.has(presetTrainingId(training.presetId)))
+  const weeks = new Set(program.trainings.map((training) => training.week)).size
+  return { name: program.name, count, total: program.trainings.length, text: next ? `Week ${String(next.week)} van ${String(weeks)}` : 'Afgerond' }
+})
 </script>
 
 <template>
@@ -72,8 +87,16 @@ const weekRuns = computed(() => week.value.filter((day) => day.state === 'done')
       <DayStrip :days="week" />
       <div class="home-block week-stats">
         <StatTile
-          :value="weekRuns"
-          label="loopjes deze week"
+          :value="totals.runs"
+          label="loopjes"
+        />
+        <StatTile
+          :value="totals.km"
+          label="km"
+        />
+        <StatTile
+          :value="totals.time"
+          label="tijd"
         />
       </div>
     </div>
@@ -106,15 +129,36 @@ const weekRuns = computed(() => week.value.filter((day) => day.state === 'done')
     <strong>▶ Training bezig: {{ active.name }}</strong>
     <span>Tik om verder te gaan</span>
   </RouterLink>
-  <CustomPlanCard
-    v-if="followed === CUSTOM_PROGRAM"
-    :followed="true"
-  />
-  <ProgramCard
-    v-if="followedProgram"
-    :program="followedProgram"
-    :followed="true"
-  />
+  <details
+    v-if="followed === CUSTOM_PROGRAM || programSummary"
+    class="schema-fold"
+  >
+    <summary>
+      <div class="schema-fold-text">
+        <span class="kicker">Mijn schema</span>
+        <strong>{{ programSummary?.name ?? 'Op maat' }}</strong>
+        <div
+          v-if="programSummary"
+          class="program-progress"
+        >
+          <span :style="{ width: `${String((programSummary.count / programSummary.total) * 100)}%` }" />
+        </div>
+        <HintText v-if="programSummary">
+          {{ programSummary.text }} · {{ programSummary.count }} van {{ programSummary.total }} gedaan
+        </HintText>
+      </div>
+      <AppIcon name="chevron" />
+    </summary>
+    <CustomPlanCard
+      v-if="followed === CUSTOM_PROGRAM"
+      :followed="true"
+    />
+    <ProgramCard
+      v-if="followedProgram"
+      :program="followedProgram"
+      :followed="true"
+    />
+  </details>
   </div>
   <div class="home-col">
   <section>
@@ -168,7 +212,7 @@ const weekRuns = computed(() => week.value.filter((day) => day.state === 'done')
   </details>
   <template v-else>
     <p class="card muted small">
-      ⭐ Volg je een schema? Tik bij dat schema op <strong>Dit schema volgen</strong>: dan staat alleen dat schema hier en in de planning, en klappen de andere in.
+      Volg je een schema? Tik bij dat schema op <strong>Dit schema volgen</strong>: dan staat alleen dat schema hier en in de planning, en klappen de andere in.
     </p>
     <ProgramCard
       v-for="program in others"

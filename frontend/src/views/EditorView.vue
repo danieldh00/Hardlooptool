@@ -269,7 +269,7 @@ async function save(): Promise<void> {
       </AppButton>
     </div>
     <HintText>
-      ⌚ Vul bij een stap een afstand in om hem op de Apple Watch op afstand te laten eindigen. In deze app loopt de stap altijd op de ingestelde tijd.
+      Vul bij een stap een afstand in om hem op de Apple Watch op afstand te laten eindigen. In deze app loopt de stap altijd op de ingestelde tijd.
     </HintText>
     <div class="planning">
       <h3>📆 Inplannen</h3>

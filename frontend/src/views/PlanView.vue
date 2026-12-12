@@ -8,12 +8,13 @@ import { computed, onMounted, reactive, ref } from 'vue'
 
 import AppButton from '@/components/ui/AppButton.vue'
 import AppCard from '@/components/ui/AppCard.vue'
+import AppIcon from '@/components/ui/AppIcon.vue'
 import MonthGrid, { type MonthEvent } from '@/components/ui/MonthGrid.vue'
 import SegmentBar from '@/components/ui/SegmentBar.vue'
 import StatTile from '@/components/ui/StatTile.vue'
 import WatchLink from '@/components/WatchLink.vue'
 import { showToast, syncNow } from '@/composables/useAppState'
-import { allRuns, formatDay, isoDay, planTraining, stripSegments, unplanTraining, upcoming, visiblePrograms } from '@/domain/app-data'
+import { allRuns, describeTraining, formatDay, isoDay, planTraining, stripSegments, unplanTraining, upcoming, visiblePrograms } from '@/domain/app-data'
 import * as Coach from '@/domain/coach'
 import * as Stats from '@/domain/stats'
 import { Store, track } from '@/domain/storage'
@@ -117,6 +118,33 @@ function unplan(id: string, day: string): void {
   void syncNow()
 }
 
+/** Row menu (phone): the planned row it was opened for, and the new day for "Andere dag kiezen". */
+const menu = ref<{ day: string; id: string; name: string } | null>(null)
+const moveTo = ref(today)
+function openMenu(day: string, id: string, name: string): void {
+  menu.value = { day, id, name }
+  moveTo.value = day
+}
+function moveDay(): void {
+  const open = menu.value
+  if (!open || !Workout.isDate(moveTo.value) || moveTo.value === open.day) return
+  const record = planTraining(open.id, moveTo.value, Store.trainings.get(open.id)?.plannedTimes?.[open.day])
+  if (!record) return
+  unplanTraining(open.id, open.day)
+  void syncNow()
+  showToast('Verplaatst')
+  menu.value = null
+}
+function removeFromMenu(): void {
+  if (menu.value) unplan(menu.value.id, menu.value.day)
+  menu.value = null
+}
+/** Weekday and day number of a planned day, for the date block of a row. */
+function dateBlock(day: string): { weekday: string; number: string } {
+  const [year = 0, month = 1, date = 1] = day.split('-').map(Number)
+  return { weekday: new Date(year, month - 1, date).toLocaleDateString('nl-NL', { weekday: 'short' }), number: String(date) }
+}
+
 onMounted(() => void showWeather())
 </script>
 
@@ -127,7 +155,7 @@ onMounted(() => void showWeather())
         size="small"
         to="/week"
       >
-        📅 Deze week kiezen
+        <AppIcon name="calendar" /> Kies week
       </AppButton>
     </PageHeader>
     <AlertNote
@@ -239,39 +267,75 @@ onMounted(() => void showWeather())
       <li
         v-for="{ day, record } in rows"
         :key="rowKey(day, record.id)"
-        :class="{ selected: current !== null && rowKey(current.day, current.record.id) === rowKey(day, record.id) }"
+        :class="{ selected: current !== null && rowKey(current.day, current.record.id) === rowKey(day, record.id), today: day === today }"
         @click="selectedKey = rowKey(day, record.id)"
       >
+        <div class="plan-date">
+          <small>{{ dateBlock(day).weekday }}</small>
+          <b>{{ dateBlock(day).number }}</b>
+        </div>
         <div class="plan-info">
           <span class="plan-day">{{ day === today ? 'Vandaag' : formatDay(day) }}{{ record.plannedTimes?.[day] ? ` · ${record.plannedTimes[day]}` : '' }}</span>
           <strong>{{ record.name }}</strong>
-          <HintText as="span">{{ Workout.outline(record) }}</HintText>
+          <span class="plan-time small muted">{{ record.plannedTimes?.[day] ?? '' }}</span>
+          <HintText as="span">{{ describeTraining(record) }}</HintText>
           <span
             class="plan-weather small"
             :title="titles[day]"
           >{{ forecast[day] ?? '' }}</span>
         </div>
         <div class="plan-actions">
-          <WatchLink
-            :id="record.id"
-            small
-          />
-          <AppButton
-            size="small"
+          <RouterLink
+            class="plan-go"
+            :class="{ primary: day === today }"
             :to="`/run/${encodeURIComponent(record.id)}`"
+            aria-label="Start training"
+            @click.stop
           >
-            ▶
-          </AppButton>
+            <AppIcon name="play" />
+          </RouterLink>
           <button
-            class="icon"
-            aria-label="Uit de planning halen"
-            @click="unplan(record.id, day)"
+            class="plan-more"
+            aria-label="Meer opties"
+            @click.stop="openMenu(day, record.id, record.name)"
           >
-            ✕
+            <AppIcon name="more" />
           </button>
         </div>
       </li>
     </ul>
+    <SheetPanel
+      :open="menu !== null"
+      :title="menu?.name ?? ''"
+      @close="menu = null"
+    >
+      <div
+        v-if="menu"
+        class="sheet-menu"
+      >
+        <WatchLink :id="menu.id" />
+        <AppButton :to="`/edit/${encodeURIComponent(menu.id)}`">
+          <AppIcon name="edit" /> Bewerken
+        </AppButton>
+        <div class="plan-add">
+          <input
+            v-model="moveTo"
+            type="date"
+            :min="today"
+            aria-label="Andere dag"
+          >
+          <AppButton @click="moveDay">
+            <AppIcon name="calendar" /> Verplaatsen
+          </AppButton>
+        </div>
+        <AppButton
+          class="danger-item"
+          @click="removeFromMenu"
+        >
+          <AppIcon name="trash" /> Uit de planning halen
+        </AppButton>
+      </div>
+    </SheetPanel>
     <AppCard
       v-if="current"
       class="plan-detail pd-detail hero"
@@ -311,10 +375,10 @@ onMounted(() => void showWeather())
       v-if="!hasPlace"
       class="muted small"
     >
-      🌤️ Stel bij Instellingen een plaats in om het weer bij je trainingen te zien.
+      Stel bij Instellingen een plaats in om het weer bij je trainingen te zien.
     </p>
     <HintText>
-      ⌚ <strong>Naar Watch</strong> downloadt de training als Apple-workout. Open het bestand op je iPhone en bewaar het; daarna staat hij in de Workout-app op je Watch en blijft hij daar staan. Je kunt dus alles voor de komende weken in één keer klaarzetten. Stappen met een afstand eindigen op de Watch op afstand, de rest op tijd.
+      <strong>Naar Watch</strong> downloadt de training als Apple-workout. Open het bestand op je iPhone en bewaar het; daarna staat hij in de Workout-app op je Watch en blijft hij daar staan. Je kunt dus alles voor de komende weken in één keer klaarzetten. Stappen met een afstand eindigen op de Watch op afstand, de rest op tijd.
     </HintText>
   </section>
 </template>

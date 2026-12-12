@@ -30,6 +30,6 @@ v-else
     :data-follow="props.id"
     @click="follow(props.id)"
   >
-    ⭐ Dit schema volgen
+    Dit schema volgen
   </AppButton>
 </template>

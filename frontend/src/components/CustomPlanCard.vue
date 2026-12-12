@@ -21,7 +21,7 @@ const plan = computed(() => {
 
 <template>
   <section>
-    <PageHeader :title="`${followed ? '⭐ Mijn schema' : 'Schema'}: op maat`">
+    <PageHeader :title="`${followed ? 'Mijn schema' : 'Schema'}: op maat`">
       <FollowButton
         :id="CUSTOM_PROGRAM"
         :followed="followed"
