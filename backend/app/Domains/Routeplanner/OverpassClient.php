@@ -12,11 +12,12 @@ use Throwable;
 final class OverpassClient
 {
     /**
+     * @param  float|null  $deadline  microtime(true) after which no new mirror is tried
      * @return list<array{id: int, tags: array<string, mixed>, geometry: list<array{lat: float, lon: float}>}>
      *
      * @throws RuntimeException when no mirror answers
      */
-    public function ways(float $south, float $west, float $north, float $east): array
+    public function ways(float $south, float $west, float $north, float $east, ?float $deadline = null): array
     {
         $query = $this->query($south, $west, $north, $east);
         $timeout = config('routeplanner.timeout_seconds');
@@ -27,10 +28,18 @@ final class OverpassClient
             if (! is_string($url)) {
                 continue;
             }
+            $limit = is_int($timeout) ? $timeout : 25;
+            if ($deadline !== null) {
+                $remaining = (int) floor($deadline - microtime(true));
+                if ($remaining < 3) {
+                    break;
+                }
+                $limit = min($limit, $remaining);
+            }
             try {
                 $json = Http::asForm()
                     ->withHeaders(['User-Agent' => 'Hardlooptool-routeplanner'])
-                    ->timeout(is_int($timeout) ? $timeout : 45)
+                    ->timeout($limit)
                     ->post($url, ['data' => $query])
                     ->throw()
                     ->json();

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 
-import { fetchRoads } from '@/api/roads'
+import { fetchRoadsComplete } from '@/api/roads'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppCard from '@/components/ui/AppCard.vue'
 import FormField from '@/components/ui/FormField.vue'
@@ -117,9 +117,12 @@ function here(): void {
 /** Roads from the shared server cache; falls back to Overpass direct (with the browser cache) when the server fails. */
 async function loadWays(start: RoutePlan.LatLon, radius: number): Promise<RoutePlan.Way[]> {
   try {
-    const answer = await fetchRoads(start.lat, start.lon, radius)
+    const answer = await fetchRoadsComplete(start.lat, start.lon, radius, (pending) => {
+      status.value = `Wegen ophalen, nog ${String(pending)} gebied${pending === 1 ? '' : 'en'}…`
+    })
     return answer.ways
   } catch {
+    status.value = 'Wegen ophalen via de server lukte niet, direct proberen…'
     return RoutePlan.fetchAreaDirect(start, radius)
   }
 }
@@ -145,26 +148,35 @@ async function make(again: boolean): Promise<void> {
     status.value = 'Wegen ophalen uit OpenStreetMap…'
     const radius = Math.min(6000, Math.max(1500, now.km * 450))
     const graphKey = JSON.stringify([start.lat, start.lon, Math.round(radius / 500), now.lit, now.forestPaths, now.pavedOnly, now.avoidBusy])
+    let ways: RoutePlan.Way[] | null = null
     if (state.graphKey !== graphKey) {
       state.graph = null
-      const ways = await loadWays(start, radius)
+      ways = await loadWays(start, radius)
       state.graph = RoutePlan.buildGraph(ways, now)
       state.graphKey = graphKey
     }
     if (!state.graph) return
     state.seed = again ? state.seed + 1 : 1
-    const { routes, error } = await RoutePlan.generateLoops(state.graph, start, now.km, {
-      seed: state.seed,
-      onProgress: (done) => { status.value = `Routes uitrekenen… ${String(Math.round(done * 100))}%` },
-    })
+    const progress = (done: number): void => { status.value = `Routes uitrekenen… ${String(Math.round(done * 100))}%` }
+    let { routes, error } = await RoutePlan.generateLoops(state.graph, start, now.km, { seed: state.seed, onProgress: progress })
+    let relaxed = false
+    if (error === 'geen' && now.lit === 'strict') {
+      // Not enough lit roads for this distance: try again with unlit roads allowed but costly, and say so.
+      status.value = 'Geen verlicht rondje van deze lengte, ruimere zoekopdracht…'
+      ways ??= await loadWays(start, radius)
+      const relaxedGraph = RoutePlan.buildGraph(ways, { ...now, lit: 'prefer' })
+      ;({ routes, error } = await RoutePlan.generateLoops(relaxedGraph, start, now.km, { seed: state.seed, onProgress: progress }))
+      relaxed = routes.length > 0
+      if (relaxed) state.graphKey = ''
+    }
     state.routes = routes
     state.index = 0
     state.view = null
-    status.value = error === 'geen' && now.lit === 'strict'
-      ? `${MESSAGES.geen} Met "Alleen verlicht" valt veel weg: kies "Liever verlicht" of kortere afstand.`
+    status.value = relaxed
+      ? `Geen rondje van ${String(now.km)} km met alleen verlichte wegen (OpenStreetMap kent te weinig verlichte wegen rond je start). Dit zijn de beste routes met zo veel mogelijk verlichting; het rood is onverlicht.`
       : error ? MESSAGES[error] : ''
   } catch {
-    status.value = 'Wegen ophalen lukte niet (geen verbinding of OpenStreetMap druk). Probeer het zo opnieuw.'
+    status.value = 'Wegenkaart ophalen lukte niet: de server en OpenStreetMap gaven geen volledig antwoord. Wat al binnen is blijft bewaard, dus opnieuw proberen gaat sneller.'
   } finally {
     state.busy = false
     measure()
