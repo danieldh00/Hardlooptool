@@ -2,10 +2,13 @@
 
 namespace Tests\Feature\Domains\Routeplanner;
 
+use App\Domains\Routeplanner\WarmAreaJob;
+use App\Domains\Routeplanner\WarmAreaStatus;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -171,46 +174,81 @@ final class RouteWaysTest extends TestCase
         $this->getJson(self::QUERY)->assertOk()->assertJsonMissingPath('pending');
     }
 
-    public function test_preload_fills_the_cache_in_rounds_and_a_route_request_then_needs_no_overpass(): void
+    public function test_preload_starts_a_background_job_one_at_a_time(): void
     {
         $this->signIn();
-        Http::fake(['*' => Http::response($this->overpass())]);
+        Bus::fake();
         $body = ['lat' => 52.31, 'lon' => 5.32, 'radius' => 9000];
 
-        $first = $this->postJson('/api/roads/warm', $body)->assertOk();
-        $this->assertSame(0, $first->json('missing'));
-        $this->assertGreaterThan(10, $first->json('total'));
-        $this->assertSame($first->json('total'), $first->json('fetched'));
+        $this->getJson('/api/roads/warm')->assertOk()->assertJson(['state' => 'none']);
+        $this->postJson('/api/roads/warm', $body)->assertStatus(202)->assertJson(['state' => 'running', 'radius' => 9000]);
+        Bus::assertDispatched(WarmAreaJob::class, 1);
 
-        $sent = Http::recorded()->count();
-        $again = $this->postJson('/api/roads/warm', $body)->assertOk();
-        $this->assertSame(0, $again->json('fetched'));
-        $this->assertSame($sent, Http::recorded()->count());
-
-        $this->getJson(self::QUERY)->assertOk();
-        $this->assertSame($sent, Http::recorded()->count());
+        $this->postJson('/api/roads/warm', $body)->assertStatus(409)->assertJson(['error' => 'busy']);
+        Bus::assertDispatched(WarmAreaJob::class, 1);
+        $this->getJson('/api/roads/warm')->assertOk()->assertJson(['state' => 'running']);
     }
 
     public function test_preload_is_validated_and_needs_login(): void
     {
         $this->postJson('/api/roads/warm', ['lat' => 52.3, 'lon' => 5.3, 'radius' => 9000])->assertUnauthorized();
+        $this->getJson('/api/roads/warm')->assertUnauthorized();
 
         $this->signIn();
-        Http::fake(['*' => Http::response('down', 503)]);
+        Bus::fake();
         $this->postJson('/api/roads/warm', ['lat' => 52.3, 'lon' => 5.3, 'radius' => 20001])->assertStatus(422)->assertJsonValidationErrors(['radius']);
-        $this->postJson('/api/roads/warm', ['lat' => 52.3, 'lon' => 5.3, 'radius' => 20000])->assertStatus(502);
+        config(['routeplanner.warm_max_tiles' => 5]);
+        $this->postJson('/api/roads/warm', ['lat' => 52.3, 'lon' => 5.3, 'radius' => 9000])->assertStatus(422)->assertJson(['error' => 'too_large']);
+        Bus::assertNothingDispatched();
     }
 
-    public function test_preload_reports_what_is_still_missing_when_overpass_drops_out(): void
+    public function test_the_job_fills_the_area_and_a_route_request_then_needs_no_overpass(): void
     {
         $this->signIn();
+        Bus::fake();
+        Http::fake(['*' => Http::response($this->overpass())]);
+        $status = app(WarmAreaStatus::class);
+        $status->put('running', 1, 1, 9000);
+
+        app()->call([new WarmAreaJob(52.31, 5.32, 9000), 'handle']);
+
+        $this->assertSame('done', $status->get()['state'] ?? null);
+        $this->assertSame(0, $status->get()['missing']);
+        Bus::assertNotDispatched(WarmAreaJob::class);
+        $sent = Http::recorded()->count();
+        $this->getJson(self::QUERY)->assertOk();
+        $this->assertSame($sent, Http::recorded()->count());
+    }
+
+    public function test_the_job_queues_itself_while_tiles_are_missing_and_gives_up_without_progress(): void
+    {
+        Bus::fake();
         $calls = 0;
         Http::fake(['*' => function () use (&$calls) {
             return ++$calls <= 3 ? Http::response($this->overpass()) : Http::response('busy', 429);
         }]);
+        $status = app(WarmAreaStatus::class);
 
-        $partial = $this->postJson('/api/roads/warm', ['lat' => 52.31, 'lon' => 5.32, 'radius' => 6000])->assertOk();
-        $this->assertSame(3, $partial->json('fetched'));
-        $this->assertGreaterThan(0, $partial->json('missing'));
+        app()->call([new WarmAreaJob(52.31, 5.32, 6000), 'handle']);
+        $this->assertSame('running', $status->get()['state'] ?? null);
+        $this->assertGreaterThan(0, $status->get()['missing']);
+        Bus::assertDispatched(WarmAreaJob::class, 1);
+
+        // Overpass stays down: three rounds without progress end the run as failed.
+        $this->refake(['*' => Http::response('down', 503)]);
+        app()->call([new WarmAreaJob(52.31, 5.32, 6000, 2), 'handle']);
+        $this->assertSame('failed', $status->get()['state']);
+        Bus::assertDispatched(WarmAreaJob::class, 1);
+    }
+
+    public function test_a_stale_running_status_counts_as_failed_so_a_new_run_can_start(): void
+    {
+        $this->signIn();
+        Bus::fake();
+        app(WarmAreaStatus::class)->put('running', 10, 5, 9000);
+        $this->travel(10)->minutes();
+
+        $this->getJson('/api/roads/warm')->assertOk()->assertJson(['state' => 'failed']);
+        $this->postJson('/api/roads/warm', ['lat' => 52.31, 'lon' => 5.32, 'radius' => 9000])->assertStatus(202);
     }
 }

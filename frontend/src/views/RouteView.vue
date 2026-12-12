@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 
-import { fetchRoadsComplete, warmArea } from '@/api/roads'
+import { fetchRoadsComplete, startWarm, warmStatus, type WarmStatus } from '@/api/roads'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppCard from '@/components/ui/AppCard.vue'
 import FormField from '@/components/ui/FormField.vue'
@@ -27,7 +27,6 @@ const status = ref('')
 /** Preload of a large area around the start into the server cache. */
 const warmKm = ref<string | number>(stored.routeWarmKm ?? 20)
 const warming = ref(false)
-let stopWarm = false
 const sheet = ref(false)
 const box = ref<HTMLElement | null>(null)
 const boxWidth = ref(340)
@@ -46,10 +45,14 @@ function measure(): void {
   desktop.value = window.innerWidth >= 900
 }
 onMounted(() => {
+  void warmStatus().then((now) => { if (now.state === 'running') { showWarm(now); void pollWarm() } }).catch(() => undefined)
   measure()
   window.addEventListener('resize', measure)
 })
-onBeforeUnmount(() => { window.removeEventListener('resize', measure) })
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', measure)
+  window.clearTimeout(warmTimer)
+})
 
 const route = computed(() => state.routes[state.index] ?? state.routes[0])
 const mapWidth = computed(() => (state.big || desktop.value ? boxWidth.value : Math.min(boxWidth.value, 600)))
@@ -131,32 +134,52 @@ async function loadWays(start: RoutePlan.LatLon, radius: number): Promise<RouteP
   }
 }
 
-async function warm(): Promise<void> {
-  if (warming.value) {
-    stopWarm = true
-    return
+let warmTimer: number | undefined
+
+function showWarm(now: WarmStatus): void {
+  const done = now.total - now.missing
+  if (now.state === 'running') {
+    warming.value = true
+    status.value = `Gebied van ${String(Math.round(now.radius / 1000))} km wordt op de achtergrond geladen: ${String(done)} van ${String(now.total)} stukjes kaart. Je mag de app sluiten; de server laadt door.`
+  } else if (now.state === 'done') {
+    warming.value = false
+    status.value = `Klaar: het gebied van ${String(Math.round(now.radius / 1000))} km staat in het geheugen van de server. Nieuwe routes daar zijn nu snel.`
+  } else if (now.state === 'failed') {
+    warming.value = false
+    status.value = `Gebied laden stopte bij ${String(done)} van ${String(now.total)} stukjes (OpenStreetMap geeft geen antwoord). Wat binnen is blijft bewaard; tik later opnieuw op Laden.`
   }
+}
+
+/** Polls the server while a preload runs; stops by itself when it is done or the page is left. */
+async function pollWarm(): Promise<void> {
+  window.clearTimeout(warmTimer)
+  try {
+    const now = await warmStatus()
+    showWarm(now)
+    if (now.state === 'running') warmTimer = window.setTimeout(() => { void pollWarm() }, 5000)
+  } catch {
+    warmTimer = window.setTimeout(() => { void pollWarm() }, 15000)
+  }
+}
+
+async function warm(): Promise<void> {
+  if (warming.value) return
   const radiusKm = Math.min(20, Math.max(2, Number(String(warmKm.value).replace(',', '.')) || 20))
   warming.value = true
-  stopWarm = false
   try {
     status.value = 'Startpunt zoeken…'
     const start = await find()
     if (!start) {
       status.value = 'Vul een startadres in of tik op 📍.'
+      warming.value = false
       return
     }
     Store.saveSettings({ routeWarmKm: radiusKm })
-    const done = await warmArea(start.lat, start.lon, radiusKm * 1000, (count, total) => {
-      status.value = `Gebied van ${String(radiusKm)} km laden: ${String(count)} van ${String(total)} stukjes kaart. Je kunt de pagina openlaten of stoppen en later verdergaan.`
-    }, () => stopWarm)
-    status.value = done.missing === 0
-      ? `Klaar: het gebied van ${String(radiusKm)} km rond je start staat in het geheugen van de server. Nieuwe routes daar zijn nu snel.`
-      : `Gestopt: ${String(done.total - done.missing)} van ${String(done.total)} stukjes kaart staan klaar. Tik opnieuw om verder te gaan.`
+    showWarm(await startWarm(start.lat, start.lon, radiusKm * 1000))
+    void pollWarm()
   } catch {
-    status.value = 'Gebied laden lukte niet helemaal (OpenStreetMap geeft geen antwoord). Wat al binnen is blijft bewaard; probeer het later opnieuw.'
-  } finally {
     warming.value = false
+    status.value = 'Laden starten lukte niet (er loopt misschien al een gebied te laden, of de server is niet bereikbaar). Probeer het zo opnieuw.'
   }
 }
 
@@ -321,9 +344,10 @@ async function downloadGpx(share: boolean): Promise<void> {
       />
       <AppButton
         size="small"
+        :disabled="warming"
         @click="warm"
       >
-        {{ warming ? 'Stoppen' : 'Laden' }}
+        {{ warming ? 'Bezig…' : 'Laden' }}
       </AppButton>
     </div>
     <SheetPanel

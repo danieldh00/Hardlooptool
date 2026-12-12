@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { fetchRoads, fetchRoadsComplete, warmArea } from '../roads'
+import { fetchRoads, fetchRoadsComplete, startWarm, warmStatus } from '../roads'
 import type { ApiClient } from '../http'
 
 describe('fetchRoads', () => {
@@ -28,25 +28,13 @@ describe('fetchRoads', () => {
     expect(request.mock.calls.length).toBeLessThan(5)
   })
 
-  it('preloads an area round after round until nothing is missing', async () => {
-    const request = vi.fn()
-      .mockResolvedValueOnce({ total: 100, missing: 60, fetched: 40 })
-      .mockResolvedValueOnce({ total: 100, missing: 0, fetched: 60 })
-    const seen: string[] = []
-    const answer = await warmArea(52.4, 5.89, 20000, (d, t) => seen.push(`${String(d)}/${String(t)}`), () => false, { request } as unknown as ApiClient)
-    expect(seen).toEqual(['40/100', '100/100'])
-    expect(answer.missing).toBe(0)
+  it('starts the background preload and reads its progress', async () => {
+    const running = { state: 'running', total: 100, missing: 100, radius: 20000 }
+    const request = vi.fn().mockResolvedValueOnce(running).mockResolvedValueOnce({ ...running, missing: 40 })
+    const client = { request } as unknown as ApiClient
+    expect((await startWarm(52.4, 5.89, 20000, client)).state).toBe('running')
     expect(request.mock.calls[0]?.[1]).toMatchObject({ method: 'POST', body: { lat: 52.4, lon: 5.89, radius: 20000 } })
-  })
-
-  it('stops when asked and when no round makes progress', async () => {
-    const some = vi.fn().mockResolvedValue({ total: 100, missing: 50, fetched: 5 })
-    const stopped = await warmArea(52.4, 5.89, 20000, () => undefined, () => true, { request: some } as unknown as ApiClient)
-    expect(stopped.missing).toBe(50)
-    expect(some).toHaveBeenCalledTimes(1)
-
-    const none = vi.fn().mockResolvedValue({ total: 100, missing: 50, fetched: 0 })
-    await expect(warmArea(52.4, 5.89, 20000, () => undefined, () => false, { request: none } as unknown as ApiClient)).rejects.toThrow()
-    expect(none).toHaveBeenCalledTimes(3)
+    expect((await warmStatus(client)).missing).toBe(40)
+    expect(request.mock.calls[1]?.[0]).toBe('/api/roads/warm')
   })
 })

@@ -16,8 +16,7 @@ return [
     'tile_lon' => 0.03,
     'ttl_days' => 30,
     'max_tiles' => 64,
-    // Largest radius (m) for the preload action and the most tiles it may cover (20 km radius is about 400 tiles).
-    'warm_max_radius' => 20000,
+    // The most tiles the background preload may cover (a 20 km radius is about 400 tiles).
     'warm_max_tiles' => 600,
     // One request stays under the web server's 60 s read timeout: after the budget the rest of the tiles is left for a retry.
     'budget_seconds' => 35,
