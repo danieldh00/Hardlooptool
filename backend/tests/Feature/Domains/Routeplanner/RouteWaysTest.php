@@ -43,6 +43,12 @@ final class RouteWaysTest extends TestCase
         Http::fake($stubs);
     }
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['routeplanner.pause_ms' => 0]);
+    }
+
     private function signIn(): void
     {
         $this->actingAs(User::factory()->create());
@@ -250,5 +256,30 @@ final class RouteWaysTest extends TestCase
 
         $this->getJson('/api/roads/warm')->assertOk()->assertJson(['state' => 'failed']);
         $this->postJson('/api/roads/warm', ['lat' => 52.31, 'lon' => 5.32, 'radius' => 9000])->assertStatus(202);
+    }
+
+    public function test_an_overpass_runtime_error_is_no_result_and_the_next_mirror_is_used(): void
+    {
+        $this->signIn();
+        Http::fake([
+            'overpass-api.de/*' => Http::response(['elements' => [], 'remark' => 'runtime error: Query timed out in "query" at line 1']),
+            'overpass.kumi.systems/*' => Http::response($this->overpass(9)),
+        ]);
+
+        $this->getJson(self::QUERY)->assertOk()->assertJsonPath('ways.0.id', 9);
+    }
+
+    public function test_an_empty_answer_is_cached_for_a_day_only(): void
+    {
+        $this->signIn();
+        Http::fake(['*' => Http::response(['elements' => []])]);
+        $this->getJson(self::QUERY)->assertOk()->assertJsonCount(0, 'ways');
+        $sent = Http::recorded()->count();
+        $this->getJson(self::QUERY)->assertOk();
+        $this->assertSame($sent, Http::recorded()->count());
+
+        $this->travel(2)->days();
+        $this->refake(['*' => Http::response($this->overpass(3))]);
+        $this->getJson(self::QUERY)->assertOk()->assertJsonPath('ways.0.id', 3);
     }
 }

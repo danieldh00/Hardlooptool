@@ -11,7 +11,8 @@ use RuntimeException;
  */
 final class RouteTiles
 {
-    private const KEY = 'route-tile:v1:';
+    // v2: tiles cached before the "runtime error" check may be empty by mistake, so the old ones are dropped.
+    private const KEY = 'route-tile:v2:';
 
     /** A stored tile is kept far longer than it is fresh, so it can still be served when Overpass is down. */
     private const KEEP_DAYS = 365;
@@ -162,8 +163,13 @@ final class RouteTiles
             }
             throw $error;
         }
-        $fetchedAt = now()->getTimestamp();
+        // A tile without any road is suspicious in this area: keep it for a day only, so a bad answer heals itself.
+        $fetchedAt = $ways === [] ? now()->subDays(max(0, $this->ttlDays() - 1))->getTimestamp() : now()->getTimestamp();
         $didFetch = true;
+        $pause = config('routeplanner.pause_ms');
+        if (is_int($pause) && $pause > 0) {
+            usleep($pause * 1000); // Overpass is a shared public service: no hammering when a large area is filled
+        }
         Cache::put($key, base64_encode((string) gzencode(json_encode(['fetchedAt' => $fetchedAt, 'ways' => $ways], JSON_THROW_ON_ERROR))), now()->addDays(self::KEEP_DAYS));
 
         return ['ways' => $ways, 'fetchedAt' => $fetchedAt];

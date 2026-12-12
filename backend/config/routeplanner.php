@@ -20,6 +20,8 @@ return [
     'warm_max_tiles' => 600,
     // One request stays under the web server's 60 s read timeout: after the budget the rest of the tiles is left for a retry.
     'budget_seconds' => 35,
+    // Pause after each fetched tile (milliseconds).
+    'pause_ms' => 400,
     'timeout_seconds' => 25,
     'highways' => ['footway', 'path', 'pedestrian', 'cycleway', 'track', 'residential', 'living_street', 'service', 'unclassified', 'tertiary', 'secondary', 'primary', 'tertiary_link', 'secondary_link', 'primary_link', 'road'],
 ];
