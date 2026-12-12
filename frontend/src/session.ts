@@ -20,6 +20,19 @@ let reloadApplied = 0
 
 export const session = readonly({ user, loaded })
 
+let initialLoad: Promise<Me | null> | null = null
+
+/**
+ * The first session check of the page. `main.ts` starts it before the router exists, in parallel with the screen
+ * code; the navigation guard awaits the same request instead of sending a second one.
+ */
+export function loadSession(client?: ApiClient): Promise<Me | null> {
+  initialLoad ??= refreshSession(client).finally(() => {
+    initialLoad = null
+  })
+  return initialLoad
+}
+
 /** Reloads the user from the API. A 401 means "not signed in"; other errors propagate. */
 export async function refreshSession(client?: ApiClient): Promise<Me | null> {
   const endsAtStart = sessionEnds
@@ -113,6 +126,7 @@ export function safeRedirect(target: unknown): string {
 
 /** Test helper: reset the module state between tests. */
 export function resetSessionForTests(): void {
+  initialLoad = null
   pendingResync = null
   generation = 0
   sessionEnds = 0
