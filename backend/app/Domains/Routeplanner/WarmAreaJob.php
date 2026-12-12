@@ -35,8 +35,8 @@ final class WarmAreaJob implements ShouldQueue
 
         try {
             $result = $tiles->fill($covering);
-        } catch (RuntimeException) {
-            $this->again($status, $total, $previous['missing'] ?? $total, $this->stalled + 1);
+        } catch (RuntimeException $error) {
+            $this->again($status, $total, $previous['missing'] ?? $total, $this->stalled + 1, mb_substr($error->getMessage(), 0, 200));
 
             return;
         }
@@ -49,14 +49,20 @@ final class WarmAreaJob implements ShouldQueue
         $this->again($status, $total, $result['missing'], $result['fetched'] === 0 ? $this->stalled + 1 : 0);
     }
 
-    private function again(WarmAreaStatus $status, int $total, int $missing, int $stalled): void
+    private function again(WarmAreaStatus $status, int $total, int $missing, int $stalled, ?string $error = null): void
     {
         if ($stalled >= 3) {
-            $status->put('failed', $total, $missing, $this->radius, $stalled);
+            $status->put('failed', $total, $missing, $this->radius, $stalled, $error);
 
             return;
         }
-        $status->put('running', $total, $missing, $this->radius, $stalled);
+        $status->put('running', $total, $missing, $this->radius, $stalled, $error);
         self::dispatch($this->lat, $this->lon, $this->radius, $stalled)->delay(now()->addSeconds($stalled > 0 ? 20 : 2));
+    }
+
+    /** A crash outside the handled errors (memory, timeout): shown in the status instead of a run that seems to hang. */
+    public function failed(\Throwable $error): void
+    {
+        app(WarmAreaStatus::class)->put('failed', 0, 0, $this->radius, 3, mb_substr($error->getMessage(), 0, 200));
     }
 }
