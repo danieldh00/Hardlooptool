@@ -147,7 +147,7 @@ function showWarm(now: WarmStatus): void {
     status.value = `Klaar: het gebied van ${String(Math.round(now.radius / 1000))} km staat in het geheugen van de server. Nieuwe routes daar zijn nu snel.`
   } else if (now.state === 'failed') {
     warming.value = false
-    status.value = `Gebied laden stopte bij ${String(done)} van ${String(now.total)} stukjes (OpenStreetMap geeft geen antwoord). Wat binnen is blijft bewaard; tik later opnieuw op Laden.`
+    status.value = `Gebied laden stopte bij ${String(done)} van ${String(now.total)} stukjes (OpenStreetMap geeft geen antwoord). Wat binnen is blijft bewaard; tik later opnieuw op Laden.${now.error ? ` Melding: ${now.error}` : ''}`
   }
 }
 

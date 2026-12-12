@@ -36,14 +36,14 @@ final class RouteWarmController
     }
 
     /**
-     * @return array{state: string, total: int, missing: int, radius: int}
+     * @return array{state: string, total: int, missing: int, radius: int, error: string|null}
      */
     private function payload(WarmAreaStatus $status): array
     {
         $now = $status->get();
 
         return $now === null
-            ? ['state' => 'none', 'total' => 0, 'missing' => 0, 'radius' => 0]
-            : ['state' => $now['state'], 'total' => $now['total'], 'missing' => $now['missing'], 'radius' => $now['radius']];
+            ? ['state' => 'none', 'total' => 0, 'missing' => 0, 'radius' => 0, 'error' => null]
+            : ['state' => $now['state'], 'total' => $now['total'], 'missing' => $now['missing'], 'radius' => $now['radius'], 'error' => $now['error'] ?? null];
     }
 }

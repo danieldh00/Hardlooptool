@@ -47,6 +47,7 @@ const warmSchema = z.object({
   total: z.number(),
   missing: z.number(),
   radius: z.number(),
+  error: z.string().nullish(),
 })
 
 export type WarmStatus = z.infer<typeof warmSchema>
