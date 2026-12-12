@@ -279,7 +279,7 @@ final class CalendarSync
         $changes = 0;
         $wanted = [];
         foreach ($desired as $key => $want) {
-            $wanted[self::identity((string) ($want['event']['subject'] ?? ''), $want['day'])][] = $key;
+            $wanted[self::identity(is_string($want['event']['subject'] ?? null) ? $want['event']['subject'] : '', $want['day'])][] = $key;
         }
         $byIdentity = [];
         foreach ($remote as $e) {
