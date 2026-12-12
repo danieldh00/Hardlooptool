@@ -27,7 +27,7 @@ const href = computed(() => {
   const preset = findPreset(props.id.slice(7))
   if (!preset) return base
   const bytes = new TextEncoder().encode(JSON.stringify(toWatchPlan(preset)))
-  const encoded = btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
+  const encoded = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '')
   return `${base}?plan=${encoded}`
 })
 
