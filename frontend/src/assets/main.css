@@ -73,12 +73,12 @@ h3 { font-size: 1.05rem; margin: 0; }
 
 .topbar {
   position: sticky; top: 0; z-index: 5;
-  padding: calc(env(safe-area-inset-top) + 14px) var(--page-pad) 10px;
+  padding: calc(env(safe-area-inset-top) + 24px) var(--page-pad) 10px;
   background: var(--topbar-bg);
   border-bottom: 1px solid var(--line);
 }
 .brand { display: inline-flex; align-items: center; line-height: 28px; gap: 8px; color: var(--text); text-decoration: none; font-weight: 700; font-size: 1.1rem; }
-.brand img { border-radius: 7px; }
+.brand img { border-radius: 7px; margin-left: -4px; }
 
 main { max-width: 640px; margin: 0 auto; padding: 0 var(--page-pad); }
 
@@ -612,3 +612,9 @@ main { padding-top: var(--block-gap); }
 .done-icon .app-icon { width: 1em; height: 1em; vertical-align: baseline; }
 .streak, .step-watch, .planning h3 { display: inline-flex; align-items: center; gap: 6px; }
 .step button .app-icon, .step-main button .app-icon { vertical-align: baseline; }
+
+/* iOS standalone: when the viewport ends above the screen edge, the canvas below the tab bar must not show a darker strip.
+   The canvas (html) takes the tab bar colour; body keeps the page colour and fills the viewport. */
+html { background: var(--panel); }
+body { min-height: 100vh; }
+@media (min-width: 900px) { html { background: var(--bg); } }
