@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 
 import { fetchRoadsComplete, startWarm, warmStatus, type WarmStatus } from '@/api/roads'
 import AppButton from '@/components/ui/AppButton.vue'
+import AppIcon from '@/components/ui/AppIcon.vue'
 import AppCard from '@/components/ui/AppCard.vue'
 import FormField from '@/components/ui/FormField.vue'
 import HintText from '@/components/ui/HintText.vue'
@@ -100,9 +101,9 @@ async function findClick(): Promise<void> {
 }
 
 function geoMessage(code: number): string {
-  if (code === 1) return 'Locatie geweigerd: sta locatie toe voor deze site, of typ een adres en tik op 🔎'
-  if (code === 3) return 'Locatie bepalen duurde te lang. Typ een adres en tik op 🔎'
-  return 'Locatie niet beschikbaar op dit toestel. Typ een adres en tik op 🔎'
+  if (code === 1) return 'Locatie geweigerd: sta locatie toe voor deze site, of typ een adres en tik op de zoekknop'
+  if (code === 3) return 'Locatie bepalen duurde te lang. Typ een adres en tik op de zoekknop'
+  return 'Locatie niet beschikbaar op dit toestel. Typ een adres en tik op de zoekknop'
 }
 
 function here(): void {
@@ -170,7 +171,7 @@ async function warm(): Promise<void> {
     status.value = 'Startpunt zoeken…'
     const start = await find()
     if (!start) {
-      status.value = 'Vul een startadres in of tik op 📍.'
+      status.value = 'Vul een startadres in of tik op de locatieknop.'
       warming.value = false
       return
     }
@@ -198,7 +199,7 @@ async function make(again: boolean): Promise<void> {
     status.value = 'Startpunt zoeken…'
     const start = await find()
     if (!start) {
-      status.value = 'Vul een startadres in of tik op 📍.'
+      status.value = 'Vul een startadres in of tik op de locatieknop.'
       return
     }
     status.value = 'Wegen ophalen uit OpenStreetMap…'
@@ -297,12 +298,12 @@ async function downloadGpx(share: boolean): Promise<void> {
             size="small"
             aria-label="Zoek adres"
             @click="findClick"
-          >🔎</AppButton>
+          ><AppIcon name="search" /></AppButton>
           <AppButton
             size="small"
             aria-label="Gebruik mijn locatie"
             @click="here"
-          >📍</AppButton>
+          ><AppIcon name="pin" /></AppButton>
         </span>
       </label>
       <div class="step-main">
@@ -321,7 +322,7 @@ async function downloadGpx(share: boolean): Promise<void> {
         class="route-prefs-open"
         @click="sheet = true"
       >
-        ⚙ Voorkeuren: {{ litOptions.find((o) => o.value === prefs.lit)?.label }}{{ prefs.forestPaths ? ' · bospaden' : '' }}
+        <AppIcon name="settings" /> Voorkeuren: {{ litOptions.find((o) => o.value === prefs.lit)?.label }}{{ prefs.forestPaths ? ' · bospaden' : '' }}
       </AppButton>
       <AppButton
         variant="primary"

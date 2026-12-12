@@ -416,6 +416,10 @@ body.locked .tabs { display: none; }
 /* Route */
 .route .step-main { gap: 8px; }
 .route .step-main input[type="text"], .route .step-main .field { flex: 1; min-width: 0; }
+.route .route-warm { align-items: flex-end; margin-top: 16px; }
+.route .route-warm .field { margin: 0; }
+.route .step-main .btn.small { min-height: 40px; flex: none; }
+.route .step-main .btn.small .app-icon { margin: 0; }
 .route .route-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
 .route-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-3); }
 .route-stats .num { font-size: 1.5rem; }
