@@ -48,6 +48,9 @@ const warmSchema = z.object({
   missing: z.number(),
   radius: z.number(),
   error: z.nullish(z.string()),
+  age: z.optional(z.number()),
+  lat: z.nullish(z.number()),
+  lon: z.nullish(z.number()),
 })
 
 export type WarmStatus = z.infer<typeof warmSchema>
@@ -64,4 +67,13 @@ export function startWarm(lat: number, lon: number, radius: number, client: ApiC
 /** Progress of the background preload. */
 export function warmStatus(client: ApiClient = api): Promise<WarmStatus> {
   return client.request('/api/roads/warm', { schema: warmSchema })
+}
+
+/** One preload round in this request, for when the server's queue does not pick the background job up. */
+export function warmStep(lat: number, lon: number, radius: number, client: ApiClient = api): Promise<WarmStatus> {
+  return client.request('/api/roads/warm/step', {
+    method: 'POST',
+    body: { lat: Number(lat.toFixed(5)), lon: Number(lon.toFixed(5)), radius: Math.round(radius) },
+    schema: warmSchema,
+  })
 }
