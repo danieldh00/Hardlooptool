@@ -123,6 +123,30 @@ expect_api 200 GET /api/me
 grep -q "\"email\":\"$OWNER\"" <<<"$body" || fail "/api/me after login: $body"
 ok "login through Caddy with CSRF and Secure session cookies"
 
+# Main functions as a signed-in user, through Caddy and the real backend (what a deploy must not break):
+# sync round trip, Watch download, and every integration route answers (no 404 for a missing route, no 5xx).
+# expect_alive <method> <path>: any status except 404 and 5xx, for routes that need an external service or setup.
+expect_alive() {
+  local out code
+  out="$(api "$@")" || fail "$1 $2: curl failed"
+  code="$(tail -n1 <<<"$out")"
+  { [ "$code" -lt 500 ] && [ "$code" != 404 ]; } || fail "$1 $2: status $code: $(sed '$d' <<<"$out")"
+}
+NOW_MS="$(($(date +%s) * 1000))"
+TRAINING_ID=5o2k1m1t4m1607460l52
+expect_api 200 POST /api/sync "{\"trainings\":[{\"id\":\"$TRAINING_ID\",\"updatedAt\":$NOW_MS,\"name\":\"Smoke rondje\",\"items\":[{\"type\":\"step\",\"kind\":\"warmup\",\"duration\":300},{\"type\":\"step\",\"kind\":\"fast\",\"duration\":60,\"distance\":400}]}],\"history\":[{\"id\":\"smokehist01\",\"updatedAt\":$NOW_MS,\"trainingId\":\"$TRAINING_ID\",\"name\":\"Smoke rondje\",\"startedAt\":$((NOW_MS - 3600000)),\"elapsed\":360,\"planned\":360,\"completed\":true}]}"
+expect_api 200 GET /api/sync
+grep -q 'Smoke rondje' <<<"$body" || fail "sync: pushed training missing in the snapshot: $body"
+grep -q 'smokehist01' <<<"$body" || fail "sync: pushed run missing in the snapshot: $body"
+ok "sync round trip (training and run)"
+out="$(api GET "/api/watch/$TRAINING_ID.workout")" || fail "watch download: curl failed"
+[ "$(tail -n1 <<<"$out")" = 200 ] || fail "watch download: expected 200, got $(tail -n1 <<<"$out")"
+ok "Watch download of a saved training"
+for route in /api/push/config /api/strava/status /api/agenda/status /api/calendar/info /api/system/version /api/integrations/log /api/access/status; do
+  expect_alive GET "$route"
+done
+ok "integration routes answer (push, Strava, agenda, calendar, system, access)"
+
 expect_api 204 POST /api/auth/logout
 expect_api 401 GET /api/me
 ok "logout, session gone"
