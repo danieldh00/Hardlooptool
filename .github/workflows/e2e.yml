@@ -1,4 +1,4 @@
-# Playwright: e2e, layout (1440 and 375 px, DOM/CSS checks) and axe. Job name `e2e` is a required check.
+# Playwright: e2e (Chromium and WebKit on an iPhone), layout (1440 and 375 px, DOM/CSS checks) and axe. Job name `e2e` is a required check.
 # On a PR only the changed screens get layout/axe checks; nightly and on master the full suite runs.
 # The API is mocked in the tests, so no backend or database is needed here.
 # Every third-party action is pinned to a full commit SHA.
@@ -43,7 +43,7 @@ jobs:
       - name: Dependencies
         run: npm ci
       - name: Playwright browser (version from package-lock)
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps chromium webkit
       - name: Changed files (PR only)
         if: github.event_name == 'pull_request'
         env:
