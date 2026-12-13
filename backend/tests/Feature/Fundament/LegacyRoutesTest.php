@@ -8,7 +8,7 @@ use Tests\TestCase;
 
 /**
  * Contract test: every API route of the old Node app (hardlopen/backend/src) must exist in the Laravel API,
- * or be listed below with a reason. This is the check that would have caught the missing /api/watch/<id>.workout.
+ * or be listed in REMOVED with a reason. This is the check that would have caught the missing /api/watch/<id>.workout.
  * It only checks that the route is registered (method + path shape); behaviour is covered by the domain tests.
  */
 final class LegacyRoutesTest extends TestCase
@@ -43,26 +43,14 @@ final class LegacyRoutesTest extends TestCase
         'GET /api/export.xlsx' => 'Excel export runs in the browser from the local data',
     ];
 
-    /**
-     * Known gaps: routes the old app had and the new API does not have yet. The test fails when a route listed here
-     * does exist (remove it from the list) so the list never hides a fixed gap, and when a gap is not listed.
-     */
-    private const KNOWN_MISSING = [];
-
-    public function test_every_legacy_route_exists_or_is_a_known_gap(): void
+    public function test_every_legacy_route_still_exists(): void
     {
         $registered = $this->registered();
         $missing = [];
-        $fixedButListed = [];
 
         foreach (self::LEGACY as $legacy) {
-            $exists = in_array($legacy, $registered, true);
-            $known = in_array($legacy, self::KNOWN_MISSING, true);
-            if (! $exists && ! $known) {
+            if (! in_array($legacy, $registered, true)) {
                 $missing[] = $legacy;
-            }
-            if ($exists && $known) {
-                $fixedButListed[] = $legacy;
             }
         }
 
@@ -77,7 +65,6 @@ final class LegacyRoutesTest extends TestCase
         }
 
         $this->assertSame([], $missing, 'Routes of the old app missing in the Laravel API');
-        $this->assertSame([], $fixedButListed, 'Remove from KNOWN_MISSING: the route exists now');
     }
 
     /** @return list<string> "METHOD /path" with every parameter as `{}` */
