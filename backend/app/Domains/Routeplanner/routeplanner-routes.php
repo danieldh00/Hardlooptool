@@ -1,5 +1,6 @@
 <?php
 
+use App\Domains\Routeplanner\RouteDiagnoseController;
 use App\Domains\Routeplanner\RouteWarmController;
 use App\Domains\Routeplanner\RouteWaysController;
 use Illuminate\Support\Facades\Route;
@@ -15,3 +16,6 @@ Route::middleware(['auth:sanctum', 'throttle:30,1,route-warm'])->group(function 
     Route::post('/roads/warm/step', [RouteWarmController::class, 'step'])->name('route.warm.step');
     Route::get('/roads/warm', [RouteWarmController::class, 'show'])->name('route.warm.status');
 });
+
+// Checks for a stuck preload: internet from this container, the queue, a large cache value.
+Route::middleware(['auth:sanctum', 'throttle:6,1,route-diagnose'])->get('/roads/diagnose', RouteDiagnoseController::class)->name('route.diagnose');

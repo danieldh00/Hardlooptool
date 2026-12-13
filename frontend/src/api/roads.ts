@@ -77,3 +77,28 @@ export function warmStep(lat: number, lon: number, radius: number, client: ApiCl
     schema: warmSchema,
   })
 }
+
+const diagnoseSchema = z.object({
+  overpass: z.record(z.string(), z.string()),
+  queue: z.object({ waiting: z.nullable(z.number()), oldestWaitingSeconds: z.nullable(z.number()), failed: z.array(z.string()) }),
+  cache: z.string(),
+})
+
+export type Diagnose = z.infer<typeof diagnoseSchema>
+
+/** What the server can do for the preload: internet from the app container, the queue and the cache. */
+export function diagnoseRoads(client: ApiClient = api): Promise<Diagnose> {
+  return client.request('/api/roads/diagnose', { schema: diagnoseSchema })
+}
+
+/** The diagnosis as short Dutch lines for the Route page. */
+export function describeDiagnose(d: Diagnose): string {
+  const lines = Object.entries(d.overpass).map(([host, result]) => `Server naar ${host}: ${result === 'ok' ? 'bereikbaar' : `niet bereikbaar (${result})`}`)
+  const q = d.queue
+  lines.push(q.waiting === null
+    ? 'Wachtrij: niet te lezen'
+    : `Wachtrij: ${String(q.waiting)} taken wachtend${q.oldestWaitingSeconds ? `, oudste al ${String(q.oldestWaitingSeconds)} s` : ''}`)
+  for (const failure of q.failed) lines.push(`Laatste mislukte taak: ${failure}`)
+  lines.push(`Cache: ${d.cache === 'ok' ? 'werkt' : d.cache}`)
+  return lines.join('\n')
+}
