@@ -135,13 +135,16 @@ final class CalendarTest extends TestCase
             },
         ]);
 
+        // Saving the config may sync by itself (queue), so count the appointments instead of the sync result.
         $this->actingAs($user)->postJson('/api/agenda/config', self::SETTINGS)->assertOk();
-        $this->actingAs($user)->postJson('/api/agenda/sync')->assertOk()->assertJsonPath('created', 1);
+        $this->actingAs($user)->postJson('/api/agenda/sync')->assertOk();
         $this->assertCount(1, $events);
+        $this->assertSame(1, $posts);
 
         // Linking again (new app registration, restored backup, ...) loses the mapping, but the appointments remain.
         DB::table('integrations')->where('provider', 'graph')->delete();
         $this->actingAs($user)->postJson('/api/agenda/config', self::SETTINGS)->assertOk();
+        $this->actingAs($user)->postJson('/api/agenda/sync')->assertOk()->assertJsonPath('created', 0);
         $this->actingAs($user)->postJson('/api/agenda/sync')->assertOk()->assertJsonPath('created', 0);
 
         $this->assertSame(1, $posts, 'Linking again created the appointment a second time');
