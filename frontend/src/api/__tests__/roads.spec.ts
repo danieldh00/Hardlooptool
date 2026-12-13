@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { fetchRoads, fetchRoadsComplete, startWarm, warmStatus, warmStep } from '../roads'
+import { describeDiagnose, diagnoseRoads, fetchRoads, fetchRoadsComplete, startWarm, warmStatus, warmStep } from '../roads'
 import type { ApiClient } from '../http'
 
 describe('fetchRoads', () => {
@@ -45,5 +45,21 @@ describe('fetchRoads', () => {
     expect(answer).toMatchObject({ missing: 80, age: 3, lat: 52.4 })
     expect(request.mock.calls[0]?.[0]).toBe('/api/roads/warm/step')
     expect(request.mock.calls[0]?.[1]).toMatchObject({ method: 'POST', body: { lat: 52.4, lon: 5.89, radius: 20000 } })
+  })
+
+  it('describes what the server can do for the preload', async () => {
+    const answer = {
+      overpass: { 'overpass-api.de': 'ok', 'overpass.kumi.systems': 'HTTP 503' },
+      queue: { waiting: 2, oldestWaitingSeconds: 300, failed: ['Exception: boom'] },
+      cache: 'ok',
+    }
+    const request = vi.fn().mockResolvedValue(answer)
+    const result = await diagnoseRoads({ request } as unknown as ApiClient)
+    const text = describeDiagnose(result)
+    expect(text).toContain('Server naar overpass-api.de: bereikbaar')
+    expect(text).toContain('overpass.kumi.systems: niet bereikbaar (HTTP 503)')
+    expect(text).toContain('2 taken wachtend, oudste al 300 s')
+    expect(text).toContain('Laatste mislukte taak: Exception: boom')
+    expect(text).toContain('Cache: werkt')
   })
 })

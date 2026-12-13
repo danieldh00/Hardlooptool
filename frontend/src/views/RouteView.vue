@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 
-import { fetchRoadsComplete, startWarm, warmStatus, warmStep, type WarmStatus } from '@/api/roads'
+import { describeDiagnose, diagnoseRoads, fetchRoadsComplete, startWarm, warmStatus, warmStep, type WarmStatus } from '@/api/roads'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import AppCard from '@/components/ui/AppCard.vue'
@@ -46,7 +46,9 @@ function measure(): void {
   desktop.value = window.innerWidth >= 900
 }
 onMounted(() => {
-  void warmStatus().then((now) => { if (now.state === 'running') { showWarm(now); void pollWarm() } }).catch(() => undefined)
+  void warmStatus().then((now) => {
+    if (now.state === 'running') { showWarm(now); void pollWarm() } else if (now.state === 'failed') showWarm(now)
+  }).catch(() => undefined)
   measure()
   window.addEventListener('resize', measure)
 })
@@ -136,6 +138,20 @@ async function loadWays(start: RoutePlan.LatLon, radius: number): Promise<RouteP
 }
 
 let warmTimer: number | undefined
+/** Result of the server check, shown under the status when the loading is stuck or failed. */
+const diag = ref('')
+let diagFor = ''
+
+/** Asks the server what is wrong (internet, queue, cache), once per run, so a stuck loading shows its cause. */
+async function showDiagnose(key: string): Promise<void> {
+  if (diagFor === key) return
+  diagFor = key
+  try {
+    diag.value = describeDiagnose(await diagnoseRoads())
+  } catch {
+    diag.value = 'De servercontrole zelf gaf geen antwoord: de server is waarschijnlijk niet bereikbaar.'
+  }
+}
 /** After this many seconds without progress the queue worker is taken as not running and the page drives the loading itself. */
 const QUEUE_SILENT_SECONDS = 45
 /** True once this page runs the loading itself; stays on until the run ends. */
@@ -146,6 +162,7 @@ function showWarm(now: WarmStatus): void {
   if (now.state === 'running') {
     warming.value = true
     const stuck = driving || (now.age ?? 0) > QUEUE_SILENT_SECONDS
+    if (stuck) void showDiagnose(`stuck-${String(now.total)}`)
     status.value = stuck
       ? `De wachtrij van de server reageert niet (${String(now.age)} s zonder voortgang). Het gebied van ${String(Math.round(now.radius / 1000))} km wordt nu geladen zolang deze pagina openstaat: ${String(done)} van ${String(now.total)} stukjes kaart.`
       : `Gebied van ${String(Math.round(now.radius / 1000))} km wordt op de achtergrond geladen: ${String(done)} van ${String(now.total)} stukjes kaart. Je mag de app sluiten; de server laadt door.`
@@ -154,6 +171,7 @@ function showWarm(now: WarmStatus): void {
     status.value = `Klaar: het gebied van ${String(Math.round(now.radius / 1000))} km staat in het geheugen van de server. Nieuwe routes daar zijn nu snel.`
   } else if (now.state === 'failed') {
     warming.value = false
+    void showDiagnose(`failed-${String(now.total)}-${String(now.missing)}`)
     status.value = `Gebied laden stopte bij ${String(done)} van ${String(now.total)} stukjes (OpenStreetMap geeft geen antwoord). Wat binnen is blijft bewaard; tik later opnieuw op Laden.${now.error ? ` Melding: ${now.error}` : ''}`
   }
 }
@@ -192,6 +210,8 @@ async function warm(): Promise<void> {
       return
     }
     Store.saveSettings({ routeWarmKm: radiusKm })
+    diag.value = ''
+    diagFor = ''
     showWarm(await startWarm(start.lat, start.lon, radiusKm * 1000))
     void pollWarm()
   } catch {
@@ -421,6 +441,12 @@ async function downloadGpx(share: boolean): Promise<void> {
     </SheetPanel>
     <HintText id="route-status">
       {{ status }}
+    </HintText>
+    <HintText
+      v-if="diag"
+      style="white-space:pre-line"
+    >
+      {{ diag }}
     </HintText>
     </div>
     <div

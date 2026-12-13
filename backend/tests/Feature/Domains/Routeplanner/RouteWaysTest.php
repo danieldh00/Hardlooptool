@@ -323,4 +323,18 @@ final class RouteWaysTest extends TestCase
         $this->signIn();
         $this->postJson('/api/roads/warm/step', ['lat' => 52.3, 'lon' => 5.3, 'radius' => 30000])->assertStatus(422);
     }
+
+    public function test_diagnose_reports_overpass_queue_and_cache(): void
+    {
+        $this->getJson('/api/roads/diagnose')->assertUnauthorized();
+
+        $this->signIn();
+        Http::fake(['overpass-api.de/*' => Http::response('ok'), 'overpass.kumi.systems/*' => Http::response('busy', 503), '*' => Http::response('down', 500)]);
+
+        $this->getJson('/api/roads/diagnose')->assertOk()->assertJson([
+            'overpass' => ['overpass-api.de' => 'ok', 'overpass.kumi.systems' => 'HTTP 503'],
+            'queue' => ['waiting' => 0, 'failed' => []],
+            'cache' => 'ok',
+        ]);
+    }
 }
