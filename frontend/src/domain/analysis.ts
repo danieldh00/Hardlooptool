@@ -349,7 +349,7 @@ export function aerobicDecoupling(s: Streams | null): number | null {
   return round(ef1 / ef2 - 1, 4)
 }
 
-interface AnalyseInput extends PlanInput {
+export interface AnalyseInput extends PlanInput {
   targetFor?: (step: PlanStep) => PaceTarget | null
 }
 
