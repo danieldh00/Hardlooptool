@@ -3,7 +3,7 @@
 # Doel:      één signaal naar de monitoring: OK als alles klopt, anders /fail met de reden in het journal.
 #            Controleert: vrije ruimte (>= 20% op Docker-schijf en /), alle containers van de stack
 #            draaien en zijn gezond, geen rijen in failed_jobs, foutregels in de app-logs (max. CHECK_MAX_ERRORS
-#            per 11 minuten), geen mislukte hardlopen-systemd-units, laatste snapshot < 36 uur, en geen
+#            per 11 minuten), de app bereikt de externe diensten (Overpass, Strava, Graph), geen mislukte hardlopen-systemd-units, laatste snapshot < 36 uur, en geen
 #            openstaande herstart na updates (/var/run/reboot-required; de host herstart niet zelf).
 # Gebruik:   sudo ops/servertaken/0006-gezondheid.sh <hardlopen-test|hardlopen-prod>
 #            Draait elke 10 minuten via hardlopen-gezondheid@<stack>.timer (ops/systemd/).
@@ -40,6 +40,19 @@ while read -r name state code health; do
   [[ "$health" =~ ^(healthy|starting|)$ ]] || problems+=("container $name: $health")
 done < <(compose ps --all --format '{{.Name}} {{.State}} {{.ExitCode}} {{.Health}}')
 [ "$(compose ps --services --status running | wc -l)" -gt 0 ] || problems+=("geen draaiende containers")
+
+# The app container must reach the internet (routeplanner tiles, Strava, Microsoft agenda). It once had none after a
+# network change and nothing noticed. A TLS connect per host from inside the app container, with one retry per host.
+# Hosts: CHECK_EXTERNAL_HOSTS in backup.env (space separated); the value `off` turns the check off.
+ext_hosts="${CHECK_EXTERNAL_HOSTS-overpass-api.de www.strava.com graph.microsoft.com}"
+if [ "$ext_hosts" != off ]; then
+  # shellcheck disable=SC2086 # word splitting is intended (list of hosts)
+  if ext_fail="$(compose exec -T app php -r 'foreach (array_slice($argv, 1) as $h) { for ($i = 0, $ok = false; $i < 2 && !$ok; $i++) { $s = @stream_socket_client("tls://$h:443", $e, $m, 5); $ok = $s !== false; if (!$ok) { sleep(2); } } if (!$ok) { echo "$h "; } }' -- $ext_hosts 2>/dev/null)"; then
+    [ -z "${ext_fail// /}" ] || problems+=("app bereikt extern niet: ${ext_fail% } (internet of DNS in de app-container, of de dienst zelf)")
+  else
+    problems+=("externe bereikbaarheid vanuit de app niet te controleren")
+  fi
+fi
 
 # Failed queue jobs (e.g. a security mail that never left) and errors in the app logs (audit M0-04).
 if failed_jobs="$(compose exec -T db psql -U postgres -d app -tAc 'SELECT count(*) FROM failed_jobs' 2>/dev/null)"; then
