@@ -6,36 +6,18 @@ import { computed } from 'vue'
 
 import AppButton from '@/components/ui/AppButton.vue'
 import WeekOverview from '@/components/WeekOverview.vue'
-import { isOnline, showToast, syncNow } from '@/composables/useAppState'
+import { syncNow } from '@/composables/useAppState'
+import { exportExcel } from '@/composables/useExport'
 import { activityLine, allRuns, formatDate, formatTime, runLine } from '@/domain/app-data'
 import { painLabel } from '@/domain/stats'
 import { Store, track } from '@/domain/storage'
 import { formatDuration } from '@/domain/workout'
-import { session } from '@/session'
 
 /** "Geschiedenis": week overview and all runs (own and imported, matched together). */
 const items = computed(() => {
   track()
   return allRuns().sort((a, b) => b.startedAt - a.startedAt)
 })
-
-/** Downloads the Excel export; first syncs so the server has everything. */
-async function exportExcel(): Promise<void> {
-  if (!session.user) {
-    showToast('Log eerst in om te exporteren')
-    return
-  }
-  if (!isOnline()) {
-    showToast('Geen verbinding met de server')
-    return
-  }
-  await syncNow()
-  if (!isOnline()) {
-    showToast('Synchroniseren mislukt, probeer het opnieuw')
-    return
-  }
-  location.href = '/api/export.xlsx'
-}
 
 function remove(id: string): void {
   if (!confirm('Deze training uit de geschiedenis verwijderen?')) return

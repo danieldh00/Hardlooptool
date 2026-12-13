@@ -30,7 +30,6 @@ final class LegacyRoutesTest extends TestCase
         'GET /api/admin/v1/{}', 'POST /api/admin/v1/{}', 'GET /api/admin/v1/{}/{}', 'PUT /api/admin/v1/{}/{}', 'DELETE /api/admin/v1/{}/{}',
         'GET /api/access/status', 'POST /api/access/password', 'POST /api/access/unlock', 'POST /api/access/lock',
         'GET /api/access/tokens', 'POST /api/access/tokens', 'GET /api/access/audit',
-        'GET /api/export.xlsx',
     ];
 
     /** Old route => where it lives now (the old path is gone on purpose). */
@@ -39,13 +38,16 @@ final class LegacyRoutesTest extends TestCase
         'GET /api/health' => 'GET /up',
     ];
 
+    /** Old route => gone on purpose, with the reason. The Excel export is built in the browser (frontend/src/domain/export). */
+    private const REMOVED = [
+        'GET /api/export.xlsx' => 'Excel export runs in the browser from the local data',
+    ];
+
     /**
      * Known gaps: routes the old app had and the new API does not have yet. The test fails when a route listed here
      * does exist (remove it from the list) so the list never hides a fixed gap, and when a gap is not listed.
      */
-    private const KNOWN_MISSING = [
-        'GET /api/export.xlsx',
-    ];
+    private const KNOWN_MISSING = [];
 
     public function test_every_legacy_route_exists_or_is_a_known_gap(): void
     {
@@ -68,6 +70,10 @@ final class LegacyRoutesTest extends TestCase
             if (! in_array($new, $registered, true)) {
                 $missing[] = $new;
             }
+        }
+
+        foreach (array_keys(self::REMOVED) as $removed) {
+            $this->assertNotContains($removed, $registered, 'Removed on purpose, so it must not come back unnoticed: '.$removed);
         }
 
         $this->assertSame([], $missing, 'Routes of the old app missing in the Laravel API');
