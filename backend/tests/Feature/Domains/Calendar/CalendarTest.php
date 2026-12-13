@@ -101,6 +101,56 @@ final class CalendarTest extends TestCase
         $this->actingAs($user)->getJson('/api/agenda/status')->assertJsonPath('events', 1);
     }
 
+    /** The regression of PR 93: linking the calendar again must not create every appointment a second time. */
+    public function test_linking_again_with_a_lost_mapping_does_not_create_duplicates(): void
+    {
+        Cache::flush();
+        $day = now('Europe/Amsterdam')->addDays(3)->format('Y-m-d');
+        $user = User::factory()->create();
+        $this->actingAs($user)->postJson('/api/sync', ['trainings' => [[
+            'id' => 'training-1', 'updatedAt' => (int) (microtime(true) * 1000), 'name' => 'Duurloop',
+            'items' => [['type' => 'step', 'kind' => 'run', 'duration' => 1800]], 'plannedDates' => [$day],
+        ]]])->assertOk();
+
+        // A calendar that keeps its events between the runs, like the real one.
+        $events = [];
+        $posts = 0;
+        Http::fake([
+            'login.microsoftonline.com/*' => Http::response(['access_token' => 'tok', 'expires_in' => 3600]),
+            'graph.microsoft.com/*' => static function (Request $request) use (&$events, &$posts, $day) {
+                if ($request->method() === 'POST' && str_contains($request->url(), '/events')) {
+                    $posts++;
+                    $id = 'event-'.$posts;
+                    $events[$id] = ['id' => $id, 'subject' => '🏃 Hardlopen: Duurloop', 'isCancelled' => false, 'start' => ['dateTime' => $day.'T00:00:00.0000000']];
+
+                    return Http::response(['id' => $id], 201);
+                }
+                if ($request->method() === 'DELETE') {
+                    unset($events[basename($request->url())]);
+
+                    return Http::response('', 204);
+                }
+
+                return Http::response(['name' => 'Agenda', 'value' => array_values($events)]);
+            },
+        ]);
+
+        // Saving the config may sync by itself (queue), so count the appointments instead of the sync result.
+        $this->actingAs($user)->postJson('/api/agenda/config', self::SETTINGS)->assertOk();
+        $this->actingAs($user)->postJson('/api/agenda/sync')->assertOk();
+        $this->assertCount(1, $events);
+        $this->assertSame(1, $posts);
+
+        // Linking again (new app registration, restored backup, ...) loses the mapping, but the appointments remain.
+        DB::table('integrations')->where('provider', 'graph')->delete();
+        $this->actingAs($user)->postJson('/api/agenda/config', self::SETTINGS)->assertOk();
+        $this->actingAs($user)->postJson('/api/agenda/sync')->assertOk()->assertJsonPath('created', 0);
+        $this->actingAs($user)->postJson('/api/agenda/sync')->assertOk()->assertJsonPath('created', 0);
+
+        $this->assertSame(1, $posts, 'Linking again created the appointment a second time');
+        $this->assertCount(1, $events);
+    }
+
     public function test_week_rejects_a_bad_date(): void
     {
         $this->actingAs(User::factory()->create())->getJson('/api/agenda/week?start=morgen')->assertUnprocessable();
