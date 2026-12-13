@@ -67,6 +67,7 @@ case "$1" in
   compose)
     if [[ "$args" == *" pg_dump "* ]]; then [ -e "$FAKE_STATE/emptydump" ] || echo PGDMP-data; exit 0; fi
     if [[ "$args" == *" pg_restore "* ]]; then cat >/dev/null; exit 0; fi
+    if [[ "$args" == *"stream_socket_client"* ]]; then [ ! -e "$FAKE_STATE/ext_error" ] || exit 1; cat "$FAKE_STATE/ext_fail" 2>/dev/null; exit 0; fi
     if [[ "$args" == *" ps --all "* ]]; then cat "$FAKE_STATE/ps" 2>/dev/null || printf 'hardlopen-test-app-1 running 0 healthy\nhardlopen-test-migrate-1 exited 0 \nhardlopen-test-web-1 running 0 healthy\n'; exit 0; fi
     if [[ "$args" == *" ps --services "* ]]; then echo app; exit 0; fi
     if [[ "$args" == *"FROM failed_jobs"* ]]; then [ -e "$FAKE_STATE/failed_jobs_fail" ] && exit 2; cat "$FAKE_STATE/failed_jobs" 2>/dev/null || echo 0; exit 0; fi
@@ -147,6 +148,16 @@ printf 'hardlopen-test-app-1 running 0 unhealthy\n' >"$FAKE_STATE/ps"
 if run 0006-gezondheid.sh; then fail "unhealthy must fail"; fi
 grep -q 'unhealthy' "$WORK/out" || fail "reason logged"; [ "$(lastping)" = https://ping.example/check/fail ] || fail "fail ping"
 rm "$FAKE_STATE/ps"; pass "unhealthy container fails the check"
+
+echo "overpass-api.de " >"$FAKE_STATE/ext_fail"
+if run 0006-gezondheid.sh; then fail "no internet in the app must fail"; fi
+grep -q 'app bereikt extern niet: overpass-api.de' "$WORK/out" || fail "external reason"
+echo 'CHECK_EXTERNAL_HOSTS=off' >>"$BACKUP_ENV"
+run 0006-gezondheid.sh || fail "CHECK_EXTERNAL_HOSTS=off turns the check off"
+sed -i '/^CHECK_EXTERNAL_HOSTS=/d' "$BACKUP_ENV"; rm "$FAKE_STATE/ext_fail"
+touch "$FAKE_STATE/ext_error"; if run 0006-gezondheid.sh; then fail "unverifiable external check must fail"; fi
+grep -q 'niet te controleren' "$WORK/out" || fail "unverifiable reason"
+rm "$FAKE_STATE/ext_error"; pass "an app container without internet fails the check"
 
 printf 'hardlopen-test-app-1 running 0 starting\n' >"$FAKE_STATE/ps"
 run 0006-gezondheid.sh || fail "starting must pass"
