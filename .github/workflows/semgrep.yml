@@ -43,7 +43,7 @@ jobs:
           --config .semgrep-rules/php/lang --config .semgrep-rules/php/laravel
           --sarif --output semgrep.sarif
           backend/app backend/config backend/routes backend/bootstrap backend/database
-      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         if: always() && hashFiles('semgrep.sarif') != ''
         with:
           sarif_file: semgrep.sarif
