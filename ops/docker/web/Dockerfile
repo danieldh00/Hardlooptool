@@ -2,7 +2,7 @@
 # Web image: Caddy serves the built Vue SPA and forwards /api, /sanctum and /up to PHP-FPM (`app`).
 # Build from the repo root: docker build -f ops/docker/web/Dockerfile .
 
-FROM node:24-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54 AS build
+FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS build
 WORKDIR /build
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
