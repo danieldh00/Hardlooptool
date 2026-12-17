@@ -124,16 +124,37 @@ function here(): void {
   )
 }
 
-/** Roads from the shared server cache; falls back to Overpass direct (with the browser cache) when the server fails. */
+/** How long the server may take before the browser also asks OpenStreetMap directly (a warm cache answers well within this). */
+const DIRECT_AFTER_MS = 4000
+
+/**
+ * Roads from the shared server cache. When the cache is cold (the server answers "still filling"), slow or failing, the browser
+ * asks Overpass directly at the same time and the first answer wins; the server keeps filling its cache in the background.
+ */
 async function loadWays(start: RoutePlan.LatLon, radius: number): Promise<RoutePlan.Way[]> {
-  try {
-    const answer = await fetchRoadsComplete(start.lat, start.lon, radius, (pending) => {
-      status.value = `Wegen ophalen, nog ${String(pending)} gebied${pending === 1 ? '' : 'en'}…`
-    })
-    return answer.ways
-  } catch {
+  let direct: Promise<RoutePlan.Way[]> | null = null
+  let release: () => void = () => undefined
+  const gate = new Promise<RoutePlan.Way[]>((resolve, reject) => {
+    release = () => {
+      direct ??= RoutePlan.fetchAreaDirect(start, radius)
+      direct.then(resolve, reject)
+    }
+  })
+  const timer = window.setTimeout(release, DIRECT_AFTER_MS)
+  const server = fetchRoadsComplete(start.lat, start.lon, radius, (pending) => {
+    status.value = `Wegen ophalen, nog ${String(pending)} gebied${pending === 1 ? '' : 'en'}…`
+    release()
+  }).then((answer) => answer.ways)
+  server.catch(() => {
     status.value = 'Wegen ophalen via de server lukte niet, direct proberen…'
-    return RoutePlan.fetchAreaDirect(start, radius)
+    release()
+  })
+  try {
+    return await Promise.any([server, gate])
+  } catch (error) {
+    throw error instanceof AggregateError ? error.errors[error.errors.length - 1] : error
+  } finally {
+    window.clearTimeout(timer)
   }
 }
 

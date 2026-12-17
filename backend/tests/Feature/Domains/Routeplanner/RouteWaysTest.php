@@ -180,6 +180,22 @@ final class RouteWaysTest extends TestCase
         $this->getJson(self::QUERY)->assertOk()->assertJsonMissingPath('pending');
     }
 
+    public function test_one_tile_that_keeps_failing_does_not_block_the_tiles_behind_it(): void
+    {
+        $this->signIn();
+        $calls = 0;
+        // All mirrors fail for the first tile only (3 mirrors = 3 calls), every later tile answers.
+        $this->refake(['*' => function () use (&$calls) {
+            return ++$calls <= 3 ? Http::response('busy', 429) : Http::response($this->overpass());
+        }]);
+
+        $partial = $this->getJson(self::QUERY)->assertStatus(202);
+        $this->assertSame(1, $partial->json('pending'));
+
+        $this->refake(['*' => Http::response($this->overpass())]);
+        $this->getJson(self::QUERY)->assertOk()->assertJsonMissingPath('pending');
+    }
+
     public function test_preload_starts_a_background_job_one_at_a_time(): void
     {
         $this->signIn();
