@@ -58,16 +58,16 @@ final class RouteTiles
         $oldest = null;
         $missing = 0;
         $fetched = 0;
-        $failed = false;
+        $failures = 0;
         $didFetch = false;
         $deadline = microtime(true) + $this->budget();
         $last = null;
         foreach ($tiles as [$x, $y]) {
             try {
-                $tile = $this->tile($x, $y, $failed ? 0.0 : $deadline, $didFetch);
+                $tile = $this->tile($x, $y, $failures >= 2 ? 0.0 : $deadline, $didFetch);
             } catch (RuntimeException $error) {
                 $last = $error;
-                $failed = true;
+                $failures++;
                 $missing++;
 
                 continue;
@@ -101,7 +101,7 @@ final class RouteTiles
     {
         $missing = 0;
         $fetched = 0;
-        $failed = false;
+        $failures = 0;
         $didFetch = false;
         $deadline = microtime(true) + $this->budget();
         $last = null;
@@ -112,10 +112,10 @@ final class RouteTiles
                 continue;
             }
             try {
-                $this->tile($x, $y, $failed ? 0.0 : $deadline, $didFetch);
+                $this->tile($x, $y, $failures >= 2 ? 0.0 : $deadline, $didFetch);
             } catch (RuntimeException $error) {
                 $last = $error;
-                $failed = true;
+                $failures++;
                 $missing++;
 
                 continue;

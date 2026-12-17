@@ -15,7 +15,8 @@ export type RoadsAnswer = z.infer<typeof roadsSchema>
 
 export function fetchRoads(lat: number, lon: number, radius: number, client: ApiClient = api): Promise<RoadsAnswer> {
   const query = new URLSearchParams({ lat: lat.toFixed(5), lon: lon.toFixed(5), radius: String(Math.round(radius)) })
-  return client.request(`/api/roads?${query.toString()}`, { schema: roadsSchema })
+  // A hung request must not leave the page busy for ever.
+  return client.request(`/api/roads?${query.toString()}`, { schema: roadsSchema, signal: AbortSignal.timeout(75_000) })
 }
 
 /**
