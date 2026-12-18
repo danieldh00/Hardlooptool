@@ -10,6 +10,8 @@ return [
         'https://overpass-api.de/api/interpreter',
         'https://overpass.kumi.systems/api/interpreter',
         'https://overpass.private.coffee/api/interpreter',
+        'https://overpass.openstreetmap.fr/api/interpreter',
+        'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
     ],
     // Tile size in degrees: 0.02 lat is about 2.2 km, 0.03 lon about 2.0 km at 52 degrees north.
     'tile_lat' => 0.02,

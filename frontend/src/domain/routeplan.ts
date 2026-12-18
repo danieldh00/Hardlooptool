@@ -81,7 +81,7 @@ export interface Route {
 
 export type RouteError = 'netwerk' | 'start' | 'geen'
 
-export const OVERPASS_URLS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter']
+export const OVERPASS_URLS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.openstreetmap.fr/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter']
 const NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search'
 const CACHE_DAYS = 7
 

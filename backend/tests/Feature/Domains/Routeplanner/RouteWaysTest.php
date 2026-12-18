@@ -184,9 +184,9 @@ final class RouteWaysTest extends TestCase
     {
         $this->signIn();
         $calls = 0;
-        // All mirrors fail for the first tile only (3 mirrors = 3 calls), every later tile answers.
+        // All mirrors fail for the first tile only (one call per mirror), every later tile answers.
         $this->refake(['*' => function () use (&$calls) {
-            return ++$calls <= 3 ? Http::response('busy', 429) : Http::response($this->overpass());
+            return ++$calls <= count((array) config('routeplanner.overpass_urls')) ? Http::response('busy', 429) : Http::response($this->overpass());
         }]);
 
         $partial = $this->getJson(self::QUERY)->assertStatus(202);
