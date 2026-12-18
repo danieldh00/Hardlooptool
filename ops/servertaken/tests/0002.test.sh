@@ -31,7 +31,7 @@ case "$1" in
   network) case "$2" in inspect) [ -e "$FAKE_STATE/net" ] ;; connect) [ ! -e "$FAKE_STATE/connectfail" ] || exit 1; echo "$3 $4" >>"$FAKE_STATE/connects" ;;
              disconnect) echo "$3 $4" >>"$FAKE_STATE/disconnects" ;; esac ;;
   container) [ -e "$FAKE_STATE/cf" ] || exit 1; [[ " $* " != *" --format "* ]] || cat "$FAKE_STATE/cf" ;;
-  image) echo "${@: -1}@sha256:$(cat "$FAKE_STATE/digest")" | sed 's/:master@/@/' ;;
+  image) if [ -e "$FAKE_STATE/noimage" ] && [ "$2" = inspect ] && [[ " $* " != *" --format "* ]]; then exit 1; fi; echo "${@: -1}@sha256:$(cat "$FAKE_STATE/digest")" | sed 's/:master@/@/' ;;
   compose) if [[ " $* " == *" exec "* ]]; then path="${@: -1}"; path="${path#http://127.0.0.1:8080}"
              case "$path" in /up|/) c=200 ;; /sanctum/csrf-cookie) c=204 ;; *) c=401 ;; esac
              [[ ! -e "$FAKE_STATE/routegone" || "$path" != /api/watch/* ]] || c=404
@@ -76,6 +76,14 @@ pass "previous images are tagged locally for rollback"
 touch "$FAKE_STATE/fail"; if run --force; then fail "forced broken must fail"; fi
 grep -q 'sha256:aaa' "$STACK_DIR/images.prev.env" || fail "prev kept";
 rm "$FAKE_STATE/fail"; pass "--force on the same digests keeps the previous good version"
+
+# A previous image that is already gone locally must not break or even warn the update; it is only logged.
+: >"$FAKE_STATE/tags"; touch "$FAKE_STATE/noimage"; echo qqq >"$FAKE_STATE/digest"
+run || fail "update with missing previous image"
+grep -q 'niet meer lokaal' "$WORK/out" || fail "missing previous image is logged"
+[ ! -s "$FAKE_STATE/tags" ] || fail "no tag attempt for a missing image"
+rm "$FAKE_STATE/noimage"; pass "a missing previous image is logged, not tagged, and does not fail the update"
+
 
 echo ccc >"$FAKE_STATE/digest"; touch "$FAKE_STATE/pullfail"; n=$(ups); before="$(cat "$STACK_DIR/images.env")"
 if run; then fail "failed pull must fail"; fi

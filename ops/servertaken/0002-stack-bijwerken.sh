@@ -159,15 +159,24 @@ fi
 printf '%s\n' "$new_env" >"$STACK_DIR/images.env"
 log "nieuw: ${new_app##*@} / ${new_web##*@}"
 
+# Keep the previous images local for a rollback without the registry: a local tag stops
+# `image prune` (which looks at creation date, not pull date) from removing them. Done before the
+# switch, while the previous images certainly still exist; afterwards they may already be pruned.
+if [ "$new_env" != "$(cat "$STACK_DIR/images.prev.env" 2>/dev/null)" ]; then
+  for key in APP_IMAGE WEB_IMAGE; do
+    ref="$(env_get "$key" "$STACK_DIR/images.prev.env" 2>/dev/null || true)"
+    [ -n "$ref" ] || continue
+    if docker image inspect "$ref" >/dev/null 2>&1; then
+      docker tag "$ref" "${ref%@*}:prev-$STACK" || log "kon $ref niet als prev taggen"
+    else
+      log "vorige image $ref staat niet meer lokaal; geen prev-tag (terugrollen haalt hem opnieuw op)"
+    fi
+  done
+fi
+
 if compose "${PROFILE[@]}" up -d --remove-orphans --wait --wait-timeout 240 && post_deploy_check; then
   log "bijgewerkt en gezond"
   rm -f "$STACK_DIR/images.failed.env"
-  # Keep the previous images local for a rollback without the registry: a local tag stops
-  # `image prune` (which looks at creation date, not pull date) from removing them.
-  for key in APP_IMAGE WEB_IMAGE; do
-    ref="$(env_get "$key" "$STACK_DIR/images.prev.env" 2>/dev/null || true)"
-    [ -z "$ref" ] || docker tag "$ref" "${ref%@*}:prev-$STACK" || log "kon $ref niet als prev taggen"
-  done
   docker image prune -f --filter "until=168h" >/dev/null
   ensure_tunnel || die "stack bijgewerkt en gezond, maar de tunnelkoppeling is mislukt (zie hierboven)"
   exit 0
