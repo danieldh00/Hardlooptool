@@ -2,6 +2,7 @@
 
 namespace App\Domains\Routeplanner;
 
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 use Throwable;
@@ -11,6 +12,8 @@ use Throwable;
  */
 final class OverpassClient
 {
+    private const GOOD = 'route-overpass:good-mirror';
+
     /**
      * @param  float|null  $deadline  microtime(true) after which no new mirror is tried
      * @return list<array{id: int, tags: array<string, mixed>, geometry: list<array{lat: float, lon: float}>}>
@@ -24,17 +27,22 @@ final class OverpassClient
         $urls = config('routeplanner.overpass_urls');
         $last = new RuntimeException('Overpass niet bereikbaar');
 
-        foreach (is_array($urls) ? $urls : [] as $url) {
-            if (! is_string($url)) {
-                continue;
-            }
+        $urls = array_values(array_filter(is_array($urls) ? $urls : [], is_string(...)));
+        // Start with the mirror that answered last, so a dead mirror is not paid for again on every tile.
+        $good = Cache::get(self::GOOD);
+        if (is_string($good) && in_array($good, $urls, true)) {
+            $urls = [$good, ...array_values(array_diff($urls, [$good]))];
+        }
+
+        foreach ($urls as $url) {
             $limit = is_int($timeout) ? $timeout : 25;
             if ($deadline !== null) {
                 $remaining = (int) floor($deadline - microtime(true));
                 if ($remaining < 3) {
                     break;
                 }
-                $limit = min($limit, $remaining);
+                // A tile query needs real time: never squeeze an attempt below 12 s because earlier tiles used up the budget.
+                $limit = max(min($limit, $remaining), 12);
             }
             try {
                 $json = Http::asForm()
@@ -44,7 +52,10 @@ final class OverpassClient
                     ->throw()
                     ->json();
 
-                return $this->parse($json);
+                $ways = $this->parse($json);
+                Cache::put(self::GOOD, $url, now()->addHour());
+
+                return $ways;
             } catch (Throwable $error) {
                 $last = new RuntimeException('Overpass niet bereikbaar: '.$error->getMessage(), 0, $error);
             }
