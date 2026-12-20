@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 
-import { describeDiagnose, diagnoseRoads, fetchRoadsComplete, startWarm, warmStatus, warmStep, type WarmStatus } from '@/api/roads'
+import { type Coverage, describeDiagnose, diagnoseRoads, fetchCoverage, fetchRoadsComplete, startWarm, warmStatus, warmStep, type WarmStatus } from '@/api/roads'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import AppCard from '@/components/ui/AppCard.vue'
@@ -15,6 +15,7 @@ import { showToast } from '@/composables/useAppState'
 import * as RoutePlan from '@/domain/routeplan'
 import { Store } from '@/domain/storage'
 import RouteMap from '@/views/route/RouteMap.vue'
+import WarmMap from '@/views/route/WarmMap.vue'
 import { routeState } from '@/views/route/state'
 
 /** "Route": loops from a start point with street lighting as the main criterion. */
@@ -28,6 +29,10 @@ const status = ref('')
 /** Preload of a large area around the start into the server cache. */
 const warmKm = ref<string | number>(stored.routeWarmKm ?? 20)
 const warming = ref(false)
+/** Centre of the preload circle and what the server cache already holds around it. */
+const warmCenter = ref<RoutePlan.LatLon | null>(stored.routeStart ? { lat: stored.routeStart.lat, lon: stored.routeStart.lon } : null)
+const coverage = ref<Coverage | null>(null)
+const warmRadiusKm = computed(() => Math.min(20, Math.max(2, Number(String(warmKm.value).replace(',', '.')) || 20)))
 const sheet = ref(false)
 const box = ref<HTMLElement | null>(null)
 const boxWidth = ref(340)
@@ -46,6 +51,7 @@ function measure(): void {
   desktop.value = window.innerWidth >= 900
 }
 onMounted(() => {
+  void loadCoverage()
   void warmStatus().then((now) => {
     if (now.state === 'running') { showWarm(now); void pollWarm() } else if (now.state === 'failed') showWarm(now)
   }).catch(() => undefined)
@@ -79,11 +85,33 @@ function readPrefs(): RoutePlan.RoutePrefs {
   return { ...prefs, km: Math.min(30, Math.max(2, value || 8)) }
 }
 
+/** Reads which tiles are already loaded around the start (a bit wider than the biggest preload). */
+async function loadCoverage(): Promise<void> {
+  const center = warmCenter.value
+  if (!center) return
+  try {
+    const answer = await fetchCoverage(center.lat, center.lon, 22000)
+    if (warmCenter.value === center) coverage.value = answer
+  } catch {
+    /* the map still shows the circle */
+  }
+}
+
+function setWarmCenter(place: RoutePlan.LatLon): void {
+  if (warmCenter.value?.lat === place.lat && warmCenter.value.lon === place.lon) return
+  warmCenter.value = { lat: place.lat, lon: place.lon }
+  coverage.value = null
+  void loadCoverage()
+}
+
 async function find(): Promise<RoutePlan.Place | null> {
   const name = startName.value.trim()
   if (!name) return null
   const saved = Store.settings().routeStart
-  if (saved?.name === name) return saved
+  if (saved?.name === name) {
+    setWarmCenter(saved)
+    return saved
+  }
   const place = await RoutePlan.geocode(name)
   if (!place) {
     showToast('Adres niet gevonden')
@@ -91,6 +119,7 @@ async function find(): Promise<RoutePlan.Place | null> {
   }
   Store.saveSettings({ routeStart: { name: place.name ?? name, lat: place.lat, lon: place.lon } })
   startName.value = place.name ?? name
+  setWarmCenter(place)
   return place
 }
 
@@ -118,6 +147,7 @@ function here(): void {
       const place = { name: 'Mijn locatie', lat: pos.coords.latitude, lon: pos.coords.longitude }
       Store.saveSettings({ routeStart: place })
       startName.value = place.name
+      setWarmCenter(place)
     },
     (err) => { showToast(geoMessage(err.code)) },
     { enableHighAccuracy: true, timeout: 15000 },
@@ -180,6 +210,7 @@ let driving = false
 
 function showWarm(now: WarmStatus): void {
   const done = now.total - now.missing
+  void loadCoverage()
   if (now.state === 'running') {
     warming.value = true
     const stuck = driving || (now.age ?? 0) > QUEUE_SILENT_SECONDS
@@ -424,6 +455,14 @@ async function downloadGpx(share: boolean): Promise<void> {
         {{ warming ? 'Bezig…' : 'Laden' }}
       </AppButton>
     </div>
+    <WarmMap
+      v-if="warmCenter"
+      :center="warmCenter"
+      :radius-km="warmRadiusKm"
+      :coverage="coverage"
+      :width="Math.min(boxWidth, 600)"
+      :height="240"
+    />
     <SheetPanel
       :open="sheet"
       title="Voorkeuren"

@@ -92,3 +92,13 @@ describe('routeplan', () => {
     expect(await routeplan.geocode('x', none)).toBeNull()
   })
 })
+
+describe('circleBounds', () => {
+  it('gives the corners of the square around a circle, wider in longitude at this latitude', () => {
+    const [nw, se] = routeplan.circleBounds({ lat: 52, lon: 5 }, 10000)
+    expect(nw?.lat).toBeCloseTo(52.0898, 3)
+    expect(se?.lat).toBeCloseTo(51.9102, 3)
+    expect((se?.lon ?? 0) - (nw?.lon ?? 0)).toBeGreaterThan(0.2)
+    expect((nw?.lat ?? 0) - (se?.lat ?? 0)).toBeLessThan(0.2)
+  })
+})
