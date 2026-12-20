@@ -89,9 +89,10 @@ final class PushService
         $snapshot = $this->sync->snapshot();
         $trainings = $this->records($snapshot['trainings'] ?? null);
         $history = $this->records($snapshot['history'] ?? null);
+        $activities = $this->records($snapshot['activities'] ?? null);
         $due = ['messages' => [], 'mark' => []];
-        $this->state->update(function (array $s) use ($trainings, $history, $now, &$due): array {
-            $due = DueMessages::compute($trainings, $history, $s['prefs'], $s['sent'], $now, self::TIME_ZONE);
+        $this->state->update(function (array $s) use ($trainings, $history, $activities, $now, &$due): array {
+            $due = DueMessages::compute($trainings, $history, $s['prefs'], $s['sent'], $now, self::TIME_ZONE, $activities);
             $sent = [...$s['sent'], ...$due['mark']];
             $cutoff = $now->setTimezone(self::TIME_ZONE)->subDays(60)->format('Y-m-d');
             foreach ($sent as $key => $value) {

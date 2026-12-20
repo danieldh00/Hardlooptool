@@ -21,9 +21,10 @@ final class DueMessages
      * @param  list<array<mixed, mixed>>  $history
      * @param  array{trainingDay: bool, dayTime: string, weekly: bool, weeklyTime: string, load: bool}  $prefs
      * @param  array<string, mixed>  $sent  markers of what was already sent
+     * @param  list<array<mixed, mixed>>  $activities  Strava/Health activities; their days also count as run
      * @return array{messages: list<array{title: string, body: string, url: string, tag: string}>, mark: array<string, string|bool>}
      */
-    public static function compute(array $trainings, array $history, array $prefs, array $sent, CarbonImmutable $now, string $timeZone): array
+    public static function compute(array $trainings, array $history, array $prefs, array $sent, CarbonImmutable $now, string $timeZone, array $activities = []): array
     {
         $local = $now->setTimezone($timeZone);
         $day = $local->format('Y-m-d');
@@ -41,6 +42,17 @@ final class DueMessages
                 if ($list !== []) {
                     $body = implode(', ', array_map(static fn (array $t): string => $t['name'].($t['time'] !== null ? ' om '.$t['time'] : '').' ('.(int) round($t['duration'] / 60).' min)', $list));
                     $out[] = ['title' => 'Vandaag hardlopen 🏃', 'body' => $body, 'url' => '#/plan', 'tag' => "day-{$day}"];
+                }
+            }
+            if ($prefs['trainingDay']) {
+                $missed = self::missedSince($trainings, [...$history, ...$activities], $day, $timeZone);
+                if ($missed !== []) {
+                    $last = max(array_column($missed, 'day'));
+                    if (! isset($sent["missed:{$last}"])) {
+                        $mark["missed:{$last}"] = true;
+                        $names = implode(', ', array_unique(array_column($missed, 'name')));
+                        $out[] = ['title' => 'Training gemist', 'body' => "{$names}: moet de training worden overgeslagen of doorgepland naar volgende week? Tik om te kiezen.", 'url' => '#/plan', 'tag' => "missed-{$last}"];
+                    }
                 }
             }
             if ($prefs['load']) {
@@ -103,6 +115,37 @@ final class DueMessages
             ];
         }
         usort($list, static fn (array $a, array $b): int => strcmp($a['time'] ?? '', $b['time'] ?? ''));
+
+        return $list;
+    }
+
+    /**
+     * Planned days in the last 7 days before $day without any run on that day (history and activities, same rule as the planning screen).
+     *
+     * @param  list<array<mixed, mixed>>  $trainings
+     * @param  list<array<mixed, mixed>>  $history
+     * @return list<array{name: string, day: string}>
+     */
+    private static function missedSince(array $trainings, array $history, string $day, string $timeZone): array
+    {
+        $ran = [];
+        foreach ($history as $h) {
+            if (($h['deleted'] ?? false) !== true && is_numeric($h['startedAt'] ?? null)) {
+                $ran[CarbonImmutable::createFromTimestampMs((int) $h['startedAt'], $timeZone)->format('Y-m-d')] = true;
+            }
+        }
+        $from = self::addDays($day, -7);
+        $list = [];
+        foreach ($trainings as $t) {
+            if (($t['deleted'] ?? false) === true || ! is_array($t['plannedDates'] ?? null)) {
+                continue;
+            }
+            foreach ($t['plannedDates'] as $d) {
+                if (is_string($d) && $d >= $from && $d < $day && ! isset($ran[$d])) {
+                    $list[] = ['name' => is_string($t['name'] ?? null) ? $t['name'] : '', 'day' => $d];
+                }
+            }
+        }
 
         return $list;
     }

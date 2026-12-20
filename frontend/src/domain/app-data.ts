@@ -184,6 +184,66 @@ export function unplanTraining(id: string, date: string): TrainingRecord | null 
   return Store.trainings.put({ ...clean, plannedDates: (record.plannedDates ?? []).filter((day) => day !== date), ...(Object.keys(times).length ? { plannedTimes: times } : {}) })
 }
 
+export interface MissedTraining {
+  id: string
+  name: string
+  day: string
+}
+
+/** Planned days in the past (max 28 days back) without any run that day, oldest first. */
+export function missedTrainings(today: string = isoDay()): MissedTraining[] {
+  const from = Stats.addDays(today, -28)
+  const ran = new Set(allRuns().map((run) => Stats.dayOf(run.startedAt)))
+  return Store.trainings
+    .all()
+    .flatMap((record) => (record.plannedDates ?? []).filter((day) => day >= from && day < today && !ran.has(day)).map((day) => ({ id: record.id, name: record.name, day })))
+    .sort((a, b) => a.day.localeCompare(b.day) || a.name.localeCompare(b.name, 'nl'))
+}
+
+/** Whole weeks needed to move the oldest missed day to today or later (keeps the weekday pattern). */
+export function shiftWeeksNeeded(missed: MissedTraining[], today: string = isoDay()): number {
+  const first = missed[0]
+  if (!first) return 0
+  const days = Math.round((Date.parse(today) - Date.parse(first.day)) / 86400000)
+  return Math.max(1, Math.ceil(days / 7))
+}
+
+/**
+ * Moves every planned day from the oldest missed day on (missed and upcoming) `weeks` weeks later, with its time.
+ * Days in the past that were run stay. The shared calendar follows from the synced `plannedDates`.
+ */
+export function shiftPlanning(weeks: number, today: string = isoDay()): number {
+  const missed = missedTrainings(today)
+  const first = missed[0]
+  if (!first || weeks < 1) return 0
+  const missedKeys = new Set(missed.map((item) => `${item.id}|${item.day}`))
+  let moved = 0
+  for (const record of Store.trainings.all()) {
+    const days = record.plannedDates ?? []
+    const shifts = (day: string): boolean => day >= today || missedKeys.has(`${record.id}|${day}`)
+    if (!days.some(shifts)) continue
+    const times: Record<string, string> = {}
+    const result = new Set<string>()
+    for (const day of days) {
+      const target = shifts(day) ? Stats.addDays(day, weeks * 7) : day
+      if (shifts(day)) moved++
+      result.add(target)
+      const time = record.plannedTimes?.[day]
+      if (time) times[target] = time
+    }
+    const { dirty: _dirty, plannedTimes: _times, ...clean } = record as TrainingRecord & { dirty?: boolean }
+    Store.trainings.put({ ...clean, plannedDates: [...result].sort(), ...(Object.keys(times).length ? { plannedTimes: times } : {}) })
+  }
+  return moved
+}
+
+/** Skips the missed trainings: removes those planned days, the rest of the planning stays. */
+export function skipMissed(today: string = isoDay()): number {
+  const missed = missedTrainings(today)
+  for (const item of missed) unplanTraining(item.id, item.day)
+  return missed.length
+}
+
 /** "5.2 km · 5:31 /km · ♥ 152" from a matched or imported activity. */
 export function activityLine(activity: { distance: number; movingTime: number; avgHr?: number | null; elevation?: number | null }): string {
   const parts: string[] = []
