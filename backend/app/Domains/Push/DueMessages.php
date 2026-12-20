@@ -43,6 +43,17 @@ final class DueMessages
                     $out[] = ['title' => 'Vandaag hardlopen 🏃', 'body' => $body, 'url' => '#/plan', 'tag' => "day-{$day}"];
                 }
             }
+            if ($prefs['trainingDay']) {
+                $missed = self::missedSince($trainings, $history, $day, $timeZone);
+                if ($missed !== []) {
+                    $last = max(array_column($missed, 'day'));
+                    if (! isset($sent["missed:{$last}"])) {
+                        $mark["missed:{$last}"] = true;
+                        $names = implode(', ', array_unique(array_column($missed, 'name')));
+                        $out[] = ['title' => 'Training gemist', 'body' => "{$names}: moet de training worden overgeslagen of doorgepland naar volgende week? Tik om te kiezen.", 'url' => '#/plan', 'tag' => "missed-{$last}"];
+                    }
+                }
+            }
             if ($prefs['load']) {
                 foreach (LoadWarnings::compute($history, $trainings, $day, $timeZone) as $w) {
                     if (! in_array($w['code'], ['load', 'planned'], true)) {
@@ -103,6 +114,37 @@ final class DueMessages
             ];
         }
         usort($list, static fn (array $a, array $b): int => strcmp($a['time'] ?? '', $b['time'] ?? ''));
+
+        return $list;
+    }
+
+    /**
+     * Planned days in the last 7 days before $day without any run on that day (same rule as the planning screen).
+     *
+     * @param  list<array<mixed, mixed>>  $trainings
+     * @param  list<array<mixed, mixed>>  $history
+     * @return list<array{name: string, day: string}>
+     */
+    private static function missedSince(array $trainings, array $history, string $day, string $timeZone): array
+    {
+        $ran = [];
+        foreach ($history as $h) {
+            if (($h['deleted'] ?? false) !== true && is_numeric($h['startedAt'] ?? null)) {
+                $ran[CarbonImmutable::createFromTimestampMs((int) $h['startedAt'], $timeZone)->format('Y-m-d')] = true;
+            }
+        }
+        $from = self::addDays($day, -7);
+        $list = [];
+        foreach ($trainings as $t) {
+            if (($t['deleted'] ?? false) === true || ! is_array($t['plannedDates'] ?? null)) {
+                continue;
+            }
+            foreach ($t['plannedDates'] as $d) {
+                if (is_string($d) && $d >= $from && $d < $day && ! isset($ran[$d])) {
+                    $list[] = ['name' => is_string($t['name'] ?? null) ? $t['name'] : '', 'day' => $d];
+                }
+            }
+        }
 
         return $list;
     }

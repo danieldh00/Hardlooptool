@@ -44,6 +44,22 @@ final class DueMessagesTest extends TestCase
         $this->assertSame([], DueMessages::compute($this->trainings('2026-12-11'), $done, PushPrefs::DEFAULTS, [], $at, self::TZ)['messages']);
     }
 
+    public function test_missed_training_asks_to_skip_or_reschedule_once(): void
+    {
+        $at = CarbonImmutable::parse('2026-12-21 08:05', self::TZ);
+        $due = DueMessages::compute($this->trainings('2026-12-18'), [], PushPrefs::DEFAULTS, ['day:2026-12-20' => true], $at, self::TZ);
+        $this->assertCount(1, $due['messages']);
+        $this->assertSame('Training gemist', $due['messages'][0]['title']);
+        $this->assertStringContainsString('overgeslagen of doorgepland naar volgende week', $due['messages'][0]['body']);
+        $this->assertArrayHasKey('missed:2026-12-18', $due['mark']);
+
+        $again = DueMessages::compute($this->trainings('2026-12-18'), [], PushPrefs::DEFAULTS, ['missed:2026-12-18' => true], $at, self::TZ);
+        $this->assertSame([], $again['messages']);
+
+        $ran = [['startedAt' => CarbonImmutable::parse('2026-12-18 12:00', self::TZ)->getTimestampMs()]];
+        $this->assertSame([], DueMessages::compute($this->trainings('2026-12-18'), $ran, PushPrefs::DEFAULTS, [], $at, self::TZ)['messages']);
+    }
+
     public function test_sunday_question_counts_next_weeks_trainings(): void
     {
         $sunday = CarbonImmutable::parse('2026-12-13 19:10', self::TZ);

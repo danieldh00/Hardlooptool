@@ -14,7 +14,7 @@ import SegmentBar from '@/components/ui/SegmentBar.vue'
 import StatTile from '@/components/ui/StatTile.vue'
 import WatchLink from '@/components/WatchLink.vue'
 import { showToast, syncNow } from '@/composables/useAppState'
-import { allRuns, describeTraining, formatDay, isoDay, planTraining, stripSegments, unplanTraining, upcoming, visiblePrograms } from '@/domain/app-data'
+import { allRuns, describeTraining, formatDay, isoDay, missedTrainings, planTraining, shiftPlanning, shiftWeeksNeeded, skipMissed, stripSegments, unplanTraining, upcoming, visiblePrograms } from '@/domain/app-data'
 import * as Coach from '@/domain/coach'
 import * as Stats from '@/domain/stats'
 import { Store, track } from '@/domain/storage'
@@ -113,6 +113,24 @@ function submit(): void {
   void showWeather()
 }
 
+/** Missed planned trainings: shift the planning by whole weeks, or skip them. */
+const missed = computed(() => {
+  track()
+  return missedTrainings(today)
+})
+const shiftWeeks = computed(() => shiftWeeksNeeded(missed.value, today))
+function shiftAll(): void {
+  const moved = shiftPlanning(shiftWeeks.value, today)
+  if (!moved) return
+  void syncNow()
+  showToast(`${String(moved)} trainingen opgeschoven`)
+}
+function skipAll(): void {
+  if (!skipMissed(today)) return
+  void syncNow()
+  showToast('Gemiste trainingen overgeslagen')
+}
+
 function unplan(id: string, day: string): void {
   if (!unplanTraining(id, day)) return
   void syncNow()
@@ -163,6 +181,23 @@ onMounted(() => void showWeather())
       :key="warning.code"
     >
       {{ warning.text }}
+    </AlertNote>
+    <AlertNote v-if="missed.length">
+      Gemist: {{ missed.map((item) => `${item.name} (${formatDay(item.day)})`).join(', ') }}.
+      <span class="plan-missed-actions">
+        <AppButton
+          size="small"
+          @click="shiftAll"
+        >
+          {{ shiftWeeks === 1 ? 'Alles 1 week opschuiven' : `Alles ${String(shiftWeeks)} weken opschuiven` }}
+        </AppButton>
+        <AppButton
+          size="small"
+          @click="skipAll"
+        >
+          Overslaan
+        </AppButton>
+      </span>
     </AlertNote>
     <div class="plan-desk">
     <DayStrip
