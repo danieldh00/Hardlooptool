@@ -79,6 +79,16 @@ export function warmStep(lat: number, lon: number, radius: number, client: ApiCl
   })
 }
 
+const coverageSchema = z.object({ tileLat: z.number(), tileLon: z.number(), tiles: z.array(z.tuple([z.number(), z.number()])) })
+
+export type Coverage = z.infer<typeof coverageSchema>
+
+/** Which tiles of the server's road cache are loaded around a point; loading a new area adds to these, never replaces them. */
+export function fetchCoverage(lat: number, lon: number, radius: number, client: ApiClient = api): Promise<Coverage> {
+  const query = new URLSearchParams({ lat: lat.toFixed(5), lon: lon.toFixed(5), radius: String(Math.round(radius)) })
+  return client.request(`/api/roads/coverage?${query.toString()}`, { schema: coverageSchema })
+}
+
 const diagnoseSchema = z.object({
   overpass: z.record(z.string(), z.string()),
   queue: z.object({ waiting: z.nullable(z.number()), oldestWaitingSeconds: z.nullable(z.number()), failed: z.array(z.string()) }),

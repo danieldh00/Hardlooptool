@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { describeDiagnose, diagnoseRoads, fetchRoads, fetchRoadsComplete, startWarm, warmStatus, warmStep } from '../roads'
+import { describeDiagnose, diagnoseRoads, fetchCoverage, fetchRoads, fetchRoadsComplete, startWarm, warmStatus, warmStep } from '../roads'
 import type { ApiClient } from '../http'
 
 describe('fetchRoads', () => {
@@ -61,5 +61,14 @@ describe('fetchRoads', () => {
     expect(text).toContain('2 taken wachtend, oudste al 300 s')
     expect(text).toContain('Laatste mislukte taak: Exception: boom')
     expect(text).toContain('Cache: werkt')
+  })
+})
+
+describe('fetchCoverage', () => {
+  it('asks which tiles are loaded around a point', async () => {
+    const request = vi.fn().mockResolvedValue({ tileLat: 0.02, tileLon: 0.03, tiles: [[1, 2]] })
+    const answer = await fetchCoverage(52.4, 5.89, 22000.4, { request } as unknown as ApiClient)
+    expect(answer.tiles).toEqual([[1, 2]])
+    expect(request.mock.calls[0]?.[0]).toBe('/api/roads/coverage?lat=52.40000&lon=5.89000&radius=22000')
   })
 })

@@ -628,6 +628,16 @@ export function mapView(points: LatLon[], width: number, height: number, view?: 
   return { zoom, fitZoom, center: unWorldPx(mid.x, mid.y, zoom), tiles, project }
 }
 
+/** The corners of the square around a circle, to fit a map on it. */
+export function circleBounds(center: LatLon, radius: number): LatLon[] {
+  const dLat = radius / 111_320
+  const dLon = radius / (111_320 * Math.max(0.01, Math.cos((center.lat * Math.PI) / 180)))
+  return [
+    { lat: center.lat + dLat, lon: center.lon - dLon },
+    { lat: center.lat - dLat, lon: center.lon + dLon },
+  ]
+}
+
 /** Moves the map centre `dx`/`dy` screen pixels (dragging). */
 export function panCenter(center: LatLon, zoom: number, dx: number, dy: number): LatLon {
   const c = worldPx(center.lat, center.lon, zoom)

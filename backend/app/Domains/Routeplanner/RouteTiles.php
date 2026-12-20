@@ -191,6 +191,34 @@ final class RouteTiles
         return $data;
     }
 
+    /**
+     * The tiles that have a cache entry (fresh or stale), for drawing the loaded area. One cache round trip, no decoding.
+     *
+     * @param  list<array{0: int, 1: int}>  $tiles
+     * @return list<array{0: int, 1: int}>
+     */
+    public function cached(array $tiles): array
+    {
+        $keys = [];
+        foreach ($tiles as [$x, $y]) {
+            $keys[self::KEY."{$x}:{$y}"] = [$x, $y];
+        }
+        $found = [];
+        foreach (Cache::many(array_keys($keys)) as $key => $value) {
+            if ($value !== null) {
+                $found[] = $keys[$key];
+            }
+        }
+
+        return $found;
+    }
+
+    /** @return array{lat: float, lon: float} tile size in degrees */
+    public function tileSize(): array
+    {
+        return ['lat' => $this->size('tile_lat', 0.02), 'lon' => $this->size('tile_lon', 0.03)];
+    }
+
     private function budget(): float
     {
         $seconds = config('routeplanner.budget_seconds');
