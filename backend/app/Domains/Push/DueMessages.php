@@ -21,9 +21,10 @@ final class DueMessages
      * @param  list<array<mixed, mixed>>  $history
      * @param  array{trainingDay: bool, dayTime: string, weekly: bool, weeklyTime: string, load: bool}  $prefs
      * @param  array<string, mixed>  $sent  markers of what was already sent
+     * @param  list<array<mixed, mixed>>  $activities  Strava/Health activities; their days also count as run
      * @return array{messages: list<array{title: string, body: string, url: string, tag: string}>, mark: array<string, string|bool>}
      */
-    public static function compute(array $trainings, array $history, array $prefs, array $sent, CarbonImmutable $now, string $timeZone): array
+    public static function compute(array $trainings, array $history, array $prefs, array $sent, CarbonImmutable $now, string $timeZone, array $activities = []): array
     {
         $local = $now->setTimezone($timeZone);
         $day = $local->format('Y-m-d');
@@ -44,7 +45,7 @@ final class DueMessages
                 }
             }
             if ($prefs['trainingDay']) {
-                $missed = self::missedSince($trainings, $history, $day, $timeZone);
+                $missed = self::missedSince($trainings, [...$history, ...$activities], $day, $timeZone);
                 if ($missed !== []) {
                     $last = max(array_column($missed, 'day'));
                     if (! isset($sent["missed:{$last}"])) {
@@ -119,7 +120,7 @@ final class DueMessages
     }
 
     /**
-     * Planned days in the last 7 days before $day without any run on that day (same rule as the planning screen).
+     * Planned days in the last 7 days before $day without any run on that day (history and activities, same rule as the planning screen).
      *
      * @param  list<array<mixed, mixed>>  $trainings
      * @param  list<array<mixed, mixed>>  $history

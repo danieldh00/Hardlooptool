@@ -58,6 +58,7 @@ final class DueMessagesTest extends TestCase
 
         $ran = [['startedAt' => CarbonImmutable::parse('2026-12-18 12:00', self::TZ)->getTimestampMs()]];
         $this->assertSame([], DueMessages::compute($this->trainings('2026-12-18'), $ran, PushPrefs::DEFAULTS, [], $at, self::TZ)['messages']);
+        $this->assertSame([], DueMessages::compute($this->trainings('2026-12-18'), [], PushPrefs::DEFAULTS, [], $at, self::TZ, $ran)['messages']);
     }
 
     public function test_sunday_question_counts_next_weeks_trainings(): void
