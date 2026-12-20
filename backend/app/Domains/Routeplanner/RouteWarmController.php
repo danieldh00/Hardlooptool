@@ -25,7 +25,14 @@ final class RouteWarmController
         }
 
         $status->rememberCenter((float) $input['lat'], (float) $input['lon']);
-        $status->put('running', count($covering), count($covering), $radius);
+        // Tiles that are cached already count as done: a second run over the same area does not start at 0 again.
+        $missing = $tiles->countMissing($covering);
+        if ($missing === 0) {
+            $status->put('done', count($covering), 0, $radius);
+
+            return new JsonResponse($this->payload($status), 202);
+        }
+        $status->put('running', count($covering), $missing, $radius);
         WarmAreaJob::dispatch((float) $input['lat'], (float) $input['lon'], $radius);
 
         return new JsonResponse($this->payload($status), 202);

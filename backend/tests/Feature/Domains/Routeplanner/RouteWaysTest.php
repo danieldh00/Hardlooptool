@@ -211,6 +211,26 @@ final class RouteWaysTest extends TestCase
         $this->getJson('/api/roads/warm')->assertOk()->assertJson(['state' => 'running']);
     }
 
+    public function test_preload_counts_cached_tiles_as_done_and_skips_a_fully_cached_area(): void
+    {
+        $this->signIn();
+        Bus::fake();
+        Http::fake(['*' => Http::response($this->overpass())]);
+        // A route request caches the tiles around the start.
+        $this->getJson(self::QUERY)->assertOk();
+
+        $partial = $this->postJson('/api/roads/warm', ['lat' => 52.31, 'lon' => 5.32, 'radius' => 9000])->assertStatus(202)->assertJson(['state' => 'running']);
+        $this->assertGreaterThan(0, $partial->json('missing'));
+        $this->assertLessThan($partial->json('total'), $partial->json('missing'));
+        Bus::assertDispatched(WarmAreaJob::class, 1);
+
+        // Everything cached: done at once, no job.
+        Bus::fake();
+        app(WarmAreaStatus::class)->put('done', 1, 0, 1500);
+        $this->postJson('/api/roads/warm', ['lat' => 52.31, 'lon' => 5.32, 'radius' => 1500])->assertStatus(202)->assertJson(['state' => 'done', 'missing' => 0]);
+        Bus::assertNotDispatched(WarmAreaJob::class);
+    }
+
     public function test_preload_is_validated_and_needs_login(): void
     {
         $this->postJson('/api/roads/warm', ['lat' => 52.3, 'lon' => 5.3, 'radius' => 9000])->assertUnauthorized();

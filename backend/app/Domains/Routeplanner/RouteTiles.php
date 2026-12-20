@@ -89,6 +89,25 @@ final class RouteTiles
     }
 
     /**
+     * How many of the tiles have no fresh cache entry (what a preload still has to fetch).
+     *
+     * @param  list<array{0: int, 1: int}>  $tiles
+     */
+    public function countMissing(array $tiles): int
+    {
+        $fresh = now()->subDays($this->ttlDays())->getTimestamp();
+        $missing = 0;
+        foreach ($tiles as [$x, $y]) {
+            $stored = $this->read(self::KEY."{$x}:{$y}");
+            if ($stored === null || $stored['fetchedAt'] < $fresh) {
+                $missing++;
+            }
+        }
+
+        return $missing;
+    }
+
+    /**
      * Fills the cache for the tiles without returning the roads (preload of a large area). Fresh tiles are skipped; missing or
      * stale ones are fetched until the time budget is spent. Safe to repeat until `missing` is 0.
      *
