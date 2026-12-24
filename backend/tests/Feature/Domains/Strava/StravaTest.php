@@ -107,4 +107,40 @@ final class StravaTest extends TestCase
     {
         $this->actingAs(User::factory()->create())->getJson('/api/activities/strava-999999/detail')->assertNotFound();
     }
+
+    public function test_sync_walks_back_through_the_whole_history_and_is_resumable(): void
+    {
+        $this->connect();
+        $page = static fn (int $firstId, int $count, int $startTs): array => array_map(
+            static fn (int $i): array => ['id' => $firstId + $i, 'sport_type' => 'Run', 'start_date' => gmdate('Y-m-d\\TH:i:s\\Z', $startTs - $i * 86400), 'distance' => 5000],
+            range(0, $count - 1),
+        );
+        $full = $page(1000, 200, strtotime('2025-01-01T00:00:00Z'));
+        $old = $page(5000, 3, strtotime('2019-03-01T00:00:00Z'));
+        Http::fake(function ($request) use ($full, $old) {
+            $url = $request->url();
+            if (str_contains($url, '/athlete/activities')) {
+                parse_str((string) parse_url($url, PHP_URL_QUERY), $q);
+                if (isset($q['after'])) {
+                    return Http::response([]);
+                }
+
+                $before = (int) $q['before'];
+
+                return Http::response($before > strtotime('2025-01-02') ? $full : ($before > strtotime('2019-03-02') ? $old : []));
+            }
+
+            return Http::response(null, 404);
+        });
+
+        $this->actingAs(User::factory()->create())->postJson('/api/strava/sync')->assertOk();
+        $ids = array_column($this->getJson('/api/sync')->json('activities'), 'id');
+        $this->assertContains('strava-1000', $ids);
+        $this->assertContains('strava-5000', $ids);
+        $this->assertCount(203, array_unique($ids));
+
+        // A second sync stores nothing twice.
+        $this->actingAs(User::factory()->create())->postJson('/api/strava/sync')->assertOk();
+        $this->assertCount(203, array_unique(array_column($this->getJson('/api/sync')->json('activities'), 'id')));
+    }
 }

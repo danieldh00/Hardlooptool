@@ -15,12 +15,16 @@ final class StravaSync
 {
     private const RUN_TYPES = ['Run', 'TrailRun', 'VirtualRun'];
 
-    private const FIRST_IMPORT_DAYS = 365;
+    /** A first connection fetches this many recent days first; the rest of the history follows through the backfill. */
+    private const FIRST_IMPORT_DAYS = 30;
 
     private const MAX_PAGES = 10;
 
+    /** Pages of 200 activities the backfill reads per sync (1 request each). */
+    private const BACKFILL_PAGES = 5;
+
     /** Per sync at most this many activities get details (2 requests each); Strava allows 100 reads per 15 minutes. */
-    private const DETAIL_BATCH = 8;
+    private const DETAIL_BATCH = 20;
 
     private const STREAM_KEYS = 'time,distance,heartrate,altitude,cadence';
 
@@ -58,10 +62,13 @@ final class StravaSync
                 }
             }
 
+            $backfill = $this->backfill($tokens, $startedAt);
+            $imported += $backfill['imported'];
+
             $shoes = $this->shoes($tokens, $tokens['shoes'] ?? []);
             $current = $this->client->tokens();
             if ($current !== null) {
-                $this->client->saveTokens([...$current, 'lastSync' => $startedAt, 'shoes' => $shoes]);
+                $this->client->saveTokens([...$current, 'lastSync' => $startedAt, 'shoes' => $shoes, 'backfillBefore' => $backfill['before'], 'backfillDone' => $backfill['done']]);
             }
 
             $detailed = 0;
@@ -87,6 +94,58 @@ final class StravaSync
 
             return ['imported' => $imported, 'detailed' => $detailed, 'linked' => $linked, 'lastSync' => $startedAt, 'shoes' => $shoes];
         });
+    }
+
+    /** True while old activities are still to be fetched or still lack laps and streams. */
+    public function pending(): bool
+    {
+        $tokens = $this->client->tokens();
+        if ($tokens === null) {
+            return false;
+        }
+
+        return ($tokens['backfillDone'] ?? false) !== true || $this->writer->withoutDetail(1) !== [];
+    }
+
+    /**
+     * Walks back in time through the whole Strava history in batches, resuming at the stored cursor
+     * (`backfillBefore`, epoch seconds). Existing runs are updated in place, so nothing is stored twice.
+     *
+     * @param  array<mixed, mixed>  $tokens
+     * @return array{imported: int, before: int|null, done: bool}
+     */
+    private function backfill(array $tokens, int $startedAt): array
+    {
+        $cursor = is_numeric($tokens['backfillBefore'] ?? null) ? (int) $tokens['backfillBefore'] : null;
+        if (($tokens['backfillDone'] ?? false) === true) {
+            return ['imported' => 0, 'before' => $cursor, 'done' => true];
+        }
+        $before = $cursor ?? intdiv($startedAt, 1000);
+        $imported = 0;
+        $done = false;
+        try {
+            for ($page = 1; $page <= self::BACKFILL_PAGES; $page++) {
+                $list = $this->client->get($tokens, '/athlete/activities', ['before' => $before, 'per_page' => 200, 'page' => 1]);
+                $list = is_array($list) ? array_values(array_filter($list, 'is_array')) : [];
+                if ($list === []) {
+                    $done = true;
+                    break;
+                }
+                $runs = array_values(array_filter($list, static fn (array $a): bool => in_array($a['sport_type'] ?? $a['type'] ?? null, self::RUN_TYPES, true)));
+                $imported += $this->store($runs, $startedAt);
+                $oldest = min(array_map(static fn (array $a): int => is_string($a['start_date'] ?? null) ? (int) strtotime($a['start_date']) : $before, $list));
+                if (count($list) < 200 || $oldest >= $before) {
+                    $done = true;
+                    break;
+                }
+                $before = $oldest;
+            }
+        } catch (StravaException $e) {
+            // Limit reached or Strava briefly away: the next sync restarts at the same cursor.
+            $this->log->write('strava', 'warn', 'Oude loopjes ophalen gestopt: '.$e->getMessage());
+        }
+
+        return ['imported' => $imported, 'before' => $before, 'done' => $done];
     }
 
     /**
