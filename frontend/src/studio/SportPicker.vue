@@ -60,14 +60,18 @@ function draw(dt: number, _quality: number, still: boolean): void {
   })
 }
 
-watch(model, (sport) => {
+function reveal(sport: SportKind, smooth: boolean): void {
   const box = list.value
   const button = box?.children[items.findIndex((item) => item.id === sport)] as HTMLElement | undefined
   if (box && button && box.scrollWidth > box.clientWidth && typeof box.scrollTo === 'function') {
-    box.scrollTo({ left: button.offsetLeft - box.clientWidth / 2 + button.offsetWidth / 2, behavior: reducedMotion() ? 'auto' : 'smooth' })
+    box.scrollTo({ left: button.offsetLeft - box.clientWidth / 2 + button.offsetWidth / 2, behavior: smooth && !reducedMotion() ? 'smooth' : 'auto' })
   }
+}
+watch(model, (sport) => {
+  reveal(sport, true)
 })
 onMounted(() => {
+  reveal(model.value, false)
   stop = runLoop(draw, 30)
 })
 onBeforeUnmount(() => stop?.())

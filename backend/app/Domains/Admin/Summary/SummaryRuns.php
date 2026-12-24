@@ -24,6 +24,7 @@ final class SummaryRuns
      */
     public static function combined(array $history, array $activities): array
     {
+        $history = RunSports::onlyRuns($history);
         $activities = RunSports::onlyRuns($activities);
         $matches = self::match($history, $activities);
         $used = [];

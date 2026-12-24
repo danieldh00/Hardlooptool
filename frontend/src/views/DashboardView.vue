@@ -8,7 +8,7 @@ import { formCurve, freshness, muscleLoad, ZONES, type Zone } from '@/domain/con
 import { average, buildSeries, latest } from '@/domain/garmin'
 import { prediction } from '@/domain/progress'
 import { sessions, type Session } from '@/domain/sessions'
-import type { SportKind } from '@/domain/sport'
+import { SPORT_COLORS as COLORS, SPORT_NAMES as NAMES, type SportKind } from '@/domain/sport'
 import { addDays, weekStart } from '@/domain/stats'
 import { Store, track } from '@/domain/storage'
 import { formatDuration } from '@/domain/workout'
@@ -16,8 +16,6 @@ import BodyStage, { type BodySpot } from '@/studio/BodyStage.vue'
 import HeartTrace from '@/studio/HeartTrace.vue'
 
 /** "Dashboard": your body with the load of your trainings, how fresh you are, and the week, night and months behind it. */
-const NAMES: Record<SportKind, string> = { run: 'Hardlopen', ride: 'Fietsen', swim: 'Zwemmen', walk: 'Wandelen', hike: 'Hiken', strength: 'Kracht', mobility: 'Mobiliteit', other: 'Overig' }
-const COLORS: Record<SportKind, string> = { run: '#ff6b4a', ride: '#ffdc2e', swim: '#4aa8ff', walk: '#9fd356', hike: '#4fc79a', strength: '#ff4d86', mobility: '#b79cff', other: '#c9bdd8' }
 const MUSCLES: Record<Zone, { zone: number; name: string }> = {
   shoulders: { zone: 1, name: 'schouders' },
   core: { zone: 3, name: 'romp' },

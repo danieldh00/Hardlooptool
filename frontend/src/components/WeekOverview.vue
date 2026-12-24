@@ -8,14 +8,20 @@ import LoadLine from '@/components/LoadLine.vue'
 import { allRuns, isoDay } from '@/domain/app-data'
 import * as Stats from '@/domain/stats'
 import { Store, track } from '@/domain/storage'
+import type { SportKind } from '@/domain/sport'
+import type { Run } from '@/domain/types'
 import { formatDuration } from '@/domain/workout'
+
+const props = defineProps<{ workouts?: Run[]; sport?: SportKind | null }>()
+const workouts = computed(() => props.workouts ?? allRuns())
+const runs = computed(() => !props.workouts || props.sport === 'run')
 
 /** Six-week overview with bars, the streak, the load line and a pain advice. */
 const weeks = computed(() => {
   track()
-  return Stats.weekSummaries({ history: allRuns(), trainings: Store.trainings.all(), weeks: 6, today: isoDay() })
+  return Stats.weekSummaries({ history: workouts.value, logged: Store.history.all(), trainings: Store.trainings.all(), weeks: 6, today: isoDay() })
 })
-const streak = computed(() => Stats.weekStreak({ history: allRuns(), today: isoDay() }))
+const streak = computed(() => Stats.weekStreak({ history: workouts.value, today: isoDay() }))
 const max = computed(() => Math.max(...weeks.value.map((week) => week.seconds), 1))
 const painAdvice = computed(() => Boolean(weeks.value[0]?.pain && weeks.value[1]?.pain))
 
@@ -48,12 +54,12 @@ const comma = (value: number): string => String(value).replace('.', ',')
       </div>
       <span class="week-time">{{ week.seconds ? formatDuration(week.seconds) : '–' }}</span>
       <span class="week-meta muted small">
-        {{ week.runs }} loopje{{ week.runs === 1 ? '' : 's' }}{{ week.km ? ` · ${comma(week.km)} km` : '' }}{{ week.planned ? ` · ${String(week.plannedDone)}/${String(week.planned)} gepland` : '' }}{{ week.avgRpe ? ` · RPE ${comma(week.avgRpe)}` : '' }}{{ week.pain ? ` · ${String(week.pain)}× pijn` : '' }}
+        {{ week.runs }} {{ runs ? 'loopje' : 'training' }}{{ week.runs === 1 ? '' : runs ? 's' : 'en' }}{{ week.km ? ` · ${comma(week.km)} km` : '' }}{{ week.planned && (runs || !sport) ? ` · ${String(week.plannedDone)}/${String(week.planned)} gepland` : '' }}{{ week.avgRpe ? ` · RPE ${comma(week.avgRpe)}` : '' }}{{ week.pain ? ` · ${String(week.pain)}× pijn` : '' }}
       </span>
     </div>
-    <LoadLine />
+    <LoadLine v-if="runs" />
     <AlertNote v-if="painAdvice">
-      Je meldt al twee weken pijn. Neem een paar dagen rust of loop rustiger, en ga bij aanhoudende klachten naar een fysiotherapeut.
+      Je meldt al twee weken pijn. Neem een paar dagen rust of train rustiger, en ga bij aanhoudende klachten naar een fysiotherapeut.
     </AlertNote>
   </AppCard>
 </template>

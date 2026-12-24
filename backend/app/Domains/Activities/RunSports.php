@@ -2,13 +2,14 @@
 
 namespace App\Domains\Activities;
 
-/** Which stored activities count as runs. Other sports are kept but never feed run statistics, linking or reminders. */
+/** Which stored activities and history records count as runs. Other sports are kept but never feed run statistics, linking or reminders. */
 final class RunSports
 {
-    public const TYPES = ['Run', 'TrailRun', 'VirtualRun'];
+    /** Provider names, plus 'run' as the app writes it in the history. */
+    public const TYPES = ['Run', 'TrailRun', 'VirtualRun', 'run'];
 
     /**
-     * An activity without a sport counts as a run (older records and Apple Health imports).
+     * A record without a sport counts as a run (older records and Apple Health imports).
      *
      * @param  array<mixed, mixed>  $activity
      */
