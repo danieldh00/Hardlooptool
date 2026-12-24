@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import AppButton from '@/components/ui/AppButton.vue'
 import LogForm from '@/components/LogForm.vue'
 import { formatDate, formatTime } from '@/domain/app-data'
+import { sportOf } from '@/domain/sport'
 import { Store, track } from '@/domain/storage'
 import { formatDuration } from '@/domain/workout'
 
@@ -27,7 +28,7 @@ const run = computed(() => {
       </p>
       <LogForm
         :id="id"
-        title="Loopdagboek"
+        :title="sportOf(run) === 'run' ? 'Loopdagboek' : 'Dagboek'"
         @saved="router.push('/history')"
       />
       <AppButton
@@ -39,7 +40,7 @@ const run = computed(() => {
   </template>
   <template v-else>
     <p class="muted">
-      Loopje niet gevonden.
+      Training niet gevonden.
     </p>
     <AppButton
       to="/history"

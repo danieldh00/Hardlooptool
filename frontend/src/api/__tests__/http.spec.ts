@@ -92,6 +92,18 @@ describe('api client', () => {
     expect(calls.filter((c) => c.url === '/sanctum/csrf-cookie')).toHaveLength(1)
   })
 
+  it('waits for a CSRF cookie that shows up after the response, as Safari does on a busy phone', async () => {
+    let cookies = ''
+    const sent: string[] = []
+    const fetcher: typeof fetch = (input) => {
+      sent.push(input as string)
+      if (input === '/sanctum/csrf-cookie') setTimeout(() => (cookies = 'XSRF-TOKEN=late'), 120)
+      return Promise.resolve(new Response(null, { status: 204 }))
+    }
+    await createApiClient({ fetcher, readCookies: () => cookies }).request('/api/items/1', { method: 'DELETE' })
+    expect(sent).toEqual(['/sanctum/csrf-cookie', '/api/items/1'])
+  })
+
   it('reuses an existing CSRF cookie', async () => {
     const { client, calls } = fakeBackend([new Response(null, { status: 204 })], 'XSRF-TOKEN=existing')
     await client.request('/api/items/1', { method: 'DELETE' })

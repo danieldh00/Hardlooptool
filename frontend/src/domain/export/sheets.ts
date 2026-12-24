@@ -4,6 +4,7 @@
  */
 import * as Analysis from '../analysis'
 import * as Progress from '../progress'
+import { SPORT_NAMES, sportOf } from '../sport'
 import * as Stats from '../stats'
 import type { Activity, HistoryRecord, ProfileRecord, Run } from '../types'
 import * as Workout from '../workout'
@@ -56,6 +57,7 @@ export function buildExportSheets(input: ExportInput): Sheet[] {
       { header: 'Afstand (km)', type: 'number', width: 12 },
       { header: 'Tempo (/km)', type: 'duration', width: 11 },
       { header: 'Gem. hartslag', type: 'integer', width: 13 },
+      { header: 'Sport', width: 12 },
     ],
     rows: history.map((h) => {
       const pace = Stats.paceOf(h.distance, h.elapsed)
@@ -73,6 +75,7 @@ export function buildExportSheets(input: ExportInput): Sheet[] {
         km(h.distance),
         pace ? Math.round(pace) : null,
         h.avgHr ?? null,
+        SPORT_NAMES[sportOf(h)],
       ]
     }),
   }
@@ -93,7 +96,7 @@ export function buildExportSheets(input: ExportInput): Sheet[] {
     rows: planned.map(({ d, t }) => [dayMs(d), t.name, Workout.totalDuration(t), Workout.outline(t), runsByKey.has(`${t.id}|${d}`) ? 'Gedaan' : d < day ? 'Niet gedaan' : 'Gepland']),
   }
 
-  const weeks = Stats.weekSummaries({ history: runs, trainings, weeks: 52, today: day, timeZone }).filter((w) => w.runs || w.planned)
+  const weeks = Stats.weekSummaries({ history: runs, logged: history, trainings, weeks: 52, today: day, timeZone }).filter((w) => w.runs || w.planned)
   const weekSheet: Sheet = {
     name: 'Weken',
     columns: [

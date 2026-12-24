@@ -8,9 +8,10 @@ import RunDataFields from '@/components/RunDataFields.vue'
 import { showToast, syncNow } from '@/composables/useAppState'
 import { parseHr, parseKm } from '@/domain/app-data'
 import * as Stats from '@/domain/stats'
+import { sportOf } from '@/domain/sport'
 import { Store } from '@/domain/storage'
 
-/** Running diary: feeling (RPE), pain and a note, plus distance and heart rate. Saves to the history record. */
+/** Training diary: feeling (RPE), pain and a note, plus distance and heart rate. Saves to the history record. */
 const painOptions = [{ value: '', label: 'Nee, nergens last van' }, ...Stats.PAIN_AREAS.map((area) => ({ value: area.value, label: area.label }))]
 
 const props = defineProps<{ id: string; title: string }>()
@@ -27,7 +28,7 @@ const avgHr = ref(record.value?.avgHr ? String(record.value.avgHr) : '')
 function save(): void {
   const current = record.value
   if (!current) {
-    showToast('Loopje niet gevonden')
+    showToast('Training niet gevonden')
     return
   }
   const meters = parseKm(distance.value)
@@ -110,6 +111,7 @@ as="form" class="log-form"
     <RunDataFields
       v-model:distance="distance"
       v-model:avg-hr="avgHr"
+      :sport="record ? sportOf(record) : 'run'"
     />
     <AppButton
       variant="primary"

@@ -56,10 +56,11 @@ export function runLoop(draw: (dt: number, quality: number, still: boolean) => v
     const passed = now - last
     if (passed < gap) return
     last = now
-    if (!still && passed > 45 && passed < 300) slow += 1
+    // A very slow frame weighs more, so a weak device sharpens down within a second or two; a hidden page does not count.
+    if (!still && passed > 45 && passed < 3000) slow += Math.min(15, passed / 45)
     else slow = Math.max(0, slow - 1)
-    if (slow > 45 && quality > 0.55) {
-      quality *= 0.8
+    if (slow > 45 && quality > (passed > 150 ? 0.3 : 0.55)) {
+      quality *= passed > 150 ? 0.6 : 0.8
       slow = 0
     }
     draw(Math.min(0.05, passed / 1000), quality, still)

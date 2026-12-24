@@ -41,12 +41,15 @@ const readBlob = (blob: Blob): Promise<ArrayBuffer> =>
   })
 
 describe('excel export', () => {
-  it('has the same sheets, columns and rows as the export of the previous app', () => {
+  it('has the same sheets, columns and rows as the export of the previous app, plus the sport in the history', () => {
     const snapshot = { trainings, history, activities, profile: [profile] }
     const old = legacy.buildExportSheets(snapshot, { timeZone: 'Europe/Amsterdam', today })
     const next = buildExportSheets({ trainings, history, activities, profile, timeZone: 'Europe/Amsterdam', today })
     expect(next.map((s) => s.name)).toEqual(old.map((s: { name: string }) => s.name))
-    expect(next).toEqual(old)
+    const [first, ...others] = next
+    expect(first?.columns.slice(-1)[0]?.header).toBe('Sport')
+    expect(first?.rows.every((row) => row[row.length - 1] === 'Hardlopen')).toBe(true)
+    expect([{ ...first, columns: first?.columns.slice(0, -1), rows: first?.rows.map((row) => row.slice(0, -1)) }, ...others]).toEqual(old)
     expect(next.length).toBeGreaterThanOrEqual(5)
   })
 

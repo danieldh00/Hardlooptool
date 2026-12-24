@@ -3,6 +3,7 @@
 // (`require()` vanuit store.js voor validatie en exportXlsx.js). Geen DOM,
 // alleen pure functies.
 
+import { SPORTS, sportFromProvider, sportOf } from './sport'
 import type { Activity, HistoryRecord, Run } from './types'
 import type { Program, TrainingRecord } from './workout'
 
@@ -139,7 +140,11 @@ function isRunActivity(a: Activity): boolean {
 }
 
 function matchActivities(history: HistoryRecord[] = [], activities: Activity[] = []): Map<string, Activity> {
-  const free = activities.filter((a) => !a.deleted && isRunActivity(a)).slice().sort((a, b) => a.startedAt - b.startedAt);
+  return pairUp(history, activities.filter(isRunActivity));
+}
+
+function pairUp(history: HistoryRecord[], activities: Activity[]): Map<string, Activity> {
+  const free = activities.filter((a) => !a.deleted).slice().sort((a, b) => a.startedAt - b.startedAt);
   const byId = new Map(free.map((a) => [a.id, a]));
   const used = new Set();
   const out = new Map<string, Activity>();
@@ -171,8 +176,19 @@ function matchActivities(history: HistoryRecord[] = [], activities: Activity[] =
 // Strava-gegevens erbij) plus Strava-loopjes die niet via de app gingen.
 function combinedRuns(history: HistoryRecord[] = [], allActivities: Activity[] = []): Run[] {
   // Andere sporten (fietsen, wandelen, ...) staan wel opgeslagen, maar tellen niet mee als loopje.
-  const activities = allActivities.filter(isRunActivity)
-  const matches = matchActivities(history, activities);
+  return join(history.filter((h) => sportOf(h) === 'run'), allActivities.filter(isRunActivity));
+}
+
+/** Every training of every sport, joined per sport so that a ride to the track never merges with the run itself. */
+function combinedWorkouts(history: HistoryRecord[] = [], activities: Activity[] = []): Run[] {
+  return SPORTS.flatMap((sport) => join(
+    history.filter((h) => sportOf(h) === sport),
+    activities.filter((a) => sportFromProvider(a.sport || 'Run') === sport),
+  ).map((workout) => ({ ...workout, sport })));
+}
+
+function join(history: HistoryRecord[], activities: Activity[]): Run[] {
+  const matches = pairUp(history, activities);
   const usedIds = new Set([...matches.values()].map((a) => a.id));
   const runs: Run[] = history.filter((h) => !h.deleted).map((h) => {
     const a = matches.get(h.id);
@@ -239,12 +255,13 @@ interface WeekSummary {
   pain: number
 }
 
-function weekSummaries({ history = [], trainings = [], weeks = 6, today, timeZone }: { history?: Run[]; trainings?: TrainingRecord[]; weeks?: number; today?: string; timeZone?: string } = {}): WeekSummary[] {
+function weekSummaries({ history = [], logged = history, trainings = [], weeks = 6, today, timeZone }: { history?: Run[]; logged?: Run[]; trainings?: TrainingRecord[]; weeks?: number; today?: string; timeZone?: string } = {}): WeekSummary[] {
   const current = weekStart(today || dayOf(Date.now(), timeZone));
   const runs = history.filter((h) => !h.deleted).map((h) => ({ ...h, day: dayOf(h.startedAt, timeZone) }));
-  const doneKeys = new Set(runs.map((h) => `${h.trainingId}|${h.day}`));
+  const doneKeys = new Set(logged.filter((h) => !h.deleted).map((h) => `${h.trainingId}|${dayOf(h.startedAt, timeZone)}`));
   // Een ingeplande schematraining (kopie met fromPreset) is gedaan als er
   // een loopje van die kopie óf van het voorbeeld zelf ('preset-<id>') is.
+  // `logged` = alles uit de app, ook andere sporten: een geplande krachttraining telt dan als gedaan.
   const isDone = (t: TrainingRecord, day: string): boolean => doneKeys.has(`${t.id}|${day}`) || Boolean(t.fromPreset && doneKeys.has(`preset-${t.fromPreset}|${day}`));
   const planned = trainings.filter((t) => !t.deleted).flatMap((t) => (t.plannedDates || []).map((day) => ({ day, done: isDone(t, day) })));
 
@@ -289,4 +306,4 @@ function weekStreak({ history = [], today, timeZone }: { history?: Run[]; today?
 
 
 export type { WeekSummary }
-export { RPE_LABELS, PAIN_AREAS, NOTE_LENGTH, painLabel, cleanLog, matchActivities, combinedRuns, suggestLink, paceOf, dayOf, addDays, weekStart, isoWeek, weekSummaries, weekStreak }
+export { RPE_LABELS, PAIN_AREAS, NOTE_LENGTH, painLabel, cleanLog, matchActivities, combinedRuns, combinedWorkouts, suggestLink, paceOf, dayOf, addDays, weekStart, isoWeek, weekSummaries, weekStreak }

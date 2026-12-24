@@ -1,3 +1,4 @@
+import { hasDistance, sportOf } from './sport'
 import { Store } from './storage'
 import * as Stats from './stats'
 import type { ProfileRecord, Run } from './types'
@@ -42,6 +43,13 @@ export const ownTrainings = (): TrainingRecord[] => Store.trainings.all().filter
 
 /** Runs from the app plus Strava runs (see `Stats.combinedRuns`). */
 export const allRuns = (): Run[] => Stats.combinedRuns(Store.history.all(), Store.activities.all())
+
+/** Every training of every sport, own and imported. */
+export const allWorkouts = (): Run[] => Stats.combinedWorkouts(Store.history.all(), Store.activities.all())
+
+/** Days that count as trained in the planning: a run, or any training started from the app. A loose walk does not tick off a planned run. */
+export const trainedDays = (): Set<string> =>
+  new Set([...allRuns(), ...Store.history.all().filter((record) => record.trainingId)].map((run) => Stats.dayOf(run.startedAt)))
 
 /** Local calendar day as 'YYYY-MM-DD' (not UTC: late in the evening it would already be "tomorrow"). */
 export function isoDay(date: Date = new Date()): string {
@@ -193,7 +201,7 @@ export interface MissedTraining {
 /** Planned days in the past (max 28 days back) without any run that day, oldest first. */
 export function missedTrainings(today: string = isoDay()): MissedTraining[] {
   const from = Stats.addDays(today, -28)
-  const ran = new Set(allRuns().map((run) => Stats.dayOf(run.startedAt)))
+  const ran = trainedDays()
   return Store.trainings
     .all()
     .flatMap((record) => (record.plannedDates ?? []).filter((day) => day >= from && day < today && !ran.has(day)).map((day) => ({ id: record.id, name: record.name, day })))
@@ -262,6 +270,24 @@ export function runLine(run: { distance?: number | null; elapsed: number; avgHr?
   const pace = Stats.paceOf(run.distance, run.elapsed)
   if (pace) parts.push(`${Zones.formatPace(pace)} /km`)
   if (run.avgHr) parts.push(`♥ ${String(run.avgHr)}`)
+  return parts.join(' · ')
+}
+
+/** What a training of any sport amounted to; speed is in the unit of the sport. */
+export function workoutLine(run: Run): string {
+  const sport = sportOf(run)
+  if (sport === 'run') return run.activity ? activityLine(run.activity) : runLine(run)
+  const parts: string[] = []
+  const seconds = run.activity?.movingTime || run.elapsed
+  if (run.distance && hasDistance(sport)) {
+    parts.push(Workout.formatDistance(Math.round(run.distance)))
+    const pace = Stats.paceOf(run.distance, seconds)
+    if (pace && sport === 'ride') parts.push(`${(3600 / pace).toFixed(1).replace('.', ',')} km/u`)
+    else if (pace && sport === 'swim') parts.push(`${Zones.formatPace(pace / 10)} /100 m`)
+    else if (pace) parts.push(`${Zones.formatPace(pace)} /km`)
+  }
+  if (run.avgHr) parts.push(`♥ ${String(Math.round(run.avgHr))}`)
+  if (run.activity?.elevation && run.activity.elevation >= 20) parts.push(`↗ ${String(Math.round(run.activity.elevation))} m`)
   return parts.join(' · ')
 }
 

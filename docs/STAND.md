@@ -23,8 +23,8 @@ Bijgewerkt: 2026-12-10.
 | 2a | Nieuw ontwerp (ADR 0024): scherm Vandaag met 3D-atleet en zes sporten, live training, man of vrouw per account | PR 128 |
 | 2b | Scherm Pas: stappen per minuut en staplengte uit Strava, met advies | PR 130 |
 | 2c | Jaardoel als vlucht over een echte route (ADR 0025) | af (PR 131) |
-| 2c2 | Dashboard met 3D-lichaam | deze PR |
-| 2d | Sportfilter en sport kiezen bij loggen | open |
+| 2c2 | Dashboard met 3D-lichaam | af (PR 132) |
+| 2d | Sportfilter en sport kiezen bij loggen | deze PR |
 | 3 | Voortgang per sport | open |
 | 4 | Kracht: sets en herhalingen | open |
 

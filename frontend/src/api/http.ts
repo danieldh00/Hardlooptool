@@ -109,7 +109,12 @@ export function createApiClient(deps: ApiClientDeps = {}) {
 
   async function refreshCsrfToken(): Promise<string> {
     const response = await fetcher(CSRF_ENDPOINT, { credentials: 'same-origin' })
-    const token = readCookie(readCookies(), CSRF_COOKIE)
+    let token = readCookie(readCookies(), CSRF_COOKIE)
+    // Safari stores cookies in another process: a busy phone may show the new one a moment after the response.
+    for (let tries = 0; response.ok && token === null && tries < 20; tries += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      token = readCookie(readCookies(), CSRF_COOKIE)
+    }
     if (!response.ok || token === null) {
       throw new ApiError('Could not obtain a CSRF token', response.status, 'De server is niet bereikbaar.')
     }

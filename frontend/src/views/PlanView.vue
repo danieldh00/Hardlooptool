@@ -14,7 +14,7 @@ import SegmentBar from '@/components/ui/SegmentBar.vue'
 import StatTile from '@/components/ui/StatTile.vue'
 import WatchLink from '@/components/WatchLink.vue'
 import { showToast, syncNow } from '@/composables/useAppState'
-import { allRuns, describeTraining, formatDay, isoDay, missedTrainings, planTraining, shiftPlanning, shiftWeeksNeeded, skipMissed, stripSegments, unplanTraining, upcoming, visiblePrograms } from '@/domain/app-data'
+import { allRuns, trainedDays, describeTraining, formatDay, isoDay, missedTrainings, planTraining, shiftPlanning, shiftWeeksNeeded, skipMissed, stripSegments, unplanTraining, upcoming, visiblePrograms } from '@/domain/app-data'
 import * as Coach from '@/domain/coach'
 import * as Stats from '@/domain/stats'
 import { Store, track } from '@/domain/storage'
@@ -45,7 +45,7 @@ const rowKey = (day: string, id: string): string => `${id}|${day}`
 const current = computed(() => rows.value.find(({ day, record }) => rowKey(day, record.id) === selectedKey.value) ?? rows.value[0] ?? null)
 /** Month calendar: every planned day with the training names; a day with a run counts as done. */
 const monthEvents = computed(() => {
-  const ran = new Set(allRuns().map((run) => Stats.dayOf(run.startedAt)))
+  const ran = trainedDays()
   const events: Record<string, MonthEvent[]> = {}
   for (const record of all.value) {
     for (const day of record.plannedDates ?? []) (events[day] ??= []).push({ text: record.name, done: ran.has(day) })
@@ -64,7 +64,7 @@ const WEEKDAYS = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo']
 /** Current week: done = a run that day, planned = a planned training, today = the current day. */
 const week = computed<StripDay[]>(() => {
   const start = Stats.weekStart(today)
-  const ran = new Set(allRuns().map((run) => Stats.dayOf(run.startedAt)))
+  const ran = trainedDays()
   return WEEKDAYS.map((label, index) => {
     const day = Stats.addDays(start, index)
     const planned = all.value.some((record) => (record.plannedDates ?? []).includes(day))

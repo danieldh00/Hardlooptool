@@ -2,21 +2,26 @@
 import AppCard from '@/components/ui/AppCard.vue'
 import FormField from '@/components/ui/FormField.vue'
 import HintText from '@/components/ui/HintText.vue'
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
 import AppButton from '@/components/ui/AppButton.vue'
 import RunDataFields from '@/components/RunDataFields.vue'
 import { showToast, syncNow } from '@/composables/useAppState'
 import { isoDay, parseHr, parseKm } from '@/domain/app-data'
+import { hasDistance, isSport, SPORT_NAMES, type SportKind } from '@/domain/sport'
 import { Store } from '@/domain/storage'
 import { parseDuration } from '@/domain/workout'
+import SportPicker from '@/studio/SportPicker.vue'
 
-/** "Loopje toevoegen": a run without the app (race, loose run). */
+/** "Training toevoegen": any sport, done without the app. */
 const router = useRouter()
+const asked = useRoute().query.sport
+const sport = ref<SportKind>(isSport(asked) ? asked : 'run')
 const now = new Date()
 const today = isoDay(now)
-const name = ref('Loopje')
+const name = ref('')
+const usualName = computed(() => (sport.value === 'run' ? 'Loopje' : SPORT_NAMES[sport.value]))
 const day = ref(today)
 const time = ref(`${String(now.getHours()).padStart(2, '0')}:00`)
 const elapsedText = ref('')
@@ -30,7 +35,7 @@ function submit(): void {
     showToast('Vul de tijd in, bijv. 27:30')
     return
   }
-  const meters = parseKm(distance.value)
+  const meters = hasDistance(sport.value) ? parseKm(distance.value) : null
   const bpm = parseHr(avgHr.value)
   if (meters === undefined) {
     showToast('Afstand tussen 0,1 en 200 km')
@@ -49,7 +54,8 @@ function submit(): void {
   }
   Store.history.put({
     trainingId: null,
-    name: name.value.trim().slice(0, 80) || 'Loopje',
+    name: name.value.trim().slice(0, 80) || usualName.value,
+    sport: sport.value,
     startedAt,
     elapsed,
     planned: elapsed,
@@ -69,10 +75,14 @@ function submit(): void {
 
 <template>
   <section>
-    <h2>Loopje toevoegen</h2>
+    <h2>Training toevoegen</h2>
     <HintText>
-      Voor een wedstrijd of een loopje zonder de app. Telt mee voor je weekoverzicht, belasting en progressie.
+      Voor een training zonder de app. Telt mee op je dashboard en voor je jaardoel.
     </HintText>
+    <SportPicker
+      v-model="sport"
+      class="sport-pick-page"
+    />
     <AppCard
 as="form" class="log-form"
      
@@ -85,7 +95,7 @@ as="form" class="log-form"
         name="name"
         type="text"
         maxlength="80"
-        placeholder="Bijv. parkrun"
+        :placeholder="usualName"
       />
       <div class="field-row">
         <FormField
@@ -115,6 +125,7 @@ as="form" class="log-form"
       <RunDataFields
         v-model:distance="distance"
         v-model:avg-hr="avgHr"
+        :sport="sport"
       />
       <fieldset class="rpe">
         <legend>Hoe zwaar voelde het? <HintText as="span">optioneel</HintText></legend>

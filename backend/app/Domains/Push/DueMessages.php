@@ -28,6 +28,8 @@ final class DueMessages
     public static function compute(array $trainings, array $history, array $prefs, array $sent, CarbonImmutable $now, string $timeZone, array $activities = []): array
     {
         $activities = RunSports::onlyRuns($activities);
+        // A loose walk or ride does not tick off a planned run; a planned training of any sport does.
+        $trained = array_values(array_filter($history, static fn (array $h): bool => RunSports::isRun($h) || is_string($h['trainingId'] ?? null)));
         $local = $now->setTimezone($timeZone);
         $day = $local->format('Y-m-d');
         $time = $local->format('H:i');
@@ -47,7 +49,7 @@ final class DueMessages
                 }
             }
             if ($prefs['trainingDay']) {
-                $missed = self::missedSince($trainings, [...$history, ...$activities], $day, $timeZone);
+                $missed = self::missedSince($trainings, [...$trained, ...$activities], $day, $timeZone);
                 if ($missed !== []) {
                     $last = max(array_column($missed, 'day'));
                     if (! isset($sent["missed:{$last}"])) {
@@ -58,7 +60,7 @@ final class DueMessages
                 }
             }
             if ($prefs['load']) {
-                foreach (LoadWarnings::compute($history, $trainings, $day, $timeZone) as $w) {
+                foreach (LoadWarnings::compute(RunSports::onlyRuns($history), $trainings, $day, $timeZone) as $w) {
                     if (! in_array($w['code'], ['load', 'planned'], true)) {
                         continue;
                     }

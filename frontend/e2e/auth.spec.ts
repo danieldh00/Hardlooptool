@@ -13,6 +13,8 @@ test('sends a guest to the login screen and back to the requested page afterward
   await page.getByLabel('Wachtwoord').fill('een lang wachtwoord')
   await page.getByRole('button', { name: 'Inloggen' }).click()
 
+  // On failure this prints the message the form shows, which says more than an unchanged address.
+  await expect(page.locator('#app')).not.toContainText('Log in met je e-mailadres')
   await expect(page).toHaveURL(/#\/$/)
   await expect(page.getByRole('navigation')).toBeVisible()
 })

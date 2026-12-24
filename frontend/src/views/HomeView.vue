@@ -12,7 +12,7 @@ import CustomPlanCard from '@/components/CustomPlanCard.vue'
 import GoalCard from '@/components/GoalCard.vue'
 import ProgramCard from '@/components/ProgramCard.vue'
 import TrainingCard from '@/components/TrainingCard.vue'
-import { activeProgramId, allRuns, completedPresetIds, CUSTOM_PROGRAM, isoDay, ownTrainings, plansList, presetTrainingId, profile, weekTotals } from '@/domain/app-data'
+import { activeProgramId, allRuns, trainedDays, completedPresetIds, CUSTOM_PROGRAM, isoDay, ownTrainings, plansList, presetTrainingId, profile, weekTotals } from '@/domain/app-data'
 import * as Coach from '@/domain/coach'
 import AppCard from '@/components/ui/AppCard.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
@@ -37,7 +37,7 @@ const week = computed<StripDay[]>(() => {
   track()
   const today = isoDay()
   const start = Stats.weekStart(today)
-  const ran = new Set(allRuns().map((run) => Stats.dayOf(run.startedAt)))
+  const ran = trainedDays()
   return WEEKDAYS.map((label, index) => {
     const day = Stats.addDays(start, index)
     const planned = Store.trainings.all().some((training) => (training.plannedDates ?? []).includes(day))

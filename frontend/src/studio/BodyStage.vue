@@ -46,6 +46,7 @@ let body: Body | null = null
 let stop: (() => void) | undefined
 let gone = false
 let spin = 1.4
+let begun = 0
 let drag: number | null = null
 const state: BodyState = { sex: 0, rot: -1.1, tilt: 0.06, t: 0, form: 0, asp: 1, dpr: 1, sel: -1, beat: 0, H: 1, off: [0, 0], sc: 0.8, ph: 0.12 }
 
@@ -69,7 +70,9 @@ function draw(dt: number, quality: number, still: boolean): void {
   } else {
     state.t += dt
     state.ph += dt * 0.42
-    state.form = Math.min(1, state.form + dt / 1.9)
+    // On the clock, not per frame: the labels must also appear in time on a slow device.
+    begun = begun || performance.now()
+    state.form = Math.min(1, (performance.now() - begun) / 1900)
     state.beat = ((state.t * (props.heartRate ?? 55)) / 60) % 1
     if (drag === null) {
       spin = lerp(spin, 0.22, Math.min(1, dt * 1.6))

@@ -34,7 +34,7 @@ function draw(dt: number, quality: number, still: boolean): void {
     c.stroke()
   }
   const [x, y] = point(steps)
-  c.fillStyle = '#fff'
+  c.fillStyle = '#ff6f61'
   c.beginPath()
   c.arc(x, y, 4.5, 0, Math.PI * 2)
   c.fill()
