@@ -22,6 +22,7 @@ const router = createRouter({
     { path: '/settings/api', name: 'settings-api', component: () => import('@/views/AccessView.vue') },
     { path: '/settings/koppeling', name: 'settings-koppeling', component: () => import('@/views/ConnectionTestView.vue') },
     { path: '/settings/:page?', name: 'settings', component: () => import('@/views/SettingsView.vue') },
+    { path: '/pas', name: 'pas', component: () => import('@/views/StrideView.vue') },
     { path: '/route', name: 'route', component: () => import('@/views/RouteView.vue') },
     { path: '/garmin', name: 'garmin', component: () => import('@/views/GarminView.vue') },
     { path: '/progress', name: 'progress', component: () => import('@/views/ProgressView.vue') },
