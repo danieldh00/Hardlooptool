@@ -3,3 +3,5 @@
 ea3346a3753424ad6812aba801f70218b327b6c4:backend/tests/Feature/Domains/Auth/CreateOwnerCommandTest.php:generic-api-key:60
 # Test string with a newline in CredentialsApiTest (PR 51), replaced by str_repeat in a later commit.
 88b93aab8333ce546e4895908acde9cf81696bec:backend/tests/Feature/Domains/ExternalSource/CredentialsApiTest.php:generic-api-key:149
+# Test key string in GarminKeyTest (PR 122), replaced by str_repeat in the next commit.
+1708828422050797f728c5d5ccaa39d4cab8b3e2:backend/tests/Feature/Domains/Garmin/GarminKeyTest.php:generic-api-key:14
