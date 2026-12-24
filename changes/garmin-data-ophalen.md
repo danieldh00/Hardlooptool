@@ -2,4 +2,4 @@
 bump: minor
 ---
 
-Garmin-gegevens ophalen via de persoonlijke API: slaap, HRV, stress, Body Battery en dagoverzicht worden per dag opgeslagen, elk uur de laatste drie dagen bijgewerkt en met een knop of API-aanroep over een langere periode opgehaald (in blokken, zoals Garmin toestaat).
+Garmin-gegevens ophalen en tonen: slaap, HRV, rusthartslag, stress en Body Battery worden per dag opgeslagen (elk uur de laatste drie dagen, of met "Nu ophalen" tot 90 dagen terug) en staan op het nieuwe scherm Garmin met grafieken per onderwerp.

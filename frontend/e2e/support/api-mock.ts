@@ -30,5 +30,20 @@ export async function mockApi(page: Page, visitor: Visitor = 'owner'): Promise<M
     state.visitor = 'guest'
     return route.fulfill({ status: 204 })
   })
+  await page.route('**/api/garmin/status', (route) => route.fulfill({ json: { configured: true, expiresOn: null, daysLeft: null } }))
+  await page.route('**/api/garmin/days*', (route) => {
+    const to = new Date()
+    const day = (back: number): string => new Date(to.getTime() - back * 86_400_000).toISOString().slice(0, 10)
+    const from = day(29)
+    const summary: Record<string, unknown> = {}
+    const sleep: Record<string, unknown> = {}
+    const hrv: Record<string, unknown> = {}
+    for (let back = 0; back < 30; back += 1) {
+      summary[day(back)] = { heartRate: { restingValue: 48 + (back % 5) }, stress: { avgLevel: 25 + (back % 9) }, bodyBattery: { maxValue: 80 + (back % 12), minValue: 15 + (back % 7) } }
+      sleep[day(back)] = { sleepTimeSeconds: 25_000 + back * 90, deepSleepSeconds: 5000, remSleepSeconds: 5400, lightSleepSeconds: 13_000, awakeSleepSeconds: 1500, sleepScores: { overall: { value: 70 + (back % 15) } } }
+      hrv[day(back)] = { lastNightAvg: 60 + (back % 14), baseline: { balancedLow: 58, balancedUpper: 74 } }
+    }
+    return route.fulfill({ json: { from, to: day(0), kinds: { sleep, hrv, stress: {}, body_battery: {}, summary } } })
+  })
   return state
 }

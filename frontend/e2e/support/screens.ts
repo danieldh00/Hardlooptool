@@ -29,6 +29,7 @@ export const screens: Screen[] = [
   { name: 'settings-koppeling', path: '/#/settings/koppeling', view: 'src/views/ConnectionTestView.vue' },
   { name: 'route', path: '/#/route', view: 'src/views/RouteView.vue' },
   { name: 'progress', path: '/#/progress', view: 'src/views/ProgressView.vue' },
+  { name: 'garmin', path: '/#/garmin', view: 'src/views/GarminView.vue' },
   { name: 'week', path: '/#/week', view: 'src/views/WeekView.vue' },
   { name: 'log-new', path: '/#/log/new', view: 'src/views/AddRunView.vue' },
   { name: 'run', path: '/#/run/preset:start-to-run-1', view: 'src/views/RunView.vue' },
