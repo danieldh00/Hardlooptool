@@ -4,9 +4,12 @@ namespace Tests\Feature\Domains\Strava;
 
 use App\Domains\Integrations\IntegrationStore;
 use App\Domains\Strava\StravaConfig;
+use App\Domains\Strava\StravaSync;
 use App\Domains\Strava\SyncStravaJob;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Factory;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -53,26 +56,27 @@ final class StravaTest extends TestCase
         $this->assertSame(str_repeat('cd', 20), app(StravaConfig::class)->credentials()['clientSecret'] ?? null);
     }
 
-    public function test_sync_imports_runs_only_and_keeps_them_in_the_snapshot(): void
+    public function test_sync_imports_every_sport_and_keeps_them_in_the_snapshot(): void
     {
         $this->connect();
         Http::fake([
-            'www.strava.com/api/v3/athlete/activities*' => Http::response([
+            'www.strava.com/api/v3/athlete/activities*' => Http::sequence()->push([
                 ['id' => 111, 'name' => 'Ochtendloop', 'sport_type' => 'Run', 'start_date' => '2026-12-01T07:00:00Z', 'distance' => 5000.4, 'moving_time' => 1500, 'elapsed_time' => 1550, 'total_elevation_gain' => 12.2, 'average_heartrate' => 150.4],
                 ['id' => 222, 'name' => 'Fietsen', 'sport_type' => 'Ride', 'start_date' => '2026-12-01T09:00:00Z', 'distance' => 20000],
-            ]),
+            ])->whenEmpty(Http::response([])),
             'www.strava.com/api/v3/athlete' => Http::response(['shoes' => [['id' => 'g1', 'name' => 'Nikes', 'distance' => 123456.7, 'primary' => true]]]),
+            'www.strava.com/api/v3/activities/222*' => Http::response(null, 404),
             'www.strava.com/api/v3/activities/111/streams*' => Http::response(['time' => ['data' => [0, 100, 200]], 'distance' => ['data' => [0, 400, 800]]]),
             'www.strava.com/api/v3/activities/111' => Http::response(['laps' => []]),
         ]);
 
         $this->actingAs(User::factory()->create())->postJson('/api/strava/sync')->assertOk()
-            ->assertJsonPath('imported', 1)->assertJsonPath('shoes.0.name', 'Nikes');
+            ->assertJsonPath('imported', 2)->assertJsonPath('shoes.0.name', 'Nikes');
 
         $activities = $this->getJson('/api/sync')->assertOk()->json('activities');
         $this->assertIsArray($activities);
-        $this->assertCount(1, $activities);
-        $first = $activities[0];
+        $this->assertCount(2, $activities);
+        $first = array_column($activities, null, 'id')['strava-111'] ?? null;
         $this->assertIsArray($first);
         $this->assertSame('strava-111', $first['id'] ?? null);
         $this->assertSame('ok', $first['detail'] ?? null);
@@ -108,40 +112,96 @@ final class StravaTest extends TestCase
         $this->actingAs(User::factory()->create())->getJson('/api/activities/strava-999999/detail')->assertNotFound();
     }
 
-    public function test_sync_walks_back_through_the_whole_history_and_is_resumable(): void
+    /**
+     * @return list<array{id: int, sport_type: string, start_date: string, distance: int}>
+     */
+    private function history(): array
     {
-        $this->connect();
-        $page = static fn (int $firstId, int $count, int $startTs): array => array_map(
-            static fn (int $i): array => ['id' => $firstId + $i, 'sport_type' => 'Run', 'start_date' => gmdate('Y-m-d\\TH:i:s\\Z', $startTs - $i * 86400), 'distance' => 5000],
-            range(0, $count - 1),
-        );
-        $full = $page(1000, 200, strtotime('2025-01-01T00:00:00Z'));
-        $old = $page(5000, 3, strtotime('2019-03-01T00:00:00Z'));
-        $old[1]['sport_type'] = 'Ride';
-        Http::fake(function ($request) use ($full, $old) {
-            $url = $request->url();
-            if (str_contains($url, '/athlete/activities')) {
-                parse_str((string) parse_url($url, PHP_URL_QUERY), $q);
-                if (isset($q['after'])) {
-                    return Http::response([]);
-                }
+        $out = [];
+        foreach (['2026-12-20', '2025-06-01', '2023-03-01', '2019-03-02', '2019-03-01'] as $index => $day) {
+            $out[] = ['id' => 1000 + $index, 'sport_type' => $index === 3 ? 'Ride' : 'Run', 'start_date' => $day.'T08:00:00Z', 'distance' => 5000];
+        }
 
-                $before = (int) $q['before'];
+        return $out;
+    }
 
-                return Http::response($before > strtotime('2025-01-02') ? $full : ($before > strtotime('2019-03-02') ? $old : []));
+    /**
+     * Strava with short pages of two activities, newest first, like the real API may do.
+     *
+     * @param  array<string, string>  $headers
+     */
+    private function fakeHistory(array $headers = []): void
+    {
+        Http::fake(function (Request $request) use ($headers) {
+            if (! str_contains($request->url(), '/athlete/activities')) {
+                return Http::response(null, 404, $headers);
             }
+            $query = $request->data();
+            $after = is_numeric($query['after'] ?? null) ? (int) $query['after'] : null;
+            $before = is_numeric($query['before'] ?? null) ? (int) $query['before'] : PHP_INT_MAX;
+            $hits = array_values(array_filter($this->history(), static function (array $a) use ($after, $before): bool {
+                $start = (int) strtotime($a['start_date']);
 
-            return Http::response(null, 404);
+                return $start < $before && ($after === null || $start > $after);
+            }));
+            $page = is_numeric($query['page'] ?? null) ? (int) $query['page'] : 1;
+
+            return Http::response(array_slice($hits, ($page - 1) * 2, 2), 200, $headers);
         });
+    }
 
-        $this->actingAs(User::factory()->create())->postJson('/api/strava/sync')->assertOk();
-        $ids = array_column($this->getJson('/api/sync')->json('activities'), 'id');
-        $this->assertContains('strava-1000', $ids);
-        $this->assertContains('strava-5000', $ids);
-        $this->assertCount(203, array_unique($ids));
+    /**
+     * @return list<string>
+     */
+    private function storedIds(): array
+    {
+        $ids = [];
+        foreach (DB::table('activities')->orderBy('legacy_id')->pluck('legacy_id') as $id) {
+            $ids[] = is_string($id) ? $id : '';
+        }
 
-        // A second sync stores nothing twice.
-        $this->actingAs(User::factory()->create())->postJson('/api/strava/sync')->assertOk();
-        $this->assertCount(203, array_unique(array_column($this->getJson('/api/sync')->json('activities'), 'id')));
+        return $ids;
+    }
+
+    public function test_background_sync_fetches_the_whole_history_of_every_sport_once(): void
+    {
+        $this->travelTo('2026-12-24T12:00:00Z');
+        $this->connect();
+        $this->fakeHistory();
+        $sync = app(StravaSync::class);
+
+        $this->assertSame(5, $sync->sync(background: true)['imported']);
+        $this->assertSame(['strava-1000', 'strava-1001', 'strava-1002', 'strava-1003', 'strava-1004'], $this->storedIds());
+        $this->assertSame('Ride', DB::table('activities')->where('legacy_id', 'strava-1003')->value('sport'));
+        $this->assertTrue(app(IntegrationStore::class)->get('strava')['backfillDone'] ?? null);
+        $this->assertFalse($sync->pending());
+
+        $sync->sync(background: true);
+        $this->assertCount(5, $this->storedIds());
+    }
+
+    public function test_backfill_pauses_near_the_strava_limit_and_continues_later(): void
+    {
+        $this->travelTo('2026-12-24T12:00:00Z');
+        $this->connect();
+        $this->fakeHistory(['X-ReadRateLimit-Limit' => '100,1000', 'X-ReadRateLimit-Usage' => '10,850']);
+        app(StravaSync::class)->sync(background: true);
+        $this->assertSame(['strava-1000'], $this->storedIds());
+        $this->assertTrue(app(StravaSync::class)->pending());
+
+        Http::swap(new Factory);
+        $this->fakeHistory();
+        app()->forgetInstance(StravaSync::class);
+        app(StravaSync::class)->sync(background: true);
+        $this->assertCount(5, $this->storedIds());
+    }
+
+    public function test_sync_from_the_screen_leaves_the_history_to_the_background(): void
+    {
+        $this->travelTo('2026-12-24T12:00:00Z');
+        $this->connect();
+        $this->fakeHistory();
+        $this->actingAs(User::factory()->create())->postJson('/api/strava/sync')->assertOk()->assertJsonPath('imported', 1);
+        $this->assertTrue(app(StravaSync::class)->pending());
     }
 }

@@ -20,8 +20,10 @@ final class RunSports
     }
 
     /**
-     * @param  list<array<mixed, mixed>>  $activities
-     * @return list<array<mixed, mixed>>
+     * @template T of array<mixed, mixed>
+     *
+     * @param  list<T>  $activities
+     * @return list<T>
      */
     public static function onlyRuns(array $activities): array
     {

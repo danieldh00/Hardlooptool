@@ -16,6 +16,9 @@ final class SyncStravaJob implements ShouldBeUnique, ShouldQueue
 
     public int $tries = 1;
 
+    /** Below the queue's retry_after (90 s) and the Strava lock (120 s). */
+    public int $timeout = 85;
+
     public int $uniqueFor = 300;
 
     public function handle(StravaSync $sync, StravaClient $client, IntegrationLog $log): void
@@ -24,7 +27,7 @@ final class SyncStravaJob implements ShouldBeUnique, ShouldQueue
             return;
         }
         try {
-            $sync->sync();
+            $sync->sync(background: true);
         } catch (StravaException $e) {
             $log->write('strava', 'error', 'Sync mislukt: '.$e->getMessage());
         }

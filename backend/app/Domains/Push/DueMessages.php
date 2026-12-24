@@ -27,7 +27,7 @@ final class DueMessages
      */
     public static function compute(array $trainings, array $history, array $prefs, array $sent, CarbonImmutable $now, string $timeZone, array $activities = []): array
     {
-        $activities = RunSports::onlyRuns(array_values(array_filter($activities, 'is_array')));
+        $activities = RunSports::onlyRuns($activities);
         $local = $now->setTimezone($timeZone);
         $day = $local->format('Y-m-d');
         $time = $local->format('H:i');

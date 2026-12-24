@@ -22,6 +22,11 @@ final class StravaClient
 
     public const SCOPE = 'read,activity:read_all,profile:read_all';
 
+    /** Share of Strava's read limit the background import may use; the rest stays free for new runs and opened runs. */
+    private const BACKGROUND_SHARE = 0.8;
+
+    private bool $quotaLow = false;
+
     public function __construct(
         private readonly IntegrationStore $store,
         private readonly StravaConfig $config,
@@ -116,6 +121,7 @@ final class StravaClient
     {
         $token = $tokens['accessToken'] ?? null;
         $response = $this->send(fn () => Http::timeout(15)->withToken(is_string($token) ? $token : '')->get(self::API.$path, $query));
+        $this->quotaLow = self::nearLimit($response->header('X-ReadRateLimit-Usage'), $response->header('X-ReadRateLimit-Limit'));
         if ($allow404 && $response->status() === 404) {
             return null;
         }
@@ -211,6 +217,25 @@ final class StravaClient
         } catch (ConnectionException) {
             throw new StravaException('Strava is niet bereikbaar', 502, 'strava_error');
         }
+    }
+
+    /** True when the last response said that most of the 15-minute or daily read limit is used. */
+    public function quotaLow(): bool
+    {
+        return $this->quotaLow;
+    }
+
+    /** Both headers hold "15 minutes,day", for example "90,400" and "100,1000". */
+    private static function nearLimit(string $usage, string $limit): bool
+    {
+        $used = explode(',', $usage);
+        foreach (explode(',', $limit) as $index => $max) {
+            if ((int) $max > 0 && (int) ($used[$index] ?? 0) >= (int) $max * self::BACKGROUND_SHARE) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function ms(mixed $seconds): int
