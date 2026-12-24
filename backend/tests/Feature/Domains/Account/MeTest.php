@@ -27,6 +27,10 @@ final class MeTest extends TestCase
                 'name' => 'Daniël',
                 'email' => 'daniel@example.com',
                 'athlete' => null,
+                'heightCm' => null,
+                'inseamCm' => null,
+                'birthYear' => null,
+                'weightKg' => null,
             ]);
     }
 
@@ -55,5 +59,37 @@ final class MeTest extends TestCase
 
         $this->actingAs($user)->putJson('/api/me/athlete', ['athlete' => 'robot'])->assertUnprocessable();
         $this->assertNull($user->refresh()->athlete);
+    }
+
+    public function test_guest_cannot_set_the_physique(): void
+    {
+        $this->putJson('/api/me/physique', ['heightCm' => 184, 'inseamCm' => null, 'birthYear' => null, 'weightKg' => null])->assertUnauthorized();
+    }
+
+    public function test_physique_is_stored_per_user_and_null_clears_it(): void
+    {
+        $user = User::factory()->create();
+        $other = User::factory()->create();
+        $physique = ['heightCm' => 184, 'inseamCm' => 86, 'birthYear' => 1990, 'weightKg' => 78];
+
+        $this->actingAs($user)->putJson('/api/me/physique', $physique)->assertOk()->assertExactJson($physique);
+        $this->getJson('/api/me')->assertOk()->assertJson($physique);
+        $this->assertNull($other->refresh()->height_cm);
+
+        $this->putJson('/api/me/physique', ['heightCm' => 184, 'inseamCm' => null, 'birthYear' => null, 'weightKg' => null])->assertOk();
+        $this->getJson('/api/me')->assertOk()->assertJson(['heightCm' => 184, 'inseamCm' => null, 'birthYear' => null, 'weightKg' => null]);
+    }
+
+    public function test_impossible_physique_is_rejected(): void
+    {
+        $user = User::factory()->create();
+        $valid = ['heightCm' => 184, 'inseamCm' => 86, 'birthYear' => 1990, 'weightKg' => 78];
+
+        $this->actingAs($user);
+        foreach ([['heightCm' => 30], ['heightCm' => 'lang'], ['inseamCm' => 200], ['birthYear' => 1800], ['birthYear' => 3000], ['weightKg' => 5]] as $wrong) {
+            $this->putJson('/api/me/physique', [...$valid, ...$wrong])->assertUnprocessable()->assertJsonValidationErrors(array_key_first($wrong));
+        }
+        $this->putJson('/api/me/physique', ['heightCm' => 184])->assertUnprocessable();
+        $this->assertNull($user->refresh()->height_cm);
     }
 }

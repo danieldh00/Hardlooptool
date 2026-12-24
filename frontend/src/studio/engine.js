@@ -583,8 +583,9 @@ function athlete3(c, ox, oy, u, P, w, pal, S) {
     i = w.indexOf(Math.max(...w)),
     id = SPORTS[i].id,
     mixn = (k, d) => w.reduce((a, v, j) => a + v * (FO[SPORTS[j].id][k] ?? d), 0) / (w.reduce((a, v) => a + v, 0) || 1),
-    o = { twist: mixn('twist', 0.1), spread: mixn('spread', 0.17), cross: mixn('cross', 0), hip: mixn('hip', 0.3) }
+    o = { leg: S.leg, twist: mixn('twist', 0.1), spread: mixn('spread', 0.17), cross: mixn('cross', 0), hip: mixn('hip', 0.3) }
   if (w[1] > 0.6) o.grip = [0.42 - P[0], -0.965 - P[1]]
+  u *= S.size ?? 1
   B.sex = S.sex === 'f' ? 1 : 0
   B.wear = i
   B.fist = i !== 2 && i !== 5

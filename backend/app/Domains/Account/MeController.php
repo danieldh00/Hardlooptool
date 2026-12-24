@@ -21,6 +21,10 @@ final class MeController
             'name' => $user->name,
             'email' => $user->email,
             'athlete' => $user->athlete,
+            'heightCm' => $user->height_cm,
+            'inseamCm' => $user->inseam_cm,
+            'birthYear' => $user->birth_year,
+            'weightKg' => $user->weight_kg,
         ]);
     }
 }

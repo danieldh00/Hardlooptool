@@ -1,7 +1,8 @@
 import { computed } from 'vue'
 
-import { saveAthlete, type Athlete } from '@/api/auth'
-import { session, setAthlete } from '@/session'
+import { saveAthlete, savePhysique, type Athlete, type Physique } from '@/api/auth'
+import { patchUser, session } from '@/session'
+import type { Stature } from '@/studio/stature'
 
 /** Which athlete to draw. Stored with the account, so it is asked once and follows the user to every device. */
 export const athleteSex = computed<'m' | 'f'>(() => (session.user?.athlete === 'female' ? 'f' : 'm'))
@@ -9,7 +10,28 @@ export const athleteSex = computed<'m' | 'f'>(() => (session.user?.athlete === '
 /** True for a signed-in user who has not picked an athlete yet. */
 export const athleteUnknown = computed(() => session.user !== null && session.user.athlete === null)
 
+const metres = (cm: number | null | undefined): number | null => (cm ? cm / 100 : null)
+
+/** Height and inseam in metres, for the build of the athlete. */
+export const athleteStature = computed<Stature>(() => ({ tall: metres(session.user?.heightCm), inseam: metres(session.user?.inseamCm) }))
+
+/** True for a user with an athlete but without a height (not for a backend that does not know the field yet). */
+export const heightUnknown = computed(() => Boolean(session.user?.athlete) && session.user?.heightCm === null)
+
+/** Estimated maximum heart rate for the age (Tanaka 2001: 208 - 0.7 x age). Null without a year of birth. */
+export function estimatedMaxHr(year = new Date().getFullYear()): number | null {
+  const born = session.user?.birthYear
+  return born ? Math.round(208 - 0.7 * (year - born)) : null
+}
+
 export async function chooseAthlete(athlete: Athlete): Promise<void> {
   await saveAthlete(athlete)
-  setAthlete(athlete)
+  patchUser({ athlete })
+}
+
+export async function changePhysique(changes: Partial<Physique>): Promise<void> {
+  const { heightCm = null, inseamCm = null, birthYear = null, weightKg = null } = session.user ?? {}
+  const physique = { heightCm, inseamCm, birthYear, weightKg, ...changes }
+  await savePhysique(physique)
+  patchUser(physique)
 }

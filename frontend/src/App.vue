@@ -4,8 +4,9 @@ import { RouterLink, RouterView, useRoute } from 'vue-router'
 
 import TabBar from '@/components/ui/TabBar.vue'
 import { earlySyncBusy, online, statusText, syncNow, toast, updateStatus } from '@/composables/useAppState'
-import { athleteUnknown } from '@/composables/useAthlete'
+import { athleteUnknown, heightUnknown } from '@/composables/useAthlete'
 import { refreshWhenOutdated } from '@/composables/useFreshBuild'
+import { Store } from '@/domain/storage'
 import { session } from '@/session'
 
 /**
@@ -15,6 +16,9 @@ import { session } from '@/session'
 const route = useRoute()
 /** Asked once per account, so nobody downloads this again after answering. */
 const AthleteChoice = defineAsyncComponent(() => import('@/components/AthleteChoice.vue'))
+/** Asked once and easy to put off: only on the screens with the athlete, never during a training. */
+const HeightPrompt = defineAsyncComponent(() => import('@/components/HeightPrompt.vue'))
+const askHeight = computed(() => heightUnknown.value && ['home', 'dashboard', 'pas'].includes(section.value) && !Store.settings().heightAsked)
 
 const tabs = [
   { to: '/', icon: 'home', label: 'Vandaag', name: 'home' },
@@ -127,6 +131,7 @@ onBeforeUnmount(() => {
     :active="section"
   />
   <AthleteChoice v-if="athleteUnknown && section !== 'run'" />
+  <HeightPrompt v-if="askHeight" />
   <div
     id="toast"
     class="toast"

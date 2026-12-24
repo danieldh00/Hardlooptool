@@ -1,6 +1,6 @@
 import { readonly, ref } from 'vue'
 
-import { fetchMe, logout as apiLogout, type Athlete, type Me } from './api/auth'
+import { fetchMe, logout as apiLogout, type Me } from './api/auth'
 import { ApiError } from './api/errors'
 import type { ApiClient } from './api/http'
 
@@ -81,9 +81,9 @@ export function forgetUser(): void {
   user.value = null
 }
 
-/** The athlete was saved on the server: show it right away. */
-export function setAthlete(athlete: Athlete): void {
-  if (user.value) user.value = { ...user.value, athlete }
+/** These details of the user were saved on the server: show them right away. */
+export function patchUser(changes: Partial<Me>): void {
+  if (user.value) user.value = { ...user.value, ...changes }
 }
 
 let pendingResync: { generation: number; promise: Promise<void> } | null = null

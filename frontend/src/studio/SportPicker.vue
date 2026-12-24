@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue'
 
-import { athleteSex } from '@/composables/useAthlete'
+import { athleteSex, athleteStature } from '@/composables/useAthlete'
 import type { SportKind } from '@/domain/sport'
 
 import { advance, athlete, blend, css, SPORTS, TAU, type Rgb } from './engine.js'
 import { fitCanvas, newScene, reducedMotion, runLoop } from './scene'
+import { applyStature } from './stature'
 
 /** Six small living scenes, one per sport. */
 const model = defineModel<SportKind>({ required: true })
@@ -26,6 +27,7 @@ function drawItem(index: number, canvas: HTMLCanvasElement, dt: number, still: b
   const h = canvas.clientHeight
   const at = { gy: h - 9, u: ((h - 42) / 1.85) * (swim ? 0.95 : item.id === 'mobility' ? 0.86 : 1), cx: w * (swim ? 0.52 : 0.6) }
   scene.sex = athleteSex.value
+  applyStature(scene, athleteStature.value)
   if (!still) advance(scene, dt)
   c.fillStyle = colour(index, 's1')
   c.fillRect(0, 0, w, h)

@@ -5,6 +5,10 @@ export const owner = {
   name: 'Daniël',
   email: 'daniel@example.com',
   athlete: 'male',
+  heightCm: 175,
+  inseamCm: null,
+  birthYear: null,
+  weightKg: null,
 }
 
 /** Who the mocked API thinks is visiting. */

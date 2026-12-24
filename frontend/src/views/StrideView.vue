@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from
 
 import { fetchActivityDetail } from '@/api/activities'
 import AppButton from '@/components/ui/AppButton.vue'
-import { athleteSex } from '@/composables/useAthlete'
+import { athleteSex, athleteStature } from '@/composables/useAthlete'
 import { useMetronome } from '@/composables/useMetronome'
 import { formatDate } from '@/domain/app-data'
 import { sportFromProvider } from '@/domain/sport'
@@ -59,7 +59,7 @@ const outdated = computed(() => {
 
 const session = computed(() => sessions.value.find((item) => item.id === picked.value) ?? null)
 const stats = computed(() => session.value?.stats ?? null)
-const advice = computed(() => (stats.value ? stepAdvice(stats.value, session.value?.walking ?? false) : null))
+const advice = computed(() => (stats.value ? stepAdvice(stats.value, session.value?.walking ?? false, athleteStature.value.tall) : null))
 const hasGoal = computed(() => advice.value !== null && advice.value.cadence !== stats.value?.cadence)
 const shown = computed(() => {
   if (!stats.value || !advice.value) return null
@@ -117,6 +117,7 @@ onMounted(() => {
     const c = fitCanvas(canvas.value, quality)
     if (!c) return
     stride.scene.sex = athleteSex.value
+    stride.stature = athleteStature.value
     stride.draw(c, canvas.value.clientWidth, canvas.value.clientHeight, goal.value, dt, slow.value, still)
     if (beat.value) beat.value.style.transform = `scale(${1 + stride.pulse * 0.9})`
   })

@@ -18,6 +18,10 @@ use Illuminate\Notifications\Notifiable;
  * @property string $email
  * @property string $password
  * @property string|null $athlete
+ * @property int|null $height_cm
+ * @property int|null $inseam_cm
+ * @property int|null $birth_year
+ * @property int|null $weight_kg
  */
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'remember_token'])]
@@ -31,7 +35,7 @@ class User extends Authenticatable
      *
      * @var array<string, mixed>
      */
-    protected $attributes = ['athlete' => null];
+    protected $attributes = ['athlete' => null, 'height_cm' => null, 'inseam_cm' => null, 'birth_year' => null, 'weight_kg' => null];
 
     /**
      * Get the attributes that should be cast.
@@ -43,6 +47,10 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'immutable_datetime',
             'password' => 'hashed',
+            'height_cm' => 'integer',
+            'inseam_cm' => 'integer',
+            'birth_year' => 'integer',
+            'weight_kg' => 'integer',
         ];
     }
 }

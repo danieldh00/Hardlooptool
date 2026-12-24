@@ -16,6 +16,7 @@ import SelectField from '@/components/ui/SelectField.vue'
 import SheetPanel from '@/components/ui/SheetPanel.vue'
 import StatTile from '@/components/ui/StatTile.vue'
 import { isOnline, showToast, syncNow } from '@/composables/useAppState'
+import { estimatedMaxHr } from '@/composables/useAthlete'
 import { allRuns, CUSTOM_PROGRAM, currentVdot, daysUntil, formatDay, isoDay, plansList, profile, saveProfile, targetText } from '@/domain/app-data'
 import * as Coach from '@/domain/coach'
 import * as Stats from '@/domain/stats'
@@ -58,6 +59,7 @@ interface LevelForm { raceDistance: string; raceTime: string; raceDate: string; 
 interface GoalForm { goalName: string; goalDistance: string; goalDate: string; goalTime: string }
 interface PlanForm { goalDistance: string; goalDate: string; startDate: string; days: string }
 
+const estimate = computed(() => estimatedMaxHr())
 const level = reactive<LevelForm>({ raceDistance: '', raceTime: '', raceDate: '', maxHr: '', restHr: '' })
 const goal = reactive<GoalForm>({ goalName: '', goalDistance: '', goalDate: '', goalTime: '' })
 const plan = reactive<PlanForm>({ goalDistance: '5000', goalDate: '', startDate: tomorrow, days: '2' })
@@ -284,6 +286,12 @@ function removePlan(id: string): void {
           max="110"
         />
       </div>
+      <HintText v-if="!level.maxHr && estimate">
+        Weet je je maximum niet? Voor jouw leeftijd is het ongeveer {{ estimate }}.
+        <AppButton @click="level.maxHr = String(estimate)">
+          Vul {{ estimate }} in
+        </AppButton>
+      </HintText>
       <AppButton
         variant="primary"
         type="submit"

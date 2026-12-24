@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { stepAdvice, stepStats } from '../steps'
+import { lowCadence, stepAdvice, stepStats } from '../steps'
 
 /** `minutes` at a constant speed, one sample per second. */
 function streams(cadence: number, speed: number, minutes: number) {
@@ -35,5 +35,16 @@ describe('steps from watch data', () => {
     expect(stepAdvice(low, false).cadence).toBe(168)
     expect(stepAdvice(low, false).length).toBeLessThan(low.length)
     expect(stepAdvice(good, false).cadence).toBe(good.cadence)
+  })
+
+  it('expects fewer steps from a tall runner and more from a short one', () => {
+    expect(lowCadence(null)).toBe(168)
+    expect(lowCadence(1.75)).toBe(168)
+    expect(lowCadence(1.95)).toBe(158)
+    expect(lowCadence(1.6)).toBe(176)
+    const stats = stepStats(streams(82, 2.6, 20), false)
+    if (!stats) throw new Error('expected stats')
+    expect(stepAdvice(stats, false, 1.95).title).toBe('Zo houden.')
+    expect(stepAdvice(stats, false, 1.7).cadence).toBe(172)
   })
 })
