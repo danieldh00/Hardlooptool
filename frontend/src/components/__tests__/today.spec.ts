@@ -17,7 +17,8 @@ const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '
 /** Canvas context that accepts every call and remembers numbers that a browser would refuse. */
 function fakeContext(bad: string[]): CanvasRenderingContext2D {
   const gradient = { addColorStop: () => undefined }
-  return new Proxy({}, {
+  const memory: Record<string, unknown> = {}
+  return new Proxy(memory, {
     get: (own, name: string) =>
       own[name] ??
       ((...args: unknown[]) => {
