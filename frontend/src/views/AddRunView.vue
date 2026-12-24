@@ -7,10 +7,12 @@ import { useRoute, useRouter } from 'vue-router'
 
 import AppButton from '@/components/ui/AppButton.vue'
 import RunDataFields from '@/components/RunDataFields.vue'
+import SetEditor from '@/components/SetEditor.vue'
 import { showToast, syncNow } from '@/composables/useAppState'
 import { isoDay, parseHr, parseKm } from '@/domain/app-data'
 import { hasDistance, isSport, SPORT_NAMES, type SportKind } from '@/domain/sport'
 import { Store } from '@/domain/storage'
+import type { StrengthSet } from '@/domain/types'
 import { parseDuration } from '@/domain/workout'
 import SportPicker from '@/studio/SportPicker.vue'
 
@@ -28,6 +30,7 @@ const elapsedText = ref('')
 const distance = ref('')
 const avgHr = ref('')
 const rpe = ref(0)
+const sets = ref<StrengthSet[]>([])
 
 function submit(): void {
   const elapsed = elapsedText.value.trim() ? parseDuration(elapsedText.value) : null
@@ -66,6 +69,7 @@ function submit(): void {
     painLevel: null,
     distance: meters,
     avgHr: bpm,
+    ...(sport.value === 'strength' && sets.value.length > 0 ? { sets: sets.value } : {}),
   })
   void syncNow()
   showToast('Toegevoegd')
@@ -121,6 +125,10 @@ as="form" class="log-form"
         type="text"
         inputmode="numeric"
         placeholder="u:mm:ss of mm:ss"
+      />
+      <SetEditor
+        v-if="sport === 'strength'"
+        v-model="sets"
       />
       <RunDataFields
         v-model:distance="distance"

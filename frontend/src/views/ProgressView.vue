@@ -3,17 +3,42 @@ import PageHeader from '@/components/ui/PageHeader.vue'
 import ChipTag from '@/components/ui/ChipTag.vue'
 import AppCard from '@/components/ui/AppCard.vue'
 import HintText from '@/components/ui/HintText.vue'
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 
 import AppButton from '@/components/ui/AppButton.vue'
 import LineChart from '@/components/LineChart.vue'
-import { allRuns, formatDate, profile } from '@/domain/app-data'
+import SportFilter from '@/components/SportFilter.vue'
+import SportProgress from '@/components/SportProgress.vue'
+import { allRuns, allWorkouts, formatDate, isoDay, profile } from '@/domain/app-data'
 import { steadyFilter, summary } from '@/domain/progress'
+import { hasDistance, isSport, SPORTS, type SportKind } from '@/domain/sport'
 import { Store, track } from '@/domain/storage'
 import { formatDistance, formatDuration, findPreset } from '@/domain/workout'
 import { formatPace, predictTime } from '@/domain/zones'
+import SceneStage from '@/studio/SceneStage.vue'
 
-/** "Progressie": records, pace at equal heart rate and predicted 5 km. */
+/** "Progressie", per sport. Running: records, pace at equal heart rate and predicted 5 km. */
+const asked = useRoute().query.sport
+const sport = ref<SportKind | null>(isSport(asked) ? asked : null)
+const year = isoDay().slice(0, 4)
+const sports = computed(() => {
+  track()
+  const all = allWorkouts()
+  return SPORTS.filter((kind) => kind === 'run' || all.some((workout) => workout.sport === kind))
+})
+const shown = computed<SportKind>(() => sport.value ?? 'run')
+watch(shown, (kind) => (sport.value = kind), { immediate: true })
+/** The big number behind the athlete: predicted 5 km for running, otherwise what you did this year. */
+const headline = computed(() => {
+  track()
+  if (shown.value === 'run') return data.value.sum.prediction?.time ? formatDuration(data.value.sum.prediction.time) : ''
+  const own = allWorkouts().filter((workout) => workout.sport === shown.value && isoDay(new Date(workout.startedAt)).startsWith(year))
+  const km = Math.round(own.reduce((total, workout) => total + (workout.distance ?? 0), 0) / 1000)
+  if (hasDistance(shown.value) && km >= 1) return `${String(km)} km`
+  return own.length > 0 ? `${String(own.length)} keer` : ''
+})
+
 const MONTHS = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec']
 const monthLabel = (key: string): string => MONTHS[Number(key.slice(5)) - 1] ?? ''
 
@@ -52,13 +77,30 @@ const sourceText = computed(() => {
         Geschiedenis
       </AppButton>
     </PageHeader>
+    <SceneStage
+      v-if="headline"
+      :key="shown"
+      class="start-scene progress-scene"
+      :sport="shown"
+      :title="headline"
+      :effort="0.45"
+    />
+    <SportFilter
+      v-model="sport"
+      :sports="sports"
+    />
+    <SportProgress
+      v-if="shown !== 'run'"
+      :sport="shown"
+    />
+    <template v-else>
     <AppCard
       v-if="data.sum.counted === 0"
      
     >
       <h3>Nog geen gegevens</h3>
       <p class="small">
-        Vul bij een loopje de <strong>afstand</strong> en je <strong>gemiddelde hartslag</strong> in (potlood in de geschiedenis, of direct na het lopen). Staat het niet in de app, voeg het dan toe met <RouterLink to="/log/new">＋ Loopje</RouterLink>.
+        Vul bij een loopje de <strong>afstand</strong> en je <strong>gemiddelde hartslag</strong> in (potlood in de geschiedenis, of direct na het lopen). Staat het niet in de app, voeg het dan toe met <RouterLink to="/log/new">+ Training</RouterLink>.
       </p>
       <HintText>
         Zodra er een automatische koppeling met je horloge is, komen deze gegevens vanzelf binnen.
@@ -156,5 +198,6 @@ const sourceText = computed(() => {
         </p>
       </template>
     </AppCard>
+    </template>
   </section>
 </template>

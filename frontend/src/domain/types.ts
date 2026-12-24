@@ -34,6 +34,15 @@ export interface HistoryRecord extends SyncMeta {
   activityId?: string | null
   /** Missing means run. */
   sport?: SportKind
+  /** Strength only: the sets in the order they were done. */
+  sets?: StrengthSet[] | null
+}
+
+export interface StrengthSet {
+  exercise: string
+  reps: number
+  /** Null without weight. */
+  kg: number | null
 }
 
 /** A server-only activity (Strava or Apple Health). */

@@ -270,6 +270,20 @@ final class SyncTest extends TestCase
         $this->assertSame(self::T + 7, $response->json('history.0.startedAt'));
     }
 
+    public function test_strength_sets_are_stored_with_the_training_and_checked(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $sets = [['exercise' => 'Squat', 'reps' => 8, 'kg' => 42.5], ['exercise' => 'Opdrukken', 'reps' => 12, 'kg' => null]];
+        $response = $this->postJson('/api/sync', ['history' => [$this->runRecord(over: ['sport' => 'strength', 'sets' => $sets])]])->assertOk();
+        $this->assertEquals($sets, $this->recordAt($response, 'history.0')['sets'] ?? null);
+
+        foreach ([['reps' => 0], ['kg' => -2], ['kg' => 'zwaar'], ['exercise' => ''], ['reps' => null]] as $wrong) {
+            $this->postJson('/api/sync', ['history' => [$this->runRecord('run-00009', ['sets' => [array_merge($sets[0], $wrong)]])]])->assertStatus(400);
+        }
+        $plain = $this->postJson('/api/sync', ['history' => [$this->runRecord(over: ['updatedAt' => self::T + 5, 'sets' => null])]])->assertOk();
+        $this->assertArrayNotHasKey('sets', $this->recordAt($plain, 'history.0'));
+    }
+
     public function test_year_goal_is_stored_with_the_profile_and_checked(): void
     {
         $this->actingAs(User::factory()->create());

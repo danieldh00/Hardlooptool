@@ -1,4 +1,5 @@
 import type { SportKind } from './sport'
+import type { StrengthSet } from './types'
 import type { FlatStep } from './workout'
 
 /** A step of a run: a flattened training step, or the lead-in ('ready'). */
@@ -20,6 +21,8 @@ export interface RunState {
   marks: Mark[]
   /** Missing means run. */
   sport?: SportKind
+  /** Strength: what was lifted, by index of the exercise step. */
+  sets?: Record<number, StrengthSet>
 }
 
 export interface Position {

@@ -14,12 +14,14 @@ import * as Audio from '@/domain/audio'
 import * as Runner from '@/domain/runner'
 import type { RunStep } from '@/domain/runner'
 import { Store } from '@/domain/storage'
-import type { HistoryRecord } from '@/domain/types'
+import { lastSet, setIndexAt } from '@/domain/strength'
+import type { HistoryRecord, StrengthSet } from '@/domain/types'
 import * as Workout from '@/domain/workout'
 import * as Zones from '@/domain/zones'
 import { sportOf, type SportKind } from '@/domain/sport'
 import EffortBars from '@/studio/EffortBars.vue'
 import SceneStage from '@/studio/SceneStage.vue'
+import SetLogger from '@/studio/SetLogger.vue'
 import { effortOf, sceneVars } from '@/studio/scene'
 
 /**
@@ -110,6 +112,22 @@ const current = computed(() => {
   }
 })
 
+/** Strength: the set to fill in now, starting from the previous set of the same exercise. */
+const setNow = computed(() => {
+  const run = state.value
+  const index = run && position.value && sportOf(run) === 'strength' ? setIndexAt(run.steps, position.value.index) : null
+  const exercise = index === null ? undefined : run?.steps[index]?.label
+  if (!run || index === null || !exercise) return null
+  const same = run.steps.flatMap((step, i) => (step.kind === 'drill' && step.label === exercise ? [i] : []))
+  const earlier = same.filter((i) => i < index && run.sets?.[i]).pop()
+  return { index, exercise, number: same.indexOf(index) + 1, of: same.length, saved: run.sets?.[index] ?? null, start: earlier === undefined ? lastSet(Store.history.all(), exercise) : (run.sets?.[earlier] ?? null) }
+})
+function saveSet(index: number, set: StrengthSet): void {
+  if (!state.value) return
+  state.value = { ...state.value, sets: { ...state.value.sets, [index]: set } }
+  Store.saveActiveRun(state.value)
+}
+
 function persist(next: Runner.RunState): void {
   state.value = next
   Store.saveActiveRun(next)
@@ -172,9 +190,10 @@ function finish(completed: boolean): void {
   const lead = run.steps[0]?.kind === 'ready' ? run.steps[0].duration : 0
   const elapsed = Math.max(0, raw - lead)
   const planned = run.steps.filter((step) => step.kind !== 'ready').reduce((sum, step) => sum + step.duration, 0)
+  const sets = Object.entries(run.sets ?? {}).sort(([a], [b]) => Number(a) - Number(b)).map(([, set]) => set)
   let saved: HistoryRecord | null = null
   if (elapsed >= 30) {
-    saved = Store.history.put({ trainingId: run.trainingId, name: run.name, startedAt: run.startedAt, elapsed, planned, completed, stepLog: stepLogFromRun(final), ...(run.sport ? { sport: run.sport } : {}) })
+    saved = Store.history.put({ trainingId: run.trainingId, name: run.name, startedAt: run.startedAt, elapsed, planned, completed, stepLog: stepLogFromRun(final), ...(run.sport ? { sport: run.sport } : {}), ...(sets.length > 0 ? { sets } : {}) })
     void syncNow()
   }
   Store.saveActiveRun(null)
@@ -411,6 +430,15 @@ onBeforeUnmount(() => {
       </div>
     </div>
     <div class="live-bottom">
+      <SetLogger
+        v-if="setNow"
+        :exercise="setNow.exercise"
+        :number="setNow.number"
+        :of="setNow.of"
+        :start="setNow.start"
+        :saved="setNow.saved"
+        @save="saveSet(setNow.index, $event)"
+      />
       <div class="next">
         <template v-if="current.next">
           Straks <strong>{{ current.next.label }}</strong>, {{ current.next.duration }}

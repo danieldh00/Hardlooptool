@@ -282,3 +282,53 @@ body.running .topbar { display: none; }
 .sport-filter button[aria-pressed='true']:not([style]) { color: var(--accent-text); }
 .history li { position: relative; padding-left: 16px; }
 .history li::before { content: ''; position: absolute; left: 0; top: 12px; bottom: 12px; width: 5px; border-radius: 3px; background: var(--c); }
+
+/* Progress per sport */
+.progress-scene { height: 38vh; height: 38svh; margin-top: var(--sp-3); }
+.sport-progress { display: grid; gap: 34px; margin-top: 22px; }
+.sport-progress h3 { margin: 0 0 6px; font-family: var(--font-display); font-weight: 850; font-stretch: 92%; font-size: 1.4rem; line-height: 1.1; }
+.sport-progress h4 { margin: 20px 0 6px; font-size: 1.05rem; }
+.sport-progress p { margin: 8px 0 0; color: var(--muted); line-height: 1.45; }
+.sport-progress .chart .line { stroke: var(--c); }
+.sport-progress .chart .dot { fill: var(--c); }
+.month-bars { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; height: 190px; margin-top: 16px; }
+.month-bars > div { display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; min-width: 0; text-align: center; font-size: .9rem; }
+.month-bars b { font-size: .85rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.month-bars i { flex: 0 1 auto; min-height: 4px; border-radius: 10px; background: var(--c); transform-origin: bottom; animation: bar-in .7s cubic-bezier(.2, 1.2, .4, 1) backwards; }
+.month-bars span { color: var(--muted); }
+.bests, .lifts { display: grid; margin: 0; padding: 0; list-style: none; }
+.bests li, .lifts button { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 2px 12px; padding: 12px 0; }
+.bests strong, .lifts strong { font-family: var(--font-display); font-weight: 850; font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+.bests small, .lifts small { grid-column: 1 / -1; color: var(--muted); font-size: .9rem; }
+.bests li + li, .lifts li + li { border-top: 1px solid var(--line); }
+.lifts button { width: 100%; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.lifts button[aria-pressed='true'] strong { color: var(--c); }
+
+/* Sets: during the training */
+.set-logger { display: grid; gap: 10px; justify-items: center; }
+.set-logger p { margin: 0; font-size: 1.05rem; font-weight: 700; }
+.set-logger > div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 520px; }
+.set-dial { display: flex; align-items: center; justify-content: space-between; border-radius: 18px; background: rgba(255, 255, 255, .15); }
+.set-dial button { width: 46px; height: 62px; padding: 0; border: 0; background: none; color: #fff; font: inherit; font-size: 1.6rem; cursor: pointer; }
+.set-dial output { display: grid; justify-items: center; font-size: .85rem; line-height: 1.1; }
+.set-dial strong { font-family: var(--font-display); font-weight: 850; font-stretch: 86%; font-size: 1.8rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.set-save { width: 100%; max-width: 520px; min-height: 48px; border: 0; border-radius: 16px; background: #fff; color: #1a1026; font: inherit; font-weight: 750; cursor: pointer; }
+.set-save.saved { background: rgba(255, 255, 255, .15); color: #fff; }
+
+/* Sets: afterwards */
+.set-editor { display: grid; gap: 14px; }
+.set-group { display: grid; gap: 8px; }
+.set-editor input { width: 100%; min-width: 0; min-height: 44px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); color: var(--text); font: inherit; }
+.set-row { display: grid; grid-template-columns: 20px 1fr 1fr 40px; align-items: center; gap: 8px; }
+.set-row > span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.set-row label { display: flex; align-items: center; gap: 6px; }
+.set-add { justify-self: start; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 700; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .month-bars i { animation: none; } }
+/* Small phones, and Safari with its bars: with the set logger open there is no room for the preview. */
+.live-bottom:has(.set-logger) { padding-top: 24px; }
+@media (max-height: 760px) {
+  .live-bottom:has(.set-logger) { gap: 8px; }
+  .live-bottom:has(.set-logger) :is(.next, .effort-bars) { display: none; }
+  .live-bottom:has(.set-logger) .controls .toggle { width: 74px; height: 74px; }
+  .live-bottom .set-dial button { height: 52px; }
+}
