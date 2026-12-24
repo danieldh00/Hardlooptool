@@ -119,6 +119,8 @@ export interface Settings {
   routePrefs: Record<string, unknown> | null
   runTime?: string
   theme: 'A' | 'B' | 'C'
+  /** Moving picture during a training; off saves battery. */
+  liveScene: boolean
 }
 
 const DEFAULT_SETTINGS: Settings = {
@@ -135,6 +137,7 @@ const DEFAULT_SETTINGS: Settings = {
   routeStart: null,
   routePrefs: null,
   theme: 'A',
+  liveScene: true,
 }
 
 /** The run in progress (position is derived from the wall clock, see CLAUDE.md "Hoe het lopen werkt"). */

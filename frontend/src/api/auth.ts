@@ -6,10 +6,14 @@ import { api, type ApiClient } from './http'
  * The backend runs Laravel Fortify headless under /api/auth (ADR 0004); /api/me returns the signed-in user.
  */
 
+export type Athlete = 'male' | 'female'
+
 export interface Me {
   id: string
   name: string
   email: string
+  /** The athlete the app draws; null = not asked yet, missing = a backend from before the choice existed. */
+  athlete?: Athlete | null
 }
 export interface LoginResult {
   two_factor: boolean
@@ -25,12 +29,18 @@ function guard<T>(description: string, is: (value: Record<string, unknown>) => b
   }
 }
 
+const isAthlete = (value: unknown): value is Athlete => value === 'male' || value === 'female'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const meSchema = guard<Me>('a user', (v) => typeof v.id === 'string' && UUID.test(v.id) && typeof v.name === 'string' && typeof v.email === 'string' && v.email.includes('@'))
+const meSchema = guard<Me>('a user', (v) => typeof v.id === 'string' && UUID.test(v.id) && typeof v.name === 'string' && typeof v.email === 'string' && v.email.includes('@') && (v.athlete === undefined || v.athlete === null || isAthlete(v.athlete)))
 const loginResultSchema = guard<LoginResult>('a login result', (v) => typeof v.two_factor === 'boolean')
 
 export function fetchMe(client: ApiClient = api): Promise<Me> {
   return client.request('/api/me', { schema: meSchema })
+}
+
+/** Remembers which athlete (man or woman) the app draws for this account. */
+export async function saveAthlete(athlete: Athlete, client: ApiClient = api): Promise<void> {
+  await client.request('/api/me/athlete', { method: 'PUT', body: { athlete } })
 }
 
 /**

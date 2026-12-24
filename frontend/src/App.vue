@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, watch } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 
 import TabBar from '@/components/ui/TabBar.vue'
 import { earlySyncBusy, online, statusText, syncNow, toast, updateStatus } from '@/composables/useAppState'
+import { athleteUnknown } from '@/composables/useAthlete'
 import { session } from '@/session'
 
 /**
@@ -11,9 +12,11 @@ import { session } from '@/session'
  * stylesheet applies 1:1.
  */
 const route = useRoute()
+/** Asked once per account, so nobody downloads this again after answering. */
+const AthleteChoice = defineAsyncComponent(() => import('@/components/AthleteChoice.vue'))
 
 const tabs = [
-  { to: '/', icon: 'home', label: 'Home', name: 'home' },
+  { to: '/', icon: 'home', label: 'Vandaag', name: 'home' },
   { to: '/plan', icon: 'plan', label: 'Plan', name: 'plan' },
   { to: '/route', icon: 'route', label: 'Route', name: 'route' },
   { to: '/coach', icon: 'coach', label: 'Coach', name: 'coach' },
@@ -77,7 +80,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <header class="topbar">
+  <header :class="['topbar', { over: section === 'home' }]">
     <RouterLink
       to="/"
       class="brand"
@@ -87,7 +90,7 @@ onBeforeUnmount(() => {
         alt=""
         width="28"
         height="28"
-      > Hardlopen
+      > Workout tracker
     </RouterLink>
   </header>
   <div
@@ -99,7 +102,7 @@ onBeforeUnmount(() => {
   </div>
   <main
     id="app"
-    :class="{ wide }"
+    :class="{ wide, 'stage-top': section === 'home' }"
   >
     <RouterView />
   </main>
@@ -108,6 +111,7 @@ onBeforeUnmount(() => {
     :tabs="tabs"
     :active="section"
   />
+  <AthleteChoice v-if="athleteUnknown && section !== 'run'" />
   <div
     id="toast"
     class="toast"

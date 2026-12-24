@@ -3,7 +3,7 @@ import { Store, type Settings } from '@/domain/storage'
 export type Theme = Settings['theme']
 
 export const THEMES: { id: Theme; label: string; hint: string }[] = [
-  { id: 'A', label: 'Nacht', hint: 'Donkerblauw met groen (standaard)' },
+  { id: 'A', label: 'Nacht', hint: 'Diep paars met geel (standaard)' },
   { id: 'B', label: 'Ritme', hint: 'Zwart met limoengroen, hoog contrast' },
   { id: 'C', label: 'Daglicht', hint: 'Licht en warm, goed leesbaar in de zon' },
 ]

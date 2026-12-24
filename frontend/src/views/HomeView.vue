@@ -7,7 +7,7 @@ import PageHeader from '@/components/ui/PageHeader.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import DayStrip, { type StripDay } from '@/components/ui/DayStrip.vue'
 import StatTile from '@/components/ui/StatTile.vue'
-import TodayCard from '@/components/TodayCard.vue'
+import TodayStage from '@/components/TodayStage.vue'
 import CustomPlanCard from '@/components/CustomPlanCard.vue'
 import GoalCard from '@/components/GoalCard.vue'
 import ProgramCard from '@/components/ProgramCard.vue'
@@ -24,7 +24,6 @@ import { PRESETS, PROGRAMS } from '@/domain/workout'
 
 /** "Trainingen": goal, warnings, followed schema, own trainings, other schemas and examples. */
 const trainings = computed(() => ownTrainings().sort((a, b) => a.name.localeCompare(b.name, 'nl')))
-const active = computed(() => Store.activeRun())
 const followed = computed(() => activeProgramId())
 const followedProgram = computed(() => PROGRAMS.find((program) => program.id === followed.value))
 const showCustomOther = computed(() => plansList().length > 0 && followed.value !== CUSTOM_PROGRAM)
@@ -81,8 +80,8 @@ const programSummary = computed(() => {
 </script>
 
 <template>
+  <TodayStage />
   <div class="home-top">
-    <TodayCard />
     <div class="home-week">
       <DayStrip :days="week" />
       <div class="home-block week-stats">
@@ -121,14 +120,6 @@ const programSummary = computed(() => {
   >
     {{ warning.text }}
   </AlertNote>
-  <RouterLink
-    v-if="active && !active.finished"
-    class="resume card"
-    to="/run/active"
-  >
-    <strong>▶ Training bezig: {{ active.name }}</strong>
-    <span>Tik om verder te gaan</span>
-  </RouterLink>
   <details
     v-if="followed === CUSTOM_PROGRAM || programSummary"
     class="schema-fold"

@@ -3,13 +3,12 @@ import AppIcon from '@/components/ui/AppIcon.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
-import SegmentBar from '@/components/ui/SegmentBar.vue'
 import ChipTag from '@/components/ui/ChipTag.vue'
 import HintText from '@/components/ui/HintText.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import LogForm from '@/components/LogForm.vue'
 import { syncNow } from '@/composables/useAppState'
-import { currentVdot, kindInfo, presetTrainingId, READY, stripSegments, summaryChips, targetText } from '@/domain/app-data'
+import { currentVdot, kindInfo, presetTrainingId, READY, summaryChips, targetText } from '@/domain/app-data'
 import { stepLogFromRun } from '@/domain/analysis'
 import * as Audio from '@/domain/audio'
 import * as Runner from '@/domain/runner'
@@ -18,6 +17,10 @@ import { Store } from '@/domain/storage'
 import type { HistoryRecord } from '@/domain/types'
 import * as Workout from '@/domain/workout'
 import * as Zones from '@/domain/zones'
+import { sportOf, type SportKind } from '@/domain/sport'
+import EffortBars from '@/studio/EffortBars.vue'
+import SceneStage from '@/studio/SceneStage.vue'
+import { effortOf, sceneVars } from '@/studio/scene'
 
 /**
  * "Loopscherm": the pre-start screen, the run itself and the "done" screen. The position in the run is
@@ -32,7 +35,7 @@ const training = ref<(Workout.Training & { id?: string; fromPreset?: string; not
 const state = ref<Runner.RunState | null>(null)
 const now = ref(Date.now())
 const showUnlockHint = ref(false)
-const done = ref<{ completed: boolean; elapsed: number; planned: number; name: string; saved: HistoryRecord | null } | null>(null)
+const done = ref<{ sport: SportKind; completed: boolean; elapsed: number; planned: number; name: string; saved: HistoryRecord | null } | null>(null)
 
 const settings = Store.settings()
 const vdot = currentVdot()
@@ -62,7 +65,7 @@ const prestart = computed(() => {
   const current = training.value
   if (!current) return null
   const steps = Workout.flatten(current)
-  return { steps, strip: stripSegments(steps), chips: summaryChips(current) }
+  return { steps, chips: summaryChips(current) }
 })
 
 function go(): void {
@@ -73,7 +76,8 @@ function go(): void {
   if (settings.leadIn > 0) steps.unshift({ kind: 'ready', label: READY.label, duration: settings.leadIn })
   // A planned copy of an example/programme counts in the history as the example itself, so programme progress counts.
   const trainingId = current.fromPreset ? presetTrainingId(current.fromPreset) : (current.id ?? '')
-  Store.saveActiveRun(Runner.create({ steps, trainingId, name: current.name }))
+  const kind = sportOf(current)
+  Store.saveActiveRun(Runner.create({ steps, trainingId, name: current.name, ...(kind === 'run' ? {} : { sport: kind }) }))
   void router.push('/run/active')
 }
 
@@ -91,18 +95,18 @@ const current = computed(() => {
   const total = Runner.totalMs(run)
   const target = step.target ? targetText(step.target, vdot) : ''
   return {
-    color: kindInfo(step.kind).color,
     label: step.label,
     rep: step.rep ? `Ronde ${String(step.rep)} van ${String(step.reps)}` : '',
     target: target || '',
     time: Workout.formatDuration(Math.ceil(pos.stepRemainingMs / 1000)),
     next: next ? { color: kindInfo(next.kind).color, label: next.label, duration: Workout.formatDuration(next.duration) } : null,
     count: step.kind === 'ready' ? '' : `Stap ${String(realIndex)}/${String(realSteps)}`,
-    elapsed: `${Workout.formatDuration(pos.elapsedMs / 1000)} gelopen`,
+    elapsed: `${Workout.formatDuration(pos.elapsedMs / 1000)} bezig`,
     remaining: `nog ${Workout.formatDuration((total - pos.elapsedMs) / 1000)}`,
-    totalBar: `${String((pos.elapsedMs / total) * 100)}%`,
-    stepBar: `${String((pos.stepElapsedMs / (step.duration * 1000)) * 100)}%`,
     running: Runner.isRunning(run),
+    kind: step.kind,
+    progress: total > 0 ? pos.elapsedMs / total : 0,
+    bars: run.steps.map((_, index) => (index < pos.index ? 1 : index === pos.index ? pos.stepElapsedMs / (step.duration * 1000) : 0)),
   }
 })
 
@@ -170,7 +174,7 @@ function finish(completed: boolean): void {
   const planned = run.steps.filter((step) => step.kind !== 'ready').reduce((sum, step) => sum + step.duration, 0)
   let saved: HistoryRecord | null = null
   if (elapsed >= 30) {
-    saved = Store.history.put({ trainingId: run.trainingId, name: run.name, startedAt: run.startedAt, elapsed, planned, completed, stepLog: stepLogFromRun(final) })
+    saved = Store.history.put({ trainingId: run.trainingId, name: run.name, startedAt: run.startedAt, elapsed, planned, completed, stepLog: stepLogFromRun(final), ...(run.sport ? { sport: run.sport } : {}) })
     void syncNow()
   }
   Store.saveActiveRun(null)
@@ -182,9 +186,9 @@ function finish(completed: boolean): void {
   setTimeout(() => {
     Audio.release()
   }, completed ? 4000 : 0)
-  done.value = { completed, elapsed, planned, name: run.name, saved }
+  done.value = { sport: sportOf(run), completed, elapsed, planned, name: run.name, saved }
   phase.value = 'done'
-  setTheme('#0f172a')
+  setTheme('#150b22')
 }
 
 async function requestWakeLock(): Promise<void> {
@@ -208,7 +212,7 @@ function updateMediaSession(): void {
     navigator.mediaSession.metadata = new MediaMetadata({
       title: pos.step ? `${pos.step.label}${pos.step.rep ? ` (${String(pos.step.rep)}/${String(pos.step.reps)})` : ''}` : 'Klaar',
       artist: run.name,
-      album: 'Hardlopen',
+      album: 'Workout tracker',
     })
     navigator.mediaSession.playbackState = Runner.isRunning(run) ? 'playing' : 'paused'
   } catch {
@@ -309,7 +313,7 @@ watch(
 
 onBeforeUnmount(() => {
   stopLoop()
-  setTheme('#0f172a')
+  setTheme('#150b22')
 })
 </script>
 
@@ -327,13 +331,16 @@ onBeforeUnmount(() => {
 
   <div
     v-else-if="phase === 'prestart' && training && prestart"
-    class="prestart"
+    class="prestart has-scene"
   >
+    <SceneStage
+      class="start-scene"
+      :sport="sportOf(training)"
+      :title="Workout.formatDuration(Workout.totalDuration(training))"
+      :effort="0.2"
+    />
     <h2>{{ training.name }}</h2>
-    <p class="big-total">
-      {{ Workout.formatDuration(Workout.totalDuration(training)) }}
-    </p>
-    <SegmentBar :segments="prestart.strip" size="large" />
+    <EffortBars :steps="prestart.steps" />
     <div class="chips">
       <ChipTag
         v-for="chip in prestart.chips"
@@ -352,7 +359,7 @@ onBeforeUnmount(() => {
       data-act="go"
       @click="go"
     >
-      ▶ Start
+      Start
     </AppButton>
     <HintText>
       Tip: zet het volume omhoog. {{ settings.audioMode === 'background'
@@ -368,92 +375,108 @@ onBeforeUnmount(() => {
 
   <div
     v-else-if="phase === 'active' && state && current"
-    class="runner"
+    class="runner live"
+    :style="sceneVars(sportOf(state))"
+    data-layout-ignore
   >
-    <div class="run-top">
-      <span class="run-name">{{ state.name }}</span>
-      <span class="run-count">{{ current.count }}</span>
-    </div>
-    <div
-      :class="['now', { paused: !current.running }]"
-      :style="{ '--kind': current.color }"
-    >
-      <div class="now-label">
-        {{ current.label }}
+    <SceneStage
+      :sport="sportOf(state)"
+      :title="current.time"
+      :effort="effortOf(current.kind)"
+      :walking="['walk', 'rest'].includes(current.kind) && sportOf(state) === 'run'"
+      :paused="!current.running"
+      :progress="current.progress"
+      :max-fps="settings.liveScene ? 30 : 1"
+      live
+    />
+    <div class="live-top">
+      <div class="run-top">
+        <span class="run-name">{{ state.name }}</span>
+        <span class="run-count">{{ current.count }}</span>
       </div>
-      <div class="now-rep">
+      <div class="now-label">
+        {{ current.running ? current.label : 'Pauze' }}
+      </div>
+      <div
+        v-if="current.rep"
+        class="now-rep"
+      >
         {{ current.rep }}
       </div>
-      <div class="now-target">
+      <div
+        v-if="current.target"
+        class="now-target"
+      >
         {{ current.target }}
       </div>
-      <div class="now-time">
-        {{ current.time }}
+    </div>
+    <div class="live-bottom">
+      <div class="next">
+        <template v-if="current.next">
+          Straks <strong>{{ current.next.label }}</strong>, {{ current.next.duration }}
+        </template>
+        <template v-else>
+          Laatste stap!
+        </template>
       </div>
-      <div class="step-progress">
-        <span :style="{ width: current.stepBar }" />
+      <EffortBars
+        :steps="state.steps"
+        :progress="current.bars"
+      />
+      <div class="run-times">
+        <span class="t-elapsed">{{ current.elapsed }}</span><span class="t-remaining">{{ current.remaining }}</span>
       </div>
-    </div>
-    <div class="next">
-      <template v-if="current.next">
-        Straks: <i :style="{ background: current.next.color }" /><strong>{{ current.next.label }}</strong> {{ current.next.duration }}
-      </template>
-      <template v-else>
-        Laatste stap!
-      </template>
-    </div>
-    <div class="total-progress">
-      <span :style="{ width: current.totalBar }" />
-    </div>
-    <div class="run-times">
-      <span class="t-elapsed">{{ current.elapsed }}</span><span class="t-remaining">{{ current.remaining }}</span>
-    </div>
-    <div class="controls">
-      <button
-        data-act="prev"
-        aria-label="Vorige stap"
-        @click="control('prev')"
+      <p
+        class="unlock-hint"
+        :hidden="!showUnlockHint"
       >
-        <AppIcon name="prev" />
-      </button>
+        Tik op afspelen om het geluid weer aan te zetten
+      </p>
+      <div class="controls">
+        <button
+          data-act="prev"
+          aria-label="Vorige stap"
+          @click="control('prev')"
+        >
+          <AppIcon name="prev" />
+        </button>
+        <button
+          data-act="toggle"
+          class="toggle"
+          aria-label="Pauze/verder"
+          @click="control('toggle')"
+        >
+          <AppIcon :name="current.running ? 'pause' : 'play'" />
+        </button>
+        <button
+          data-act="skip"
+          aria-label="Volgende stap"
+          @click="control('skip')"
+        >
+          <AppIcon name="next" />
+        </button>
+      </div>
       <button
-        data-act="toggle"
-        class="toggle"
-        aria-label="Pauze/verder"
-        @click="control('toggle')"
+        class="live-stop"
+        data-act="stop"
+        @click="control('stop')"
       >
-        <AppIcon :name="current.running ? 'pause' : 'play'" />
-      </button>
-      <button
-        data-act="skip"
-        aria-label="Volgende stap"
-        @click="control('skip')"
-      >
-        <AppIcon name="next" />
+        Training stoppen
       </button>
     </div>
-    <AppButton
-      variant="danger" class="stop"
-      data-act="stop"
-      @click="control('stop')"
-    >
-      <AppIcon name="stop" /> Stoppen
-    </AppButton>
-    <p
-      class="unlock-hint"
-      :hidden="!showUnlockHint"
-    >
-      Tik op afspelen om het geluid weer aan te zetten
-    </p>
   </div>
 
   <div
     v-else-if="phase === 'done' && done"
     class="done"
   >
-    <div class="done-icon">
-      <AppIcon :name="done.completed ? 'flag' : 'stop'" />
-    </div>
+    <SceneStage
+      class="start-scene"
+      :sport="done.sport"
+      :title="done.completed ? 'Klaar' : 'Gestopt'"
+      :cheering="done.completed"
+      :effort="0.1"
+    />
     <h2>{{ done.completed ? 'Training voltooid!' : 'Training gestopt' }}</h2>
     <p class="big-total">
       {{ Workout.formatDuration(done.elapsed) }}

@@ -19,6 +19,7 @@ const speech = useSetting('speech')
 const vibrate = useSetting('vibrate')
 const voiceURI = useSetting('voiceURI')
 const volume = useSetting('volume')
+const liveScene = useSetting('liveScene')
 const leadIn = useSetting('leadIn')
 const audioMode = useSetting('audioMode')
 
@@ -27,7 +28,13 @@ const leadInOptions = [0, 3, 5, 10, 15].map((n) => ({ value: n, label: n ? `${St
 </script>
 
 <template>
-  <SubHeading>Tijdens het lopen</SubHeading>
+  <SubHeading>Tijdens de training</SubHeading>
+  <ListRow
+    v-model="liveScene"
+    type="checkbox"
+    label="Bewegend beeld"
+    hint="Uit scheelt batterij bij lange trainingen"
+  />
   <ListRow
         v-model="beeps"
     type="checkbox"

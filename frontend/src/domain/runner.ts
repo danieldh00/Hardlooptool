@@ -1,3 +1,4 @@
+import type { SportKind } from './sport'
 import type { FlatStep } from './workout'
 
 /** A step of a run: a flattened training step, or the lead-in ('ready'). */
@@ -17,6 +18,8 @@ export interface RunState {
   startedAt: number
   finished: boolean
   marks: Mark[]
+  /** Missing means run. */
+  sport?: SportKind
 }
 
 export interface Position {
@@ -44,9 +47,9 @@ const mark = (state: RunState, now: number, elapsed: number, running: boolean): 
   state.marks.length >= MAX_MARKS ? state.marks : [...state.marks, [now, Math.round(elapsed), running ? 1 : 0]]
 
 /** Starts a run now. `steps` is the flat list from `Workout.flatten()` (optionally with a 'ready' step first). */
-export function create({ steps, trainingId, name }: { steps: RunStep[]; trainingId: string; name: string }): RunState {
+export function create({ steps, trainingId, name, sport }: { steps: RunStep[]; trainingId: string; name: string; sport?: SportKind }): RunState {
   const now = Date.now()
-  return { steps, trainingId, name, accumulatedMs: 0, runningSince: now, startedAt: now, finished: false, marks: [[now, 0, 1]] }
+  return { steps, trainingId, name, accumulatedMs: 0, runningSince: now, startedAt: now, finished: false, marks: [[now, 0, 1]], ...(sport ? { sport } : {}) }
 }
 
 export function totalMs(state: Pick<RunState, 'steps'>): number {
