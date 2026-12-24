@@ -126,9 +126,12 @@ final class SyncTest extends TestCase
         ])->assertOk();
 
         $this->assertSame('walk', $response->json('trainings.0.sport'));
-        $history = $response->json('history');
-        $this->assertIsArray($history);
-        $byId = array_column($history, null, 'id');
+        $byId = [];
+        foreach ([0, 1, 2] as $index) {
+            $record = $this->recordAt($response, "history.{$index}");
+            $this->assertIsString($record['id']);
+            $byId[$record['id']] = $record;
+        }
         $this->assertSame('swim', $byId['run-00001']['sport'] ?? null);
         $this->assertArrayNotHasKey('sport', $byId['run-00002']);
         $this->assertArrayNotHasKey('sport', $byId['run-00003']);
