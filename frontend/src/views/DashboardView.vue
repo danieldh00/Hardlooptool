@@ -1,0 +1,299 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+
+import { fetchGarminDays, fetchGarminStatus, type GarminDays } from '@/api/garmin'
+import ListRow from '@/components/ui/ListRow.vue'
+import { allRuns, isoDay, profile } from '@/domain/app-data'
+import { formCurve, freshness, muscleLoad, ZONES, type Zone } from '@/domain/condition'
+import { average, buildSeries, latest } from '@/domain/garmin'
+import { prediction } from '@/domain/progress'
+import { sessions, type Session } from '@/domain/sessions'
+import type { SportKind } from '@/domain/sport'
+import { addDays, weekStart } from '@/domain/stats'
+import { Store, track } from '@/domain/storage'
+import { formatDuration } from '@/domain/workout'
+import BodyStage, { type BodySpot } from '@/studio/BodyStage.vue'
+import HeartTrace from '@/studio/HeartTrace.vue'
+
+/** "Dashboard": your body with the load of your trainings, how fresh you are, and the week, night and months behind it. */
+const NAMES: Record<SportKind, string> = { run: 'Hardlopen', ride: 'Fietsen', swim: 'Zwemmen', walk: 'Wandelen', hike: 'Hiken', strength: 'Kracht', mobility: 'Mobiliteit', other: 'Overig' }
+const COLORS: Record<SportKind, string> = { run: '#ff6b4a', ride: '#ffdc2e', swim: '#4aa8ff', walk: '#9fd356', hike: '#4fc79a', strength: '#ff4d86', mobility: '#b79cff', other: '#c9bdd8' }
+const MUSCLES: Record<Zone, { zone: number; name: string }> = {
+  shoulders: { zone: 1, name: 'schouders' },
+  core: { zone: 3, name: 'romp' },
+  thighs: { zone: 4, name: 'bovenbenen' },
+  calves: { zone: 5, name: 'kuiten' },
+}
+const today = isoDay()
+const opened = Date.now()
+const selected = ref(-1)
+const contexts = ref(0)
+
+const garmin = ref<GarminDays | null>(null)
+onMounted(async () => {
+  try {
+    const status = await fetchGarminStatus()
+    if (status.configured) garmin.value = await fetchGarminDays(addDays(today, -29), today)
+  } catch {
+    // Without a watch or a connection the dashboard shows what the trainings tell.
+  }
+})
+const watchData = computed(() => (garmin.value ? buildSeries(garmin.value) : null))
+const restingHr = computed(() => (watchData.value ? latest(watchData.value.restingHr) : null))
+const hrv = computed(() => {
+  const points = watchData.value?.hrv
+  const now = points ? latest(points) : null
+  const usual = points ? average(points) : null
+  return now !== null && usual !== null ? { hrv: now, usualHrv: usual } : null
+})
+const night = computed(() => {
+  const stages = watchData.value?.stages
+  const last = stages?.[stages.length - 1]
+  return last && last.day >= addDays(today, -1) ? last : null
+})
+
+const all = computed<Session[]>(() => {
+  track()
+  return sessions(Store.history.all(), Store.activities.all())
+})
+const heart = computed(() => {
+  track()
+  const { maxHr, restHr } = profile()
+  return maxHr && restHr ? { max: maxHr, rest: restHr } : null
+})
+const muscles = computed(() => muscleLoad(all.value, opened, heart.value))
+const curve = computed(() => formCurve(all.value, today, 84, heart.value))
+const fresh = computed(() => freshness(curve.value, hrv.value))
+
+const percent = (value: number): string => `${Math.round(value * 100)}%`
+const spots = computed<BodySpot[]>(() => {
+  const list: BodySpot[] = (all.value.length === 0 ? [] : ZONES).map((zone) => ({ zone: MUSCLES[zone].zone, value: percent(muscles.value[zone]), label: MUSCLES[zone].name, load: muscles.value[zone] }))
+  if (restingHr.value !== null) list.push({ zone: 2, value: String(restingHr.value), label: 'rusthartslag', load: 0.6 })
+  return list.sort((a, b) => a.zone - b.zone)
+})
+const heaviest = computed(() => ZONES.reduce((a, b) => (muscles.value[b] > muscles.value[a] ? b : a)))
+const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
+
+const story = computed(() => {
+  if (selected.value === 2) return hrv.value ? `Rusthartslag ${String(restingHr.value)}. Je HRV is ${String(Math.round(hrv.value.hrv))} ms, gemiddeld ${String(Math.round(hrv.value.usualHrv))}.` : `Rusthartslag ${String(restingHr.value)} slagen per minuut.`
+  const picked = ZONES.find((zone) => MUSCLES[zone].zone === selected.value)
+  if (picked) return `${capital(MUSCLES[picked].name)}: ${percent(muscles.value[picked])} belast. ${advice(muscles.value[picked])}`
+  if (all.value.length === 0) return 'Nog geen trainingen. Loop je eerste, of koppel Strava bij Meer.'
+  const top = muscles.value[heaviest.value]
+  if (top < 0.15) return 'Je spieren zijn uitgerust.'
+  return `Je ${MUSCLES[heaviest.value].name} zijn het zwaarst belast. ${advice(top)}`.replace('Je romp zijn', 'Je romp is')
+})
+function advice(load: number): string {
+  return load > 0.7 ? 'Spaar die vandaag.' : load > 0.4 ? 'Neem de tijd om warm te worden.' : 'Klaar voor een nieuwe prikkel.'
+}
+
+const start = weekStart(today)
+const DAYS = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo']
+const week = computed(() => {
+  const days = DAYS.map((label, index) => {
+    const day = addDays(start, index)
+    return { label, day, items: all.value.filter((session) => session.day === day) }
+  })
+  const most = Math.max(45, ...days.map((day) => day.items.reduce((sum, item) => sum + item.minutes, 0)))
+  const minutes = days.reduce((sum, day) => sum + day.items.reduce((part, item) => part + item.minutes, 0), 0)
+  return { days, most, minutes }
+})
+const usualWeek = computed(() => all.value.filter((session) => session.day >= addDays(start, -28) && session.day < start).reduce((sum, item) => sum + item.minutes, 0) / 4)
+const time = (minutes: number): string => (minutes < 60 ? `${Math.round(minutes)} min` : `${Math.floor(minutes / 60)} u ${String(Math.round(minutes % 60)).padStart(2, '0')}`)
+
+const year = computed(() => {
+  const totals = new Map<SportKind, { km: number; minutes: number; count: number }>()
+  for (const session of all.value) {
+    if (!session.day.startsWith(today.slice(0, 4))) continue
+    const total = totals.get(session.sport) ?? { km: 0, minutes: 0, count: 0 }
+    totals.set(session.sport, { km: total.km + session.km, minutes: total.minutes + session.minutes, count: total.count + 1 })
+  }
+  const list = [...totals].map(([sport, total]) => ({ sport, ...total })).sort((a, b) => b.minutes - a.minutes)
+  return { list, most: Math.max(1, ...list.map((item) => item.minutes)) }
+})
+const whole = (value: number): string => Math.round(value).toLocaleString('nl-NL')
+
+const W = 340
+const H = 130
+const form = computed(() => {
+  const days = curve.value
+  const first = days[0]
+  const last = days[days.length - 1]
+  if (!first || !last || last.fitness < 4) return null
+  const high = Math.max(...days.map((day) => Math.max(day.fitness, day.fatigue))) * 1.05
+  const path = (read: (index: number) => number): string => days.map((_, i) => `${i === 0 ? 'M' : 'L'}${((i / (days.length - 1)) * W).toFixed(1)} ${(H - (read(i) / high) * (H - 8)).toFixed(1)}`).join('')
+  const change = Math.round((last.fitness / Math.max(first.fitness, 1) - 1) * 100)
+  return {
+    fitness: path((i) => days[i]?.fitness ?? 0),
+    fatigue: path((i) => days[i]?.fatigue ?? 0),
+    end: H - (last.fitness / high) * (H - 8),
+    title: first.fitness < 4 ? 'Je bouwt conditie op' : change > 4 ? `Je conditie is ${change}% hoger dan 12 weken terug` : change < -4 ? `Je conditie is ${-change}% lager dan 12 weken terug` : 'Je conditie is stabiel',
+  }
+})
+const fiveKm = computed(() => {
+  track()
+  return prediction(allRuns(), { profile: profile() })?.time ?? null
+})
+
+const STAGES = [
+  { key: 'deep', name: 'Diep', color: '#8f7bff' },
+  { key: 'rem', name: 'Rem', color: '#4fc3e8' },
+  { key: 'light', name: 'Licht', color: '#c9bdd8' },
+  { key: 'awake', name: 'Wakker', color: '#ff9a7a' },
+] as const
+const hours = (value: number): string => `${Math.floor(value)}:${String(Math.round((value % 1) * 60)).padStart(2, '0')}`
+</script>
+
+<template>
+  <div class="dash">
+    <div class="dash-hero">
+      <BodyStage
+        :key="contexts"
+        v-model="selected"
+        :spots="spots"
+        :heart-rate="restingHr"
+        @lost="contexts += 1"
+      />
+      <p
+        v-if="fresh"
+        class="dash-score"
+      >
+        <strong>{{ fresh.score }}%</strong>fris
+      </p>
+      <div class="dash-story">
+        <h1>{{ fresh?.title ?? 'Je lichaam' }}</h1>
+        <p>{{ story }}</p>
+      </div>
+    </div>
+    <div class="dash-grid">
+      <section>
+        <h2>{{ time(week.minutes) }} gesport deze week</h2>
+        <div
+          class="dash-week"
+          role="img"
+          :aria-label="week.days.map((day) => `${day.label}: ${day.items.length ? day.items.map((item) => `${NAMES[item.sport]} ${time(item.minutes)}`).join(', ') : 'rust'}`).join('; ')"
+        >
+          <div
+            v-for="day in week.days"
+            :key="day.day"
+            :data-today="day.day === today || undefined"
+          >
+            <span>
+              <i
+                v-for="item in day.items"
+                :key="item.at"
+                :style="{ height: `${(item.minutes / week.most) * 100}%`, background: COLORS[item.sport] }"
+              />
+            </span>
+            <b>{{ day.label }}</b>
+          </div>
+        </div>
+        <p v-if="usualWeek > 5">
+          Een gewone week is bij jou {{ time(usualWeek) }}.
+        </p>
+      </section>
+
+      <section v-if="restingHr !== null">
+        <h2>{{ restingHr }} slagen in rust</h2>
+        <HeartTrace :rate="restingHr" />
+        <p v-if="hrv">
+          HRV {{ Math.round(hrv.hrv) }} ms, gemiddeld {{ Math.round(hrv.usualHrv) }}.
+        </p>
+      </section>
+
+      <section v-if="night">
+        <h2>{{ hours(night.deep + night.rem + night.light) }} uur geslapen</h2>
+        <div
+          class="dash-night"
+          aria-hidden="true"
+        >
+          <i
+            v-for="stage in STAGES"
+            :key="stage.key"
+            :style="{ flexGrow: night[stage.key], background: stage.color }"
+          />
+        </div>
+        <ul class="dash-keys">
+          <li
+            v-for="stage in STAGES"
+            :key="stage.key"
+          >
+            <i :style="{ background: stage.color }" />{{ stage.name }} {{ hours(night[stage.key]) }}
+          </li>
+        </ul>
+      </section>
+
+      <section v-if="form">
+        <h2>{{ form.title }}</h2>
+        <svg
+          class="dash-form"
+          :viewBox="`0 0 ${W} ${H}`"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <path
+            class="area"
+            :d="`${form.fitness}L${W} ${H}L0 ${H}Z`"
+          />
+          <path
+            class="tired"
+            :d="form.fatigue"
+            pathLength="1"
+          />
+          <path
+            class="fit"
+            :d="form.fitness"
+            pathLength="1"
+          />
+        </svg>
+        <ul class="dash-keys">
+          <li><i class="fit" />Conditie</li>
+          <li><i class="tired" />Vermoeidheid</li>
+        </ul>
+        <p v-if="fiveKm">
+          Voorspelling 5 km: {{ formatDuration(fiveKm) }}.
+        </p>
+      </section>
+
+      <section v-if="year.list.length > 0">
+        <h2>Dit jaar</h2>
+        <ul class="dash-year">
+          <li
+            v-for="item in year.list"
+            :key="item.sport"
+          >
+            <span>{{ NAMES[item.sport] }}</span>
+            <strong>{{ item.km >= 1 ? `${whole(item.km)} km` : `${item.count} keer` }}</strong>
+            <i :style="{ width: `${(item.minutes / year.most) * 100}%`, background: COLORS[item.sport] }" />
+            <small>{{ time(item.minutes) }}</small>
+          </li>
+        </ul>
+      </section>
+
+      <section class="dash-more">
+        <h2>Verder kijken</h2>
+        <ListRow
+          to="/progress"
+          icon="chart"
+          title="Progressie"
+          hint="Records en tempo bij gelijke hartslag"
+        />
+        <ListRow
+          to="/history"
+          icon="history"
+          title="Geschiedenis"
+          hint="Alle trainingen en je dagboek"
+        />
+        <ListRow
+          to="/garmin"
+          icon="activity"
+          title="Garmin"
+          :hint="garmin ? 'Slaap, HRV en stress per dag' : 'Koppel je horloge voor slaap en hartslag'"
+        />
+      </section>
+    </div>
+    <p class="dash-note">
+      Belasting, frisheid en conditie zijn een schatting uit de duur en zwaarte van je trainingen.
+    </p>
+  </div>
+</template>

@@ -87,6 +87,12 @@ const hub = computed(() => {
         hint="Alle loopjes en je dagboek"
       />
       <ListRow
+        to="/coach"
+        icon="coach"
+        title="Coach"
+        hint="Zones, doel en schema op maat"
+      />
+      <ListRow
         to="/route"
         icon="route"
         title="Routes maken"

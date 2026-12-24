@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** Line icon (24 px grid, stroke follows the text colour). Unknown names render nothing. */
 export type IconName =
-  | 'home' | 'steps' | 'plan' | 'route' | 'globe' | 'coach' | 'more' | 'watch' | 'edit' | 'trash' | 'calendar' | 'chevron' | 'play' | 'search' | 'pin' | 'settings'
+  | 'home' | 'steps' | 'plan' | 'route' | 'globe' | 'body' | 'coach' | 'more' | 'watch' | 'edit' | 'trash' | 'calendar' | 'chevron' | 'play' | 'search' | 'pin' | 'settings'
   | 'history' | 'chart' | 'palette' | 'volume' | 'cloud' | 'activity' | 'heart' | 'bell' | 'lock' | 'unlock' | 'key' | 'plug' | 'refresh'
   | 'download' | 'upload' | 'check' | 'close' | 'alert' | 'link' | 'flag' | 'flame' | 'star' | 'stop' | 'prev' | 'next' | 'pause' | 'expand' | 'shrink' | 'dot'
 
@@ -10,6 +10,7 @@ const PATHS: Record<IconName, string> = {
   steps: 'M7.5 3C5.5 3 5 5.5 5 8s1 5 1 5h4s1-2.5 1-5-1.5-5-3.5-5zM6 15.5h4v1a2 2 0 0 1-4 0zM16.5 7C14.5 7 13 9.5 13 12s1 5 1 5h4s1-2.5 1-5-.5-5-2.5-5zM14 19.5h4v.5a2 2 0 0 1-4 0z',
   plan: 'M3 8a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zM3 10h18M8 3v4M16 3v4',
   route: 'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14',
+  body: 'M12 2.5a2.2 2.2 0 100 4.4 2.2 2.2 0 000-4.4zM5 9.5l5-1h4l5 1M10 8.5l-.4 6L8.5 21.5M14 8.5l.4 6 1.1 7M9.6 14.5h4.8',
   globe: 'M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3 3.6 6 3.6 9s-.6 6-3.6 9c-3-3-3.6-6-3.6-9S9 6 12 3z',
   coach: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0z',
   more: 'M5 12h.01M12 12h.01M19 12h.01',

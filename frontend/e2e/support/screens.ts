@@ -28,6 +28,7 @@ export const screens: Screen[] = [
   { name: 'settings-api', path: '/#/settings/api', view: 'src/views/AccessView.vue' },
   { name: 'settings-koppeling', path: '/#/settings/koppeling', view: 'src/views/ConnectionTestView.vue' },
   { name: 'pas', path: '/#/pas', view: 'src/views/StrideView.vue' },
+  { name: 'dashboard', path: '/#/dashboard', view: 'src/views/DashboardView.vue' },
   { name: 'jaar', path: '/#/jaar', view: 'src/views/YearView.vue' },
   { name: 'route', path: '/#/route', view: 'src/views/RouteView.vue' },
   { name: 'progress', path: '/#/progress', view: 'src/views/ProgressView.vue' },
