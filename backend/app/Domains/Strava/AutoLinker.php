@@ -2,6 +2,7 @@
 
 namespace App\Domains\Strava;
 
+use App\Domains\Activities\RunSports;
 use App\Support\Workout\WorkoutText;
 use Carbon\CarbonImmutable;
 
@@ -31,7 +32,7 @@ final class AutoLinker
         $activities = array_values(array_filter(self::records($snapshot['activities'] ?? null), static function (array $a) use ($now): bool {
             $started = $a['startedAt'] ?? null;
 
-            return ($a['deleted'] ?? false) !== true && ($a['source'] ?? null) !== 'health' && is_int($started) && $now - $started <= self::RECENT_MS && $started <= $now;
+            return ($a['deleted'] ?? false) !== true && RunSports::isRun($a) && ($a['source'] ?? null) !== 'health' && is_int($started) && $now - $started <= self::RECENT_MS && $started <= $now;
         }));
         $activeProgram = null;
         foreach (self::records($snapshot['profile'] ?? null) as $profile) {

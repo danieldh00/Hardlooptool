@@ -129,13 +129,7 @@ final class ActivityWriter
      */
     public function record(string $id): ?array
     {
-        foreach ($this->activities->snapshot() as $record) {
-            if ($record['id'] === $id) {
-                return $record;
-            }
-        }
-
-        return null;
+        return $this->activities->find($id);
     }
 
     /**

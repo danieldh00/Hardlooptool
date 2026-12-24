@@ -3,24 +3,32 @@
 namespace App\Domains\Strava;
 
 use App\Domains\Activities\ActivityWriter;
+use App\Domains\Activities\RunSports;
 use App\Domains\Integrations\IntegrationLog;
 use App\Support\Sync\RecordMeta;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * Fetches runs, shoes and details from Strava into the activities collection. One Strava action at a time
+ * Fetches activities of every sport, shoes and details from Strava into the activities collection. One Strava action at a time
  * (sync, detail, disconnect) through a cache lock, so two devices never refresh or overwrite each other.
  */
 final class StravaSync
 {
-    private const RUN_TYPES = ['Run', 'TrailRun', 'VirtualRun'];
-
-    private const FIRST_IMPORT_DAYS = 365;
+    /** A first connection fetches this many recent days first; the rest of the history follows through the backfill. */
+    private const FIRST_IMPORT_DAYS = 30;
 
     private const MAX_PAGES = 10;
 
+    /** Pages of 200 activities the backfill reads per sync (1 request each). */
+    private const BACKFILL_PAGES = 5;
+
     /** Per sync at most this many activities get details (2 requests each); Strava allows 100 reads per 15 minutes. */
     private const DETAIL_BATCH = 8;
+
+    private const BACKGROUND_DETAIL_BATCH = 20;
+
+    /** No new details after this many seconds, so the sync stays within the job timeout and the lock. */
+    private const DETAIL_SECONDS = 40;
 
     private const STREAM_KEYS = 'time,distance,heartrate,altitude,cadence,latlng';
 
@@ -34,11 +42,14 @@ final class StravaSync
     ) {}
 
     /**
+     * New activities, shoes and missing details. Only the background job also walks back through the history,
+     * so "Nu ophalen" on the screen stays quick.
+     *
      * @return array{imported: int, detailed: int, linked: int, lastSync: int, shoes: list<array<mixed, mixed>>}
      */
-    public function sync(): array
+    public function sync(bool $background = false): array
     {
-        return $this->exclusive(function (): array {
+        return $this->exclusive(function () use ($background): array {
             $tokens = $this->client->freshTokens();
             $startedAt = RecordMeta::nowMs();
             $lastSync = $tokens['lastSync'] ?? 0;
@@ -51,22 +62,28 @@ final class StravaSync
                 if (! is_array($list) || $list === []) {
                     break;
                 }
-                $runs = array_values(array_filter($list, static fn (mixed $a): bool => is_array($a) && in_array($a['sport_type'] ?? $a['type'] ?? null, self::RUN_TYPES, true)));
-                $imported += $this->store($runs, $startedAt);
-                if (count($list) < 200) {
-                    break;
-                }
+                $imported += $this->store(self::usable($list), $startedAt);
+            }
+
+            $progress = [];
+            if ($background) {
+                $backfill = $this->backfill($tokens, $after + 1, $startedAt);
+                $imported += $backfill['imported'];
+                $progress = ['backfillBefore' => $backfill['before'], 'backfillDone' => $backfill['done']];
             }
 
             $shoes = $this->shoes($tokens, $tokens['shoes'] ?? []);
             $current = $this->client->tokens();
             if ($current !== null) {
-                $this->client->saveTokens([...$current, 'lastSync' => $startedAt, 'shoes' => $shoes]);
+                $this->client->saveTokens([...$current, 'lastSync' => $startedAt, 'shoes' => $shoes, ...$progress]);
             }
 
             $detailed = 0;
             try {
-                foreach ($this->writer->withoutDetail(self::DETAIL_BATCH) as $id) {
+                foreach ($this->writer->withoutDetail($background ? self::BACKGROUND_DETAIL_BATCH : self::DETAIL_BATCH) as $id) {
+                    if ($this->client->quotaLow() || RecordMeta::nowMs() - $startedAt > self::DETAIL_SECONDS * 1000) {
+                        break;
+                    }
                     $this->fetchDetail($tokens, $id);
                     $detailed++;
                 }
@@ -83,10 +100,78 @@ final class StravaSync
                 $this->log->write('strava', 'warn', 'Na de sync: automatisch koppelen mislukt ('.get_class($e).').');
             }
 
-            $this->log->write('strava', 'info', "Sync klaar: {$imported} loopjes, {$detailed} met details.");
+            $this->log->write('strava', 'info', "Sync klaar: {$imported} activiteiten, {$detailed} met details.");
 
             return ['imported' => $imported, 'detailed' => $detailed, 'linked' => $linked, 'lastSync' => $startedAt, 'shoes' => $shoes];
         });
+    }
+
+    /** True while old activities are still to be fetched or still lack laps and streams. */
+    public function pending(): bool
+    {
+        $tokens = $this->client->tokens();
+        if ($tokens === null) {
+            return false;
+        }
+
+        return ($tokens['backfillDone'] ?? false) !== true || $this->writer->withoutDetail(1) !== [];
+    }
+
+    /**
+     * Walks back in time through the whole Strava history in batches, resuming at the stored cursor
+     * (`backfillBefore`, epoch seconds). Existing activities are updated in place, so nothing is stored twice.
+     *
+     * @param  array<mixed, mixed>  $tokens
+     * @return array{imported: int, before: int, done: bool}
+     */
+    private function backfill(array $tokens, int $startBefore, int $stamp): array
+    {
+        $before = is_numeric($tokens['backfillBefore'] ?? null) ? (int) $tokens['backfillBefore'] : $startBefore;
+        $done = ($tokens['backfillDone'] ?? false) === true;
+        $imported = 0;
+        try {
+            for ($batch = 0; $batch < self::BACKFILL_PAGES && ! $done && ! $this->client->quotaLow(); $batch++) {
+                $list = $this->client->get($tokens, '/athlete/activities', ['before' => $before, 'per_page' => 200]);
+                $activities = self::usable($list);
+                // Strava may return short pages before the end: only an empty page means that the history is complete.
+                if ($activities === []) {
+                    $done = true;
+                    break;
+                }
+                $imported += $this->store($activities, $stamp);
+                $before = min(array_map(self::startSeconds(...), $activities));
+            }
+        } catch (StravaException $e) {
+            // Limit reached or Strava briefly away: the next sync continues at the stored cursor.
+            $this->log->write('strava', 'warn', 'Oude activiteiten ophalen gestopt: '.$e->getMessage());
+        }
+
+        return ['imported' => $imported, 'before' => $before, 'done' => $done];
+    }
+
+    /**
+     * The activities of a page that have a valid start time.
+     *
+     * @return list<array<mixed, mixed>>
+     */
+    private static function usable(mixed $list): array
+    {
+        $out = [];
+        foreach (is_array($list) ? $list : [] as $activity) {
+            if (is_array($activity) && self::startSeconds($activity) > 0) {
+                $out[] = $activity;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param  array<mixed, mixed>  $activity
+     */
+    private static function startSeconds(array $activity): int
+    {
+        return is_string($activity['start_date'] ?? null) ? (int) strtotime($activity['start_date']) : 0;
     }
 
     /**
@@ -172,6 +257,7 @@ final class StravaSync
     private function dropHealthDuplicates(array $runs, int $stamp): void
     {
         $gone = [];
+        $runs = array_values(array_filter($runs, RunSports::isRun(...)));
         foreach ($this->writer->healthStarts() as $id => $startedAt) {
             foreach ($runs as $run) {
                 $runStart = $run['startedAt'] ?? 0;

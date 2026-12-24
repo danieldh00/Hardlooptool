@@ -132,8 +132,14 @@ function isoWeek(iso: string): number {
 // later dan de timer). Geeft Map historyId -> activiteit.
 const MATCH_MS = 20 * 60 * 1000;
 
+const RUN_SPORTS = ['Run', 'TrailRun', 'VirtualRun'];
+
+function isRunActivity(a: Activity): boolean {
+  return !a.sport || RUN_SPORTS.includes(a.sport);
+}
+
 function matchActivities(history: HistoryRecord[] = [], activities: Activity[] = []): Map<string, Activity> {
-  const free = activities.filter((a) => !a.deleted).slice().sort((a, b) => a.startedAt - b.startedAt);
+  const free = activities.filter((a) => !a.deleted && isRunActivity(a)).slice().sort((a, b) => a.startedAt - b.startedAt);
   const byId = new Map(free.map((a) => [a.id, a]));
   const used = new Set();
   const out = new Map<string, Activity>();
@@ -163,7 +169,9 @@ function matchActivities(history: HistoryRecord[] = [], activities: Activity[] =
 
 // Alle loopjes voor statistiek en belasting: loopjes uit de app (met de
 // Strava-gegevens erbij) plus Strava-loopjes die niet via de app gingen.
-function combinedRuns(history: HistoryRecord[] = [], activities: Activity[] = []): Run[] {
+function combinedRuns(history: HistoryRecord[] = [], allActivities: Activity[] = []): Run[] {
+  // Andere sporten (fietsen, wandelen, ...) staan wel opgeslagen, maar tellen niet mee als loopje.
+  const activities = allActivities.filter(isRunActivity)
   const matches = matchActivities(history, activities);
   const usedIds = new Set([...matches.values()].map((a) => a.id));
   const runs: Run[] = history.filter((h) => !h.deleted).map((h) => {

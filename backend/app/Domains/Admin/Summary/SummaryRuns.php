@@ -2,6 +2,7 @@
 
 namespace App\Domains\Admin\Summary;
 
+use App\Domains\Activities\RunSports;
 use App\Support\Sync\JsCompat;
 
 /**
@@ -23,6 +24,7 @@ final class SummaryRuns
      */
     public static function combined(array $history, array $activities): array
     {
+        $activities = RunSports::onlyRuns($activities);
         $matches = self::match($history, $activities);
         $used = [];
         foreach ($matches as $activity) {
