@@ -1,0 +1,30 @@
+<?php
+
+namespace App\Domains\Activities;
+
+/** Which stored activities count as runs. Other sports are kept but never feed run statistics, linking or reminders. */
+final class RunSports
+{
+    public const TYPES = ['Run', 'TrailRun', 'VirtualRun'];
+
+    /**
+     * An activity without a sport counts as a run (older records and Apple Health imports).
+     *
+     * @param  array<mixed, mixed>  $activity
+     */
+    public static function isRun(array $activity): bool
+    {
+        $sport = $activity['sport'] ?? null;
+
+        return ! is_string($sport) || $sport === '' || in_array($sport, self::TYPES, true);
+    }
+
+    /**
+     * @param  list<array<mixed, mixed>>  $activities
+     * @return list<array<mixed, mixed>>
+     */
+    public static function onlyRuns(array $activities): array
+    {
+        return array_values(array_filter($activities, static fn (array $a): bool => self::isRun($a)));
+    }
+}

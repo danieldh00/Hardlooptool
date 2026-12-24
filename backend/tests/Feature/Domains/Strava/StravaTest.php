@@ -117,6 +117,7 @@ final class StravaTest extends TestCase
         );
         $full = $page(1000, 200, strtotime('2025-01-01T00:00:00Z'));
         $old = $page(5000, 3, strtotime('2019-03-01T00:00:00Z'));
+        $old[1]['sport_type'] = 'Ride';
         Http::fake(function ($request) use ($full, $old) {
             $url = $request->url();
             if (str_contains($url, '/athlete/activities')) {

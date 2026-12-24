@@ -8,13 +8,11 @@ use App\Support\Sync\RecordMeta;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * Fetches runs, shoes and details from Strava into the activities collection. One Strava action at a time
+ * Fetches activities of every sport, shoes and details from Strava into the activities collection. One Strava action at a time
  * (sync, detail, disconnect) through a cache lock, so two devices never refresh or overwrite each other.
  */
 final class StravaSync
 {
-    private const RUN_TYPES = ['Run', 'TrailRun', 'VirtualRun'];
-
     /** A first connection fetches this many recent days first; the rest of the history follows through the backfill. */
     private const FIRST_IMPORT_DAYS = 30;
 
@@ -55,8 +53,7 @@ final class StravaSync
                 if (! is_array($list) || $list === []) {
                     break;
                 }
-                $runs = array_values(array_filter($list, static fn (mixed $a): bool => is_array($a) && in_array($a['sport_type'] ?? $a['type'] ?? null, self::RUN_TYPES, true)));
-                $imported += $this->store($runs, $startedAt);
+                $imported += $this->store(array_values(array_filter($list, 'is_array')), $startedAt);
                 if (count($list) < 200) {
                     break;
                 }
@@ -131,8 +128,7 @@ final class StravaSync
                     $done = true;
                     break;
                 }
-                $runs = array_values(array_filter($list, static fn (array $a): bool => in_array($a['sport_type'] ?? $a['type'] ?? null, self::RUN_TYPES, true)));
-                $imported += $this->store($runs, $startedAt);
+                $imported += $this->store($list, $startedAt);
                 $oldest = min(array_map(static fn (array $a): int => is_string($a['start_date'] ?? null) ? (int) strtotime($a['start_date']) : $before, $list));
                 if (count($list) < 200 || $oldest >= $before) {
                     $done = true;
