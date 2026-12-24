@@ -19,7 +19,7 @@ const tabs = [
   { to: '/', icon: 'home', label: 'Vandaag', name: 'home' },
   { to: '/plan', icon: 'plan', label: 'Plan', name: 'plan' },
   { to: '/pas', icon: 'steps', label: 'Pas', name: 'pas' },
-  { to: '/route', icon: 'route', label: 'Route', name: 'route' },
+  { to: '/jaar', icon: 'globe', label: 'Jaar', name: 'jaar' },
   { to: '/coach', icon: 'coach', label: 'Coach', name: 'coach' },
   { to: '/settings', icon: 'more', label: 'Meer', name: 'settings' },
 ] as const
@@ -27,8 +27,11 @@ const tabs = [
 /** The first path segment decides the active tab (`/edit/x` belongs to no tab, like the legacy app). */
 const section = computed(() => (typeof route.name === 'string' ? route.name : ''))
 
+/** Screens that start with a full-bleed scene: the top bar lies over it. */
+const stage = computed(() => ['home', 'pas', 'jaar'].includes(section.value))
+
 /** Screens with a desktop layout use the full content width; the rest stays a readable column. */
-const wide = computed(() => ['home', 'plan', 'route', 'pas'].includes(section.value))
+const wide = computed(() => ['home', 'plan', 'route', 'pas', 'jaar'].includes(section.value))
 
 watch(
   () => route.name === 'run',
@@ -81,7 +84,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <header :class="['topbar', { over: section === 'home' || section === 'pas' }]">
+  <header :class="['topbar', { over: stage }]">
     <RouterLink
       to="/"
       class="brand"
@@ -103,7 +106,7 @@ onBeforeUnmount(() => {
   </div>
   <main
     id="app"
-    :class="{ wide, 'stage-top': section === 'home' || section === 'pas' }"
+    :class="{ wide, 'stage-top': stage }"
   >
     <RouterView />
   </main>

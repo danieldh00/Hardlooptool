@@ -15,6 +15,9 @@ final class ProfileCleaner
     /** The profile is one record with a fixed id, whatever the client sends. */
     public const ID = 'athlete';
 
+    /** Sports that cover distance on foot or by bike. */
+    public const JOURNEY_SPORTS = ['walk', 'hike', 'run', 'ride'];
+
     /** Key => [min, max]. */
     public const INTS = [
         'raceDistance' => [400, 100000],
@@ -75,6 +78,29 @@ final class ProfileCleaner
             throw new InvalidRecord('Ongeldige waarde voor activeProgram');
         }
 
+        if (($input['journey'] ?? null) !== null) {
+            $out['journey'] = self::journey($input['journey']);
+        }
+
         return $out;
+    }
+
+    /**
+     * The year goal: a real route that is travelled with the kilometres of the chosen sports since the start day.
+     * Only the shape of the route id is checked, so a route that disappears later cannot break the sync.
+     *
+     * @return array{route: string, sports: list<string>, start: string}
+     */
+    private static function journey(mixed $value): array
+    {
+        $route = is_array($value) ? ($value['route'] ?? null) : null;
+        $start = is_array($value) ? ($value['start'] ?? null) : null;
+        $sports = is_array($value) && is_array($value['sports'] ?? null) ? $value['sports'] : [];
+        $known = array_values(array_filter(self::JOURNEY_SPORTS, static fn (string $sport): bool => in_array($sport, $sports, true)));
+        if (! is_string($route) || preg_match('/^[a-z0-9-]{1,40}$/', $route) !== 1 || ! is_string($start) || ! JsCompat::isDate($start) || $known === []) {
+            throw new InvalidRecord('Ongeldige waarde voor journey');
+        }
+
+        return ['route' => $route, 'sports' => $known, 'start' => $start];
     }
 }

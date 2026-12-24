@@ -269,4 +269,20 @@ final class SyncTest extends TestCase
         $this->assertSame(self::T + 123, $response->json('history.0.updatedAt'));
         $this->assertSame(self::T + 7, $response->json('history.0.startedAt'));
     }
+
+    public function test_year_goal_is_stored_with_the_profile_and_checked(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $journey = ['route' => 'h2163573', 'sports' => ['run', 'walk', 'swim', ['x']], 'start' => '2026-01-01'];
+
+        $response = $this->postJson('/api/sync', ['profile' => [['id' => 'athlete', 'updatedAt' => self::T, 'journey' => $journey]]])->assertOk();
+        $this->assertEquals(['route' => 'h2163573', 'sports' => ['walk', 'run'], 'start' => '2026-01-01'], $this->recordAt($response, 'profile.0')['journey'] ?? null);
+
+        foreach ([['route' => 'x/../y'], ['sports' => ['swim']], ['start' => '2026-02-31']] as $wrong) {
+            $this->postJson('/api/sync', ['profile' => [['id' => 'athlete', 'updatedAt' => self::T + 1, 'journey' => array_merge($journey, $wrong)]]])->assertStatus(400);
+        }
+
+        $cleared = $this->postJson('/api/sync', ['profile' => [['id' => 'athlete', 'updatedAt' => self::T + 2, 'journey' => null]]])->assertOk();
+        $this->assertArrayNotHasKey('journey', $this->recordAt($cleared, 'profile.0'));
+    }
 }

@@ -82,6 +82,15 @@ export interface ProfileRecord extends SyncMeta {
   raceDate?: string | null
   daysPerWeek?: number | null
   activeProgram?: string | null
+  /** The year goal: a real route, travelled with the kilometres of these sports since the start day. */
+  journey?: JourneyGoal | null
+}
+
+export interface JourneyGoal {
+  route: string
+  sports: SportKind[]
+  /** 'YYYY-MM-DD' */
+  start: string
 }
 
 export type { TrainingRecord }
