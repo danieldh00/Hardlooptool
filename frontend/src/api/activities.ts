@@ -9,6 +9,8 @@ const streamsSchema = z.object({
   hr: z.nullish(z.array(z.nullable(z.number()))),
   alt: z.nullish(z.array(z.nullable(z.number()))),
   cad: z.nullish(z.array(z.nullable(z.number()))),
+  /** GPS track as [lat, lon] pairs, one per sample. */
+  ll: z.nullish(z.array(z.tuple([z.number(), z.number()]))),
 })
 
 const lapSchema = z.object({
@@ -24,6 +26,7 @@ export const activityDetailSchema = z.object({
     z.object({
       laps: z.nullish(z.array(lapSchema)),
       bestEfforts: z.nullish(z.record(z.string(), z.number())),
+      description: z.nullish(z.string()),
     }),
   ),
   streams: z.nullish(streamsSchema),

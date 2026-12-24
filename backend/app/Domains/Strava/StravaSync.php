@@ -30,7 +30,7 @@ final class StravaSync
     /** No new details after this many seconds, so the sync stays within the job timeout and the lock. */
     private const DETAIL_SECONDS = 40;
 
-    private const STREAM_KEYS = 'time,distance,heartrate,altitude,cadence';
+    private const STREAM_KEYS = 'time,distance,heartrate,altitude,cadence,latlng';
 
     private const SAME_RUN_MS = 3 * 60 * 1000;
 
@@ -186,15 +186,25 @@ final class StravaSync
             return null;
         }
         $stream = $this->writer->stream($id);
-        if ($stream !== null || $existing['detail'] === 'none' || $existing['source'] === 'health') {
+        // Streams stored before GPS was kept have no `ll` key: fetch them once more (null = fetched, no GPS).
+        $needsGps = $stream !== null && ! array_key_exists('ll', $stream);
+        if (($stream !== null && ! $needsGps) || $existing['detail'] === 'none' || $existing['source'] === 'health') {
             return ['activity' => $this->activity($id), 'streams' => $stream];
         }
 
-        return $this->exclusive(function () use ($id): array {
-            $this->fetchDetail($this->client->freshTokens(), $id);
+        try {
+            return $this->exclusive(function () use ($id): array {
+                $this->fetchDetail($this->client->freshTokens(), $id);
 
-            return ['activity' => $this->activity($id), 'streams' => $this->writer->stream($id)];
-        });
+                return ['activity' => $this->activity($id), 'streams' => $this->writer->stream($id)];
+            });
+        } catch (StravaException $e) {
+            // The stored analysis stays usable without the GPS track; the next open tries again.
+            if ($needsGps) {
+                return ['activity' => $this->activity($id), 'streams' => $stream];
+            }
+            throw $e;
+        }
     }
 
     /**
@@ -228,7 +238,7 @@ final class StravaSync
             if ($known !== null) {
                 $record['updatedAt'] = max($stamp, $known['updatedAt'] + 1);
                 if (! $known['deleted'] && $known['detail'] !== null) {
-                    $record += ['laps' => $known['laps'], 'bestEfforts' => $known['bestEfforts'], 'detail' => $known['detail']];
+                    $record += ['laps' => $known['laps'], 'bestEfforts' => $known['bestEfforts'], 'detail' => $known['detail'], 'description' => $known['description']];
                 }
             }
             $records[] = $record;
@@ -306,6 +316,13 @@ final class StravaSync
         }
         $raw = $this->client->get($tokens, "/activities/{$sid}/streams", ['keys' => self::STREAM_KEYS, 'key_by_type' => 'true'], allow404: true);
         $streams = is_array($raw) ? StreamAnalysis::compact($raw) : null;
+        $stored = $this->writer->stream($id);
+        if ($streams === null && $stored !== null) {
+            // No longer available at Strava: keep what is stored and mark the GPS track as looked up.
+            $this->writer->putStream($id, $stored + ['ll' => null]);
+
+            return;
+        }
         $full = $this->client->get($tokens, "/activities/{$sid}", allow404: true);
         $laps = null;
         if (is_array($full) && is_array($full['laps'] ?? null) && count($full['laps']) > 1) {
@@ -321,6 +338,7 @@ final class StravaSync
             'updatedAt' => max(RecordMeta::nowMs(), ($known['updatedAt'] ?? 0) + 1),
             'laps' => $laps,
             'bestEfforts' => $streams !== null ? StreamAnalysis::bestEfforts($streams) : null,
+            'description' => is_array($full) && is_string($full['description'] ?? null) ? $full['description'] : ($known['description'] ?? null),
             'detail' => $streams !== null ? 'ok' : 'none',
         ]]);
     }

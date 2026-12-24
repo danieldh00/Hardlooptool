@@ -22,6 +22,7 @@ import {
   presetTrainingId,
 } from '@/domain/app-data'
 import AppCard from '@/components/ui/AppCard.vue'
+import ActivityMap from '@/views/route/ActivityMap.vue'
 import HintText from '@/components/ui/HintText.vue'
 import SelectField from '@/components/ui/SelectField.vue'
 import * as Analysis from '@/domain/analysis'
@@ -138,6 +139,8 @@ watch(id, () => void load(), { immediate: true })
 // ---- analysis ----
 const own = computed(() => (run.value ? plannedStepsFor(run.value) : null))
 const streams = computed(() => detail.value?.streams ?? null)
+const gpsTrack = computed(() => (streams.value?.ll && streams.value.ll.length > 1 ? streams.value.ll : null))
+const description = computed(() => detail.value?.activity?.description ?? null)
 const laps = computed(() => detail.value?.activity?.laps ?? null)
 const vdot = currentVdot()
 const targetFor = (step: Analysis.PlanStep): Analysis.PaceTarget | null => (step.target && vdot ? Zones.targetPace(vdot, step.target as Workout.TargetKey) : null)
@@ -275,6 +278,19 @@ const headLine = computed(() => {
       {{ failure || 'Gegevens ophalen…' }}
     </p>
     <template v-else-if="detail">
+      <AppCard v-if="gpsTrack || description">
+        <ActivityMap
+          v-if="gpsTrack"
+          :track="gpsTrack"
+        />
+        <p
+          v-if="description"
+          class="small an-description"
+          style="white-space:pre-line;margin:8px 0 0"
+        >
+          {{ description }}
+        </p>
+      </AppCard>
       <AppCard v-if="!streams">
         <p class="small">
           Strava heeft geen per-seconde data van dit loopje (handmatig ingevoerd of zonder GPS).

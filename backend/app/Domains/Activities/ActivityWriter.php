@@ -37,14 +37,14 @@ final class ActivityWriter
      * Stored detail (laps, best efforts) and version of known activities, so a re-sync keeps them.
      *
      * @param  list<string>  $ids  client ids
-     * @return array<string, array{updatedAt: int, deleted: bool, source: string|null, detail: string|null, laps: mixed, bestEfforts: mixed}>
+     * @return array<string, array{updatedAt: int, deleted: bool, source: string|null, detail: string|null, description: string|null, laps: mixed, bestEfforts: mixed}>
      */
     public function existing(array $ids): array
     {
         $out = [];
         foreach (array_chunk($ids, 500) as $chunk) {
             $rows = DB::table('activities')->whereIn('legacy_id', $chunk)
-                ->selectRaw('legacy_id, deleted, source, detail, laps, best_efforts, (extract(epoch from updated_at) * 1000)::bigint as updated_ms')
+                ->selectRaw('legacy_id, deleted, source, detail, description, laps, best_efforts, (extract(epoch from updated_at) * 1000)::bigint as updated_ms')
                 ->get();
             foreach ($rows as $row) {
                 $out[self::text($row->legacy_id)] = [
@@ -52,6 +52,7 @@ final class ActivityWriter
                     'deleted' => (bool) $row->deleted,
                     'source' => is_string($row->source) ? $row->source : null,
                     'detail' => is_string($row->detail) ? $row->detail : null,
+                    'description' => is_string($row->description) ? $row->description : null,
                     'laps' => is_string($row->laps) ? json_decode($row->laps, true) : null,
                     'bestEfforts' => is_string($row->best_efforts) ? json_decode($row->best_efforts, true) : null,
                 ];

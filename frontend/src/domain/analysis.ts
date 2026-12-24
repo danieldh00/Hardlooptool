@@ -36,6 +36,7 @@ export interface Streams {
   hr?: (number | null)[] | null
   alt?: (number | null)[] | null
   cad?: (number | null)[] | null
+  ll?: [number, number][] | null
 }
 
 /** Step as played or planned; `rep`/`reps` mark intervals. */

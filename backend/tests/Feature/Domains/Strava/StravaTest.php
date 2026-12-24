@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Domains\Strava;
 
+use App\Domains\Activities\ActivityWriter;
 use App\Domains\Integrations\IntegrationStore;
 use App\Domains\Strava\StravaConfig;
 use App\Domains\Strava\StravaSync;
@@ -203,5 +204,63 @@ final class StravaTest extends TestCase
         $this->fakeHistory();
         $this->actingAs(User::factory()->create())->postJson('/api/strava/sync')->assertOk()->assertJsonPath('imported', 1);
         $this->assertTrue(app(StravaSync::class)->pending());
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $streams  null = Strava answers 500
+     */
+    private function fakeRun(?array $streams, ?string $description = null): void
+    {
+        Http::fake([
+            'www.strava.com/api/v3/athlete/activities*' => Http::response([
+                ['id' => 111, 'name' => 'Ochtendloop', 'sport_type' => 'Run', 'start_date' => '2026-12-01T07:00:00Z', 'distance' => 800, 'moving_time' => 200, 'elapsed_time' => 200],
+            ]),
+            'www.strava.com/api/v3/athlete' => Http::response(['shoes' => []]),
+            'www.strava.com/api/v3/activities/111/streams*' => $streams === null ? Http::response([], 500) : Http::response($streams),
+            'www.strava.com/api/v3/activities/111' => Http::response(['laps' => [], 'description' => $description]),
+        ]);
+    }
+
+    public function test_detail_has_the_gps_track_and_description(): void
+    {
+        $this->connect();
+        $this->fakeRun([
+            'time' => ['data' => [0, 100, 200]],
+            'distance' => ['data' => [0, 400, 800]],
+            'latlng' => ['data' => [null, [52.4123456, 5.8123456], [52.413, 5.813]]],
+        ], "Rustig rondje\nMet wind mee");
+        $this->actingAs(User::factory()->create())->postJson('/api/strava/sync')->assertOk();
+
+        $this->getJson('/api/activities/strava-111/detail')->assertOk()
+            ->assertJsonPath('streams.ll', [[52.41235, 5.81235], [52.41235, 5.81235], [52.413, 5.813]])
+            ->assertJsonPath('activity.description', "Rustig rondje\nMet wind mee");
+
+        // A later sync gets no description in the list and must keep the stored one.
+        $this->postJson('/api/strava/sync')->assertOk();
+        $this->getJson('/api/activities/strava-111/detail')->assertOk()->assertJsonPath('activity.description', "Rustig rondje\nMet wind mee");
+    }
+
+    public function test_streams_stored_without_gps_are_fetched_once_more_on_open(): void
+    {
+        $this->connect();
+        $this->fakeRun(['time' => ['data' => [0, 100, 200]], 'distance' => ['data' => [0, 400, 800]]]);
+        $this->actingAs(User::factory()->create())->postJson('/api/strava/sync')->assertOk();
+        app(ActivityWriter::class)->putStream('strava-111', ['t' => [0, 100], 'd' => [0, 400]]);
+        $before = count(Http::recorded());
+
+        $this->getJson('/api/activities/strava-111/detail')->assertOk()->assertJsonPath('streams.ll', null)->assertJsonPath('streams.t', [0, 100, 200]);
+        $this->assertCount($before + 2, Http::recorded());
+        $this->getJson('/api/activities/strava-111/detail')->assertOk();
+        $this->assertCount($before + 2, Http::recorded());
+    }
+
+    public function test_stored_streams_stay_available_when_the_gps_fetch_fails(): void
+    {
+        $this->connect();
+        $this->fakeRun(null);
+        app(ActivityWriter::class)->write([['id' => 'strava-111', 'updatedAt' => 1, 'name' => 'Loop', 'startedAt' => 1764572400000, 'distance' => 400, 'detail' => 'ok']]);
+        app(ActivityWriter::class)->putStream('strava-111', ['t' => [0, 100], 'd' => [0, 400]]);
+
+        $this->actingAs(User::factory()->create())->getJson('/api/activities/strava-111/detail')->assertOk()->assertJsonPath('streams.t', [0, 100]);
     }
 }

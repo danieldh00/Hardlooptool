@@ -15,6 +15,10 @@ Bijgewerkt: 2026-12-10.
 | 4 | Cutover | plan in `docs/CUTOVER.md`; servertaak 0010 (controle en omzetten) klaar; Daniël draait hem |
 | 5 | Oude code verwijderen | wacht op expliciet akkoord |
 
+## Kaart bij een loopje
+
+Het analysescherm toont de GPS-lijn (`ll` in de streams) en de beschrijving uit Strava. Streams van vóór deze wijziging worden bij openen één keer opnieuw opgehaald. Garmin-activiteiten worden nog niet opgehaald en hebben dus geen kaart.
+
 ## Prestatie
 
 Budget en meting: `docs/PRESTATIE.md` (CI-job `Perf`). Hoofdbundel 44,8 KB gzip; eerste lading niet trager dan 1,2x de oude app.

@@ -6,7 +6,7 @@ import AppButton from '@/components/ui/AppButton.vue'
 import { mapView, panCenter, type Route, type ViewState, zoomCenter } from '@/domain/routeplan'
 
 /** OSM tile map with the route drawn per lighting class; drag, wheel and buttons change the shown view. */
-const props = defineProps<{ route: Route; width: number; height: number; big: boolean }>()
+const props = defineProps<{ route: Pick<Route, 'points' | 'segments' | 'doubled'>; width: number; height: number; big: boolean; color?: string }>()
 const view = defineModel<ViewState | null>('view', { required: true })
 const emit = defineEmits<{ toggleBig: [] }>()
 
@@ -19,7 +19,7 @@ const doubled = computed(() =>
 )
 const lines = computed(() =>
   props.route.segments.map((segment) => ({
-    color: COLORS[segment.lit],
+    color: props.color ?? COLORS[segment.lit],
     points: segment.points.map((point) => { const q = shown.value.project(point); return `${q.x.toFixed(1)},${q.y.toFixed(1)}` }).join(' '),
   })),
 )
