@@ -17,10 +17,10 @@ const AthleteChoice = defineAsyncComponent(() => import('@/components/AthleteCho
 
 const tabs = [
   { to: '/', icon: 'home', label: 'Vandaag', name: 'home' },
+  { to: '/dashboard', icon: 'body', label: 'Dashboard', name: 'dashboard' },
   { to: '/plan', icon: 'plan', label: 'Plan', name: 'plan' },
   { to: '/pas', icon: 'steps', label: 'Pas', name: 'pas' },
   { to: '/jaar', icon: 'globe', label: 'Jaar', name: 'jaar' },
-  { to: '/coach', icon: 'coach', label: 'Coach', name: 'coach' },
   { to: '/settings', icon: 'more', label: 'Meer', name: 'settings' },
 ] as const
 
@@ -28,10 +28,10 @@ const tabs = [
 const section = computed(() => (typeof route.name === 'string' ? route.name : ''))
 
 /** Screens that start with a full-bleed scene: the top bar lies over it. */
-const stage = computed(() => ['home', 'pas', 'jaar'].includes(section.value))
+const stage = computed(() => ['home', 'dashboard', 'pas', 'jaar'].includes(section.value))
 
 /** Screens with a desktop layout use the full content width; the rest stays a readable column. */
-const wide = computed(() => ['home', 'plan', 'route', 'pas', 'jaar'].includes(section.value))
+const wide = computed(() => ['home', 'dashboard', 'plan', 'route', 'pas', 'jaar'].includes(section.value))
 
 watch(
   () => route.name === 'run',

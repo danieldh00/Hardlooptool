@@ -91,7 +91,6 @@ const screens = [
 /** Screens reachable from the tab bar; these get a menu-click measurement. */
 const menuScreens = [
   { name: "plan", heading: "Planning" },
-  { name: "coach", heading: "Coach" },
   { name: "settings", heading: "Instellingen" },
 ];
 

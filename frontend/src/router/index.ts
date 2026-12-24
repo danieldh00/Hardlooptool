@@ -23,6 +23,7 @@ const router = createRouter({
     { path: '/settings/koppeling', name: 'settings-koppeling', component: () => import('@/views/ConnectionTestView.vue') },
     { path: '/settings/:page?', name: 'settings', component: () => import('@/views/SettingsView.vue') },
     { path: '/pas', name: 'pas', component: () => import('@/views/StrideView.vue') },
+    { path: '/dashboard', name: 'dashboard', component: () => import('@/views/DashboardView.vue') },
     { path: '/jaar', name: 'jaar', component: () => import('@/views/YearView.vue') },
     { path: '/route', name: 'route', component: () => import('@/views/RouteView.vue') },
     { path: '/garmin', name: 'garmin', component: () => import('@/views/GarminView.vue') },
