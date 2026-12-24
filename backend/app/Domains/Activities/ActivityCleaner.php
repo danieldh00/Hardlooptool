@@ -28,6 +28,7 @@ final class ActivityCleaner
             throw new InvalidRecord('Ongeldige starttijd');
         }
         $gearId = $input['gearId'] ?? null;
+        $cadence = self::whole($input['avgCadence'] ?? null);
         $description = JsCompat::truthy($input['description'] ?? null) ? JsCompat::multiline($input['description'], 2000) : '';
 
         return $meta + [
@@ -45,7 +46,7 @@ final class ActivityCleaner
             'laps' => self::cleanLaps($input['laps'] ?? null),
             'bestEfforts' => self::cleanEfforts($input['bestEfforts'] ?? null),
             'detail' => in_array($input['detail'] ?? null, ['ok', 'none'], true) ? $input['detail'] : null,
-        ] + ($description === '' ? [] : ['description' => $description]);
+        ] + ($cadence === null || $cadence <= 0 ? [] : ['avgCadence' => $cadence]) + ($description === '' ? [] : ['description' => $description]);
     }
 
     /**

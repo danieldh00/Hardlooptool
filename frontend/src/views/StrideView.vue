@@ -19,6 +19,7 @@ interface Session {
   id: string
   name: string
   date: string
+  startedAt: number
   walking: boolean
   stats: StepStats | null
 }
@@ -34,14 +35,26 @@ const metronome = useMetronome()
 const canvas = useTemplateRef('canvas')
 const beat = useTemplateRef<HTMLElement>('beat')
 
-/** The latest runs and walks from Strava: only those carry the cadence of the watch. */
-const recent = computed(() => {
+/**
+ * The latest runs and walks with steps. Not every watch sends its steps to Strava, so the last ones with an average
+ * cadence are used, however old. Before the server has filled that field: simply the latest ones.
+ */
+const walks = computed(() => {
   track()
   return Store.activities
     .all()
     .filter((activity) => activity.source !== 'health' && activity.detail !== 'none' && ['run', 'walk', 'hike'].includes(sportFromProvider(activity.sport ?? 'Run')))
     .sort((a, b) => b.startedAt - a.startedAt)
-    .slice(0, SHOWN)
+})
+const recent = computed(() => {
+  const measured = walks.value.filter((activity) => (activity.avgCadence ?? 0) > 0)
+  return (measured.length ? measured : walks.value).slice(0, SHOWN)
+})
+/** Set when newer sessions exist but came in without steps: the numbers on screen are then from an older day. */
+const outdated = computed(() => {
+  const newest = sessions.value[0]
+  const later = newest ? walks.value.filter((activity) => activity.startedAt > newest.startedAt).length : 0
+  return newest && later >= SHOWN ? newest.date : null
 })
 
 const session = computed(() => sessions.value.find((item) => item.id === picked.value) ?? null)
@@ -76,15 +89,15 @@ async function load(): Promise<void> {
       const walking = sportFromProvider(activity.sport ?? 'Run') !== 'run'
       try {
         const { streams } = await fetchActivityDetail(activity.id)
-        return { id: activity.id, name: activity.name, date: formatDate(activity.startedAt), walking, stats: streams ? stepStats(streams, walking) : null }
+        return { id: activity.id, name: activity.name, date: formatDate(activity.startedAt), startedAt: activity.startedAt, walking, stats: streams ? stepStats(streams, walking) : null }
       } catch {
         return 'error'
       }
     }),
   )
   if (mine !== ticket) return
-  failed.value = results.length > 0 && results.every((result) => result === 'error')
   sessions.value = results.filter((result): result is Session => result !== 'error' && result.stats !== null)
+  failed.value = sessions.value.length === 0 && results.includes('error')
   if (!session.value) picked.value = sessions.value[0]?.id ?? ''
   loading.value = false
 }
@@ -154,7 +167,7 @@ function toggleBeat(): void {
           :aria-pressed="!advised"
           @click="advised = false"
         >
-          Zo loop je nu
+          {{ outdated ? 'Zo liep je toen' : 'Zo loop je nu' }}
         </button>
         <button
           type="button"
@@ -164,6 +177,12 @@ function toggleBeat(): void {
           Zo is het advies
         </button>
       </div>
+      <p
+        v-if="outdated"
+        class="stride-outdated"
+      >
+        Laatst gemeten op {{ outdated }}. Je trainingen daarna staan zonder stappen in Strava.
+      </p>
       <h1>{{ advice.title }}</h1>
       <p>{{ advice.text }}</p>
       <div class="stride-actions">
@@ -217,15 +236,15 @@ function toggleBeat(): void {
       v-else
       class="stride-info"
     >
-      <h1>{{ loading ? 'Stappen ophalen' : failed ? 'Geen verbinding' : 'Nog geen stappen gemeten' }}</h1>
+      <h1>{{ loading ? 'Stappen ophalen' : failed ? 'Ophalen lukt nu niet' : 'Nog geen stappen gemeten' }}</h1>
       <p v-if="loading">
         De app leest de cadans uit je laatste trainingen.
       </p>
       <p v-else-if="failed">
-        Je trainingen zijn nu niet op te halen. Probeer het straks opnieuw.
+        De stappen van je trainingen zijn nu niet op te halen. Probeer het straks opnieuw.
       </p>
       <template v-else>
-        <p>Loop of wandel met een horloge dat je stappen telt en laat de training in Strava zetten. Daarna zie je hier je stappen per minuut, je staplengte en advies.</p>
+        <p>Je trainingen staan zonder stappen in Strava: niet elk horloge stuurt die mee. Zodra er een training met stappen binnenkomt, zie je hier je stappen per minuut, je staplengte en advies.</p>
         <AppButton to="/settings/strava">
           Strava bekijken
         </AppButton>

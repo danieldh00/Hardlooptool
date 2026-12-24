@@ -114,6 +114,7 @@ body.running .topbar { display: none; }
 .stride-info { padding: var(--sp-4) 0; }
 .stride-info h1 { font-family: var(--font-display); font-weight: 900; font-stretch: 90%; font-size: 1.8rem; line-height: 1; margin: var(--sp-4) 0 var(--sp-2); }
 .stride-info > p { margin: 0 0 var(--sp-4); line-height: 1.5; }
+.stride-info > .stride-outdated { margin-top: var(--sp-4); }
 .stride-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 999px; background: var(--panel); }
 .stride-switch button { min-height: 44px; border: 0; border-radius: 999px; background: none; color: var(--text); font: inherit; font-weight: 700; cursor: pointer; }
 .stride-switch button[aria-pressed='true'] { background: var(--accent); color: var(--accent-text); }

@@ -22,6 +22,9 @@ final class StravaSync
     /** Pages of 200 activities the backfill reads per sync (1 request each). */
     private const BACKFILL_PAGES = 5;
 
+    /** Raise this when a new field comes from the activity list: the history is then read once more (2 = average cadence). */
+    private const BACKFILL_VERSION = 2;
+
     /** Per sync at most this many activities get details (2 requests each); Strava allows 100 reads per 15 minutes. */
     private const DETAIL_BATCH = 8;
 
@@ -69,7 +72,7 @@ final class StravaSync
             if ($background) {
                 $backfill = $this->backfill($tokens, $after + 1, $startedAt);
                 $imported += $backfill['imported'];
-                $progress = ['backfillBefore' => $backfill['before'], 'backfillDone' => $backfill['done']];
+                $progress = ['backfillBefore' => $backfill['before'], 'backfillDone' => $backfill['done'], 'backfillVersion' => self::BACKFILL_VERSION];
             }
 
             $shoes = $this->shoes($tokens, $tokens['shoes'] ?? []);
@@ -114,7 +117,7 @@ final class StravaSync
             return false;
         }
 
-        return ($tokens['backfillDone'] ?? false) !== true || $this->writer->withoutDetail(1) !== [];
+        return ! self::backfillDone($tokens) || $this->writer->withoutDetail(1) !== [];
     }
 
     /**
@@ -126,11 +129,12 @@ final class StravaSync
      */
     private function backfill(array $tokens, int $startBefore, int $stamp): array
     {
-        $before = is_numeric($tokens['backfillBefore'] ?? null) ? (int) $tokens['backfillBefore'] : $startBefore;
-        $done = ($tokens['backfillDone'] ?? false) === true;
+        $resume = ($tokens['backfillVersion'] ?? null) === self::BACKFILL_VERSION && is_numeric($tokens['backfillBefore'] ?? null);
+        $before = $resume ? (int) $tokens['backfillBefore'] : $startBefore;
+        $done = self::backfillDone($tokens);
         $imported = 0;
         try {
-            for ($batch = 0; $batch < self::BACKFILL_PAGES && ! $done && ! $this->client->quotaLow(); $batch++) {
+            for ($batch = 0; $batch < self::BACKFILL_PAGES && ! $done; $batch++) {
                 $list = $this->client->get($tokens, '/athlete/activities', ['before' => $before, 'per_page' => 200]);
                 $activities = self::usable($list);
                 // Strava may return short pages before the end: only an empty page means that the history is complete.
@@ -147,6 +151,14 @@ final class StravaSync
         }
 
         return ['imported' => $imported, 'before' => $before, 'done' => $done];
+    }
+
+    /**
+     * @param  array<mixed, mixed>  $tokens
+     */
+    private static function backfillDone(array $tokens): bool
+    {
+        return ($tokens['backfillDone'] ?? false) === true && ($tokens['backfillVersion'] ?? null) === self::BACKFILL_VERSION;
     }
 
     /**
@@ -232,6 +244,7 @@ final class StravaSync
                 'elevation' => $a['total_elevation_gain'] ?? null,
                 'avgHr' => $a['average_heartrate'] ?? null,
                 'maxHr' => $a['max_heartrate'] ?? null,
+                'avgCadence' => $a['average_cadence'] ?? null,
                 'gearId' => $a['gear_id'] ?? null,
             ];
             $known = $existing[$id] ?? null;

@@ -45,7 +45,7 @@ final class GarminClient
             return null;
         }
         if (! $response->successful()) {
-            throw new GarminException('Garmin gaf een fout ('.$response->status().').', 502, 'garmin_error');
+            throw new GarminException('Garmin gaf een fout ('.$response->status().').', 424, 'garmin_error');
         }
 
         return $response->json();
@@ -76,12 +76,12 @@ final class GarminClient
             throw new GarminException('Garmin weigert de sleutel: maak in Garmin Connect een nieuwe aan.', 409, 'key_rejected');
         }
         if (! $response->successful()) {
-            throw new GarminException('Garmin gaf geen token ('.$response->status().').', 502, 'garmin_error');
+            throw new GarminException('Garmin gaf geen token ('.$response->status().').', 424, 'garmin_error');
         }
         // The documentation shows no response body; accept the usual OAuth names.
         $access = $response->json('access_token') ?? $response->json('accessToken') ?? $response->json('token');
         if (! is_string($access) || $access === '') {
-            throw new GarminException('Garmin gaf een onverwacht antwoord op de tokenaanvraag.', 502, 'garmin_error');
+            throw new GarminException('Garmin gaf een onverwacht antwoord op de tokenaanvraag.', 424, 'garmin_error');
         }
         $lifetime = $response->json('expires_in') ?? $response->json('expiresIn');
         $this->store->put(self::TOKEN_STORE, ['token' => $access, 'expiresAt' => time() + (is_numeric($lifetime) ? min((int) $lifetime, 86_400) : 82_800)]);
@@ -97,7 +97,7 @@ final class GarminClient
         try {
             return $call();
         } catch (ConnectionException) {
-            throw new GarminException('Garmin is niet bereikbaar.', 502, 'unreachable');
+            throw new GarminException('Garmin is niet bereikbaar.', 424, 'unreachable');
         }
     }
 }

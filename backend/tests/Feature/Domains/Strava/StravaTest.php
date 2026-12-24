@@ -11,9 +11,11 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 final class StravaTest extends TestCase
@@ -114,13 +116,13 @@ final class StravaTest extends TestCase
     }
 
     /**
-     * @return list<array{id: int, sport_type: string, start_date: string, distance: int}>
+     * @return list<array{id: int, sport_type: string, start_date: string, distance: int, average_cadence?: float}>
      */
     private function history(): array
     {
         $out = [];
         foreach (['2026-12-20', '2025-06-01', '2023-03-01', '2019-03-02', '2019-03-01'] as $index => $day) {
-            $out[] = ['id' => 1000 + $index, 'sport_type' => $index === 3 ? 'Ride' : 'Run', 'start_date' => $day.'T08:00:00Z', 'distance' => 5000];
+            $out[] = ['id' => 1000 + $index, 'sport_type' => $index === 3 ? 'Ride' : 'Run', 'start_date' => $day.'T08:00:00Z', 'distance' => 5000] + ($index === 4 ? ['average_cadence' => 81.2] : []);
         }
 
         return $out;
@@ -181,20 +183,97 @@ final class StravaTest extends TestCase
         $this->assertCount(5, $this->storedIds());
     }
 
-    public function test_backfill_pauses_near_the_strava_limit_and_continues_later(): void
+    public function test_backfill_continues_at_the_cursor_after_the_strava_limit(): void
     {
         $this->travelTo('2026-12-24T12:00:00Z');
         $this->connect();
-        $this->fakeHistory(['X-ReadRateLimit-Limit' => '100,1000', 'X-ReadRateLimit-Usage' => '10,850']);
+        $calls = 0;
+        Http::fake(function (Request $request) use (&$calls) {
+            if (! str_contains($request->url(), 'before=')) {
+                return Http::response(str_contains($request->url(), '/athlete/activities') ? [] : null, str_contains($request->url(), '/athlete/activities') ? 200 : 404);
+            }
+
+            return ++$calls === 1 ? Http::response(array_slice($this->history(), 1, 2)) : Http::response(null, 429);
+        });
         app(StravaSync::class)->sync(background: true);
-        $this->assertSame(['strava-1000'], $this->storedIds());
+        $this->assertSame(['strava-1001', 'strava-1002'], $this->storedIds());
         $this->assertTrue(app(StravaSync::class)->pending());
 
         Http::swap(new Factory);
         $this->fakeHistory();
-        app()->forgetInstance(StravaSync::class);
         app(StravaSync::class)->sync(background: true);
+        Http::assertNotSent(static fn (Request $request): bool => str_contains($request->url(), 'before='.((int) strtotime('2026-11-24T12:00:00Z') + 1)));
         $this->assertCount(5, $this->storedIds());
+    }
+
+    public function test_history_is_read_again_for_the_average_cadence(): void
+    {
+        $this->travelTo('2026-12-24T12:00:00Z');
+        $this->connect();
+        $tokens = app(IntegrationStore::class)->get('strava') ?? [];
+        app(IntegrationStore::class)->put('strava', [...$tokens, 'backfillBefore' => 1, 'backfillDone' => true]);
+        $this->assertTrue(app(StravaSync::class)->pending());
+        $this->fakeHistory();
+        app(StravaSync::class)->sync(background: true);
+
+        $this->assertSame(81, DB::table('activities')->where('legacy_id', 'strava-1004')->value('avg_cadence'));
+        $activities = $this->actingAs(User::factory()->create())->getJson('/api/sync')->json('activities');
+        $this->assertIsArray($activities);
+        $byId = array_column($activities, null, 'id');
+        $measured = $byId['strava-1004'] ?? null;
+        $this->assertIsArray($measured);
+        $this->assertSame(81, $measured['avgCadence'] ?? null);
+        $this->assertArrayNotHasKey('avgCadence', (array) ($byId['strava-1000'] ?? []));
+        $this->assertFalse(app(StravaSync::class)->pending());
+    }
+
+    /**
+     * @param  list<array{id: int, callback_url: string}>  $existing
+     * @return TestResponse<Response>
+     */
+    private function enableWebhook(array $existing): TestResponse
+    {
+        config(['app.url' => 'https://app.example.test']);
+        $this->connect();
+        Http::fake(static fn (Request $request) => match ($request->method()) {
+            'GET' => Http::response($existing),
+            'DELETE' => Http::response(null, 204),
+            default => Http::response(['id' => 77], 201),
+        });
+
+        return $this->actingAs(User::factory()->create())->postJson('/api/strava/webhook/enable');
+    }
+
+    public function test_webhook_replaces_the_subscription_of_an_earlier_version_of_the_app(): void
+    {
+        $this->enableWebhook([['id' => 5, 'callback_url' => 'https://app.example.test/api/strava/webhook/old']])->assertOk();
+        Http::assertSent(static fn (Request $request): bool => $request->method() === 'DELETE' && str_contains($request->url(), '/push_subscriptions/5'));
+        $this->assertSame(77, app(IntegrationStore::class)->get('strava-webhook')['id'] ?? null);
+    }
+
+    public function test_webhook_reuses_its_own_subscription(): void
+    {
+        $callback = 'https://app.example.test/api/strava/webhook/'.app(StravaConfig::class)->webhookToken();
+        $this->enableWebhook([['id' => 5, 'callback_url' => $callback]])->assertOk();
+        Http::assertNotSent(static fn (Request $request): bool => $request->method() !== 'GET');
+        $this->assertSame(5, app(IntegrationStore::class)->get('strava-webhook')['id'] ?? null);
+    }
+
+    public function test_webhook_leaves_the_subscription_of_another_app_alone(): void
+    {
+        $this->enableWebhook([['id' => 5, 'callback_url' => 'https://other.example.test/hook']])->assertStatus(409)->assertJsonPath('error', 'subscription_taken');
+        Http::assertNotSent(static fn (Request $request): bool => $request->method() !== 'GET');
+    }
+
+    public function test_refused_webhook_says_why(): void
+    {
+        config(['app.url' => 'https://app.example.test']);
+        $this->connect();
+        Http::fake(static fn (Request $request) => $request->method() === 'GET'
+            ? Http::response([])
+            : Http::response(['errors' => [['field' => 'callback url', 'code' => 'not verifiable']]], 400));
+        $this->actingAs(User::factory()->create())->postJson('/api/strava/webhook/enable')->assertStatus(424)
+            ->assertJsonPath('message', 'Strava weigerde automatisch bijwerken (400, callback url: not verifiable).');
     }
 
     public function test_sync_from_the_screen_leaves_the_history_to_the_background(): void
