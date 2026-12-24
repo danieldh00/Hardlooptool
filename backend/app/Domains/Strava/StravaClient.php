@@ -129,10 +129,11 @@ final class StravaClient
             throw new StravaException('Strava-koppeling verlopen: koppel opnieuw', 409, 'not_connected');
         }
         if ($response->status() === 429) {
-            throw new StravaException('Strava-limiet bereikt, probeer het over een kwartier opnieuw', 429, 'rate_limited');
+            $day = self::usedShare($response->header('X-ReadRateLimit-Usage'), $response->header('X-ReadRateLimit-Limit'))[1] ?? 0.0;
+            throw new StravaException($day >= 1 ? 'De daglimiet van Strava is bereikt. Vanaf 1 of 2 uur vannacht gaat het ophalen vanzelf verder.' : 'Strava-limiet bereikt, probeer het over een kwartier opnieuw', 429, 'rate_limited');
         }
         if (! $response->successful()) {
-            throw new StravaException('Strava gaf een fout ('.$response->status().')', 502, 'strava_error');
+            throw new StravaException('Strava gaf een fout ('.$response->status().')', 424, 'strava_error');
         }
 
         return $response->json();
@@ -152,10 +153,40 @@ final class StravaClient
         ]));
         $id = $response->json('id');
         if (! $response->successful() || ! is_numeric($id)) {
-            throw new StravaException('Strava weigerde automatisch bijwerken. Staat er al een abonnement op deze API-app?', 502, 'strava_error');
+            throw new StravaException('Strava weigerde automatisch bijwerken ('.$response->status().self::reason($response).').', 424, 'strava_error');
         }
 
         return ['id' => (int) $id];
+    }
+
+    /** Strava's own explanation, such as "callback url: not verifiable"; never contains credentials. */
+    private static function reason(Response $response): string
+    {
+        $error = $response->json('errors.0');
+        $parts = is_array($error) ? array_filter([$error['field'] ?? null, $error['code'] ?? null], is_string(...)) : [];
+
+        return $parts === [] ? '' : ', '.mb_substr(implode(': ', $parts), 0, 120);
+    }
+
+    /**
+     * The webhook subscription Strava has for this API app; there is at most one per app.
+     *
+     * @return array{id: int, callback: string}|null
+     */
+    public function currentSubscription(): ?array
+    {
+        $credentials = $this->requireCredentials();
+        $response = $this->send(fn () => Http::timeout(15)->get(self::API.'/push_subscriptions', [
+            'client_id' => $credentials['clientId'],
+            'client_secret' => $credentials['clientSecret'],
+        ]));
+        if (! $response->successful()) {
+            throw new StravaException('Strava weigerde automatisch bijwerken ('.$response->status().self::reason($response).').', 424, 'strava_error');
+        }
+        $id = $response->json('0.id');
+        $callback = $response->json('0.callback_url');
+
+        return is_numeric($id) ? ['id' => (int) $id, 'callback' => is_string($callback) ? $callback : ''] : null;
     }
 
     public function deleteSubscription(int|string $id): void
@@ -191,7 +222,7 @@ final class StravaClient
             ...$params,
         ]));
         if (! $response->successful()) {
-            throw new StravaException('Strava weigerde de aanvraag ('.$response->status().')', 502, 'strava_error');
+            throw new StravaException('Strava weigerde de aanvraag ('.$response->status().')', 424, 'strava_error');
         }
         $body = $response->json();
 
@@ -215,7 +246,7 @@ final class StravaClient
         try {
             return $call();
         } catch (ConnectionException) {
-            throw new StravaException('Strava is niet bereikbaar', 502, 'strava_error');
+            throw new StravaException('Strava is niet bereikbaar', 424, 'strava_error');
         }
     }
 
@@ -228,14 +259,23 @@ final class StravaClient
     /** Both headers hold "15 minutes,day", for example "90,400" and "100,1000". */
     private static function nearLimit(string $usage, string $limit): bool
     {
+        return max([0.0, ...self::usedShare($usage, $limit)]) >= self::BACKGROUND_SHARE;
+    }
+
+    /**
+     * Used part (0-1) of the 15-minute and the daily limit.
+     *
+     * @return list<float>
+     */
+    private static function usedShare(string $usage, string $limit): array
+    {
         $used = explode(',', $usage);
+        $out = [];
         foreach (explode(',', $limit) as $index => $max) {
-            if ((int) $max > 0 && (int) ($used[$index] ?? 0) >= (int) $max * self::BACKGROUND_SHARE) {
-                return true;
-            }
+            $out[] = (int) $max > 0 ? (int) ($used[$index] ?? 0) / (int) $max : 0.0;
         }
 
-        return false;
+        return $out;
     }
 
     private function ms(mixed $seconds): int

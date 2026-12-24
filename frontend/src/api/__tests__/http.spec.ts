@@ -197,7 +197,16 @@ describe('api client types', () => {
   })
 })
 
-describe('errorFromResponse 424', () => {
+describe('errorFromResponse', () => {
+  it('shows the Dutch message of an app error with a code', () => {
+    const error = errorFromResponse('/api/strava/webhook/enable', 409, { error: 'needs_https', message: 'Dat kan alleen via het publieke adres.' })
+    expect(error.userMessage).toBe('Dat kan alleen via het publieke adres.')
+  })
+
+  it('never shows a framework message, and names the status of a server failure', () => {
+    expect(errorFromResponse('/api/strava/sync', 500, { message: 'Server Error' }).userMessage).toBe('Er ging iets mis op de server (fout 500). Probeer het later opnieuw.')
+  })
+
   it('shows the server message of a calendar failure', () => {
     const error = errorFromResponse('/api/agenda/setup', 424, { error: 'graph_setup_failed', message: 'Microsoft is niet bereikbaar vanaf de server.' })
     expect(error.userMessage).toBe('Microsoft is niet bereikbaar vanaf de server.')

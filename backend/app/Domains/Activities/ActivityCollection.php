@@ -25,6 +25,7 @@ final class ActivityCollection implements SyncCollection
             'elevation' => ['elevation_m', 'int'],
             'avgHr' => ['avg_hr', 'int'],
             'maxHr' => ['max_hr', 'int'],
+            'avgCadence' => ['avg_cadence', 'int', true],
             'gearId' => ['gear_ref', 'text'],
             'laps' => ['laps', 'json'],
             'bestEfforts' => ['best_efforts', 'json'],

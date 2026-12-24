@@ -63,6 +63,8 @@ export interface Activity extends SyncMeta {
   bestEfforts?: Record<string, number> | null
   detail?: 'ok' | 'none' | null
   /** Free text written in Strava. */
+  /** As Strava lists it: one leg per minute for runs and walks. Missing when the watch sent no steps. */
+  avgCadence?: number | null
   description?: string | null
 }
 

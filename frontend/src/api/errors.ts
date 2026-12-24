@@ -92,9 +92,10 @@ export function errorFromResponse(path: string, status: number, body: unknown): 
       return new ApiValidationError(parsed.errors, 'Controleer de invoer.')
     }
   }
-  // 424 = calendar (Microsoft) failure: the server already sends a Dutch, user-readable message.
-  const serverMessage = status === 424 ? dutchMessageOf(body) : undefined
-  const userMessage = serverMessage ?? userMessages[status] ?? 'Er ging iets mis. Probeer het later opnieuw.'
+  // The app's own errors carry a code (`error`) next to a Dutch, user-readable message. Framework errors have no code and may be English.
+  const serverMessage = isRecord(body) && typeof body.error === 'string' ? dutchMessageOf(body) : undefined
+  const fallback = status >= 500 ? `Er ging iets mis op de server (fout ${String(status)}). Probeer het later opnieuw.` : 'Er ging iets mis. Probeer het later opnieuw.'
+  const userMessage = serverMessage ?? userMessages[status] ?? fallback
   return new ApiError(`Request to ${path} failed with HTTP ${String(status)}`, status, userMessage)
 }
 

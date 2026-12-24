@@ -38,11 +38,36 @@ final class StravaWebhook
         if ($current !== null) {
             return $current;
         }
-        $subscription = $this->client->createSubscription($callback, $this->config->webhookToken());
+        $subscription = $this->takeOver($callback) ?? $this->client->createSubscription($callback, $this->config->webhookToken());
         $this->store->put('strava-webhook', ['id' => $subscription['id'], 'callback' => $callback]);
         $this->log->write('strava', 'info', 'Automatisch bijwerken (webhook) aangezet.');
 
         return ['id' => $subscription['id'], 'callback' => $callback];
+    }
+
+    /**
+     * Strava allows one subscription per API app. One that already points here is reused; one from an earlier
+     * version of this app (same host, other URL) is removed so a new one can be made. Another host is left alone.
+     *
+     * @return array{id: int}|null null when a new subscription can be made
+     */
+    private function takeOver(string $callback): ?array
+    {
+        $existing = $this->client->currentSubscription();
+        if ($existing === null) {
+            return null;
+        }
+        if ($existing['callback'] === $callback) {
+            return ['id' => $existing['id']];
+        }
+        $host = parse_url($existing['callback'], PHP_URL_HOST);
+        if (! is_string($host) || $host !== parse_url($callback, PHP_URL_HOST)) {
+            throw new StravaException('Een andere app ('.(is_string($host) ? $host : 'onbekend').') gebruikt automatisch bijwerken al met deze Strava-API-app. Zet het daar eerst uit.', 409, 'subscription_taken');
+        }
+        $this->client->deleteSubscription($existing['id']);
+        $this->log->write('strava', 'info', 'Oud webhook-abonnement van een eerdere versie van de app verwijderd.');
+
+        return null;
     }
 
     public function disable(): void
