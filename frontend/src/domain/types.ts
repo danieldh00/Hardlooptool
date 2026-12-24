@@ -53,6 +53,8 @@ export interface Activity extends SyncMeta {
   /** Fastest time in seconds per distance in metres (keys are strings), from the per-second streams. */
   bestEfforts?: Record<string, number> | null
   detail?: 'ok' | 'none' | null
+  /** Free text written in Strava. */
+  description?: string | null
 }
 
 /** App run joined with its matched activity, or an activity without an app run. */

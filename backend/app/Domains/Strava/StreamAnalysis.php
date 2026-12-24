@@ -13,10 +13,11 @@ final class StreamAnalysis
     private const MAX_SAMPLES = 30000;
 
     /**
-     * Strava streams (key_by_type=true) to the compact form {t, d, hr, alt, cad}; null when unusable.
+     * Strava streams (key_by_type=true) to the compact form {t, d, hr, alt, cad, ll}; null when unusable. `ll` = [lat, lon] pairs
+     * (null key present = fetched, no GPS).
      *
      * @param  array<mixed, mixed>  $raw
-     * @return array{t: list<int>, d: list<float>, hr: list<int|null>|null, alt: list<float|null>|null, cad: list<int|null>|null}|null
+     * @return array{t: list<int>, d: list<float>, hr: list<int|null>|null, alt: list<float|null>|null, cad: list<int|null>|null, ll: list<array{float, float}>|null}|null
      */
     public static function compact(array $raw): ?array
     {
@@ -30,6 +31,7 @@ final class StreamAnalysis
         $hr = $same(self::pick($raw, 'heartrate'));
         $alt = $same(self::pick($raw, 'altitude'));
         $cad = $same(self::pick($raw, 'cadence'));
+        $ll = $same(self::pick($raw, 'latlng'));
 
         return [
             't' => array_map(static fn (mixed $x): int => (int) round(self::num($x)), array_slice($t, 0, $n)),
@@ -37,7 +39,34 @@ final class StreamAnalysis
             'hr' => $hr === null ? null : array_values(array_map(static fn (mixed $x): ?int => is_numeric($x) && $x > 0 ? (int) round((float) $x) : null, $hr)),
             'alt' => $alt === null ? null : array_values(array_map(static fn (mixed $x): ?float => is_numeric($x) ? round((float) $x, 1) : null, $alt)),
             'cad' => $cad === null ? null : array_values(array_map(static fn (mixed $x): ?int => is_numeric($x) ? (int) round((float) $x) : null, $cad)),
+            'll' => $ll === null ? null : self::latLng($ll),
         ];
+    }
+
+    /**
+     * Valid [lat, lon] pairs rounded to 5 decimals (about 1 m); null when fewer than 2 valid points remain.
+     * Invalid samples repeat the previous point so the array stays aligned with the time axis.
+     *
+     * @param  array<mixed>  $points
+     * @return list<array{float, float}>|null
+     */
+    private static function latLng(array $points): ?array
+    {
+        $out = [];
+        $leading = 0;
+        $last = null;
+        foreach ($points as $p) {
+            if (is_array($p) && is_numeric($p[0] ?? null) && is_numeric($p[1] ?? null) && abs((float) $p[0]) <= 90 && abs((float) $p[1]) <= 180) {
+                $last = [round((float) $p[0], 5), round((float) $p[1], 5)];
+            }
+            if ($last === null) {
+                $leading++;
+            } else {
+                $out[] = $last;
+            }
+        }
+
+        return count($out) < 2 ? null : [...array_fill(0, $leading, $out[0]), ...$out];
     }
 
     /**
