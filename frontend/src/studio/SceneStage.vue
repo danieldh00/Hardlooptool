@@ -65,7 +65,7 @@ function fitTitle(): void {
   el.style.fontSize = `${size}px`
   const at = layout(width, height)
   const behindHead = at.gy - 1.83 * at.u - size * (clock.value || props.title.length > 8 ? 0.72 : 0.62)
-  titleStyle.value = { top: `max(calc(var(--scene-top) + ${String(props.live ? (phone ? 112 : 106) : 26)}px), ${String(behindHead)}px)` }
+  titleStyle.value = { top: `max(calc(var(--scene-top) + ${String(props.live ? (phone ? 112 : 106) : phone ? 26 : 48)}px), ${String(behindHead)}px)` }
 }
 
 function riseTitle(): void {
