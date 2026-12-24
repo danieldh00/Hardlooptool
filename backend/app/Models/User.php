@@ -27,6 +27,13 @@ class User extends Authenticatable
     use HasFactory, HasUuids, Notifiable;
 
     /**
+     * Not chosen yet; set here so a freshly created model can be read in strict mode.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = ['athlete' => null];
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>
