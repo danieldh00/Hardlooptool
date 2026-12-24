@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ask } from '@/composables/useAsk'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -14,6 +15,7 @@ import FormField from '@/components/ui/FormField.vue'
 import HintText from '@/components/ui/HintText.vue'
 import SelectField from '@/components/ui/SelectField.vue'
 import SheetPanel from '@/components/ui/SheetPanel.vue'
+import ScreenScene from '@/components/ScreenScene.vue'
 import StatTile from '@/components/ui/StatTile.vue'
 import { isOnline, showToast, syncNow } from '@/composables/useAppState'
 import { useSetting } from '@/composables/useSetting'
@@ -187,9 +189,9 @@ const sessionName = (name: string): string => name.split(': ').slice(1).join(': 
 const sessionTargets = (session: Workout.Training): string[] => [...new Set(Workout.flatten(session as never).map((step) => step.target).filter(Boolean))] as string[]
 const sessionCount = computed(() => (weeks.value ?? []).reduce((total, week) => total + week.sessions.length, 0))
 
-function removePlan(id: string): void {
+async function removePlan(id: string): Promise<void> {
   const list = Store.trainings.all().filter((training) => training.planId === id)
-  if (!confirm(`Dit schema (${String(list.length)} trainingen) uit je planning verwijderen? Je geschiedenis blijft staan.`)) return
+  if (!(await ask({ title: 'Schema verwijderen?', text: `${String(list.length)} trainingen gaan uit je planning. Je geschiedenis blijft staan.`, yes: 'Verwijderen', danger: true }))) return
   for (const training of list) Store.trainings.remove(training.id)
   void syncNow()
 }
@@ -197,7 +199,25 @@ function removePlan(id: string): void {
 
 <template>
   <section class="coach">
-    <h2>Coach</h2>
+    <ScreenScene
+      sport="run"
+      :title="predicted5k ? Workout.formatDuration(predicted5k) : 'Coach'"
+      :effort="0.8"
+    >
+      {{ predicted5k ? `Jouw 5 km, VDOT ${vdotText(data.vdot ?? 0)}` : 'Vul een wedstrijd of tijdrit in voor je tempo\'s' }}
+      <strong>Coach</strong>
+    </ScreenScene>
+    <div class="plan-open">
+      <AppButton
+        variant="primary"
+        @click="levelSheet = true"
+      >
+        Niveau aanpassen
+      </AppButton>
+      <AppButton @click="goalSheet = true">
+        Wedstrijddoel
+      </AppButton>
+    </div>
     <AlertNote
       v-for="warning in data.warnings"
       :key="warning.code"
@@ -205,33 +225,6 @@ function removePlan(id: string): void {
       {{ warning.text }}
     </AlertNote>
 
-    <AppCard class="hero">
-      <span class="kicker">Souplesse · 2× per week</span>
-      <div class="route-stats">
-        <StatTile
-          :value="predicted5k ? Workout.formatDuration(predicted5k) : '–'"
-          label="voorspelde 5 km"
-        />
-        <StatTile
-          :value="data.vdot ? vdotText(data.vdot) : '–'"
-          label="VDOT"
-        />
-      </div>
-      <HintText v-if="!data.vdot">
-        Vul een recente wedstrijd of tijdrit in voor je tempo's.
-      </HintText>
-      <div class="actions">
-        <AppButton
-          variant="primary"
-          @click="levelSheet = true"
-        >
-          Niveau aanpassen
-        </AppButton>
-        <AppButton @click="goalSheet = true">
-          Wedstrijddoel
-        </AppButton>
-      </div>
-    </AppCard>
     <SheetPanel
       :open="levelSheet"
       title="Mijn niveau"
@@ -304,68 +297,58 @@ function removePlan(id: string): void {
 
     </SheetPanel>
 
-    <AppCard
-      v-if="data.vdot && data.paces"
-      title="Jouw tempo's"
-      :note="`VDOT ${vdotText(data.vdot)}`"
-    >
+    <section v-if="data.vdot && data.paces">
+      <h2>Jouw tempo's</h2>
       <AlertNote v-if="data.athlete.raceDate && daysUntil(data.athlete.raceDate) < -120">
         Je racetijd is ouder dan 4 maanden: loop een nieuwe tijdrit voor actuele tempo's.
       </AlertNote>
-      <table class="zones">
-        <template
+      <ul class="pace-list">
+        <li
           v-for="(zone, key) in Zones.SOUPLESSE_ZONES"
           :key="key"
         >
-          <tr><th>{{ zone.label }}</th><td>{{ Zones.formatRange(data.paces[key]) }}</td></tr>
-          <tr class="zone-use"><td colspan="2">{{ zone.use }}</td></tr>
-        </template>
-        <tr><th>{{ Zones.PACE_ZONES.easy.label }}</th><td>{{ Zones.formatRange(data.paces.easy) }}</td></tr>
-        <tr class="zone-use"><td colspan="2">Inlopen, uitlopen, dribbelen en de wisselduurloop.</td></tr>
-      </table>
+          <span><b>{{ zone.label }}</b><small>{{ zone.use }}</small></span><strong>{{ Zones.formatRange(data.paces[key]) }}</strong>
+        </li>
+        <li>
+          <span><b>{{ Zones.PACE_ZONES.easy.label }}</b><small>Inlopen, uitlopen, dribbelen en de wisselduurloop.</small></span><strong>{{ Zones.formatRange(data.paces.easy) }}</strong>
+        </li>
+      </ul>
       <HintText>
-        Souplesse: snel maar ontspannen, herstel over dezelfde afstand (200 m snel, 200 m herstel: eerst ~20 s wandelen, dan dribbelen). Verzuren is niet de bedoeling.
+        Souplesse: snel maar ontspannen, herstel over dezelfde afstand (200 m snel, 200 m herstel: eerst ~20 s wandelen, dan dribbelen). Verzuren is niet de bedoeling. Een stap met een doeltempo toont en noemt dit tempo tijdens het lopen.
       </HintText>
-      <details>
-        <summary class="muted small">
-          Klassieke zones (Daniels)
-        </summary>
-        <table class="zones">
-          <tr
+      <details class="more">
+        <summary>Klassieke zones (Daniels)</summary>
+        <ul class="pace-list">
+          <li
             v-for="(zone, key) in Zones.PACE_ZONES"
             :key="key"
           >
-            <th>{{ zone.label }}</th><td>{{ Zones.formatRange(data.paces[key]) }}</td>
-          </tr>
-        </table>
+            <b>{{ zone.label }}</b><strong>{{ Zones.formatRange(data.paces[key]) }}</strong>
+          </li>
+        </ul>
       </details>
-      <h4>Voorspelde wedstrijdtijden</h4>
-      <table class="zones">
-        <tr
+      <h2>Voorspelde wedstrijdtijden</h2>
+      <div class="race-times">
+        <StatTile
           v-for="distance in goalDistances"
           :key="distance.meters"
-        >
-          <th>{{ distance.label }}</th><td>{{ Workout.formatDuration(Zones.predictTime(data.vdot, distance.meters) ?? 0) }}</td>
-        </tr>
-      </table>
-      <HintText>
-        Stappen met een doeltempo (vlag-icoon in de editor) tonen en noemen dit tempo tijdens het lopen.
-      </HintText>
-    </AppCard>
-    <AppCard
-      v-if="data.hr"
-      title="Hartslagzones"
-      note="Karvonen"
-    >
-      <table class="zones">
-        <tr
-          v-for="zone in data.hr"
+          :value="Workout.formatDuration(Zones.predictTime(data.vdot, distance.meters) ?? 0)"
+          :label="distance.label"
+        />
+      </div>
+    </section>
+    <section v-if="data.hr">
+      <h2>Hartslagzones</h2>
+      <ol class="hr-zones">
+        <li
+          v-for="(zone, index) in data.hr"
           :key="zone.label"
+          :style="{ width: `${String(60 + index * 10)}%` }"
         >
-          <th>{{ zone.label }}</th><td>{{ zone.bpm[0] }}–{{ zone.bpm[1] }} spm</td>
-        </tr>
-      </table>
-    </AppCard>
+          <span>{{ zone.label }}</span><b>{{ zone.bpm[0] }}–{{ zone.bpm[1] }}</b>
+        </li>
+      </ol>
+    </section>
 
     <div class="coach-shoes">
       <AppCard
@@ -433,12 +416,13 @@ function removePlan(id: string): void {
     </form>
     </SheetPanel>
 
-    <AppCard title="Belasting">
+    <section>
+      <h2>Belasting</h2>
       <LoadLine />
       <HintText>
-        Belasting = RPE × minuten per loopje. De verhouding vergelijkt de afgelopen week met je gemiddelde van 4 weken: tussen 0,8 en 1,3 is veilig opbouwen, boven 1,5 neemt de kans op blessures duidelijk toe.
+        Zwaarte × minuten per loopje. De verhouding vergelijkt de afgelopen week met je gemiddelde van 4 weken: tussen 0,8 en 1,3 is veilig opbouwen, boven 1,5 neemt de kans op blessures duidelijk toe.
       </HintText>
-    </AppCard>
+    </section>
 
     <AppCard
       v-if="showSchemas"

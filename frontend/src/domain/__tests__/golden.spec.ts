@@ -32,9 +32,9 @@ describe('workout', () => {
     expect(workout.PRESETS).toEqual(oldWorkout.PRESETS)
     expect(workout.PROGRAMS).toEqual(oldWorkout.PROGRAMS)
     expect(workout.RETIRED_PRESETS).toEqual(oldWorkout.RETIRED_PRESETS)
-    // Purple and magenta left the app (ADR 0024); everything else about the kinds is unchanged.
-    const { cooldown, drill, ...kinds } = oldWorkout.KINDS
-    expect(workout.KINDS).toEqual({ ...kinds, cooldown: { ...cooldown, color: '#0284c7' }, drill: { ...drill, color: '#c2570c' } })
+    // The new style has its own colours (ADR 0024); everything else about the kinds is unchanged.
+    const plain = (kinds: Record<string, object>): object => Object.fromEntries(Object.entries(kinds).map(([kind, info]) => [kind, { ...info, color: '' }]))
+    expect(plain(workout.KINDS)).toEqual(plain(oldWorkout.KINDS))
     expect(workout.TARGETS).toEqual(oldWorkout.TARGETS)
   })
 

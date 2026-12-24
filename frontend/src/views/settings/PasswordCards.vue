@@ -95,7 +95,7 @@ function submit(): void {
         Ontgrendelen
       </AppButton>
     </form>
-    <details class="access-details">
+    <details class="more">
       <summary>Wachtwoord vergeten?</summary>
       <HintText>
         Stel een nieuw wachtwoord in met de toegangscode. <strong>Alle API-tokens worden dan ingetrokken</strong>; maak daarna een nieuw token voor het dashboard.
@@ -142,7 +142,7 @@ function submit(): void {
 
   <details
     v-else
-    class="access-details"
+    class="more"
   >
     <summary>Wachtwoord wijzigen</summary>
     <form

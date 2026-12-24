@@ -280,8 +280,6 @@ body.running .topbar { display: none; }
 .sport-filter button[aria-pressed='true']::before { display: none; }
 .sport-filter button[aria-pressed='true'] { background: var(--c); color: #0b1424; }
 .sport-filter button[aria-pressed='true']:not([style]) { color: var(--accent-text); }
-.history li { position: relative; padding-left: 16px; }
-.history li::before { content: ''; position: absolute; left: 0; top: 12px; bottom: 12px; width: 5px; border-radius: 3px; background: var(--c); }
 
 /* Progress per sport */
 .scene.progress-scene { --scene-top: 0px; height: 38vh; height: 38svh; margin-top: var(--sp-3); }

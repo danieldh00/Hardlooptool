@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ask } from '@/composables/useAsk'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
@@ -79,7 +80,7 @@ async function update(): Promise<void> {
     showToast('Stel eerst een beheerderswachtwoord in (Wachtwoord en API-toegang)')
     return
   }
-  if (!confirm('De app wordt bijgewerkt en herstart kort. Doorgaan?')) return
+  if (!(await ask({ title: 'App bijwerken?', text: 'De app herstart kort.', yes: 'Bijwerken' }))) return
   const password = await askPassword('Bijwerken')
   if (password === null) return
   busy.value = true

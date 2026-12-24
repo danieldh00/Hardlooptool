@@ -4,12 +4,12 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { type Coverage, describeDiagnose, diagnoseRoads, fetchCoverage, fetchRoadsComplete, startWarm, warmStatus, warmStep, type WarmStatus } from '@/api/roads'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
-import AppCard from '@/components/ui/AppCard.vue'
 import FormField from '@/components/ui/FormField.vue'
 import HintText from '@/components/ui/HintText.vue'
 import SelectField from '@/components/ui/SelectField.vue'
 import SheetPanel from '@/components/ui/SheetPanel.vue'
 import StatTile from '@/components/ui/StatTile.vue'
+import ScreenScene from '@/components/ScreenScene.vue'
 import ListRow from '@/components/ui/ListRow.vue'
 import { showToast } from '@/composables/useAppState'
 import * as RoutePlan from '@/domain/routeplan'
@@ -381,10 +381,15 @@ async function downloadGpx(share: boolean): Promise<void> {
 
 <template>
   <section class="route">
+    <ScreenScene
+      sport="run"
+      title="Route"
+    >
+      Rondje vanaf je startpunt
+      <strong>{{ String(km).replace('.', ',') }} km {{ prefs.lit === 'strict' ? 'over verlichte wegen' : 'om te lopen' }}</strong>
+    </ScreenScene>
     <div class="route-layout">
     <div class="route-side">
-    <h2>Route</h2>
-    <HintText>Maakt een rondje vanaf je startpunt met wegen uit OpenStreetMap. Verlichting is het hoofdcriterium.</HintText>
     <form
       class="route-form"
       @submit.prevent="make(false)"
@@ -426,12 +431,12 @@ async function downloadGpx(share: boolean): Promise<void> {
         class="route-prefs-open"
         @click="sheet = true"
       >
-        <AppIcon name="settings" /> Voorkeuren: {{ litOptions.find((o) => o.value === prefs.lit)?.label }}{{ prefs.forestPaths ? ' · bospaden' : '' }}
+        <AppIcon name="settings" /> Voorkeuren: {{ litOptions.find((o) => o.value === prefs.lit)?.label }}{{ prefs.forestPaths ? ', bospaden' : '' }}
       </AppButton>
       <AppButton
         variant="primary"
         type="submit"
-        style="width:100%;margin-top:8px"
+        class="wide-btn"
       >
         Maak routes
       </AppButton>
@@ -439,7 +444,7 @@ async function downloadGpx(share: boolean): Promise<void> {
     <div class="step-main route-warm">
       <FormField
         v-model="warmKm"
-        label="Gebied vooraf laden, straal (km)"
+        label="Kaart vooraf laden, straal (km)"
         name="warmKm"
         type="number"
         inputmode="decimal"
@@ -493,7 +498,7 @@ async function downloadGpx(share: boolean): Promise<void> {
       />
       <AppButton
         variant="primary"
-        style="width:100%;margin-top:8px"
+        class="wide-btn"
         @click="sheet = false"
       >
         Klaar
@@ -524,7 +529,7 @@ async function downloadGpx(share: boolean): Promise<void> {
               :variant="i === state.index ? 'primary' : undefined"
               @click="pick(i)"
             >
-              {{ `Route ${String(i + 1)} · ${km1(item.stats.distance)} km` }}
+              {{ `Route ${String(i + 1)}, ${km1(item.stats.distance)} km` }}
             </AppButton>{{ ' ' }}
           </template>
         </div>
@@ -536,12 +541,15 @@ async function downloadGpx(share: boolean): Promise<void> {
           :big="state.big"
           @toggle-big="toggleBig"
         />
-        <p class="small">
-          <span style="color:#16a34a">━</span> verlicht (OSM) &nbsp; <span style="color:#f59e0b">━</span> aangenomen verlicht (woonstraat) &nbsp; <span style="color:#ef4444">━</span> donker<template v-if="hasDoubled">
-            &nbsp; <span style="color:#d946ef">━</span> dubbel gelopen
-          </template>
-        </p>
-        <AppCard class="route-stats">
+        <ul class="route-legend">
+          <li><i style="background:#16a34a" />Verlicht</li>
+          <li><i style="background:#f59e0b" />Woonstraat, waarschijnlijk verlicht</li>
+          <li><i style="background:#ef4444" />Donker</li>
+          <li v-if="hasDoubled">
+            <i style="background:#4aa8ff" />Dubbel gelopen
+          </li>
+        </ul>
+        <div class="route-stats">
           <StatTile
             :value="km1(route.stats.distance)"
             unit="km"
@@ -555,7 +563,7 @@ async function downloadGpx(share: boolean): Promise<void> {
             :value="pct(route.stats.litDark)"
             label="donker"
           />
-        </AppCard>
+        </div>
         <HintText>{{ notes }}</HintText>
         <div class="step-main">
           <AppButton @click="downloadGpx(false)">

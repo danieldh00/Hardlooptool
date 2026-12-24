@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ask } from '@/composables/useAsk'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { onMounted, onUnmounted, reactive, ref } from 'vue'
 
@@ -85,7 +86,7 @@ async function sync(): Promise<void> {
 }
 
 async function disconnect(): Promise<void> {
-  if (!confirm('Agenda ontkoppelen? Toekomstige trainingsafspraken worden uit de agenda gehaald.')) return
+  if (!(await ask({ title: 'Agenda ontkoppelen?', text: 'Toekomstige trainingsafspraken gaan uit de agenda.', yes: 'Ontkoppelen', danger: true }))) return
   try {
     await disconnectAgenda()
     showToast('Agenda ontkoppeld')

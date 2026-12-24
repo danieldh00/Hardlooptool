@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ask } from '@/composables/useAsk'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
@@ -282,7 +283,11 @@ function control(action: 'toggle' | 'skip' | 'prev' | 'stop'): void {
   if (action === 'toggle') persist(Runner.isRunning(run) ? Runner.pause(run) : Runner.resume(run))
   else if (action === 'skip') persist(Runner.skip(run))
   else if (action === 'prev') persist(Runner.previous(run))
-  else if (confirm('Training stoppen?')) finish(false)
+  else void askStop()
+}
+
+async function askStop(): Promise<void> {
+  if (await ask({ title: 'Training stoppen?', text: state.value && Runner.elapsedMs(state.value) >= 30_000 ? 'Wat je al deed komt in je geschiedenis.' : 'Korter dan 30 seconden komt niet in je geschiedenis.', yes: 'Stoppen', no: 'Doorgaan', danger: true })) finish(false)
 }
 
 function startActive(run: Runner.RunState): void {
@@ -301,7 +306,7 @@ function startActive(run: Runner.RunState): void {
   tick()
 }
 
-function init(id: string): void {
+async function init(id: string): Promise<void> {
   stopLoop()
   const active = Store.activeRun()
   if (id === 'active' && active) {
@@ -314,7 +319,7 @@ function init(id: string): void {
     phase.value = 'missing'
     return
   }
-  if (active && !active.finished && !confirm(`Er loopt nog een training (${active.name}). Die stoppen en deze starten?`)) {
+  if (active && !active.finished && !(await ask({ title: 'Er loopt nog een training', text: `${active.name} is nog bezig. Die stoppen en deze starten?`, yes: 'Stoppen en starten', no: 'Verder met die', danger: true }))) {
     void router.replace('/run/active')
     return
   }
@@ -325,7 +330,7 @@ watch(
   () => String(route.params.id),
   (id) => {
     done.value = null
-    init(id)
+    void init(id)
   },
   { immediate: true },
 )
@@ -510,7 +515,7 @@ onBeforeUnmount(() => {
       {{ Workout.formatDuration(done.elapsed) }}
     </p>
     <p class="muted">
-      {{ done.name }}{{ done.completed ? '' : ` — ${String(Math.round((done.elapsed / done.planned) * 100))}% van het schema` }}
+      {{ done.name }}{{ done.completed ? '' : `, ${String(Math.round((done.elapsed / done.planned) * 100))}% van het schema` }}
     </p>
     <p
       v-if="done.elapsed < 30"

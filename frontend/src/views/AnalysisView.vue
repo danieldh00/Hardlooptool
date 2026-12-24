@@ -1,7 +1,11 @@
 <script setup lang="ts">
+import PageHeader from '@/components/ui/PageHeader.vue'
+import StatTile from '@/components/ui/StatTile.vue'
+import { ask } from '@/composables/useAsk'
+import { effortOf } from '@/studio/scene'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { computed, ref, watch } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import AppButton from '@/components/ui/AppButton.vue'
 import { fetchActivityDetail, type ActivityDetail } from '@/api/activities'
@@ -9,7 +13,6 @@ import { ApiError } from '@/api/errors'
 import { showToast, syncNow } from '@/composables/useAppState'
 import {
   activeProgramId,
-  activityLine,
   allRuns,
   completedPresetIds,
   currentVdot,
@@ -169,8 +172,23 @@ const lapRows = computed(() => (!result.value && laps.value ? laps.value : null)
 const decoupling = computed(() => (!result.value && streams.value ? Analysis.aerobicDecoupling(streams.value) : null))
 const linkedByHand = computed(() => Boolean(run.value && !run.value.fromStrava && run.value.activityId && !run.value.stepLog))
 
-const verdictText = (verdict: Analysis.Verdict | null): string => (verdict ? { ok: '✓', slow: 'te traag', fast: 'te snel' }[verdict] : '')
+const verdictText = (verdict: Analysis.Verdict | null): string => (verdict ? { ok: 'op tempo', slow: 'te traag', fast: 'te snel' }[verdict] : '')
 const targetText = (target: Analysis.PaceTarget | null): string => (target ? (target.fromDistance ? Zones.formatPace(target.slow) : Zones.formatRange([target.slow, target.fast])) : '–')
+
+type Segment = NonNullable<typeof result.value>['segments'][number]
+function stepLine(seg: Segment): string {
+  const parts: string[] = []
+  if (seg.step.rep) parts.push(`${String(seg.step.rep)} van ${String(seg.step.reps)}`)
+  if (seg.step.distance ?? seg.distance) parts.push(`${String(seg.step.distance ?? seg.distance)} m`)
+  if (seg.target) parts.push(`doel ${targetText(seg.target)}`)
+  if (seg.avgHr) parts.push(`${String(seg.avgHr)} bpm${seg.hrDrop && seg.hrDrop > 0 ? `, zakte ${String(seg.hrDrop)}` : ''}`)
+  return parts.join(', ')
+}
+/** Length of the bar of a step: the fastest step fills the row. */
+const paceWidth = (pace: number | null): number => {
+  const paces = (result.value?.segments ?? []).map((seg) => seg.pace).filter((value): value is number => Boolean(value))
+  return pace && paces.length ? Math.round((Math.min(...paces) / pace) * 100) : 0
+}
 
 // ---- chart ----
 const chart = computed(() => {
@@ -197,7 +215,7 @@ const chart = computed(() => {
   const bands = (result.value?.segments ?? []).map((seg) => ({
     x: x(seg.start ?? 0),
     width: Math.max(0.5, Number(x(seg.end ?? 0)) - Number(x(seg.start ?? 0))).toFixed(1),
-    fill: kindInfo(seg.step.kind as Workout.StepKind).color,
+    effort: 0.12 + 0.8 * effortOf(seg.step.kind as Workout.StepKind),
   }))
   return { W, H, bands, pace: line('pace', py), hr: hrs.length ? line('hr', hy) : '', lo, hi, hlo, hhi, hasHr: hrs.length > 0 }
 })
@@ -223,21 +241,31 @@ function link(): void {
   void router.push(`/analyse/${encodeURIComponent(saved.id)}`)
 }
 
-function unlink(): void {
+async function unlink(): Promise<void> {
   const current = run.value
   const act = activity.value
   if (!current || !act) return
-  if (!confirm('Koppeling met deze training weghalen? Het Strava-loopje blijft gewoon staan.')) return
+  if (!(await ask({ title: 'Koppeling weghalen?', text: 'Het Strava-loopje blijft gewoon staan.', yes: 'Ontkoppelen', danger: true }))) return
   Store.history.remove(current.id)
   void syncNow()
   showToast('Ontkoppeld')
   void router.push(`/analyse/${encodeURIComponent(act.id)}`)
 }
 
-const headLine = computed(() => {
+const tiles = computed(() => {
+  const act = activity.value
   const current = run.value
-  if (!current) return ''
-  return `${formatDate(current.startedAt)}, ${formatTime(current.startedAt)}${activity.value ? ` · ${activityLine(activity.value)}` : ''}`
+  if (!current) return []
+  const seconds = act?.movingTime || current.elapsed
+  const meters = act?.distance ?? current.distance ?? 0
+  const pace = Stats.paceOf(meters, seconds)
+  const hr = act?.avgHr ?? current.avgHr
+  const list: { value: string; unit?: string; label: string }[] = []
+  if (meters) list.push({ value: (meters / 1000).toLocaleString('nl-NL', { maximumFractionDigits: 2 }), unit: 'km', label: 'Afstand' })
+  list.push({ value: Workout.formatDuration(Math.round(seconds)), label: 'Tijd' })
+  if (pace) list.push({ value: Zones.formatPace(pace), unit: '/km', label: 'Tempo' })
+  if (hr) list.push({ value: String(Math.round(hr)), unit: 'bpm', label: 'Hartslag' })
+  return list
 })
 </script>
 
@@ -256,16 +284,23 @@ const headLine = computed(() => {
     v-else
     class="analysis"
   >
-    <RouterLink
-      class="back muted small"
-      to="/history"
-    >
-      ← Geschiedenis
-    </RouterLink>
-    <h2>{{ run.name }}</h2>
-    <HintText>
-      {{ headLine }}
-    </HintText>
+    <PageHeader
+      :title="run.name"
+      back="Geschiedenis"
+      back-to="/history"
+    />
+    <p class="analysis-when muted">
+      {{ formatDate(run.startedAt) }} om {{ formatTime(run.startedAt) }}
+    </p>
+    <div class="analysis-tiles">
+      <StatTile
+        v-for="tile in tiles"
+        :key="tile.label"
+        :value="tile.value"
+        :unit="tile.unit"
+        :label="tile.label"
+      />
+    </div>
     <AppCard v-if="!activity">
       <p class="small">
         Voor de analyse per stap is per-seconde data nodig. Koppel Strava (Instellingen) en loop met je horloge mee; dit loopje heeft nog geen Strava-activiteit gevonden binnen 20 minuten van de start.
@@ -311,11 +346,10 @@ const headLine = computed(() => {
             v-for="(band, index) in chart.bands"
             :key="index"
             :x="band.x"
-            y="0"
+            :y="chart.H * (1 - band.effort)"
             :width="band.width"
-            :height="chart.H"
-            :fill="band.fill"
-            opacity=".22"
+            :height="chart.H * band.effort"
+            :class="{ hard: band.effort > 0.8 }"
           />
           <polyline
             :points="chart.pace"
@@ -337,7 +371,7 @@ const headLine = computed(() => {
           <span><b style="background:#f1f5f9" />tempo ({{ Zones.formatPace(chart.lo) }}–{{ Zones.formatPace(chart.hi) }} /km)</span><span v-if="chart.hasHr"><b style="background:#fb923c" />hartslag ({{ chart.hlo + 5 }}–{{ chart.hhi - 5 }})</span><span
             v-if="result?.segments.length"
             class="muted"
-          >achtergrond = stappen</span>
+          >blokken: hoe zwaar de stap was</span>
         </div>
       </AppCard>
       <AppCard
@@ -387,33 +421,29 @@ const headLine = computed(() => {
         <HintText>
           Stapgrenzen uit {{ sourceText }}.
         </HintText>
-        <table>
-          <thead>
-            <tr><th>Stap</th><th>Doel</th><th>Tempo</th><th>♥</th><th /></tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="(seg, index) in result.segments"
-              :key="index"
-              :class="`v-${seg.verdict ?? 'none'}`"
-            >
-              <td>
-                <i :style="{ background: kindInfo(seg.step.kind as Workout.StepKind).color }" />{{ seg.step.label || kindInfo(seg.step.kind as Workout.StepKind).label }}<template v-if="seg.step.rep">{{ ' ' }}<span class="muted">{{ seg.step.rep }}/{{ seg.step.reps }}</span></template><template v-if="seg.step.distance">{{ ' ' }}<span class="muted">{{ seg.step.distance }} m</span></template>
-              </td>
-              <td class="muted">
-                {{ targetText(seg.target) }}
-              </td>
-              <td>{{ seg.pace ? Zones.formatPace(seg.pace) : '–' }}<span
-                v-if="seg.distance && !seg.step.distance"
-                class="muted small"
-              >{{ ` ${String(seg.distance)} m` }}</span></td>
-              <td>{{ seg.avgHr || '–' }}<template v-if="seg.hrDrop && seg.hrDrop > 0">{{ ' ' }}<HintText as="span">↓{{ seg.hrDrop }}</HintText></template></td>
-              <td class="an-verdict">
-                {{ verdictText(seg.verdict) }}
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <ol class="step-result">
+          <li
+            v-for="(seg, index) in result.segments"
+            :key="index"
+            :class="`v-${seg.verdict ?? 'none'}`"
+          >
+            <div>
+              <strong>{{ seg.step.label || kindInfo(seg.step.kind as Workout.StepKind).label }}</strong>
+              <span>{{ stepLine(seg) }}</span>
+            </div>
+            <div class="step-pace">
+              <b>{{ seg.pace ? Zones.formatPace(seg.pace) : '–' }}</b>
+              <span class="an-verdict"><AppIcon
+                v-if="seg.verdict === 'ok'"
+                name="check"
+              />{{ verdictText(seg.verdict) }}</span>
+            </div>
+            <i
+              aria-hidden="true"
+              :style="{ width: `${String(paceWidth(seg.pace))}%` }"
+            />
+          </li>
+        </ol>
       </AppCard>
       <template v-if="result">
         <AppCard

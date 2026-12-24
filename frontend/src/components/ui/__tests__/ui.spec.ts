@@ -41,7 +41,7 @@ describe('AppCard', () => {
 describe('PageHeader', () => {
   it('shows the title and the actions', () => {
     const wrapper = mount(PageHeader, { props: { title: 'Coach' }, slots: { default: '<button>x</button>' } })
-    expect(wrapper.find('h2').text()).toBe('Coach')
+    expect(wrapper.find('h1').text()).toBe('Coach')
     expect(wrapper.find('button').exists()).toBe(true)
   })
 })

@@ -24,6 +24,9 @@ const W = 320
 const H = 140
 const pad = { l: 36, r: 10, t: 12, b: 22 }
 
+/** "2026-12-10" as "10 dec". */
+const dayText = (day?: string): string => (day ? new Date(`${day}T12:00:00`).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' }) : '')
+
 const chart = computed(() => {
   const first = props.lines[0]?.points ?? []
   const all = props.lines.flatMap((line) => line.points.flatMap((point) => (point.value === null ? [] : [point.value])))
@@ -52,7 +55,7 @@ const chart = computed(() => {
     })
     return { label: line.label, tone: line.tone ?? 'main', path: path.trim() }
   })
-  const ticks = [0, Math.floor((first.length - 1) / 2), first.length - 1].map((index) => ({ x: x(index), text: (first[index]?.day ?? '').slice(5).replace('-', '/') }))
+  const ticks = [0, Math.floor((first.length - 1) / 2), first.length - 1].map((index) => ({ x: x(index), text: dayText(first[index]?.day) }))
   return {
     paths,
     ticks,
@@ -124,7 +127,7 @@ const chart = computed(() => {
       class="axis"
       :x="tick.x.toFixed(1)"
       :y="H - 6"
-      text-anchor="middle"
+:text-anchor="index === chart.ticks.length - 1 ? 'end' : 'middle'"
     >{{ tick.text }}</text>
   </svg>
 </template>

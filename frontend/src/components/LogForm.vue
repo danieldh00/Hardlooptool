@@ -4,6 +4,7 @@ import { computed, ref } from 'vue'
 import SelectField from '@/components/ui/SelectField.vue'
 import AppCard from '@/components/ui/AppCard.vue'
 import AppButton from '@/components/ui/AppButton.vue'
+import RpeBars from '@/components/RpeBars.vue'
 import RunDataFields from '@/components/RunDataFields.vue'
 import SetEditor from '@/components/SetEditor.vue'
 import { showToast, syncNow } from '@/composables/useAppState'
@@ -62,26 +63,15 @@ function save(): void {
 
 <template>
   <AppCard
-as="form" class="log-form"
-   
+    as="form"
+    class="log-form"
     :data-log="id"
     @submit.prevent="save"
   >
     <h3>{{ title }}</h3>
     <fieldset class="rpe">
       <legend>Hoe zwaar voelde het? <span class="rpe-label muted small">{{ rpe ? Stats.RPE_LABELS[rpe] : 'Kies 1 (heel licht) tot 10 (maximaal)' }}</span></legend>
-      <div class="rpe-grid">
-        <label
-          v-for="n in 10"
-          :key="n"
-          :class="`rpe-${String(n)}`"
-        ><input
-          v-model.number="rpe"
-          type="radio"
-          name="rpe"
-          :value="n"
-        ><span>{{ n }}</span></label>
-      </div>
+      <RpeBars v-model="rpe" />
     </fieldset>
     <SelectField
       v-model="painArea"

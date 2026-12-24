@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import AppCard from '@/components/ui/AppCard.vue'
+import ScreenScene from '@/components/ScreenScene.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import ListRow from '@/components/ui/ListRow.vue'
 import { login } from '@/api/auth'
@@ -30,16 +30,20 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <AppCard
-as="form" class="login"
-   
+  <ScreenScene
+    class="login-scene"
+    sport="run"
+    title="Inloggen"
+    :effort="0.6"
+  >
+    Workout tracker
+    <strong>Klaar om te beginnen?</strong>
+  </ScreenScene>
+  <form
+    class="login"
     novalidate
     @submit.prevent="submit"
   >
-    <h2>Inloggen</h2>
-    <p class="muted">
-      Log in met je e-mailadres en wachtwoord.
-    </p>
     <input
       id="email"
       v-model="email"
@@ -73,7 +77,8 @@ as="form" class="login"
     <ListRow
         v-model="remember"
       type="checkbox"
-      label="Ingelogd blijven (90 dagen op dit toestel)"
+      label="Ingelogd blijven"
+      hint="90 dagen op dit toestel"
     />
     <AppButton
       variant="primary"
@@ -89,5 +94,5 @@ as="form" class="login"
     >
       {{ error }}
     </p>
-  </AppCard>
+  </form>
 </template>
