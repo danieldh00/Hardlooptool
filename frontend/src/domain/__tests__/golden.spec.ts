@@ -32,7 +32,9 @@ describe('workout', () => {
     expect(workout.PRESETS).toEqual(oldWorkout.PRESETS)
     expect(workout.PROGRAMS).toEqual(oldWorkout.PROGRAMS)
     expect(workout.RETIRED_PRESETS).toEqual(oldWorkout.RETIRED_PRESETS)
-    expect(workout.KINDS).toEqual(oldWorkout.KINDS)
+    // Purple and magenta left the app (ADR 0024); everything else about the kinds is unchanged.
+    const { cooldown, drill, ...kinds } = oldWorkout.KINDS
+    expect(workout.KINDS).toEqual({ ...kinds, cooldown: { ...cooldown, color: '#0284c7' }, drill: { ...drill, color: '#c2570c' } })
     expect(workout.TARGETS).toEqual(oldWorkout.TARGETS)
   })
 

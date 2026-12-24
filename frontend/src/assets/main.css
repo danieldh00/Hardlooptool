@@ -1,12 +1,12 @@
 :root {
-  --bg: #150b22;
-  --panel: #241436;
-  --panel-2: #33204a;
-  --line: #452f5e;
-  --text: #fbf4ff;
-  --muted: #bda9d1;
-  --accent: #ffd23f;
-  --accent-text: #2a0d12;
+  --bg: #0b1424;
+  --panel: #15233a;
+  --panel-2: #1e3150;
+  --line: #2c4262;
+  --text: #f3f8ff;
+  --muted: #9fb4cc;
+  --accent: #3ddc84;
+  --accent-text: #04240f;
   --danger: #ff6b5e;
   --radius: 18px;
   --font-body: 'Instrument Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -21,7 +21,7 @@
   --sp-6: 32px;
   --page-pad: 20px;
   --block-gap: 16px;
-  --topbar-bg: rgba(21, 11, 34, .92);
+  --topbar-bg: rgba(11, 20, 36, .92);
   color-scheme: dark;
 }
 

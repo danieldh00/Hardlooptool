@@ -40,11 +40,14 @@ let zoom = 1
 let stop: (() => void) | undefined
 let observer: ResizeObserver | undefined
 
+/** A strip above other content; on a phone with a notch it is a bit taller, never most of the screen. */
+const isStrip = (height: number): boolean => height < 480 || height < window.innerHeight * 0.6
+
 function layout(width: number, height: number): Layout {
   const phone = width <= 860
   const size = scene.w.reduce((sum, weight, index) => sum + weight * (SPORTS[index]?.zoom ?? 1), 0)
   // A strip above other content: the athlete stands low and fills most of the height.
-  const strip = height < 480
+  const strip = isStrip(height)
   const ground = strip ? 0.88 : phone ? (props.live ? 0.63 : height < 640 ? 0.52 : 0.535) : 0.66
   return { gy: height * ground, u: Math.min(height * (strip ? 0.4 : phone ? 0.2 : 0.245), width * 0.4) * size * zoom, cx: width * 0.5 }
 }
@@ -58,11 +61,11 @@ function fitTitle(): void {
   const phone = width <= 860
   el.style.fontSize = '100px'
   const natural = Math.max(1, [...el.children].reduce((sum, child) => sum + (child as HTMLElement).offsetWidth, 0))
-  const size = Math.min(((width * 0.92) / natural) * 100, height * (height < 480 ? 0.42 : phone ? 0.24 : 0.34))
+  const size = Math.min(((width * 0.92) / natural) * 100, height * (isStrip(height) ? 0.42 : phone ? 0.24 : 0.34))
   el.style.fontSize = `${size}px`
   const at = layout(width, height)
   const behindHead = at.gy - 1.83 * at.u - size * (clock.value || props.title.length > 8 ? 0.72 : 0.62)
-  titleStyle.value = { top: `${Math.max(props.live ? (phone ? 118 : 112) : height < 480 ? 30 : phone ? 58 : 34, behindHead)}px` }
+  titleStyle.value = { top: `max(calc(var(--scene-top) + ${String(props.live ? (phone ? 112 : 106) : 26)}px), ${String(behindHead)}px)` }
 }
 
 function riseTitle(): void {

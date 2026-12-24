@@ -134,9 +134,9 @@ const fiveKm = computed(() => {
 })
 
 const STAGES = [
-  { key: 'deep', name: 'Diep', color: '#8f7bff' },
+  { key: 'deep', name: 'Diep', color: '#3f74e8' },
   { key: 'rem', name: 'Rem', color: '#4fc3e8' },
-  { key: 'light', name: 'Licht', color: '#c9bdd8' },
+  { key: 'light', name: 'Licht', color: '#b8c4d2' },
   { key: 'awake', name: 'Wakker', color: '#ff9a7a' },
 ] as const
 const hours = (value: number): string => `${Math.floor(value)}:${String(Math.round((value % 1) * 60)).padStart(2, '0')}`

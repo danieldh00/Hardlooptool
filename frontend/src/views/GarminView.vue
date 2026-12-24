@@ -239,7 +239,7 @@ const fmt = (value: number | null, unit = ''): string => (value === null ? '–'
 }
 
 .stages .rem {
-  fill: #a78bfa;
+  fill: #34d399;
 }
 
 .stages .light {
