@@ -24,15 +24,15 @@
 main.stage-top, body.running main { padding-top: 0; }
 /* The big title is the top of these screens, so the name of the app stays away. */
 .topbar.over { display: none; }
-.today { height: calc(100vh - var(--tabs-h) - env(safe-area-inset-bottom)); height: calc(100svh - var(--tabs-h) - env(safe-area-inset-bottom)); min-height: 560px; margin: 0 calc(-1 * var(--page-pad)) var(--sp-5); display: flex; flex-direction: column; justify-content: flex-end; }
-.today::after { content: ''; position: absolute; inset: 50% 0 0; background: linear-gradient(transparent, color-mix(in srgb, var(--sc-deep) 82%, transparent) 26%, var(--sc-deep) 60%); pointer-events: none; }
-.today > :is(.today-plan, .today-go, .sport-pick) { position: relative; z-index: 1; }
+.scene.today { height: calc(100vh - var(--tabs-h) - env(safe-area-inset-bottom)); height: calc(100svh - var(--tabs-h) - env(safe-area-inset-bottom)); min-height: 560px; margin: 0 calc(-1 * var(--page-pad)) var(--sp-5); display: flex; flex-direction: column; justify-content: flex-end; }
+.scene.today::after { content: ''; position: absolute; inset: 50% 0 0; background: linear-gradient(transparent, color-mix(in srgb, var(--sc-deep) 82%, transparent) 26%, var(--sc-deep) 60%); pointer-events: none; }
+.scene.today > :is(.today-plan, .today-go, .sport-pick) { position: relative; z-index: 1; }
 .today-plan { padding: 0 var(--page-pad); color: #fff; }
 .today-label { font-size: .95rem; font-weight: 600; color: #fff; }
 .today-plan h2 { font-family: var(--font-display); font-stretch: 100%; font-size: clamp(1.35rem, 6vw, 2.2rem); font-weight: 850; line-height: 1.02; margin: 2px 0 4px; }
 .today-plan p { margin: 0 0 var(--sp-3); display: flex; align-items: center; gap: var(--sp-3); font-size: 1.05rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .today-plan p button { min-height: 44px; margin: -8px 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 500; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
-.today .effort-bars { --bar-off: rgba(255, 255, 255, .42); }
+.scene.today .effort-bars { --bar-off: rgba(255, 255, 255, .42); }
 .today-go {
   margin: var(--sp-4) var(--page-pad) var(--sp-4); min-height: 60px; display: grid; place-items: center; border-radius: 999px;
   background: var(--sc-accent); color: var(--sc-on); font-family: var(--font-display); font-stretch: 110%; font-weight: 900; font-size: 1.4rem; text-decoration: none;
@@ -84,15 +84,15 @@ body.running .topbar { display: none; }
 
 @media (min-width: 900px) {
   body:not(.running):not(.locked) main.stage-top { padding-top: 0; max-width: none; padding-left: var(--sp-6); padding-right: var(--sp-6); }
-  .today::after { inset: 62% 0 0; }
-  .today::before { content: ''; position: absolute; z-index: 1; left: -10%; bottom: 0; width: 60%; height: 75%; background: radial-gradient(closest-side at 35% 60%, color-mix(in srgb, var(--sc-deep) 88%, transparent) 40%, transparent); pointer-events: none; }
+  .scene.today::after { inset: 62% 0 0; }
+  .scene.today::before { content: ''; position: absolute; z-index: 1; left: -10%; bottom: 0; width: 60%; height: 75%; background: radial-gradient(closest-side at 35% 60%, color-mix(in srgb, var(--sc-deep) 88%, transparent) 40%, transparent); pointer-events: none; }
   .start-scene { margin: 0; border-radius: 0 0 var(--radius) var(--radius); }
-  .today { height: min(100vh, 860px); margin: 0 calc(-1 * var(--sp-6)) var(--sp-6); }
+  .scene.today { height: min(100vh, 860px); margin: 0 calc(-1 * var(--sp-6)) var(--sp-6); }
   .today-plan { width: 400px; padding: 0 0 0 var(--sp-6); }
   .today-go { width: 260px; margin-left: var(--sp-6); }
   .sport-pick { padding: 0 var(--sp-6) var(--sp-5); }
   .sport-pick button { flex: 1 1 0; height: 112px; max-width: 220px; font-size: 1rem; }
-  .stage-top > :not(.today) { max-width: 1200px; margin-left: auto; margin-right: auto; }
+  .stage-top > :not(.scene.today) { max-width: 1200px; margin-left: auto; margin-right: auto; }
   .live-top { left: 40px; right: 40px; top: 28px; }
   .live-bottom { padding: 40px 40px 20px; gap: 8px; }
   .live-bottom .controls .toggle { width: 78px; height: 78px; }

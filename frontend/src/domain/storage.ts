@@ -123,6 +123,10 @@ export interface Settings {
   liveScene: boolean
   /** The question for the height was closed on this device; it can still be filled in under Meer. */
   heightAsked: boolean
+  /** Off = gone from every screen; the data and the progress stay. */
+  showSchemas: boolean
+  showTrainings: boolean
+  showWatch: boolean
 }
 
 const DEFAULT_SETTINGS: Settings = {
@@ -141,6 +145,9 @@ const DEFAULT_SETTINGS: Settings = {
   theme: 'A',
   liveScene: true,
   heightAsked: false,
+  showSchemas: true,
+  showTrainings: true,
+  showWatch: true,
 }
 
 /** The run in progress (position is derived from the wall clock, see CLAUDE.md "Hoe het lopen werkt"). */

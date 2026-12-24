@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import AppIcon from '@/components/ui/AppIcon.vue'
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 
-import { KINDS, TARGETS } from '@/domain/workout'
+import { formatDistance, KINDS, TARGETS } from '@/domain/workout'
 import type { Kind, Step, TargetKey } from '@/domain/workout'
 
 /**
@@ -72,12 +72,16 @@ function setLabel(event: Event): void {
 function setKind(event: Event): void {
   model().kind = (event.target as HTMLSelectElement).value as Kind
 }
+/** What is set behind the fold, or what can be set there. */
+const extras = computed(() => {
+  const set = [props.step.target ? TARGETS[props.step.target].label : '', props.step.distance ? formatDistance(props.step.distance) : '', props.step.label ?? ''].filter(Boolean)
+  return set.length ? set.join(', ') : 'Tempo, afstand, omschrijving'
+})
 </script>
 
 <template>
   <div
     class="step"
-    :style="{ '--kind': KINDS[step.kind].color }"
   >
     <div class="step-main">
       <select
@@ -119,7 +123,9 @@ function setKind(event: Event): void {
         ><span>s</span>
       </div>
     </div>
-    <label class="step-watch"><AppIcon name="coach" /> Tempo
+    <details class="more">
+      <summary>{{ extras }}</summary>
+    <label class="step-watch">Tempo
       <select
         data-field="target"
         aria-label="Doeltempo"
@@ -146,7 +152,7 @@ function setKind(event: Event): void {
         max="100000"
         step="10"
         placeholder="op tijd"
-        aria-label="Afstand in meters voor de Apple Watch"
+        aria-label="Afstand in meters"
         @input="writeDistance"
         @change="settle"
       ><span>m</span>
@@ -160,7 +166,9 @@ function setKind(event: Event): void {
         :value="step.label ?? ''"
         @change="setLabel"
       >
-      <div class="row-actions">
+    </div>
+    </details>
+    <div class="row-actions">
         <button
           type="button"
           data-act="up"
@@ -168,7 +176,10 @@ function setKind(event: Event): void {
           aria-label="Omhoog"
           @click="emit('move', 'up')"
         >
-          ↑
+          <AppIcon
+            name="chevron"
+            class="up"
+          />
         </button>
         <button
           type="button"
@@ -177,7 +188,10 @@ function setKind(event: Event): void {
           aria-label="Omlaag"
           @click="emit('move', 'down')"
         >
-          ↓
+          <AppIcon
+            name="chevron"
+            class="down"
+          />
         </button>
         <button
           type="button"
@@ -185,7 +199,7 @@ function setKind(event: Event): void {
           aria-label="Dupliceren"
           @click="emit('duplicate')"
         >
-          ⧉
+          <AppIcon name="copy" />
         </button>
         <button
           type="button"
@@ -193,9 +207,8 @@ function setKind(event: Event): void {
           aria-label="Verwijderen"
           @click="emit('remove')"
         >
-          <AppIcon name="close" />
+          <AppIcon name="trash" />
         </button>
-      </div>
     </div>
   </div>
 </template>

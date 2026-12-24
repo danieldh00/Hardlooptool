@@ -7,6 +7,7 @@ import AlertNote from '@/components/ui/AlertNote.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import HintText from '@/components/ui/HintText.vue'
 import AppButton from '@/components/ui/AppButton.vue'
+import AppIcon from '@/components/ui/AppIcon.vue'
 import { fetchAgendaWeek, type AgendaWeek } from '@/api/agenda'
 import { ApiError } from '@/api/errors'
 import { isOnline, showToast, syncNow } from '@/composables/useAppState'
@@ -156,19 +157,19 @@ onMounted(() => void showAgenda())
           :to="`/week?start=${Stats.addDays(start, -7)}`"
           aria-label="Vorige week"
         >
-          ‹
+          <AppIcon name="chevron" class="back" />
         </AppButton>
         <AppButton
           size="small"
           :to="`/week?start=${Stats.addDays(start, 7)}`"
           aria-label="Volgende week"
         >
-          ›
+          <AppIcon name="chevron" />
         </AppButton>
       </div>
     </PageHeader>
     <HintText>
-      {{ formatDay(start) }} t/m {{ formatDay(days[6] ?? start) }}. Vink de dagen aan waarop jullie rennen; de Souplessemethode gaat uit van 2 keer per week. Kies een tijd voor de gezamenlijke agenda (leeg = hele dag).
+      {{ formatDay(start) }} t/m {{ formatDay(days[6] ?? start) }}. Zet de dagen aan waarop je traint. Een tijd komt ook in de gezamenlijke agenda; leeg is de hele dag.
     </HintText>
     <AlertNote
       v-for="warning in warnings"
@@ -187,7 +188,7 @@ onMounted(() => void showAgenda())
         >
           <li
             v-if="states[day]"
-            :class="['card', 'week-day', { past: day < today }]"
+            :class="['week-day', { past: day < today, on: states[day].checked }]"
           >
             <ListRow
         v-model="states[day].checked"

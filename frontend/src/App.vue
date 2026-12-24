@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, watch } from 'vue'
-import { RouterLink, RouterView, useRoute } from 'vue-router'
+import { RouterView, useRoute } from 'vue-router'
 
 import TabBar from '@/components/ui/TabBar.vue'
 import { earlySyncBusy, online, statusText, syncNow, toast, updateStatus } from '@/composables/useAppState'
@@ -10,8 +10,7 @@ import { Store } from '@/domain/storage'
 import { session } from '@/session'
 
 /**
- * App shell: same DOM as the legacy PWA (topbar, status bar, `#app`, tabs, toast), so the copied
- * stylesheet applies 1:1.
+ * App shell: a veil behind the clock of the phone, the status bar, `#app`, tabs and toast.
  */
 const route = useRoute()
 /** Asked once per account, so nobody downloads this again after answering. */
@@ -33,7 +32,7 @@ const tabs = [
 const section = computed(() => (typeof route.name === 'string' ? route.name : ''))
 
 /** Screens that start with a full-bleed scene: the top bar lies over it. */
-const stage = computed(() => ['home', 'dashboard', 'pas', 'jaar'].includes(section.value))
+const stage = computed(() => ['home', 'dashboard', 'pas', 'jaar', 'plan'].includes(section.value))
 
 /** Screens with a desktop layout use the full content width; the rest stays a readable column. */
 const wide = computed(() => ['home', 'dashboard', 'plan', 'route', 'pas', 'jaar'].includes(section.value))
@@ -99,19 +98,10 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <header :class="['topbar', { over: stage }]">
-    <RouterLink
-      to="/"
-      class="brand"
-    >
-      <img
-        src="/icons/icon.svg"
-        alt=""
-        width="28"
-        height="28"
-      > Workout tracker
-    </RouterLink>
-  </header>
+  <div
+    :class="['topbar', { over: stage }]"
+    aria-hidden="true"
+  />
   <div
     id="status"
     class="status"

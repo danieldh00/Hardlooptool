@@ -1,30 +1,32 @@
 <script setup lang="ts">
-import AppIcon from '@/components/ui/AppIcon.vue'
-import { computed } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, ref } from 'vue'
+import { RouterLink, useRouter } from 'vue-router'
 
-import SegmentBar from '@/components/ui/SegmentBar.vue'
-import ChipTag from '@/components/ui/ChipTag.vue'
-import AppCard from '@/components/ui/AppCard.vue'
 import AppButton from '@/components/ui/AppButton.vue'
+import AppIcon from '@/components/ui/AppIcon.vue'
+import SheetPanel from '@/components/ui/SheetPanel.vue'
 import { syncNow } from '@/composables/useAppState'
-import { copyPreset, formatDay, presetTrainingId, stripSegments, summaryChips, upcoming } from '@/domain/app-data'
+import { useSetting } from '@/composables/useSetting'
+import { minutesText } from '@/composables/useWeek'
+import { copyPreset, describeTraining, formatDay, presetTrainingId, upcoming } from '@/domain/app-data'
 import * as Workout from '@/domain/workout'
 import type { Preset, TrainingRecord } from '@/domain/workout'
+import EffortBars from '@/studio/EffortBars.vue'
 
 import WatchLink from './WatchLink.vue'
 
-/** Card for an own training or a preset ("Voorbeelden"). */
+/** An own training or a preset ("Voorbeelden"): the shape of the training and one start button; the rest is in the menu. */
 const props = defineProps<{ training: TrainingRecord | Preset; preset?: boolean }>()
 
 const router = useRouter()
+const showWatch = useSetting('showWatch')
+const menu = ref(false)
 
 const presetId = computed(() => ('presetId' in props.training ? props.training.presetId : ''))
 const own = computed(() => props.training as TrainingRecord)
 const id = computed(() => (props.preset ? `preset:${presetId.value}` : own.value.id))
-const strip = computed(() => stripSegments(Workout.flatten(props.training)))
-const chips = computed(() => summaryChips(props.training))
 const planned = computed(() => upcoming(props.training as TrainingRecord))
+const line = computed(() => (planned.value[0] ? `Gepland op ${planned.value.map(formatDay).join(', ')}` : minutesText(Workout.totalDuration(props.training) / 60)))
 
 /** Copies a preset to an own, editable training. */
 async function copy(): Promise<void> {
@@ -36,51 +38,68 @@ async function copy(): Promise<void> {
 </script>
 
 <template>
-  <AppCard as="article" class="training">
-    <div class="training-head">
-      <h3>{{ training.name }}</h3>
-      <span class="total">{{ Workout.formatDuration(Workout.totalDuration(training)) }}</span>
-    </div>
-    <SegmentBar :segments="strip" />
-    <div class="chips">
-      <ChipTag
-        v-for="chip in chips"
-        :key="chip.kind"
-       
-      ><i :style="{ background: chip.color }" />{{ chip.label }} {{ chip.duration }}</ChipTag>
-    </div>
-    <p
-      v-if="training.notes"
-      class="notes"
-    >
-      {{ training.notes }}
-    </p>
-    <p
-      v-if="planned.length"
-      class="muted small"
-    >
-      <AppIcon name="calendar" /> Gepland: {{ planned.map(formatDay).join(', ') }}
-    </p>
-    <div class="actions">
-      <AppButton
-        variant="primary"
+  <article class="session">
+    <h3>{{ training.name }}</h3>
+    <p>{{ line }}</p>
+    <EffortBars :steps="Workout.flatten(training)" />
+    <div class="session-actions">
+      <button
+        type="button"
+        class="round"
+        :aria-label="`Meer over ${training.name}`"
+        @click="menu = true"
+      >
+        <AppIcon
+          name="more"
+          class="dots"
+        />
+      </button>
+      <RouterLink
+        class="round go"
         :to="`/run/${encodeURIComponent(id)}`"
+        :aria-label="`Start ${training.name}`"
       >
-        ▶ Start
-      </AppButton>
-      <WatchLink :id="preset ? presetTrainingId(presetId) : own.id" />
-      <AppButton
-        v-if="preset"
-        @click="copy"
-      >
-        Kopiëren en aanpassen
-      </AppButton>
-      <AppButton
-        v-else
-        :to="`/edit/${own.id}`"
-      >
-        Bewerken
-      </AppButton>
+        <AppIcon name="play" />
+      </RouterLink>
     </div>
-  </AppCard>
+    <SheetPanel
+      :open="menu"
+      :title="training.name"
+      @close="menu = false"
+    >
+      <p class="session-about">
+        {{ describeTraining(training) }}
+      </p>
+      <p
+        v-if="training.notes"
+        class="session-about muted"
+      >
+        {{ training.notes }}
+      </p>
+      <div class="sheet-menu">
+        <AppButton
+          variant="primary"
+          :to="`/run/${encodeURIComponent(id)}`"
+        >
+          <AppIcon name="play" /> Start
+        </AppButton>
+        <WatchLink
+          v-if="showWatch"
+          :id="preset ? presetTrainingId(presetId) : own.id"
+        />
+        <AppButton
+          v-if="preset"
+          @click="copy"
+        >
+          <AppIcon name="edit" /> Kopiëren en aanpassen
+        </AppButton>
+        <AppButton
+          v-else
+          :to="`/edit/${own.id}`"
+        >
+          <AppIcon name="edit" /> Bewerken
+        </AppButton>
+      </div>
+    </SheetPanel>
+  </article>
 </template>

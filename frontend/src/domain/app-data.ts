@@ -151,6 +151,7 @@ export function copyPreset(presetId: string): string | null {
 
 /** Programmes for the pickers: only the followed one (none = all), plus the programme of an already chosen training. */
 export function visiblePrograms(selected?: string): Program[] {
+  if (!Store.settings().showSchemas) return []
   const active = activeProgramId()
   if (!active) return Workout.PROGRAMS
   return Workout.PROGRAMS.filter((program) => program.id === active || (selected !== undefined && program.trainings.some((training) => `preset:${training.presetId}` === selected)))
@@ -311,6 +312,7 @@ export function planningWeekStart(today: string = isoDay()): string {
  * without what is done or already planned ahead. The Coach plan is already on dates.
  */
 export function suggestionQueue(): string[] {
+  if (!Store.settings().showSchemas) return []
   const followed = activeProgramId()
   if (followed === CUSTOM_PROGRAM) return []
   const done = completedPresetIds()

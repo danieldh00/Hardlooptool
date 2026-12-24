@@ -3,13 +3,15 @@ import { computed, type Component } from 'vue'
 import { useRoute } from 'vue-router'
 
 import AppButton from '@/components/ui/AppButton.vue'
-import BackLink from '@/components/ui/BackLink.vue'
 import HintText from '@/components/ui/HintText.vue'
+import BackLink from '@/components/ui/BackLink.vue'
 import ActionRow from '@/components/ui/ActionRow.vue'
 import ListRow from '@/components/ui/ListRow.vue'
 import { online } from '@/composables/useAppState'
 import { useSetting } from '@/composables/useSetting'
+import type { SportKind } from '@/domain/sport'
 import { session } from '@/session'
+import SceneTiles from '@/studio/SceneTiles.vue'
 
 import AccountSettings from './settings/AccountSettings.vue'
 import AgendaSettings from './settings/AgendaSettings.vue'
@@ -38,18 +40,28 @@ interface Page {
 }
 const pages = computed<Record<string, Page>>(() => ({
   atleet: { icon: 'body', title: 'Jouw atleet', group: 'Training', hint: 'Man of vrouw, lengte, beenlengte, geboortejaar', component: AthleteSettings },
-  weergave: { icon: 'palette', title: 'Weergave', group: 'Training', hint: 'Kleurthema van de app', component: DisplaySettings },
+  weergave: { icon: 'palette', title: 'Weergave', group: 'Training', hint: 'Wat je ziet, en de kleuren', component: DisplaySettings },
   signalen: { icon: 'volume', title: 'Signalen en geluid', group: 'Training', hint: 'Piepjes, spraak, trillen, scherm uit', component: SignalsSettings },
   weer: { icon: 'cloud', title: 'Weer', group: 'Training', hint: weatherPlace.value ? weatherPlace.value.name : 'Nog geen plaats', component: WeatherSettings },
-  strava: { icon: 'activity', title: 'Strava', group: 'Koppelingen', hint: 'Loopjes automatisch ophalen', component: StravaSettings },
+  strava: { icon: 'activity', title: 'Strava', group: 'Koppelingen', hint: 'Trainingen automatisch ophalen', component: StravaSettings },
   garmin: { icon: 'activity', title: 'Garmin', group: 'Koppelingen', hint: 'Persoonlijke API-sleutel', component: GarminSettings },
-  health: { icon: 'heart', title: 'Apple Health import', group: 'Koppelingen', hint: 'Oude loopjes importeren', component: HealthSettings },
+  health: { icon: 'heart', title: 'Apple Health import', group: 'Koppelingen', hint: 'Oude trainingen importeren', component: HealthSettings },
   meldingen: { icon: 'bell', title: 'Meldingen', group: 'Planning en meldingen', hint: 'Pushmeldingen op dit toestel', component: PushSettings },
   agenda: { icon: 'calendar', title: 'Agenda', group: 'Planning en meldingen', hint: 'Abonneerlink en Microsoft 365', component: AgendaSettings },
   account: { icon: 'lock', title: 'Wachtwoord en API-toegang', group: 'Account en data', hint: 'Inloggen, tokens, koppeling testen', component: AccountSettings, note: true },
   versie: { icon: 'download', title: 'Versie en updates', group: 'Account en data', hint: 'Welke versie draait, nu bijwerken', component: VersionSettings, note: true },
   export: { icon: 'download', title: 'Exporteren naar Excel', group: 'Account en data', hint: 'Geschiedenis en planning', component: ExportSettings, note: true },
 }))
+
+/** The screens without a tab of their own. */
+const tiles: { to: string; title: string; hint: string; sport: SportKind }[] = [
+  { to: '/history', title: 'Geschiedenis', hint: 'Alles wat je deed', sport: 'run' },
+  { to: '/progress', title: 'Progressie', hint: 'Records per sport', sport: 'ride' },
+  { to: '/coach', title: 'Coach', hint: 'Tempo en zones', sport: 'strength' },
+  { to: '/route', title: 'Route', hint: 'Rondje van huis', sport: 'hike' },
+  { to: '/week', title: 'Week', hint: 'Dagen kiezen', sport: 'mobility' },
+  { to: '/garmin', title: 'Garmin', hint: 'Slaap en herstel', sport: 'swim' },
+]
 
 const key = computed(() => (typeof route.params.page === 'string' && route.params.page in pages.value ? route.params.page : null))
 const page = computed(() => (key.value ? pages.value[key.value] : undefined))
@@ -71,47 +83,18 @@ const hub = computed(() => {
   <section class="settings">
     <template v-if="page">
       <BackLink to="/settings">
-        ‹ Instellingen
+        Meer
       </BackLink>
-      <h2>{{ page.title }}</h2>
+      <h1 class="page-title">
+        {{ page.title }}
+      </h1>
       <component :is="page.component" />
     </template>
     <template v-else>
-      <h2>Instellingen</h2>
-      <HintText>Piepjes, weer en dit toestel gelden alleen hier; koppelingen en meldingen horen bij je account.</HintText>
-      <div class="settings-group">
-        Overzicht
-      </div>
-      <ListRow
-        to="/history"
-        icon="history"
-        title="Geschiedenis"
-        hint="Alle loopjes en je dagboek"
-      />
-      <ListRow
-        to="/coach"
-        icon="coach"
-        title="Coach"
-        hint="Zones, doel en schema op maat"
-      />
-      <ListRow
-        to="/route"
-        icon="route"
-        title="Routes maken"
-        hint="Rondje van huis, met verlichting en GPX"
-      />
-      <ListRow
-        to="/progress"
-        icon="chart"
-        title="Progressie"
-        hint="Records en tempo bij gelijke hartslag"
-      />
-      <ListRow
-        to="/week"
-        icon="plan"
-        title="Weekplanning"
-        hint="Dagen en tijden voor deze week"
-      />
+      <h1 class="page-title">
+        Meer
+      </h1>
+      <SceneTiles :tiles="tiles" />
       <template
         v-for="row in hub"
         :key="'group' in row ? row.group : row.key"

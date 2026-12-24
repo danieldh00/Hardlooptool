@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
 
+import AppIcon from './AppIcon.vue'
+
 /** Link back to the parent screen. */
 defineProps<{ to: string }>()
 </script>
@@ -10,6 +12,9 @@ defineProps<{ to: string }>()
     class="back-link"
     :to="to"
   >
-    <slot />
+    <AppIcon
+      name="chevron"
+      class="back"
+    /><slot />
   </RouterLink>
 </template>

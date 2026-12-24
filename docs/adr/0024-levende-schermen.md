@@ -40,3 +40,13 @@ Het half realistische gezicht viel af. Hoofd, haar, helm en badmuts zijn nu eige
 - De tekenmotor rekent in lichaamseenheden waarin elk been even lang is; `studio/stature.ts` vertaalt dat naar meters.
   Alleen op Pas en bij de meetlat is de schaal echt; in de landschappen volgen alleen de verhoudingen.
 - De grens voor een lage cadans schuift mee met de lengte (Burns e.a. 2019, half gewogen omdat het om 20 toplopers gaat).
+
+## Aanvulling 2026-12-24: elk scherm in deze stijl
+
+- Eén vormtaal in `main.css`: grote koppen, vlakken zonder randen, ronde knoppen, schakelaars in plaats van vinkjes, geel
+  voor getallen die tellen en groen voor wat je kunt doen. De regenboog van stapkleuren is weg; een training is één silhouet
+  (`EffortBars`) waarin het zwaarste deel oplicht.
+- De naam van de app staat niet meer boven de schermen; op de iPhone ligt daar alleen een sluier achter de klok.
+- Schermen zonder eigen tab openen vanuit Meer via levende tegels (`SceneTiles`); Plan opent met een lage scène (`ScreenScene`).
+- Schema's, de trainingslijst en "Naar Watch" zijn per toestel uit te zetten (`showSchemas`, `showTrainings`, `showWatch`).
+  Uit betekent nergens meer te zien; de gegevens en de voortgang blijven staan.

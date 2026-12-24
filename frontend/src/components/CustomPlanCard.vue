@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import PageHeader from '@/components/ui/PageHeader.vue'
-import AppCard from '@/components/ui/AppCard.vue'
-import HintText from '@/components/ui/HintText.vue'
 import { computed } from 'vue'
+import { RouterLink } from 'vue-router'
 
 import AppButton from '@/components/ui/AppButton.vue'
+import AppIcon from '@/components/ui/AppIcon.vue'
 import { CUSTOM_PROGRAM, formatDay, isoDay, plansList } from '@/domain/app-data'
 import * as Workout from '@/domain/workout'
+import EffortBars from '@/studio/EffortBars.vue'
 
 import FollowButton from './FollowButton.vue'
 
@@ -20,62 +20,52 @@ const plan = computed(() => {
 </script>
 
 <template>
-  <section>
-    <PageHeader :title="`${followed ? 'Mijn schema' : 'Schema'}: op maat`">
+  <section class="schema">
+    <h2>{{ plan?.name || 'Schema op maat' }}</h2>
+    <template v-if="plan">
+      <p class="schema-count">
+        <strong>{{ plan.finished }}</strong> van {{ plan.count }} trainingen gedaan<template v-if="plan.last">
+          , tot {{ formatDay(plan.last) }}
+        </template>
+      </p>
+      <div
+        v-if="plan.next"
+        class="session schema-next"
+      >
+        <h3>{{ plan.next.t.name }}</h3>
+        <p>{{ plan.next.d === isoDay() ? 'Vandaag' : formatDay(plan.next.d) }}</p>
+        <EffortBars :steps="Workout.flatten(plan.next.t)" />
+        <div class="session-actions">
+          <RouterLink
+            class="round go"
+            :to="`/run/${encodeURIComponent(plan.next.t.id)}`"
+            :aria-label="`Start ${plan.next.t.name}`"
+          >
+            <AppIcon name="play" />
+          </RouterLink>
+        </div>
+      </div>
+      <p v-else>
+        <strong>Schema afgerond!</strong>
+      </p>
+    </template>
+    <p
+      v-else
+      class="muted"
+    >
+      Nog geen schema op maat. Maak er een bij de Coach.
+    </p>
+    <div class="actions">
+      <AppButton
+        size="small"
+        to="/coach"
+      >
+        Naar de Coach
+      </AppButton>
       <FollowButton
         :id="CUSTOM_PROGRAM"
         :followed="followed"
       />
-    </PageHeader>
-    <AppCard as="article" class="program">
-      <template v-if="plan">
-        <p class="notes">
-          {{ plan.name }} · {{ plan.first ? formatDay(plan.first) : '' }} t/m {{ plan.last ? formatDay(plan.last) : '' }}
-        </p>
-        <div class="program-progress">
-          <span :style="{ width: `${String(plan.count ? (plan.finished / plan.count) * 100 : 0)}%` }" />
-        </div>
-        <HintText>
-          {{ plan.finished }} van {{ plan.count }} trainingen gedaan
-        </HintText>
-        <div
-          v-if="plan.next"
-          class="program-next"
-        >
-          <div>
-            <strong>Volgende: {{ plan.next.t.name }}</strong>
-            <HintText as="span">{{ plan.next.d === isoDay() ? 'Vandaag' : formatDay(plan.next.d) }} · {{ Workout.outline(plan.next.t) }}</HintText>
-          </div>
-          <AppButton
-            variant="primary"
-            :to="`/run/${encodeURIComponent(plan.next.t.id)}`"
-          >
-            ▶ Start
-          </AppButton>
-        </div>
-        <p v-else>
-          <strong>Schema afgerond!</strong>
-        </p>
-      </template>
-      <p
-        v-else
-        class="muted"
-      >
-        Nog geen schema op maat. Maak er een bij de Coach.
-      </p>
-      <div class="actions">
-        <AppButton
-          size="small"
-          to="/coach"
-        >
-          Naar de Coach
-        </AppButton> <AppButton
-          size="small"
-          to="/plan"
-        >
-          Planning
-        </AppButton>
-      </div>
-    </AppCard>
+    </div>
   </section>
 </template>
