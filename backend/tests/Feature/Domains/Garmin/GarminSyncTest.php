@@ -8,6 +8,7 @@ use App\Domains\Garmin\SyncGarminJob;
 use App\Domains\Integrations\IntegrationLog;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -58,15 +59,14 @@ final class GarminSyncTest extends TestCase
         $this->actingAs($user)->postJson('/api/garmin/sync', ['days' => 3])->assertOk()->assertJsonPath('stored', 5);
         $this->assertSame(5, DB::table('garmin_days')->count());
 
-        $json = $this->actingAs($user)->getJson("/api/garmin/days?from={$today}&to={$today}")->assertOk()
+        $this->actingAs($user)->getJson("/api/garmin/days?from={$today}&to={$today}")->assertOk()
             ->assertJsonPath("kinds.sleep.{$today}.sleepTimeSeconds", 27000)
             ->assertJsonPath("kinds.hrv.{$today}.lastNightAvg", 68)
             ->assertJsonPath("kinds.stress.{$today}.values.overallStressLevel", 31)
             ->assertJsonPath("kinds.body_battery.{$today}.charged", 60)
             ->assertJsonPath("kinds.summary.{$today}.heartRate.restingHeartRate", 49)
-            ->json();
-        $this->assertArrayNotHasKey('secret', $json['kinds']['sleep'][$today]);
-        $this->assertArrayNotHasKey('uuid', $json['kinds']['summary'][$today]);
+            ->assertJsonMissingPath("kinds.sleep.{$today}.secret")
+            ->assertJsonMissingPath("kinds.summary.{$today}.uuid");
     }
 
     public function test_second_sync_replaces_instead_of_duplicating(): void
@@ -84,7 +84,7 @@ final class GarminSyncTest extends TestCase
         $this->connect();
         $this->fakeGarmin();
         $this->actingAs(User::factory()->create())->postJson('/api/garmin/sync', ['days' => 60])->assertOk();
-        $sleepCalls = Http::recorded(fn ($request) => str_contains($request->url(), 'dailySleepSummariesByDate'));
+        $sleepCalls = Http::recorded(fn (Request $request) => str_contains($request->url(), 'dailySleepSummariesByDate'));
         $this->assertCount(3, $sleepCalls);
     }
 
@@ -120,7 +120,7 @@ final class GarminSyncTest extends TestCase
         $this->connect();
         $this->fakeGarmin();
         $this->actingAs(User::factory()->create())->postJson('/api/garmin/sync', ['days' => 1])->assertOk();
-        $tokenCalls = Http::recorded(fn ($request) => str_contains($request->url(), 'personal-api-key/token'));
+        $tokenCalls = Http::recorded(fn (Request $request) => str_contains($request->url(), 'personal-api-key/token'));
         $this->assertCount(1, $tokenCalls);
     }
 }

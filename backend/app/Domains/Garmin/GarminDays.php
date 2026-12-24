@@ -42,9 +42,8 @@ final class GarminDays
         $rows = DB::table('garmin_days')->select(['kind', 'day', 'payload'])
             ->whereBetween('day', [$from, $to])->orderBy('day')->get();
         foreach ($rows as $row) {
-            $decoded = json_decode((string) $row->payload, true);
-            if (is_string($row->kind) && array_key_exists($row->kind, $out) && is_string($row->day)) {
-                $out[$row->kind][substr($row->day, 0, 10)] = $decoded;
+            if (is_string($row->kind) && is_string($row->payload) && is_string($row->day) && array_key_exists($row->kind, $out)) {
+                $out[$row->kind][substr($row->day, 0, 10)] = json_decode($row->payload, true);
             }
         }
 
