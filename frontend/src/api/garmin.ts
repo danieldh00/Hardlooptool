@@ -22,3 +22,30 @@ export function saveGarminKey(key: string, expiresOn: string | null, client: Api
 export function removeGarminKey(client: ApiClient = api): Promise<GarminStatus> {
   return client.request('/api/garmin/key/remove', { method: 'POST', schema: garminStatusSchema })
 }
+
+const dayRecord = z.record(z.string(), z.looseObject({}))
+
+/** Stored Garmin days per kind (`sleep`, `hrv`, `stress`, `body_battery`, `summary`), keyed by `YYYY-MM-DD`. */
+export const garminDaysSchema = z.object({
+  from: z.string(),
+  to: z.string(),
+  kinds: z.object({
+    sleep: z._default(dayRecord, {}),
+    hrv: z._default(dayRecord, {}),
+    stress: z._default(dayRecord, {}),
+    body_battery: z._default(dayRecord, {}),
+    summary: z._default(dayRecord, {}),
+  }),
+})
+
+export type GarminDays = z.infer<typeof garminDaysSchema>
+
+const syncSchema = z.object({ stored: z.number() })
+
+export function fetchGarminDays(from: string, to: string, client: ApiClient = api): Promise<GarminDays> {
+  return client.request(`/api/garmin/days?from=${from}&to=${to}`, { schema: garminDaysSchema })
+}
+
+export function syncGarmin(days: number, client: ApiClient = api): Promise<{ stored: number }> {
+  return client.request('/api/garmin/sync', { method: 'POST', body: { days }, schema: syncSchema })
+}

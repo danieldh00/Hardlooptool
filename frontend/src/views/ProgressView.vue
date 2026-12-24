@@ -41,6 +41,12 @@ const sourceText = computed(() => {
     <PageHeader title="Progressie">
       <AppButton
         size="small"
+        to="/garmin"
+      >
+        Garmin
+      </AppButton>
+      <AppButton
+        size="small"
         to="/history"
       >
         Geschiedenis
