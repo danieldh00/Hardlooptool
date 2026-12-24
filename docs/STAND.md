@@ -21,8 +21,9 @@ Bijgewerkt: 2026-12-10.
 |---|---|---|
 | 1 | Veld `sport` op trainingen en geschiedenis (leeg = hardlopen), vertaling van Strava- en Garmin-namen | gemerged (PR 126) |
 | 2a | Nieuw ontwerp (ADR 0024): scherm Vandaag met 3D-atleet en zes sporten, live training, man of vrouw per account | PR 128 |
-| 2b | Scherm Pas: stappen per minuut en staplengte uit Strava, met advies | deze PR |
-| 2c | Jaardoel op een echte route, en het dashboard | open |
+| 2b | Scherm Pas: stappen per minuut en staplengte uit Strava, met advies | PR 130 |
+| 2c | Jaardoel als vlucht over een echte route (ADR 0025) | deze PR |
+| 2c2 | Dashboard met 3D-lichaam | open |
 | 2d | Sportfilter en sport kiezen bij loggen | open |
 | 3 | Voortgang per sport | open |
 | 4 | Kracht: sets en herhalingen | open |

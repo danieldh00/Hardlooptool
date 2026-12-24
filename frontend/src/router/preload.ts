@@ -1,7 +1,7 @@
 import type { RouteRecordNormalized, Router } from 'vue-router'
 
 /** Names of the screens in the tab bar (see App.vue). */
-const TAB_ROUTES = ['home', 'plan', 'pas', 'route', 'coach', 'settings']
+const TAB_ROUTES = ['home', 'plan', 'pas', 'jaar', 'coach', 'settings']
 
 function load(record: RouteRecordNormalized | undefined): void {
   const lazy = record?.components?.default
