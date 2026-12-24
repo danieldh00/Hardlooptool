@@ -45,7 +45,7 @@ export const POSES: Record<string, (phase: number, effort: number, options?: Gai
   walk: (phase: number, effort: number) => number[]
 }
 /** Shared 3D figure: once `on`, `athlete` draws the 3D model instead of the flat one. */
-export const Fig: { on: boolean; cv: HTMLCanvasElement | null; body: unknown }
+export const Fig: { on: boolean; cv: HTMLCanvasElement | null; max: number; body: unknown }
 
 export function clamp(v: number, a?: number, b?: number): number
 export function lerp(a: number, b: number, t: number): number

@@ -49,12 +49,13 @@ export function runLoop(draw: (dt: number, quality: number, still: boolean) => v
   let last = performance.now()
   let quality = 1
   let slow = 0
+  let rest = 0
   const still = reducedMotion()
   const gap = still ? 500 : 1000 / maxFps - 4
   const frame = (now: number): void => {
     handle = requestAnimationFrame(frame)
     const passed = now - last
-    if (passed < gap) return
+    if (passed < Math.max(gap, rest)) return
     last = now
     // A very slow frame weighs more, so a weak device sharpens down within a second or two; a hidden page does not count.
     if (!still && passed > 45 && passed < 3000) slow += Math.min(15, passed / 45)
@@ -64,6 +65,9 @@ export function runLoop(draw: (dt: number, quality: number, still: boolean) => v
       slow = 0
     }
     draw(Math.min(0.05, passed / 1000), quality, still)
+    // A device that needs long for a frame gets half that time off, so taps and scrolling still come through.
+    const cost = performance.now() - now
+    rest = cost > 60 ? cost * 1.5 : 0
   }
   handle = requestAnimationFrame(frame)
   return () => {

@@ -496,7 +496,18 @@ export const makeBody = (A, raw) => {
       gl.uniform3fv(U.trim2, lin(B.kit ? B.kit[3] : f ? '#ffc92e' : '#ff6b4a'))
       gl.uniform3fv(U.hairc, lin(f ? '#4a2c22' : '#33221d'))
       gl.uniform1f(U.pts, 0)
+      const swim = we === 2,
+        skip = {
+          shorts: f || (we !== 0 && we !== 4),
+          shoe: swim || we === 5,
+          hairM: f || swim,
+          hairF: !f || swim,
+          pony: !f || swim,
+          helmet: we !== 1,
+          cap: !swim,
+        }
       A.parts.forEach(([name, at, n]) => {
+        if (skip[name]) return // the shader would throw away every pixel, after all the work
         gl.uniform1f(U.part, PARTS.indexOf(name))
         gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_SHORT, at * 2)
       })

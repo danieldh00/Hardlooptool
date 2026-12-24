@@ -34,7 +34,8 @@ async function load(): Promise<boolean> {
   const canvas = document.createElement('canvas')
   if (typeof WebGLRenderingContext === 'undefined') return false
   const mesh = await model()
-  canvas.width = canvas.height = window.innerWidth <= 860 ? 1100 : 1400
+  Fig.max = window.innerWidth <= 860 ? 1100 : 1400
+  canvas.width = canvas.height = 512 // grows to what the scene needs
   // Without this the figure would silently stay blank after iOS drops the graphics context in the background.
   canvas.addEventListener('webglcontextlost', () => {
     Fig.on = false
