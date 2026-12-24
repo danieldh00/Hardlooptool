@@ -1,6 +1,7 @@
 <?php
 
 use App\Domains\Calendar\SyncCalendarJob;
+use App\Domains\Garmin\SyncGarminJob;
 use App\Domains\Integrations\IntegrationLog;
 use App\Domains\Push\SendDuePushJob;
 use App\Domains\Strava\SyncStravaJob;
@@ -18,6 +19,9 @@ Schedule::command('queue:prune-failed --hours=168')->dailyAt('03:30')->withoutOv
 // Integrations (Strava): hourly sync as safety net next to the webhook; the log keeps 30 days.
 Schedule::job(new SyncStravaJob)->hourly()->withoutOverlapping(30);
 Schedule::call(static fn (): int => app(IntegrationLog::class)->prune())->name('integration-log-prune')->dailyAt('03:40');
+
+// Garmin: hourly the last three days of health data (only with a valid key).
+Schedule::job(new SyncGarminJob)->hourly()->withoutOverlapping(30);
 
 // Calendar: every 15 minutes the shared calendar is brought equal to the planning (also after each change).
 Schedule::job(new SyncCalendarJob)->everyFifteenMinutes()->withoutOverlapping(10);

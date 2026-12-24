@@ -20,6 +20,19 @@ final class GarminController
         return $this->respond($key);
     }
 
+    public function sync(GarminSyncRequest $request, GarminSync $sync): JsonResponse
+    {
+        $days = $request->integer('days', 30);
+
+        return new JsonResponse(['stored' => $sync->sync($days)]);
+    }
+
+    public function days(GarminRangeRequest $request, GarminSeries $series): JsonResponse
+    {
+        return (new JsonResponse($series->range($request->string('from')->toString(), $request->string('to')->toString())))
+            ->header('Cache-Control', 'no-store');
+    }
+
     public function remove(GarminKey $key): JsonResponse
     {
         $key->remove();

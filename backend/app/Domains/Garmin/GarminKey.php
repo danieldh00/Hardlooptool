@@ -13,6 +13,9 @@ final class GarminKey
 {
     private const PROVIDER = 'garmin-key';
 
+    /** Access token derived from the key (see GarminClient): invalid as soon as the key changes. */
+    private const TOKEN = 'garmin-token';
+
     public function __construct(private readonly IntegrationStore $store) {}
 
     public function get(): ?string
@@ -33,11 +36,13 @@ final class GarminKey
     public function save(string $key, ?string $expiresOn): void
     {
         $this->store->put(self::PROVIDER, ['key' => $key, 'expiresOn' => $expiresOn]);
+        $this->store->forget(self::TOKEN);
     }
 
     public function remove(): void
     {
         $this->store->forget(self::PROVIDER);
+        $this->store->forget(self::TOKEN);
     }
 
     /** Whole days until expiry (negative when expired), null when no date is known. */
