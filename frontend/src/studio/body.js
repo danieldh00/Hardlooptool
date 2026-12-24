@@ -42,7 +42,7 @@ export const makeBody = (A, raw) => {
   float top(vec3 q){if(wear>1.5&&wear<2.5&&sex<.5)return -1.;float neck,arm,hem;if(wear>2.5&&wear<3.5){neck=6.05-.3*smoothstep(-.3,1.1,q.z)-q.y;arm=3.9-sleeve(q);hem=q.y-(sex<.5?.15:.9);}else if(sex<.5){neck=6.02-.34*smoothstep(-.3,1.1,q.z)-q.y;arm=1.28-sleeve(q);hem=q.y-.15;}else{neck=.72*(length(vec2(q.x/.86,(q.y-6.2)/mix(.62,1.25,smoothstep(.1,.8,q.z))))-1.);neck=min(neck,6.1-q.y);arm=min(1.46-q.x+.5*smoothstep(4.9,4.3,q.y),length((q.xy-vec2(2.16,4.82))*vec2(1.,.84))-1.0);hem=q.y-1.0;}return min(neck,min(arm,hem));}
   float legs(vec3 q){if(wear>1.5&&wear<2.5)return min(1.75-q.y,q.y+(sex<.5?2.1:.95+.5*(1.9-q.x)*step(9.,q.x)));if(wear>.5&&wear<1.5)return min(1.75-q.y,q.y+2.9);if(wear>2.5)return min(1.75-q.y,q.y+(wear>4.5?5.9:6.9));return sex<.5?-1.:min(1.75-q.y,q.y+6.35);}
   float sock(vec3 q){return wear>4.5||(wear>1.5&&wear<2.5)?-1.:-6.35-q.y;}
-  void main(){vec3 q=vec3(abs(c.x),c.yz);float line=form*2.15-.1;if(pts>.5){if(p.y<line||length(gl_PointCoord-.5)>.5||rnd>.55)discard;float f=(1.-smoothstep(.95,1.,form))*smoothstep(0.,.12,form);vec3 g=mix(vec3(.62,.42,1.),vec3(1.,.82,.25),exp(-(p.y-line)*7.));gl_FragColor=vec4(g*f*.75,f*.75);return;}
+  void main(){vec3 q=vec3(abs(c.x),c.yz);float line=form*2.15-.1;if(pts>.5){if(p.y<line||length(gl_PointCoord-.5)>.5||rnd>.55)discard;float f=(1.-smoothstep(.95,1.,form))*smoothstep(0.,.12,form);vec3 g=mix(vec3(.25,.62,1.),vec3(1.,.82,.25),exp(-(p.y-line)*7.));gl_FragColor=vec4(g*f*.75,f*.75);return;}
   if(p.y>line)discard;if(msk>.5){bool fl=c.x>0.&&c.y<.5&&c.y<15.;if((msk<1.5)!=fl)discard;}vec3 N=normalize(n);if(!gl_FrontFacing)N=-N;vec3 al=skin;float ro=.52,spec=.35,fz=0.,sh=0.,cloth=0.;float T=top(q),L=legs(q),S=sock(q);
   if(part<.5){ // skin; hidden where fabric covers it
     if(max(T,L)>.14||(sex<.5&&(wear<.5||(wear>3.5&&wear<4.5))&&q.y<1.1&&q.y>-1.9&&q.x<3.)||S>.12)discard;
@@ -71,7 +71,7 @@ export const makeBody = (A, raw) => {
   if(part>2.6||c.y>15.){z0=z1=z2=z3=z4=z5=0.;}
   vec3 K=normalize(vec3(.62,.62,.62)),F=normalize(vec3(-.8,.1,.55)),R1=normalize(vec3(-.75,.35,-.62)),R2=normalize(vec3(.85,.2,-.55)),V=vec3(0.,0.,1.);float occ=mix(.22,1.,smoothstep(.12,.92,ao)),wr=part<.5?.32:.12;
   float k=clamp((dot(N,K)+wr)/(1.+wr),0.,1.);vec3 kc=kcol*(part<.5?1.65:2.)*k;if(part<.5)kc*=mix(vec3(1.12,.74,.62),vec3(1.),smoothstep(0.,.42,k));
-  vec3 amb=mix(acol*.42,acol,N.y*.5+.5)*1.15;vec3 col=al*(kc*mix(.35,1.,occ)+amb*occ+vec3(.36,.36,.85)*.62*max(0.,dot(N,F))*occ);
+  vec3 amb=mix(acol*.42,acol,N.y*.5+.5)*1.15;vec3 col=al*(kc*mix(.35,1.,occ)+amb*occ+vec3(.2,.46,.85)*.62*max(0.,dot(N,F))*occ);
   vec3 h=normalize(K+V);float nh=max(0.,dot(N,h)),a2=ro*ro*ro*ro,D=a2/(3.14*pow(nh*nh*(a2-1.)+1.,2.)),fr=pow(1.-max(0.,dot(N,V)),4.);col+=spec*k*D*(.045+.5*fr)*vec3(1.2,1.05,.9)*occ*2.;col+=fz*hairc*2.4*(k+.2)*occ;
   float rm=pow(1.-max(0.,N.z),2.2);col+=(rcol*1.5*pow(max(0.,dot(N,R1)),1.3)+mix(vec3(.45,.6,1.),rcol,.5)*1.35*pow(max(0.,dot(N,R2)),1.3))*rm*(.35+.65*occ)*(.35+al*1.1);col+=sh*al*fr*.55;
   float fib=noise(vec2(q.x*7.+q.z*5.,c.y*.9-q.x*.8))*.65+noise(vec2(q.x*17.+q.z*13.,c.y*1.6))*.35; // muscle fibres run along the limb
@@ -79,7 +79,7 @@ export const makeBody = (A, raw) => {
   col+=vec3(1.,.72,.2)*exp(-(line-p.y)*26.)*1.6*(1.-smoothstep(.97,1.,form));
   col=col*(2.51*col+.03)/(col*(2.43*col+.59)+.14);gl_FragColor=vec4(pow(clamp(col,0.,1.),vec3(.72)),1.);}`
   const GV = `attribute vec2 v;uniform float rot,tilt,asp,sc;uniform vec2 off;varying vec2 g;void main(){g=v*1.05;float cr=cos(rot),sr=sin(rot),ct=cos(tilt),st=sin(tilt);vec3 q=vec3(g.x*cr+g.y*sr,-.92,-g.x*sr+g.y*cr);q=vec3(q.x,q.y*ct-q.z*st,q.y*st+q.z*ct);float d=4.6-q.z;gl_Position=vec4(q.x*sc*4.6/asp+off.x*d,q.y*sc*4.6+off.y*d,.9*d,d);}`
-  const GF = `precision highp float;varying vec2 g;uniform vec4 ft;uniform float t,form;void main(){float r=length(g),ring=0.;for(int i=0;i<3;i++){float k=.42+float(i)*.22;ring+=(1.-smoothstep(.0,.008,abs(r-k)))*(.5-.14*float(i));}float pu=fract(t*.28);ring+=(1.-smoothstep(0.,.05,abs(r-pu)))*(1.-pu)*.35;vec3 c=vec3(.55,.36,.95)*ring+vec3(.34,.18,.55)*.75*exp(-r*r*3.2);float s=.85*exp(-dot(g-ft.xy,g-ft.xy)*70.)+.85*exp(-dot(g-ft.zw,g-ft.zw)*70.)+.5*exp(-r*r*16.);float f=smoothstep(1.05,.55,r)*smoothstep(0.,.3,form);gl_FragColor=vec4(c*(1.-min(s,1.))*f,max(ring*.4,min(s,1.)*.8)*f);}`
+  const GF = `precision highp float;varying vec2 g;uniform vec4 ft;uniform float t,form;void main(){float r=length(g),ring=0.;for(int i=0;i<3;i++){float k=.42+float(i)*.22;ring+=(1.-smoothstep(.0,.008,abs(r-k)))*(.5-.14*float(i));}float pu=fract(t*.28);ring+=(1.-smoothstep(0.,.05,abs(r-pu)))*(1.-pu)*.35;vec3 c=vec3(.2,.6,.9)*ring+vec3(.08,.3,.46)*.75*exp(-r*r*3.2);float s=.85*exp(-dot(g-ft.xy,g-ft.xy)*70.)+.85*exp(-dot(g-ft.zw,g-ft.zw)*70.)+.5*exp(-r*r*16.);float f=smoothstep(1.05,.55,r)*smoothstep(0.,.3,form);gl_FragColor=vec4(c*(1.-min(s,1.))*f,max(ring*.4,min(s,1.)*.8)*f);}`
   let gl,
     P1,
     P2,
@@ -439,7 +439,7 @@ export const makeBody = (A, raw) => {
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ib)
       for (const k of ['rot', 'tilt', 't', 'form', 'asp', 'dpr', 'sel', 'beat', 'H', 'sc', 'sex']) if (U[k]) gl.uniform1f(U[k], B[k])
       gl.uniform2f(U.off, ...B.off)
-      const L = B.light || { k: [1.18, 1.02, 0.88], r: [1, 0.38, 0.55], a: [0.42, 0.36, 0.62] },
+      const L = B.light || { k: [1.18, 1.02, 0.88], r: [1, 0.38, 0.55], a: [0.3, 0.44, 0.62] },
         we = B.wear || 0
       gl.uniform3fv(U.kcol, L.k)
       gl.uniform3fv(U.rcol, L.r)
@@ -467,8 +467,8 @@ export const makeBody = (A, raw) => {
       const lin = (h) => hex(h).map((q) => (q / 255) ** 1.9),
         f = B.sex > 0.5
       gl.uniform3fv(U.skin, lin(f ? '#cd8d66' : '#bd7f58'))
-      gl.uniform3fv(U.kit, lin(B.kit ? B.kit[0] : f ? '#3b2a63' : '#24405f'))
-      gl.uniform3fv(U.kit2, lin(B.kit ? B.kit[1] : f ? '#2c2150' : '#1c2947'))
+      gl.uniform3fv(U.kit, lin(B.kit ? B.kit[0] : f ? '#1f5560' : '#24405f'))
+      gl.uniform3fv(U.kit2, lin(B.kit ? B.kit[1] : f ? '#18404b' : '#1c2947'))
       gl.uniform3fv(U.trim, lin(B.kit ? B.kit[2] : f ? '#ff6b57' : '#ffc92e'))
       gl.uniform3fv(U.trim2, lin(B.kit ? B.kit[3] : f ? '#ffc92e' : '#ff6b4a'))
       gl.uniform3fv(U.hairc, lin(f ? '#4a2c22' : '#33221d'))

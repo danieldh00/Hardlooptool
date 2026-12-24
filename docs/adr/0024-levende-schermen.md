@@ -24,3 +24,7 @@ omzetting en is daarmee klaar.
 - Het model (1,5 MB) laadt los van de eerste lading en komt daarna uit de browsercache.
 - Twee eigen lettertypen (samen ongeveer 85 KB), zelf gehost vanwege de CSP.
 - Het 3D-model komt uit MakeHuman (CC0).
+
+## Aanvulling 24 december 2026: kleuren
+
+Daniël vindt het paars niet mooi. Thema A is nu donkerblauw met groen. De landschappen krijgen natuurlijke kleuren: groene heuvels en bomen, een bakstenen sportzaal. De naam van de app staat niet meer op schermen met een grote titel; de titel begint onder de statusbalk van de iPhone.

@@ -3,7 +3,7 @@ export const SPORTS = ['run', 'ride', 'swim', 'walk', 'hike', 'strength', 'mobil
 export type SportKind = (typeof SPORTS)[number]
 
 export const SPORT_NAMES: Record<SportKind, string> = { run: 'Hardlopen', ride: 'Fietsen', swim: 'Zwemmen', walk: 'Wandelen', hike: 'Hiken', strength: 'Kracht', mobility: 'Mobiliteit', other: 'Overig' }
-export const SPORT_COLORS: Record<SportKind, string> = { run: '#ff6b4a', ride: '#ffdc2e', swim: '#4aa8ff', walk: '#9fd356', hike: '#4fc79a', strength: '#ff4d86', mobility: '#b79cff', other: '#c9bdd8' }
+export const SPORT_COLORS: Record<SportKind, string> = { run: '#ff6b4a', ride: '#ffdc2e', swim: '#4aa8ff', walk: '#9fd356', hike: '#4fc79a', strength: '#5ff0d0', mobility: '#f7b2c4', other: '#b8c4d2' }
 /** Sports where distance means something. */
 export const hasDistance = (sport: SportKind): boolean => sport !== 'strength' && sport !== 'mobility'
 

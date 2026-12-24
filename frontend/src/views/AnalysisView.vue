@@ -328,13 +328,13 @@ const headLine = computed(() => {
             v-if="chart.hasHr"
             :points="chart.hr"
             fill="none"
-            stroke="#f472b6"
+            stroke="#fb923c"
             stroke-width="1.4"
             vector-effect="non-scaling-stroke"
           />
         </svg>
         <div class="an-legend">
-          <span><b style="background:#f1f5f9" />tempo ({{ Zones.formatPace(chart.lo) }}–{{ Zones.formatPace(chart.hi) }} /km)</span><span v-if="chart.hasHr"><b style="background:#f472b6" />hartslag ({{ chart.hlo + 5 }}–{{ chart.hhi - 5 }})</span><span
+          <span><b style="background:#f1f5f9" />tempo ({{ Zones.formatPace(chart.lo) }}–{{ Zones.formatPace(chart.hi) }} /km)</span><span v-if="chart.hasHr"><b style="background:#fb923c" />hartslag ({{ chart.hlo + 5 }}–{{ chart.hhi - 5 }})</span><span
             v-if="result?.segments.length"
             class="muted"
           >achtergrond = stappen</span>

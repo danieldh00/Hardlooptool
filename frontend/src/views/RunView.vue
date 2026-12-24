@@ -207,7 +207,7 @@ function finish(completed: boolean): void {
   }, completed ? 4000 : 0)
   done.value = { sport: sportOf(run), completed, elapsed, planned, name: run.name, saved }
   phase.value = 'done'
-  setTheme('#150b22')
+  setTheme('#0b1424')
 }
 
 async function requestWakeLock(): Promise<void> {
@@ -332,7 +332,7 @@ watch(
 
 onBeforeUnmount(() => {
   stopLoop()
-  setTheme('#150b22')
+  setTheme('#0b1424')
 })
 </script>
 

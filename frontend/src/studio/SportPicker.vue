@@ -24,7 +24,7 @@ function drawItem(index: number, canvas: HTMLCanvasElement, dt: number, still: b
   const swim = item.id === 'swim'
   const w = canvas.clientWidth
   const h = canvas.clientHeight
-  const at = { gy: h - 9, u: ((h - 26) / 1.85) * (swim ? 0.95 : item.id === 'mobility' ? 0.86 : 1), cx: w * (swim ? 0.52 : 0.6) }
+  const at = { gy: h - 9, u: ((h - 42) / 1.85) * (swim ? 0.95 : item.id === 'mobility' ? 0.86 : 1), cx: w * (swim ? 0.52 : 0.6) }
   scene.sex = athleteSex.value
   if (!still) advance(scene, dt)
   c.fillStyle = colour(index, 's1')

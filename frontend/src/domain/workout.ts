@@ -100,9 +100,9 @@ const KINDS: Record<Kind, { label: string; color: string }> = {
   easy: { label: 'Rustig dribbelen', color: '#0d9488' },
   walk: { label: 'Wandelen', color: '#2563eb' },
   rest: { label: 'Rust', color: '#64748b' },
-  cooldown: { label: 'Cooling-down', color: '#7c3aed' },
+  cooldown: { label: 'Cooling-down', color: '#0284c7' },
   // Loopscholing, kracht en mobiliteit: geen hardlopen, wel een timer.
-  drill: { label: 'Oefening', color: '#db2777' },
+  drill: { label: 'Oefening', color: '#c2570c' },
 };
 
 // Optioneel doeltempo per stap, als trainingszone naar Jack Daniels. De
