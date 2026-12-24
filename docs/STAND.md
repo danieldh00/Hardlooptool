@@ -30,7 +30,9 @@ Bijgewerkt: 2026-12-10.
 | 5 | Paars eruit (donkerblauw met groen), titel vrij van statusbalk en appnaam | af (PR 135) |
 | 6 | Nieuw hoofd voor de atleet (man en vrouw), labels op het Dashboard | af (PR 136) |
 | 7 | App ververst zichzelf bij een nieuwe versie | af (PR 139) |
-| 8a | Lengte, beenlengte en geboortejaar bij het account, atleet op ware grootte op Pas | deze PR |
+| 8a | Lengte, beenlengte en geboortejaar bij het account, atleet op ware grootte op Pas | PR 140 |
+| 9a | Nieuwe stijl voor de hele app: gedeelde vormgeving, Vandaag onder de scène, Plan, Week, Meer, trainingseditor; schema's, trainingslijst en "Naar Watch" te verbergen | deze PR |
+| 9b | Nieuwe stijl: Coach, Progressie, Geschiedenis, analyse, dagboek, routeplanner, Garmin, toegang, inloggen | volgt |
 | 8b | Calorieën per training, gewicht als veld | volgt |
 
 ## Kaart bij een loopje

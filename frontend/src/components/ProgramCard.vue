@@ -1,18 +1,17 @@
 <script setup lang="ts">
 import AppIcon from '@/components/ui/AppIcon.vue'
-import PageHeader from '@/components/ui/PageHeader.vue'
-import AppCard from '@/components/ui/AppCard.vue'
 import HintText from '@/components/ui/HintText.vue'
 import { computed } from 'vue'
-import { useRouter } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 
-import AppButton from '@/components/ui/AppButton.vue'
 import { syncNow } from '@/composables/useAppState'
 import { completedPresetIds, copyPreset, presetTrainingId } from '@/domain/app-data'
 import * as Workout from '@/domain/workout'
 import type { Program } from '@/domain/workout'
+import EffortBars from '@/studio/EffortBars.vue'
 
 import FollowButton from './FollowButton.vue'
+import SchemaTrack from './SchemaTrack.vue'
 
 /** Card of a multi-week programme: progress, the next training and the full list. */
 const props = defineProps<{ program: Program; followed?: boolean }>()
@@ -23,6 +22,14 @@ const done = computed(() => completedPresetIds())
 const isDone = (presetId: string): boolean => done.value.has(presetTrainingId(presetId))
 const count = computed(() => props.program.trainings.filter((training) => isDone(training.presetId)).length)
 const next = computed(() => props.program.trainings.find((training) => !isDone(training.presetId)))
+const track = computed(() =>
+  props.program.trainings.map((training) => ({
+    id: training.presetId,
+    seconds: Workout.totalDuration(training),
+    state: isDone(training.presetId) ? ('done' as const) : training.presetId === next.value?.presetId ? ('next' as const) : ('open' as const),
+  })),
+)
+const most = computed(() => Math.max(...track.value.map((training) => training.seconds)))
 const weeks = computed(() => [...new Set(props.program.trainings.map((training) => training.week))])
 
 async function copy(presetId: string): Promise<void> {
@@ -34,75 +41,81 @@ async function copy(presetId: string): Promise<void> {
 </script>
 
 <template>
-  <section>
-    <PageHeader :title="`${followed ? 'Mijn schema' : 'Schema'}: ${program.name}`">
-      <FollowButton
-        :id="program.id"
-        :followed="followed === true"
-      />
-    </PageHeader>
-    <AppCard as="article" class="program">
-      <p class="notes">
+  <section class="schema">
+    <h2>{{ program.name }}</h2>
+    <p class="schema-count">
+      <strong>{{ count }}</strong> van {{ program.trainings.length }} trainingen gedaan
+    </p>
+    <SchemaTrack
+      :trainings="track"
+      :most="most"
+    />
+    <div
+      v-if="next"
+      class="session schema-next"
+    >
+      <h3>{{ next.name }}</h3>
+      <p>{{ next.summary || next.notes }}</p>
+      <EffortBars :steps="Workout.flatten(next)" />
+      <div class="session-actions">
+        <RouterLink
+          class="round go"
+          :to="`/run/${encodeURIComponent(`preset:${next.presetId}`)}`"
+          :aria-label="`Start ${next.name}`"
+        >
+          <AppIcon name="play" />
+        </RouterLink>
+      </div>
+    </div>
+    <p v-else>
+      <strong>Schema afgerond!</strong>
+    </p>
+    <details class="more">
+      <summary>Over dit schema en alle trainingen</summary>
+      <p class="muted">
         {{ program.description }}
       </p>
-      <div class="program-progress">
-        <span :style="{ width: `${String((count / program.trainings.length) * 100)}%` }" />
-      </div>
-      <HintText>
-        {{ count }} van {{ program.trainings.length }} trainingen gedaan
-      </HintText>
-      <div
-        v-if="next"
-        class="program-next"
+      <template
+        v-for="week in weeks"
+        :key="week"
       >
-        <div>
-          <strong>Volgende: {{ next.name }}</strong>
-          <HintText as="span">{{ next.summary || next.notes }} · {{ Workout.formatDuration(Workout.totalDuration(next)) }}</HintText>
-        </div>
-        <AppButton
-          variant="primary"
-          :to="`/run/${encodeURIComponent(`preset:${next.presetId}`)}`"
+        <h3>Week {{ week }}</h3>
+        <div
+          v-for="training in program.trainings.filter((candidate) => candidate.week === week)"
+          :key="training.presetId"
+          :class="['schema-row', { done: isDone(training.presetId) }]"
         >
-          <AppIcon name="play" /> Start
-        </AppButton>
-      </div>
-      <p v-else>
-        <strong>Schema afgerond!</strong>
-      </p>
-      <details>
-        <summary>Alle trainingen</summary>
-        <template
-          v-for="week in weeks"
-          :key="week"
-        >
-          <h4>Week {{ week }}</h4>
-          <div
-            v-for="training in program.trainings.filter((candidate) => candidate.week === week)"
-            :key="training.presetId"
-            :class="['program-row', { done: isDone(training.presetId) }]"
-          >
-            <span class="program-check"><AppIcon :name="isDone(training.presetId) ? 'check' : 'dot'" /></span>
-            <div class="program-info">
-              <strong>Training {{ training.session }}</strong>
-              <HintText as="span">{{ training.summary || training.notes }} · {{ Workout.formatDuration(Workout.totalDuration(training)) }}</HintText>
-            </div>
-            <button
-              class="icon"
-              aria-label="Kopiëren en aanpassen"
-              title="Kopiëren en aanpassen"
-              @click="copy(training.presetId)"
-            >
-              <AppIcon name="edit" />
-            </button>
-            <AppButton
-              size="small"
-              :to="`/run/${encodeURIComponent(`preset:${training.presetId}`)}`"
-            >
-              <AppIcon name="play" />
-            </AppButton>
+          <div>
+            <strong><AppIcon
+              v-if="isDone(training.presetId)"
+              name="check"
+            /> Training {{ training.session }}</strong>
+            <HintText as="span">
+              {{ training.summary || training.notes }} · {{ Workout.formatDuration(Workout.totalDuration(training)) }}
+            </HintText>
           </div>
-        </template>
-      </details>
-    </AppCard>
+          <button
+            type="button"
+            class="icon"
+            aria-label="Kopiëren en aanpassen"
+            title="Kopiëren en aanpassen"
+            @click="copy(training.presetId)"
+          >
+            <AppIcon name="edit" />
+          </button>
+          <RouterLink
+            class="round"
+            :to="`/run/${encodeURIComponent(`preset:${training.presetId}`)}`"
+            :aria-label="`Start ${training.name}`"
+          >
+            <AppIcon name="play" />
+          </RouterLink>
+        </div>
+      </template>
+    </details>
+    <FollowButton
+      :id="program.id"
+      :followed="followed === true"
+    />
   </section>
 </template>

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import AppIcon from '@/components/ui/AppIcon.vue'
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 
@@ -22,18 +21,12 @@ const goal = computed(() => {
 <template>
   <RouterLink
     v-if="goal"
-    class="card goal"
+    class="goal"
     to="/coach"
   >
-    <strong><AppIcon name="flag" /> {{ goal.p.goalName || `Doel: ${goal.distance}` }}</strong>
-    <span>{{ goal.days === 0 ? 'Vandaag!' : `Nog ${goal.days} dag${goal.days === 1 ? '' : 'en'}` }} · {{ formatDay(goal.date) }}{{ goal.distance && goal.p.goalName ? ` · ${goal.distance}` : '' }}</span>
-    <span
-      v-if="goal.prediction"
-      class="muted small"
-    >Voorspelling: {{ Workout.formatDuration(goal.prediction) }}{{ goal.p.goalTime ? ` · doel ${Workout.formatDuration(goal.p.goalTime)}` : '' }}</span>
-    <p
-      v-if="goal.days <= 14 && goal.days > 0"
-      class="muted small"
-    >Laatste twee weken: minder kilometers, wel korte stukjes op tempo. Je wordt nu niet fitter, wel uitgeruster.</p>
+    <strong>{{ goal.days === 0 ? 'Nu' : goal.days }}</strong>
+    <span><b>{{ goal.days === 0 ? 'Vandaag is het zover' : `${goal.days === 1 ? 'dag' : 'dagen'} tot ${goal.p.goalName || goal.distance || 'je doel'}` }}</b>
+      <small>{{ formatDay(goal.date) }}<template v-if="goal.prediction">, voorspelling {{ Workout.formatDuration(goal.prediction) }}{{ goal.p.goalTime ? `, doel ${Workout.formatDuration(goal.p.goalTime)}` : '' }}</template></small></span>
+    <p v-if="goal.days <= 14 && goal.days > 0">Laatste twee weken: minder kilometers, wel korte stukjes op tempo. Je wordt nu niet fitter, wel uitgeruster.</p>
   </RouterLink>
 </template>

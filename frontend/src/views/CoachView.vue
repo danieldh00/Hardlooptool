@@ -16,6 +16,7 @@ import SelectField from '@/components/ui/SelectField.vue'
 import SheetPanel from '@/components/ui/SheetPanel.vue'
 import StatTile from '@/components/ui/StatTile.vue'
 import { isOnline, showToast, syncNow } from '@/composables/useAppState'
+import { useSetting } from '@/composables/useSetting'
 import { estimatedMaxHr } from '@/composables/useAthlete'
 import { allRuns, CUSTOM_PROGRAM, currentVdot, daysUntil, formatDay, isoDay, plansList, profile, saveProfile, targetText } from '@/domain/app-data'
 import * as Coach from '@/domain/coach'
@@ -27,6 +28,7 @@ import * as Zones from '@/domain/zones'
 /** "Coach": level and paces, heart-rate zones, race goal, load and the custom plan. */
 const router = useRouter()
 const today = isoDay()
+const showSchemas = useSetting('showSchemas')
 const tomorrow = Stats.addDays(today, 1)
 
 const data = computed(() => {
@@ -439,6 +441,7 @@ function removePlan(id: string): void {
     </AppCard>
 
     <AppCard
+      v-if="showSchemas"
       as="form"
       title="Schema op maat"
       @submit.prevent
@@ -524,7 +527,7 @@ function removePlan(id: string): void {
     </AppCard>
 
     <AppCard
-      v-if="data.plans.length"
+      v-if="showSchemas && data.plans.length"
       title="Mijn schema's"
     >
       <div

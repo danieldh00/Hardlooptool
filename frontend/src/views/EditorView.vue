@@ -9,10 +9,12 @@ import HintText from '@/components/ui/HintText.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import StepRow from '@/components/StepRow.vue'
 import { showToast, syncNow } from '@/composables/useAppState'
-import { formatDay, isoDay, stripSegments, upcoming } from '@/domain/app-data'
+import { useSetting } from '@/composables/useSetting'
+import { formatDay, isoDay, upcoming } from '@/domain/app-data'
 import { Store } from '@/domain/storage'
 import * as Workout from '@/domain/workout'
 import type { Item, Kind, Repeat, Step } from '@/domain/workout'
+import EffortBars from '@/studio/EffortBars.vue'
 
 /** Training editor (`#/edit/new` and `#/edit/<id>`): steps, repeat blocks, notes and planning. */
 const route = useRoute()
@@ -46,7 +48,7 @@ const planDate = ref('')
 const today = isoDay()
 
 const total = computed(() => Workout.totalDuration(draft.value))
-const strip = computed(() => (draft.value.items.length ? stripSegments(Workout.flatten(draft.value)) : []))
+const showWatch = useSetting('showWatch')
 
 /** Keeps the scroll position when the list changes (the legacy editor redrew everything). */
 async function keepScroll(change: () => void): Promise<void> {
@@ -156,19 +158,14 @@ async function save(): Promise<void> {
       maxlength="1000"
       placeholder="Notities (optioneel)"
     />
-    <div class="total-line">
-      <span>Totaal</span><strong>{{ Workout.formatDuration(total) }}</strong>
-    </div>
-    <div
-      v-if="strip.length"
-      class="strip"
-    >
-      <span
-        v-for="(segment, index) in strip"
-        :key="index"
-        :style="{ flex: segment.flex, background: segment.color }"
+    <div class="editor-shape">
+      <strong>{{ Workout.formatDuration(total) }}</strong>
+      <EffortBars
+        v-if="draft.items.length"
+        :steps="Workout.flatten(draft)"
       />
     </div>
+    <h2>Stappen</h2>
     <div class="items">
       <template
         v-for="(item, index) in draft.items"
@@ -205,7 +202,10 @@ async function save(): Promise<void> {
                 aria-label="Blok omhoog"
                 @click="keepScroll(() => move(draft.items, index, 'up'))"
               >
-                ↑
+                <AppIcon
+                  name="chevron"
+                  class="up"
+                />
               </button>
               <button
                 type="button"
@@ -214,7 +214,10 @@ async function save(): Promise<void> {
                 aria-label="Blok omlaag"
                 @click="keepScroll(() => move(draft.items, index, 'down'))"
               >
-                ↓
+                <AppIcon
+                  name="chevron"
+                  class="down"
+                />
               </button>
               <button
                 type="button"
@@ -222,7 +225,7 @@ async function save(): Promise<void> {
                 aria-label="Blok dupliceren"
                 @click="keepScroll(() => duplicate(draft.items, index))"
               >
-                ⧉
+                <AppIcon name="copy" />
               </button>
               <button
                 type="button"
@@ -230,7 +233,7 @@ async function save(): Promise<void> {
                 aria-label="Blok verwijderen"
                 @click="keepScroll(() => removeItem(index))"
               >
-                <AppIcon name="close" />
+                <AppIcon name="trash" />
               </button>
             </div>
           </div>
@@ -250,7 +253,7 @@ async function save(): Promise<void> {
             data-act="add-inner"
             @click="keepScroll(() => item.steps.push(blankStep('walk', 60)))"
           >
-            + Stap in dit blok
+            Stap in dit blok
           </AppButton>
         </div>
       </template>
@@ -261,21 +264,23 @@ async function save(): Promise<void> {
         type="button"
         @click="keepScroll(() => draft.items.push(blankStep()))"
       >
-        + Stap
+        Stap erbij
       </AppButton>
       <AppButton
         data-act="add-repeat"
         type="button"
         @click="keepScroll(() => draft.items.push({ type: 'repeat', times: 4, steps: [blankStep('run', 60), blankStep('walk', 60)] }))"
       >
-        + Herhaalblok
+        Herhaalblok erbij
       </AppButton>
     </div>
     <HintText>
-      Vul bij een stap een afstand in om hem op de Apple Watch op afstand te laten eindigen. In deze app loopt de stap altijd op de ingestelde tijd.
+      Een stap loopt altijd op de ingestelde tijd; de afstand staat erbij als richtlijn.<template v-if="showWatch">
+        Op de Apple Watch eindigt een stap met afstand op die afstand.
+      </template>
     </HintText>
     <div class="planning">
-      <h3><AppIcon name="calendar" /> Inplannen</h3>
+      <h2>Inplannen</h2>
       <div class="chips">
         <template v-if="draft.plannedDates.length">
           <ChipTag
@@ -309,7 +314,7 @@ async function save(): Promise<void> {
           type="button"
           @click="addPlanDate"
         >
-          + Dag toevoegen
+          Toevoegen
         </AppButton>
       </div>
     </div>

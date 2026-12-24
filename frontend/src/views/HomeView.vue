@@ -1,28 +1,27 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import HintText from '@/components/ui/HintText.vue'
 import AlertNote from '@/components/ui/AlertNote.vue'
-import PageHeader from '@/components/ui/PageHeader.vue'
 import AppButton from '@/components/ui/AppButton.vue'
-import DayStrip, { type StripDay } from '@/components/ui/DayStrip.vue'
+import DayStrip from '@/components/ui/DayStrip.vue'
 import StatTile from '@/components/ui/StatTile.vue'
 import TodayStage from '@/components/TodayStage.vue'
 import CustomPlanCard from '@/components/CustomPlanCard.vue'
 import GoalCard from '@/components/GoalCard.vue'
 import ProgramCard from '@/components/ProgramCard.vue'
 import TrainingCard from '@/components/TrainingCard.vue'
-import { activeProgramId, allRuns, trainedDays, completedPresetIds, CUSTOM_PROGRAM, isoDay, ownTrainings, plansList, presetTrainingId, profile, weekTotals } from '@/domain/app-data'
+import { activeProgramId, allRuns, CUSTOM_PROGRAM, isoDay, ownTrainings, plansList, profile } from '@/domain/app-data'
+import { showToast } from '@/composables/useAppState'
+import { useSetting } from '@/composables/useSetting'
+import { minutesText, thisWeek } from '@/composables/useWeek'
 import * as Coach from '@/domain/coach'
-import AppCard from '@/components/ui/AppCard.vue'
-import AppIcon from '@/components/ui/AppIcon.vue'
 import { prediction } from '@/domain/progress'
 import { formatDuration } from '@/domain/workout'
 import * as Stats from '@/domain/stats'
 import { Store, track } from '@/domain/storage'
 import { PRESETS, PROGRAMS } from '@/domain/workout'
 
-/** "Trainingen": goal, warnings, followed schema, own trainings, other schemas and examples. */
+/** "Vandaag": the scene with the training of today, the week, the goal, the followed schema and the own trainings. */
 const trainings = computed(() => ownTrainings().sort((a, b) => a.name.localeCompare(b.name, 'nl')))
 const followed = computed(() => activeProgramId())
 const followedProgram = computed(() => PROGRAMS.find((program) => program.id === followed.value))
@@ -31,20 +30,7 @@ const others = computed(() => PROGRAMS.filter((program) => program.id !== follow
 const otherCount = computed(() => others.value.length + (showCustomOther.value ? 1 : 0))
 const warnings = computed(() => Coach.warnings({ history: allRuns(), trainings: Store.trainings.all(), today: isoDay() }))
 
-const WEEKDAYS = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo']
-/** Current week: done = a run that day, planned = a planned training, today = the current day. */
-const week = computed<StripDay[]>(() => {
-  track()
-  const today = isoDay()
-  const start = Stats.weekStart(today)
-  const ran = trainedDays()
-  return WEEKDAYS.map((label, index) => {
-    const day = Stats.addDays(start, index)
-    const planned = Store.trainings.all().some((training) => (training.plannedDates ?? []).includes(day))
-    const state = ran.has(day) ? 'done' : day === today ? 'today' : planned ? 'planned' : undefined
-    return { day, label, text: state === 'done' ? '✓' : String(Number(day.slice(8))), state }
-  })
-})
+const week = computed(() => thisWeek())
 /** Desktop dashboard tiles: predicted 5 km, VDOT, load status, runs in the last 4 weeks. */
 const tiles = computed(() => {
   track()
@@ -59,60 +45,37 @@ const tiles = computed(() => {
     { value: predicted?.time ? formatDuration(predicted.time) : '–', label: 'voorspelde 5 km' },
     { value: predicted ? String(predicted.vdot).replace('.', ',') : '–', label: 'VDOT' },
     { value: load.status ? loadText[load.status] : '–', label: 'weekbelasting' },
-    { value: recent, label: 'loopjes laatste 4 weken' },
+    { value: recent, label: 'keer hardlopen in 4 weken' },
   ]
 })
-const totals = computed(() => {
-  track()
-  return weekTotals()
-})
-/** One-line summary of the followed schema: progress and the week of the next training. */
-const programSummary = computed(() => {
-  track()
-  const program = followedProgram.value
-  if (!program) return null
-  const done = completedPresetIds()
-  const count = program.trainings.filter((training) => done.has(presetTrainingId(training.presetId))).length
-  const next = program.trainings.find((training) => !done.has(presetTrainingId(training.presetId)))
-  const weeks = new Set(program.trainings.map((training) => training.week)).size
-  return { name: program.name, count, total: program.trainings.length, text: next ? `Week ${String(next.week)} van ${String(weeks)}` : 'Afgerond' }
-})
+/** Everything that belongs to a schema or the list can be switched off; it stays stored. */
+const showSchemas = useSetting('showSchemas')
+const showTrainings = useSetting('showTrainings')
+function hide(which: 'showSchemas' | 'showTrainings'): void {
+  if (which === 'showSchemas') showSchemas.value = false
+  else showTrainings.value = false
+  showToast('Verborgen. Terugzetten: Meer, Weergave')
+}
 </script>
 
 <template>
   <TodayStage />
-  <div class="home-top">
-    <div class="home-week">
-      <DayStrip :days="week" />
-      <div class="home-block week-stats">
-        <StatTile
-          :value="totals.runs"
-          label="loopjes"
-        />
-        <StatTile
-          :value="totals.km"
-          label="km"
-        />
-        <StatTile
-          :value="totals.time"
-          label="tijd"
-        />
-      </div>
-    </div>
-  </div>
+  <section class="home-week">
+    <h2>{{ week.count ? `${minutesText(week.minutes)} deze week` : 'Nog niets gedaan deze week' }}</h2>
+    <DayStrip :days="week.days" />
+    <p v-if="week.count || week.ahead">
+      {{ week.count ? `${String(week.count)} ${week.count === 1 ? 'training' : 'trainingen'}${week.km >= 0.1 ? `, ${week.km.toFixed(1).replace('.', ',')} km` : ''}.` : '' }}
+      {{ week.ahead ? `Nog ${minutesText(week.ahead)} gepland.` : '' }}
+    </p>
+  </section>
   <div class="home-tiles">
-    <AppCard
+    <StatTile
       v-for="tile in tiles"
       :key="tile.label"
-    >
-      <StatTile
-        :value="tile.value"
-        :label="tile.label"
-      />
-    </AppCard>
+      :value="tile.value"
+      :label="tile.label"
+    />
   </div>
-  <div class="home-cols">
-  <div class="home-col">
   <GoalCard />
   <AlertNote
     v-for="warning in warnings"
@@ -120,108 +83,86 @@ const programSummary = computed(() => {
   >
     {{ warning.text }}
   </AlertNote>
-  <details
-    v-if="followed === CUSTOM_PROGRAM || programSummary"
-    class="schema-fold"
-  >
-    <summary>
-      <div class="schema-fold-text">
-        <span class="kicker">Mijn schema</span>
-        <strong>{{ programSummary?.name ?? 'Op maat' }}</strong>
-        <div
-          v-if="programSummary"
-          class="program-progress"
-        >
-          <span :style="{ width: `${String((programSummary.count / programSummary.total) * 100)}%` }" />
-        </div>
-        <HintText v-if="programSummary">
-          {{ programSummary.text }} · {{ programSummary.count }} van {{ programSummary.total }} gedaan
-        </HintText>
-      </div>
-      <AppIcon name="chevron" />
-    </summary>
-    <CustomPlanCard
-      v-if="followed === CUSTOM_PROGRAM"
-      :followed="true"
-    />
-    <ProgramCard
-      v-if="followedProgram"
-      :program="followedProgram"
-      :followed="true"
-    />
-  </details>
-  </div>
-  <div class="home-col">
-  <section>
-    <PageHeader title="Mijn trainingen">
-      <AppButton
-        variant="primary" size="small"
-        to="/edit/new"
-      >
-        + Nieuw
-      </AppButton>
-    </PageHeader>
-    <p
-      v-if="trainings.length === 0"
-      class="muted"
+  <div class="home-cols">
+    <div
+      v-if="showSchemas && followed"
+      class="home-col"
     >
-      Nog geen eigen trainingen. Maak er een of begin met een voorbeeld hieronder.
-    </p>
-    <TrainingCard
-      v-for="training in trainings"
-      :key="training.id"
-      :training="training"
-    />
+      <CustomPlanCard
+        v-if="followed === CUSTOM_PROGRAM"
+        :followed="true"
+      />
+      <ProgramCard
+        v-if="followedProgram"
+        :program="followedProgram"
+        :followed="true"
+      />
+    </div>
+    <section
+      v-if="showTrainings"
+      class="home-col"
+    >
+      <div class="list-head">
+        <h2>Mijn trainingen</h2>
+        <AppButton
+          variant="primary"
+          size="small"
+          to="/edit/new"
+        >
+          Nieuw
+        </AppButton>
+      </div>
+      <p
+        v-if="trainings.length === 0"
+        class="muted"
+      >
+        Nog geen eigen trainingen. Maak er een, of begin met een voorbeeld.
+      </p>
+      <TrainingCard
+        v-for="training in trainings"
+        :key="training.id"
+        :training="training"
+      />
+      <details class="more">
+        <summary>{{ PRESETS.length }} voorbeelden</summary>
+        <TrainingCard
+          v-for="preset in PRESETS"
+          :key="preset.presetId"
+          :training="preset"
+          preset
+        />
+      </details>
+      <button
+        type="button"
+        class="quiet"
+        @click="hide('showTrainings')"
+      >
+        Trainingen hier verbergen
+      </button>
+    </section>
+  </div>
+  <section v-if="showSchemas">
+    <details
+      class="more"
+      :open="!followed"
+    >
+      <summary>{{ followed ? `${String(otherCount)} andere schema's` : "Schema's om te volgen" }}</summary>
+      <ProgramCard
+        v-for="program in others"
+        :key="program.id"
+        :program="program"
+      />
+      <CustomPlanCard
+        v-if="showCustomOther"
+        :followed="false"
+      />
+    </details>
+    <button
+      type="button"
+      class="quiet"
+      @click="hide('showSchemas')"
+    >
+      Schema's verbergen
+    </button>
   </section>
-  </div>
-  </div>
-  <details
-    v-if="followed"
-    class="other-programs"
-  >
-    <summary>
-      <strong>Andere schema's en voorbeelden</strong> <HintText as="span">{{ otherCount }} schema{{ otherCount === 1 ? '' : "'s" }} · {{ PRESETS.length }} voorbeelden</HintText>
-    </summary>
-    <ProgramCard
-      v-for="program in others"
-      :key="program.id"
-      :program="program"
-    />
-    <CustomPlanCard
-      v-if="showCustomOther"
-      :followed="false"
-    />
-    <section>
-      <h2>Voorbeelden</h2>
-      <TrainingCard
-        v-for="preset in PRESETS"
-        :key="preset.presetId"
-        :training="preset"
-        preset
-      />
-    </section>
-  </details>
-  <template v-else>
-    <p class="card muted small">
-      Volg je een schema? Tik bij dat schema op <strong>Dit schema volgen</strong>: dan staat alleen dat schema hier en in de planning, en klappen de andere in.
-    </p>
-    <ProgramCard
-      v-for="program in others"
-      :key="program.id"
-      :program="program"
-    />
-    <CustomPlanCard
-      v-if="showCustomOther"
-      :followed="false"
-    />
-    <section>
-      <h2>Voorbeelden</h2>
-      <TrainingCard
-        v-for="preset in PRESETS"
-        :key="preset.presetId"
-        :training="preset"
-        preset
-      />
-    </section>
-  </template>
 </template>

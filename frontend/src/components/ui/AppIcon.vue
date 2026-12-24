@@ -3,7 +3,7 @@
 export type IconName =
   | 'home' | 'steps' | 'plan' | 'route' | 'globe' | 'body' | 'coach' | 'more' | 'watch' | 'edit' | 'trash' | 'calendar' | 'chevron' | 'play' | 'search' | 'pin' | 'settings'
   | 'history' | 'chart' | 'palette' | 'volume' | 'cloud' | 'activity' | 'heart' | 'bell' | 'lock' | 'unlock' | 'key' | 'plug' | 'refresh'
-  | 'download' | 'upload' | 'check' | 'close' | 'alert' | 'link' | 'flag' | 'flame' | 'star' | 'stop' | 'prev' | 'next' | 'pause' | 'expand' | 'shrink' | 'dot'
+  | 'download' | 'upload' | 'check' | 'close' | 'alert' | 'link' | 'flag' | 'flame' | 'star' | 'stop' | 'prev' | 'next' | 'pause' | 'expand' | 'shrink' | 'dot' | 'copy'
 
 const PATHS: Record<IconName, string> = {
   home: 'M3 11l9-8 9 8M5 10v10h14V10',
@@ -19,6 +19,7 @@ const PATHS: Record<IconName, string> = {
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
   calendar: 'M3 8a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zM3 10h18M8 3v4M16 3v4',
   chevron: 'M9 6l6 6-6 6',
+  copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   play: 'M7 4l13 8-13 8z',
   search: 'M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM21 21l-5-5',
   pin: 'M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 7.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z',
