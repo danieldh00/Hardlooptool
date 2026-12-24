@@ -50,3 +50,6 @@ Het half realistische gezicht viel af. Hoofd, haar, helm en badmuts zijn nu eige
 - Schermen zonder eigen tab openen vanuit Meer via levende tegels (`SceneTiles`); Plan opent met een lage scène (`ScreenScene`).
 - Schema's, de trainingslijst en "Naar Watch" zijn per toestel uit te zetten (`showSchemas`, `showTrainings`, `showWatch`).
   Uit betekent nergens meer te zien; de gegevens en de voortgang blijven staan.
+- Ja/nee-vragen lopen via `ask()` (`composables/useAsk.ts`) in een eigen venster met de handeling op de knop; het
+  venster van de browser blijft alleen als terugval. Een ander scherm openen telt als nee.
+- De stapkleuren in `KINDS` wijken af van de oude app; de vergelijkingstest met de oude code kijkt daarom niet naar kleur.

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ask } from '@/composables/useAsk'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { scroller } from '@/scroller'
 import { computed, nextTick, ref } from 'vue'
@@ -103,7 +104,7 @@ function removePlanDate(date: string): void {
 }
 
 async function deleteTraining(): Promise<void> {
-  if (!existing || !confirm(`Training "${draft.value.name}" verwijderen?`)) return
+  if (!existing || !(await ask({ title: 'Training verwijderen?', text: `${draft.value.name} gaat ook uit je planning.`, yes: 'Verwijderen', danger: true }))) return
   Store.trainings.remove(existing.id)
   void syncNow()
   await router.push('/')

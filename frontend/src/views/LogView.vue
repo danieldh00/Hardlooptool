@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeader from '@/components/ui/PageHeader.vue'
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -22,20 +23,19 @@ const run = computed(() => {
 <template>
   <template v-if="run">
     <section :key="id">
-      <h2>{{ run.name }}</h2>
+      <PageHeader
+        :title="run.name"
+        back="Geschiedenis"
+        back-to="/history"
+      />
       <p class="muted">
-        {{ formatDate(run.startedAt) }}, {{ formatTime(run.startedAt) }} · {{ formatDuration(run.elapsed) }}
+        {{ formatDate(run.startedAt) }}, {{ formatTime(run.startedAt) }}, {{ formatDuration(run.elapsed) }}
       </p>
       <LogForm
         :id="id"
         :title="sportOf(run) === 'run' ? 'Loopdagboek' : 'Dagboek'"
         @saved="router.push('/history')"
       />
-      <AppButton
-        to="/history"
-      >
-        Terug
-      </AppButton>
     </section>
   </template>
   <template v-else>

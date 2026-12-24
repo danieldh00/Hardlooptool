@@ -1,22 +1,19 @@
 <script setup lang="ts">
-import PageHeader from '@/components/ui/PageHeader.vue'
 import ChipTag from '@/components/ui/ChipTag.vue'
-import AppCard from '@/components/ui/AppCard.vue'
 import HintText from '@/components/ui/HintText.vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
-import AppButton from '@/components/ui/AppButton.vue'
+import ScreenScene from '@/components/ScreenScene.vue'
 import LineChart from '@/components/LineChart.vue'
 import SportFilter from '@/components/SportFilter.vue'
 import SportProgress from '@/components/SportProgress.vue'
 import { allRuns, allWorkouts, formatDate, isoDay, profile } from '@/domain/app-data'
 import { steadyFilter, summary } from '@/domain/progress'
-import { hasDistance, isSport, SPORTS, type SportKind } from '@/domain/sport'
+import { hasDistance, isSport, SPORT_NAMES, SPORTS, type SportKind } from '@/domain/sport'
 import { Store, track } from '@/domain/storage'
 import { formatDistance, formatDuration, findPreset } from '@/domain/workout'
 import { formatPace, predictTime } from '@/domain/zones'
-import SceneStage from '@/studio/SceneStage.vue'
 
 /** "Progressie", per sport. Running: records, pace at equal heart rate and predicted 5 km. */
 const asked = useRoute().query.sport
@@ -62,29 +59,18 @@ const sourceText = computed(() => {
 </script>
 
 <template>
-  <section>
-    <PageHeader title="Progressie">
-      <AppButton
-        size="small"
-        to="/garmin"
-      >
-        Garmin
-      </AppButton>
-      <AppButton
-        size="small"
-        to="/history"
-      >
-        Geschiedenis
-      </AppButton>
-    </PageHeader>
-    <SceneStage
-      v-if="headline"
+  <section class="big-gap">
+    <ScreenScene
       :key="shown"
-      class="start-scene progress-scene"
       :sport="shown"
-      :title="headline"
+      :title="headline || 'Progressie'"
       :effort="0.45"
-    />
+    >
+      <template v-if="headline">
+        {{ shown === 'run' ? 'Voorspelde 5 km' : `Dit jaar, ${SPORT_NAMES[shown].toLowerCase()}` }}
+        <strong>Progressie</strong>
+      </template>
+    </ScreenScene>
     <SportFilter
       v-model="sport"
       :sports="sports"
@@ -94,24 +80,18 @@ const sourceText = computed(() => {
       :sport="shown"
     />
     <template v-else>
-    <AppCard
-      v-if="data.sum.counted === 0"
-     
-    >
-      <h3>Nog geen gegevens</h3>
+    <section v-if="data.sum.counted === 0">
+      <h2>Nog geen gegevens</h2>
       <p class="small">
-        Vul bij een loopje de <strong>afstand</strong> en je <strong>gemiddelde hartslag</strong> in (potlood in de geschiedenis, of direct na het lopen). Staat het niet in de app, voeg het dan toe met <RouterLink to="/log/new">+ Training</RouterLink>.
+        Vul bij een loopje de <strong>afstand</strong> en je <strong>gemiddelde hartslag</strong> in (potlood in de geschiedenis, of direct na het lopen). Staat het niet in de app, voeg het dan toe met <RouterLink to="/log/new">Training toevoegen</RouterLink>.
       </p>
       <HintText>
         Zodra er een automatische koppeling met je horloge is, komen deze gegevens vanzelf binnen.
       </HintText>
-    </AppCard>
-    <AppCard class="prediction">
-      <h3>Voorspelde 5 km</h3>
+    </section>
+    <section>
+      <h2>Voorspelde 5 km</h2>
       <template v-if="data.sum.prediction">
-        <p class="big-total">
-          {{ formatDuration(data.sum.prediction.time ?? 0) }}
-        </p>
         <HintText>
           VDOT {{ String(data.sum.prediction.vdot).replace('.', ',') }}, {{ sourceText }}. 10 km: {{ formatDuration(predictTime(data.sum.prediction.vdot, 10000) ?? 0) }}.
         </HintText>
@@ -134,9 +114,9 @@ const sourceText = computed(() => {
         invert
         label="Voorspelde 5 km-tijd per maand"
       />
-    </AppCard>
-    <AppCard>
-      <h3>Persoonlijke records</h3>
+    </section>
+    <section>
+      <h2>Persoonlijke records</h2>
       <template v-if="data.sum.records.length">
         <ul class="records">
           <li
@@ -144,12 +124,12 @@ const sourceText = computed(() => {
             :key="record.meters"
           >
             <span class="rec-dist">{{ record.label }}</span>
-            <span class="rec-time">{{ record.exact ? '' : '≤ ' }}{{ formatDuration(record.time) }}<template v-if="record.recent">{{ ' ' }}<ChipTag class="new-chip">nieuw</ChipTag></template></span>
+            <span class="rec-time">{{ record.exact ? '' : 'max. ' }}{{ formatDuration(record.time) }}<template v-if="record.recent">{{ ' ' }}<ChipTag class="new-chip">nieuw</ChipTag></template></span>
             <HintText as="span">{{ formatPace(record.pace) }} /km · {{ formatDate(record.run.startedAt) }}<template v-if="!record.exact"> · uit {{ formatDistance(Math.round(record.run.meters ?? 0)) }}</template></HintText>
           </li>
         </ul>
         <HintText>
-          ≤ = snelste gemiddelde tempo over een langere loop; je liep die afstand dus minstens zo snel.
+          Max.: het gemiddelde tempo van een langere loop. Je liep die afstand dus minstens zo snel.
         </HintText>
       </template>
       <p
@@ -158,9 +138,9 @@ const sourceText = computed(() => {
       >
         Nog geen loopjes van minstens 1 km met afstand.
       </p>
-    </AppCard>
-    <AppCard>
-      <h3>Tempo bij {{ data.sum.trend.refHr }} bpm</h3>
+    </section>
+    <section>
+      <h2>Tempo bij {{ data.sum.trend.refHr }} bpm</h2>
       <HintText>
         Je tempo omgerekend naar dezelfde hartslag ({{ data.athlete.maxHr ? '70% van je hartslagreserve' : 'stel je max- en rusthartslag in bij Coach voor een persoonlijke waarde' }}). Gaat de lijn omhoog, dan loop je sneller bij dezelfde inspanning. Alleen rustige, gelijkmatige loopjes tellen mee.
       </HintText>
@@ -182,13 +162,13 @@ const sourceText = computed(() => {
           v-if="data.sum.trend.change < 0"
           class="good small"
         >
-          ↗ {{ Math.abs(data.sum.trend.change) }} s/km sneller bij dezelfde hartslag dan in {{ monthLabel(data.firstMonth) }}.
+          {{ Math.abs(data.sum.trend.change) }} s/km sneller bij dezelfde hartslag dan in {{ monthLabel(data.firstMonth) }}.
         </p>
         <p
           v-else-if="data.sum.trend.change > 0"
           class="muted small"
         >
-          ↘ {{ data.sum.trend.change }} s/km trager bij dezelfde hartslag dan in {{ monthLabel(data.firstMonth) }}. Vaak tijdelijk: warm weer, vermoeidheid of een drukke week.
+          {{ data.sum.trend.change }} s/km trager bij dezelfde hartslag dan in {{ monthLabel(data.firstMonth) }}. Vaak tijdelijk: warm weer, vermoeidheid of een drukke week.
         </p>
         <p
           v-else
@@ -197,7 +177,7 @@ const sourceText = computed(() => {
           Gelijk gebleven.
         </p>
       </template>
-    </AppCard>
+    </section>
     </template>
   </section>
 </template>

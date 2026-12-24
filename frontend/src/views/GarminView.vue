@@ -8,7 +8,6 @@ import AppButton from '@/components/ui/AppButton.vue'
 import AppCard from '@/components/ui/AppCard.vue'
 import HintText from '@/components/ui/HintText.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
-import ActionRow from '@/components/ui/ActionRow.vue'
 import StatTile from '@/components/ui/StatTile.vue'
 import { showToast } from '@/composables/useAppState'
 import { average, buildSeries, latest } from '@/domain/garmin'
@@ -65,7 +64,10 @@ const fmt = (value: number | null, unit = ''): string => (value === null ? '–'
 
 <template>
   <section>
-    <PageHeader title="Garmin">
+    <PageHeader
+      title="Garmin"
+      back="Meer"
+    >
       <AppButton
         size="small"
         to="/settings/garmin"
@@ -86,7 +88,7 @@ const fmt = (value: number | null, unit = ''): string => (value === null ? '–'
       </AppButton>
     </AppCard>
     <template v-else-if="status && series">
-      <ActionRow>
+      <div class="pills">
         <AppButton
           v-for="option in ['7', '30', '90']"
           :key="option"
@@ -103,7 +105,7 @@ const fmt = (value: number | null, unit = ''): string => (value === null ? '–'
         >
           Nu ophalen
         </AppButton>
-      </ActionRow>
+      </div>
       <AppCard v-if="!hasData">
         <h3>Nog geen gegevens</h3>
         <p class="small">
@@ -235,14 +237,14 @@ const fmt = (value: number | null, unit = ''): string => (value === null ? '–'
 }
 
 .stages .deep {
-  fill: #38bdf8;
+  fill: #2f6f9e;
 }
 
 .stages .rem {
-  fill: #34d399;
+  fill: #4fa58f;
 }
 
 .stages .light {
-  fill: #475569;
+  fill: #7fc0c7;
 }
 </style>

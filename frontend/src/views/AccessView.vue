@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ask } from '@/composables/useAsk'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { computed, onMounted, ref } from 'vue'
 
@@ -113,9 +114,9 @@ const onSetup = (accessCode: string, newPassword: string, repeat: string): Promi
         showToast('Wachtwoord ingesteld: je kunt er voortaan mee inloggen')
       })
 
-const onReset = (accessCode: string, newPassword: string, repeat: string): Promise<void> | undefined => {
-  if (mismatch(newPassword, repeat) || !confirm('Alle API-tokens worden ingetrokken. Doorgaan?')) return undefined
-  return act(async () => {
+const onReset = async (accessCode: string, newPassword: string, repeat: string): Promise<void> => {
+  if (mismatch(newPassword, repeat) || !(await ask({ title: 'Wachtwoord resetten?', text: 'Alle API-tokens worden ingetrokken.', yes: 'Resetten', danger: true }))) return
+  await act(async () => {
     const result = await resetPassword({ accessCode, newPassword })
     showToast(`Wachtwoord gereset, ${String(result.revoked ?? 0)} token(s) ingetrokken`)
   })
@@ -150,8 +151,11 @@ async function create(): Promise<void> {
 }
 
 async function change(id: string, kind: 'rotate' | 'revoke'): Promise<void> {
-  const question = kind === 'rotate' ? 'Roteren: je krijgt een nieuw token en het huidige werkt direct niet meer.' : 'Intrekken: dit token werkt direct niet meer.'
-  if (!confirm(question)) return
+  const question =
+    kind === 'rotate'
+      ? { title: 'Token roteren?', text: 'Je krijgt een nieuw token en het huidige werkt direct niet meer.', yes: 'Roteren', danger: true }
+      : { title: 'Token intrekken?', text: 'Dit token werkt direct niet meer.', yes: 'Intrekken', danger: true }
+  if (!(await ask(question))) return
   const password = await askPassword(kind === 'rotate' ? 'Token roteren' : 'Token intrekken')
   if (password === null) return
   await act(async () => {
@@ -177,14 +181,10 @@ async function copyToken(): Promise<void> {
 
 <template>
   <section class="settings">
-    <PageHeader title="API-toegang">
-      <AppButton
-        to="/settings"
-        size="small"
-      >
-        ‹ Terug
-      </AppButton>
-    </PageHeader>
+    <PageHeader
+      title="API-toegang"
+      back="Meer"
+    />
     <HintText v-if="state === 'loading'">
       Laden…
     </HintText>
@@ -337,7 +337,7 @@ async function copyToken(): Promise<void> {
         </AppCard>
         <details
           v-if="revoked.length"
-          class="access-details"
+          class="more"
         >
           <summary>Ingetrokken ({{ revoked.length }})</summary>
           <p
@@ -353,7 +353,7 @@ async function copyToken(): Promise<void> {
             <AppIcon name="plug" /> Koppeling testen
           </AppButton>
         </ActionRow>
-        <details class="access-details">
+        <details class="more">
           <summary>Auditlog (laatste {{ audit.items.length }})</summary>
           <HintText v-if="!audit.items.length">
             Nog leeg.

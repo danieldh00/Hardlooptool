@@ -79,14 +79,11 @@ async function testToken(): Promise<void> {
 
 <template>
   <section class="settings">
-    <PageHeader title="Koppeling testen">
-      <AppButton
-        to="/settings/api"
-        size="small"
-      >
-        ‹ Terug
-      </AppButton>
-    </PageHeader>
+    <PageHeader
+      title="Koppeling testen"
+      back="API-toegang"
+      back-to="/settings/api"
+    />
     <HintText v-if="state === 'loading'">
       Testen…
     </HintText>

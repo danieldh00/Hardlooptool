@@ -6,7 +6,7 @@ test('sends a guest to the login screen and back to the requested page afterward
   await mockApi(page, 'guest')
   await page.goto('/#/')
   await expect(page).toHaveURL(/#\/login\?terug=/)
-  await expect(page.getByRole('heading', { level: 2, name: 'Inloggen' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Inloggen' })).toBeVisible()
   await expect(page.getByRole('navigation')).toHaveCount(0)
 
   await page.getByLabel('E-mailadres').fill('daniel@example.com')

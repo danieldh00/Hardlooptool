@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import AppIcon from '@/components/ui/AppIcon.vue'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 
 import AlertNote from '@/components/ui/AlertNote.vue'
-import AppCard from '@/components/ui/AppCard.vue'
 import LoadLine from '@/components/LoadLine.vue'
+import { minutesText } from '@/composables/useWeek'
 import { allRuns, isoDay } from '@/domain/app-data'
 import * as Stats from '@/domain/stats'
 import { Store, track } from '@/domain/storage'
@@ -16,7 +15,7 @@ const props = defineProps<{ workouts?: Run[]; sport?: SportKind | null }>()
 const workouts = computed(() => props.workouts ?? allRuns())
 const runs = computed(() => !props.workouts || props.sport === 'run')
 
-/** Six-week overview with bars, the streak, the load line and a pain advice. */
+/** Six weeks as columns, the streak, the load line and a pain advice. */
 const weeks = computed(() => {
   track()
   return Stats.weekSummaries({ history: workouts.value, logged: Store.history.all(), trainings: Store.trainings.all(), weeks: 6, today: isoDay() })
@@ -25,7 +24,13 @@ const streak = computed(() => Stats.weekStreak({ history: workouts.value, today:
 const max = computed(() => Math.max(...weeks.value.map((week) => week.seconds), 1))
 const painAdvice = computed(() => Boolean(weeks.value[0]?.pain && weeks.value[1]?.pain))
 
-function label(week: Stats.WeekSummary, index: number): string {
+/** Oldest week on the left; tapping a column tells about that week. */
+const columns = computed(() => [...weeks.value].reverse())
+const picked = ref('')
+const chosen = computed(() => weeks.value.find((week) => week.start === picked.value) ?? (weeks.value[0] as Stats.WeekSummary))
+
+function label(week: Stats.WeekSummary): string {
+  const index = weeks.value.indexOf(week)
   return index === 0 ? 'Deze week' : index === 1 ? 'Vorige week' : `Week ${String(week.week)}`
 }
 
@@ -33,33 +38,39 @@ const comma = (value: number): string => String(value).replace('.', ',')
 </script>
 
 <template>
-  <AppCard class="weeks">
-    <div class="section-head">
-      <h3>Weekoverzicht</h3>
-      <span
-        v-if="streak >= 2"
-        class="streak"
-      >
-        <AppIcon name="flame" /> {{ streak }} weken op rij
-      </span>
-    </div>
-    <div
-      v-for="(week, index) in weeks"
-      :key="week.start"
-      :class="['week-row', { current: week.current }]"
+  <section class="weeks">
+    <h2>Weekoverzicht</h2>
+    <p
+      v-if="streak >= 2"
+      class="streak"
     >
-      <span class="week-label">{{ label(week, index) }}</span>
-      <div class="week-bar">
-        <span :style="{ width: `${String((week.seconds / max) * 100)}%` }" />
-      </div>
-      <span class="week-time">{{ week.seconds ? formatDuration(week.seconds) : '–' }}</span>
-      <span class="week-meta muted small">
-        {{ week.runs }} {{ runs ? 'loopje' : 'training' }}{{ week.runs === 1 ? '' : runs ? 's' : 'en' }}{{ week.km ? ` · ${comma(week.km)} km` : '' }}{{ week.planned && (runs || !sport) ? ` · ${String(week.plannedDone)}/${String(week.planned)} gepland` : '' }}{{ week.avgRpe ? ` · RPE ${comma(week.avgRpe)}` : '' }}{{ week.pain ? ` · ${String(week.pain)}× pijn` : '' }}
-      </span>
+      <strong>{{ streak }}</strong> weken op rij
+    </p>
+    <div
+      class="week-columns"
+      role="list"
+    >
+      <button
+        v-for="(week, index) in columns"
+        :key="week.start"
+        type="button"
+        role="listitem"
+        :aria-pressed="week.start === chosen.start"
+        :aria-label="`${label(week)}: ${week.seconds ? formatDuration(week.seconds) : 'niets'}`"
+        @click="picked = week.start"
+      >
+        <b>{{ week.seconds ? minutesText(week.seconds / 60) : '' }}</b>
+        <i :style="{ height: `${String((week.seconds / max) * 100)}%`, animationDelay: `${String(index * 60)}ms` }" />
+        <span>{{ week.week }}</span>
+      </button>
     </div>
+    <p class="week-line">
+      <strong>{{ label(chosen) }}</strong>
+      {{ chosen.runs }} {{ runs ? 'loopje' : 'training' }}{{ chosen.runs === 1 ? '' : runs ? 's' : 'en' }}{{ chosen.km ? `, ${comma(chosen.km)} km` : '' }}{{ chosen.planned && (runs || !sport) ? `, ${String(chosen.plannedDone)} van ${String(chosen.planned)} gepland gedaan` : '' }}{{ chosen.avgRpe ? `, zwaarte ${comma(chosen.avgRpe)}` : '' }}{{ chosen.pain ? `, ${String(chosen.pain)}× pijn` : '' }}
+    </p>
     <LoadLine v-if="runs" />
     <AlertNote v-if="painAdvice">
       Je meldt al twee weken pijn. Neem een paar dagen rust of train rustiger, en ga bij aanhoudende klachten naar een fysiotherapeut.
     </AlertNote>
-  </AppCard>
+  </section>
 </template>

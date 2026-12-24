@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeader from '@/components/ui/PageHeader.vue'
 import AppCard from '@/components/ui/AppCard.vue'
 import FormField from '@/components/ui/FormField.vue'
 import HintText from '@/components/ui/HintText.vue'
@@ -6,6 +7,7 @@ import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import AppButton from '@/components/ui/AppButton.vue'
+import RpeBars from '@/components/RpeBars.vue'
 import RunDataFields from '@/components/RunDataFields.vue'
 import SetEditor from '@/components/SetEditor.vue'
 import { showToast, syncNow } from '@/composables/useAppState'
@@ -79,7 +81,11 @@ function submit(): void {
 
 <template>
   <section>
-    <h2>Training toevoegen</h2>
+    <PageHeader
+      title="Training toevoegen"
+      back="Geschiedenis"
+      back-to="/history"
+    />
     <HintText>
       Voor een training zonder de app. Telt mee op je dashboard en voor je jaardoel.
     </HintText>
@@ -88,8 +94,8 @@ function submit(): void {
       class="sport-pick-page"
     />
     <AppCard
-as="form" class="log-form"
-     
+      as="form"
+      class="log-form"
       data-add
       @submit.prevent="submit"
     >
@@ -137,18 +143,7 @@ as="form" class="log-form"
       />
       <fieldset class="rpe">
         <legend>Hoe zwaar voelde het? <HintText as="span">optioneel</HintText></legend>
-        <div class="rpe-grid">
-          <label
-            v-for="n in 10"
-            :key="n"
-            :class="`rpe-${String(n)}`"
-          ><input
-            v-model.number="rpe"
-            type="radio"
-            name="rpe"
-            :value="n"
-          ><span>{{ n }}</span></label>
-        </div>
+        <RpeBars v-model="rpe" />
       </fieldset>
       <AppButton
         variant="primary"
@@ -157,10 +152,5 @@ as="form" class="log-form"
         Toevoegen
       </AppButton>
     </AppCard>
-    <AppButton
-      to="/history"
-    >
-      Annuleren
-    </AppButton>
   </section>
 </template>

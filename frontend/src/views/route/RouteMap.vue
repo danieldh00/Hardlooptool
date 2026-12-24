@@ -95,7 +95,7 @@ function wheel(event: WheelEvent): void {
           :y1="pair.a.y.toFixed(1)"
           :x2="pair.b.x.toFixed(1)"
           :y2="pair.b.y.toFixed(1)"
-          stroke="#d946ef"
+          stroke="#4aa8ff"
           :stroke-width="strokeWidth + 4"
           stroke-linecap="round"
           opacity=".85"

@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import { ask } from '@/composables/useAsk'
 import AppIcon from '@/components/ui/AppIcon.vue'
-import PageHeader from '@/components/ui/PageHeader.vue'
 import ChipTag from '@/components/ui/ChipTag.vue'
 import { computed, ref } from 'vue'
 
 import AppButton from '@/components/ui/AppButton.vue'
+import SheetPanel from '@/components/ui/SheetPanel.vue'
+import ScreenScene from '@/components/ScreenScene.vue'
 import SportFilter from '@/components/SportFilter.vue'
 import WeekOverview from '@/components/WeekOverview.vue'
 import { syncNow } from '@/composables/useAppState'
@@ -13,6 +15,7 @@ import { allWorkouts, formatDate, formatTime, workoutLine } from '@/domain/app-d
 import { SPORT_COLORS, SPORT_NAMES, SPORTS, sportOf, type SportKind } from '@/domain/sport'
 import { painLabel } from '@/domain/stats'
 import { Store, track } from '@/domain/storage'
+import type { Run } from '@/domain/types'
 import { formatDuration } from '@/domain/workout'
 
 /** "Geschiedenis": week overview and all trainings (own and imported, matched together), all sports or one. */
@@ -24,8 +27,30 @@ const items = computed(() => {
 const shown = computed(() => (sport.value ? items.value.filter((run) => run.sport === sport.value) : items.value))
 const sports = computed(() => SPORTS.filter((kind) => items.value.some((run) => run.sport === kind)))
 
-function remove(id: string): void {
-  if (!confirm('Deze training uit de geschiedenis verwijderen?')) return
+const latest = computed<SportKind>(() => (items.value[0] ? sportOf(items.value[0]) : 'run'))
+const yearText = computed(() => {
+  const own = shown.value.filter((run) => new Date(run.startedAt).getFullYear() === new Date().getFullYear())
+  const km = own.reduce((sum, run) => sum + (run.distance ?? 0), 0) / 1000
+  return `${String(own.length)} ${own.length === 1 ? 'training' : 'trainingen'}${km >= 1 ? `, ${Math.round(km).toLocaleString('nl-NL')} km` : ''}`
+})
+/** The list per calendar month, newest first. */
+const months = computed(() => {
+  const list: { name: string; items: Run[] }[] = []
+  for (const run of shown.value) {
+    const name = new Date(run.startedAt).toLocaleDateString('nl-NL', { month: 'long', year: 'numeric' })
+    const last = list[list.length - 1]
+    if (last?.name === name) last.items.push(run)
+    else list.push({ name, items: [run] })
+  }
+  return list
+})
+const weekday = (at: number): string => new Date(at).toLocaleDateString('nl-NL', { weekday: 'short' })
+const menu = ref<Run | null>(null)
+
+async function remove(id: string): Promise<void> {
+  const name = menu.value?.name ?? 'Deze training'
+  menu.value = null
+  if (!(await ask({ title: 'Training verwijderen?', text: `${name} gaat uit je geschiedenis.`, yes: 'Verwijderen', danger: true }))) return
   Store.history.remove(id)
   void syncNow()
 }
@@ -33,26 +58,22 @@ function remove(id: string): void {
 
 <template>
   <section>
-    <PageHeader title="Geschiedenis">
-      <AppButton
-        size="small"
-        @click="exportExcel"
-      >
-        <AppIcon name="download" /> Excel
-      </AppButton>
-    </PageHeader>
+    <ScreenScene
+      :sport="sport ?? latest"
+      title="Geschiedenis"
+    >
+      Dit jaar
+      <strong>{{ yearText }}</strong>
+    </ScreenScene>
     <div class="head-actions">
       <AppButton
-        size="small"
-        :to="sport ? `/progress?sport=${sport}` : '/progress'"
-      >
-        <AppIcon name="chart" /> Progressie
-      </AppButton>
-      <AppButton
-        size="small"
+        variant="primary"
         :to="sport ? `/log/new?sport=${sport}` : '/log/new'"
       >
-        + Training toevoegen
+        Training toevoegen
+      </AppButton>
+      <AppButton @click="exportExcel">
+        <AppIcon name="download" /> Excel
       </AppButton>
     </div>
     <SportFilter
@@ -70,48 +91,28 @@ function remove(id: string): void {
     >
       Nog geen trainingen.
     </p>
-    <ul class="history">
-      <template
-        v-for="run in shown"
-        :key="run.id"
-      >
+    <template
+      v-for="month in months"
+      :key="month.name"
+    >
+      <h2 class="month-name">
+        {{ month.name }}
+      </h2>
+      <ul class="history">
         <li
-          v-if="run.fromStrava && run.activity"
-          class="strava-run"
+          v-for="run in month.items"
+          :key="run.id"
           :style="{ '--c': SPORT_COLORS[sportOf(run)] }"
         >
-          <div>
-            <strong><AppIcon :name="run.activity.source === 'health' ? 'heart' : 'activity'" /> {{ run.name }}</strong>
-            <span class="muted">{{ SPORT_NAMES[sportOf(run)] }} · {{ formatDate(run.startedAt) }}, {{ formatTime(run.startedAt) }} · {{ run.activity.source === 'health' ? 'Apple Health' : 'Strava' }}</span>
-            <span class="small">{{ workoutLine(run) }}</span>
+          <div
+            class="history-day"
+            aria-hidden="true"
+          >
+            <small>{{ weekday(run.startedAt) }}</small><b>{{ new Date(run.startedAt).getDate() }}</b>
           </div>
-          <div class="h-right">
-            <span>{{ formatDuration(run.elapsed) }}</span><RouterLink
-              v-if="run.sport === 'run'"
-              class="icon"
-              :to="`/analyse/${run.id}`"
-              aria-label="Aan training koppelen"
-              title="Aan training koppelen"
-            >
-              <AppIcon name="link" />
-            </RouterLink><RouterLink
-              v-if="run.sport === 'run' && run.activity.source !== 'health'"
-              class="icon"
-              :to="`/analyse/${run.id}`"
-              aria-label="Analyse"
-              title="Analyse"
-            >
-              <AppIcon name="chart" />
-            </RouterLink>
-          </div>
-        </li>
-        <li
-          v-else
-          :style="{ '--c': SPORT_COLORS[sportOf(run)] }"
-        >
-          <div>
-            <strong><AppIcon :name="run.completed ? 'check' : 'stop'" /> {{ run.name }}</strong>
-            <span class="muted">{{ SPORT_NAMES[sportOf(run)] }} · {{ formatDate(run.startedAt) }}, {{ formatTime(run.startedAt) }}</span>
+          <div class="history-text">
+            <strong>{{ run.name }}</strong>
+            <span>{{ workoutLine(run) || `${SPORT_NAMES[sportOf(run)]}, ${formatTime(run.startedAt)}` }}</span>
             <span
               v-if="run.rpe || run.painArea"
               class="log-chips"
@@ -119,57 +120,68 @@ function remove(id: string): void {
               <span
                 v-if="run.rpe"
                 :class="['chip', 'rpe-chip', `rpe-${String(run.rpe)}`]"
-              >RPE {{ run.rpe }}</span>
+              >Zwaarte {{ run.rpe }}</span>
               <ChipTag
-v-if="run.painArea"
+                v-if="run.painArea"
                 class="pain-chip"
-               
-              ><AppIcon name="alert" /> {{ painLabel(run.painArea) }} {{ run.painLevel }}/10</ChipTag>
+              >{{ painLabel(run.painArea) }} {{ run.painLevel }}/10</ChipTag>
             </span>
-            <span
-              v-if="run.activity"
-              class="small"
-            >
-              <AppIcon name="activity" /> {{ workoutLine(run) }}
-            </span>
-            <span
-              v-else-if="workoutLine(run)"
-              class="small"
-            >{{ workoutLine(run) }}</span>
             <span
               v-if="run.note"
-              class="log-note small"
+              class="log-note"
             >{{ run.note }}</span>
           </div>
-          <div class="h-right">
-            <span>{{ formatDuration(run.elapsed) }}{{ run.completed ? '' : ` / ${formatDuration(run.planned ?? 0)}` }}</span>
-            <RouterLink
-              v-if="run.sport === 'run' && run.activity && run.activity.source !== 'health'"
-              class="icon"
-              :to="`/analyse/${run.id}`"
-              aria-label="Analyse"
-              title="Analyse"
-            >
-              <AppIcon name="chart" />
-            </RouterLink>
-            <RouterLink
-              class="icon"
-              :to="`/log/${run.id}`"
-              aria-label="Gevoel en notitie"
-              title="Gevoel en notitie"
-            >
-              <AppIcon name="edit" />
-            </RouterLink>
-            <button
-              class="icon"
-              aria-label="Verwijderen"
-              @click="remove(run.id)"
-            >
-              <AppIcon name="close" />
-            </button>
-          </div>
+          <b class="history-time">{{ formatDuration(run.elapsed) }}</b>
+          <button
+            type="button"
+            class="round bare"
+            :aria-label="`Meer over ${run.name}`"
+            @click="menu = run"
+          >
+            <AppIcon
+              name="more"
+              class="dots"
+            />
+          </button>
         </li>
+      </ul>
+    </template>
+    <SheetPanel
+      :open="menu !== null"
+      :title="menu?.name ?? ''"
+      @close="menu = null"
+    >
+      <template v-if="menu">
+        <p class="session-about muted">
+          {{ SPORT_NAMES[sportOf(menu)] }}, {{ formatDate(menu.startedAt) }} om {{ formatTime(menu.startedAt) }}{{ menu.activity ? `, via ${menu.activity.source === 'health' ? 'Apple Health' : 'Strava'}` : '' }}{{ menu.completed ? '' : `. Gestopt na ${formatDuration(menu.elapsed)} van ${formatDuration(menu.planned ?? 0)}` }}
+        </p>
+        <div class="sheet-menu">
+          <AppButton
+            v-if="menu.sport === 'run' && menu.activity && menu.activity.source !== 'health'"
+            variant="primary"
+            :to="`/analyse/${menu.id}`"
+          >
+            <AppIcon name="chart" /> Analyse
+          </AppButton>
+          <AppButton
+            v-if="menu.fromStrava && menu.sport === 'run'"
+            :to="`/analyse/${menu.id}`"
+          >
+            <AppIcon name="link" /> Aan training koppelen
+          </AppButton>
+          <template v-if="!menu.fromStrava">
+            <AppButton :to="`/log/${menu.id}`">
+              <AppIcon name="edit" /> Gevoel en notitie
+            </AppButton>
+            <AppButton
+              class="danger-item"
+              @click="remove(menu.id)"
+            >
+              <AppIcon name="trash" /> Verwijderen
+            </AppButton>
+          </template>
+        </div>
       </template>
-    </ul>
+    </SheetPanel>
   </section>
 </template>

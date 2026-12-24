@@ -32,8 +32,8 @@ test('saves a set during a strength training and shows it under progress', async
   await save.click()
   await expect(page.getByRole('button', { name: 'Set bewaard' })).toBeVisible()
 
-  page.on('dialog', (dialog) => void dialog.accept())
   await page.locator('[data-act=stop]').click()
+  await page.getByRole('dialog', { name: 'Training stoppen?' }).getByRole('button', { name: 'Stoppen' }).click()
   await expect(page.locator('.set-row')).toHaveCount(1)
   await page.getByRole('button', { name: 'Opslaan' }).click()
   await page.goto('/#/progress?sport=strength')

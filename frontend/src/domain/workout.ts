@@ -94,15 +94,15 @@ class InvalidTrainingError extends Error {
 
 // Volgorde = volgorde in de keuzelijst van de editor.
 const KINDS: Record<Kind, { label: string; color: string }> = {
-  warmup: { label: 'Warming-up', color: '#f59e0b' },
-  run: { label: 'Hardlopen', color: '#16a34a' },
-  fast: { label: 'Snel', color: '#dc2626' },
-  easy: { label: 'Rustig dribbelen', color: '#0d9488' },
-  walk: { label: 'Wandelen', color: '#2563eb' },
-  rest: { label: 'Rust', color: '#64748b' },
-  cooldown: { label: 'Cooling-down', color: '#0284c7' },
+  warmup: { label: 'Warming-up', color: '#7fc0c7' },
+  run: { label: 'Hardlopen', color: '#3ddc84' },
+  fast: { label: 'Snel', color: '#ffd23f' },
+  easy: { label: 'Rustig dribbelen', color: '#4fa58f' },
+  walk: { label: 'Wandelen', color: '#5aa9e6' },
+  rest: { label: 'Rust', color: '#6b84a3' },
+  cooldown: { label: 'Cooling-down', color: '#8fb3cf' },
   // Loopscholing, kracht en mobiliteit: geen hardlopen, wel een timer.
-  drill: { label: 'Oefening', color: '#c2570c' },
+  drill: { label: 'Oefening', color: '#ff9a5c' },
 };
 
 // Optioneel doeltempo per stap, als trainingszone naar Jack Daniels. De

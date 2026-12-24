@@ -27,7 +27,7 @@ describe('DayChart', () => {
     expect(paths[1]?.classes()).toContain('alt')
     expect(wrapper.find('rect.band').exists()).toBe(true)
     expect(wrapper.text()).toContain('52 u')
-    expect(wrapper.text()).toContain('12/01')
+    expect(wrapper.text()).toContain('1 dec')
   })
 
   it('copes with a flat series', () => {

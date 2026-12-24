@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AskDialog from '@/components/AskDialog.vue'
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, watch } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 
@@ -31,8 +32,11 @@ const tabs = [
 /** The first path segment decides the active tab (`/edit/x` belongs to no tab, like the legacy app). */
 const section = computed(() => (typeof route.name === 'string' ? route.name : ''))
 
+/** Screens behind Meer light up that tab; the editor and a running training belong to none. */
+const tab = computed(() => (tabs.some((item) => item.name === section.value) || ['edit', 'run', ''].includes(section.value) ? section.value : section.value === 'week' ? 'plan' : 'settings'))
+
 /** Screens that start with a full-bleed scene: the top bar lies over it. */
-const stage = computed(() => ['home', 'dashboard', 'pas', 'jaar', 'plan'].includes(section.value))
+const stage = computed(() => ['home', 'dashboard', 'pas', 'jaar', 'plan', 'history', 'progress', 'coach', 'route', 'login'].includes(section.value))
 
 /** Screens with a desktop layout use the full content width; the rest stays a readable column. */
 const wide = computed(() => ['home', 'dashboard', 'plan', 'route', 'pas', 'jaar'].includes(section.value))
@@ -118,9 +122,10 @@ onBeforeUnmount(() => {
   <TabBar
     v-if="route.name !== 'login'"
     :tabs="tabs"
-    :active="section"
+    :active="tab"
   />
   <AthleteChoice v-if="athleteUnknown && section !== 'run'" />
+  <AskDialog />
   <HeightPrompt v-if="askHeight" />
   <div
     id="toast"

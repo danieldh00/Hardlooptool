@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ask } from '@/composables/useAsk'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { onMounted, ref } from 'vue'
 
@@ -51,7 +52,7 @@ async function save(): Promise<void> {
 }
 
 async function removeConfig(): Promise<void> {
-  if (!confirm('Client-id en -secret van Strava verwijderen?')) return
+  if (!(await ask({ title: 'Strava-gegevens verwijderen?', text: 'Het client-id en het secret gaan weg.', yes: 'Verwijderen', danger: true }))) return
   try {
     await removeStravaConfig()
     showToast('Strava-instellingen verwijderd')
@@ -62,7 +63,7 @@ async function removeConfig(): Promise<void> {
 }
 
 async function disconnect(): Promise<void> {
-  if (!confirm('Strava ontkoppelen? Opgehaalde loopjes blijven staan.')) return
+  if (!(await ask({ title: 'Strava ontkoppelen?', text: 'Opgehaalde trainingen blijven staan.', yes: 'Ontkoppelen', danger: true }))) return
   try {
     await disconnectStrava()
     showToast('Strava ontkoppeld')

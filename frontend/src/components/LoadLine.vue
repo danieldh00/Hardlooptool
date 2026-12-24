@@ -21,10 +21,18 @@ const ratio = computed(() => String(load.value.ratio).replace('.', ','))
   >
     Belasting: {{ load.acute }} deze week (sessie-RPE × minuten). Na 3 weken lopen zie je hier of je niet te snel opbouwt.
   </p>
-  <p
+  <div
     v-else
-    :class="['small', `load-${load.status}`]"
+    :class="['load', `load-${load.status}`]"
   >
-    Belasting deze week {{ load.acute }} · gemiddeld {{ load.chronic }} · verhouding <strong>{{ ratio }}</strong> ({{ labels[load.status] }}){{ load.unrated ? ` · ${String(load.unrated)} loopje(s) zonder RPE geteld als ${String(Coach.DEFAULT_RPE)}` : '' }}
-  </p>
+    <div
+      class="load-scale"
+      aria-hidden="true"
+    >
+      <i :style="{ left: `${String(Math.min(98, Math.max(2, (load.ratio / 2) * 100)))}%` }" />
+    </div>
+    <p>
+    Belasting deze week {{ load.acute }}, gemiddeld {{ load.chronic }}, verhouding <strong>{{ ratio }}</strong> ({{ labels[load.status] }}){{ load.unrated ? `. ${String(load.unrated)} loopje(s) zonder cijfer geteld als ${String(Coach.DEFAULT_RPE)}` : '' }}
+    </p>
+  </div>
 </template>

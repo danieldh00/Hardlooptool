@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ask } from '@/composables/useAsk'
 import { computed, onMounted, ref } from 'vue'
 
 import { fetchGarminStatus, removeGarminKey, saveGarminKey, type GarminStatus } from '@/api/garmin'
@@ -51,7 +52,7 @@ async function save(): Promise<void> {
 }
 
 async function remove(): Promise<void> {
-  if (!confirm('Garmin-sleutel verwijderen?')) return
+  if (!(await ask({ title: 'Garmin-sleutel verwijderen?', yes: 'Verwijderen', danger: true }))) return
   try {
     status.value = await removeGarminKey()
     showToast('Garmin-sleutel verwijderd')
