@@ -20,6 +20,7 @@ final class MeController
             'id' => $user->id,
             'name' => $user->name,
             'email' => $user->email,
+            'athlete' => $user->athlete,
         ]);
     }
 }

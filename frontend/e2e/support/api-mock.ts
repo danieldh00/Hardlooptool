@@ -4,6 +4,7 @@ export const owner = {
   id: '0193a1c2-7d4e-7f00-8a00-000000000001',
   name: 'Daniël',
   email: 'daniel@example.com',
+  athlete: 'male',
 }
 
 /** Who the mocked API thinks is visiting. */

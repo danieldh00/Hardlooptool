@@ -7,6 +7,7 @@ import router from './router'
 import { prefetchTabRoutes, preloadCurrentRoute } from './router/preload'
 import { loadSession } from './session'
 import './assets/main.css'
+import './assets/studio.css'
 
 initTheme()
 // Everything the first screen needs starts at once: the session check, the code of the screen and the data sync.

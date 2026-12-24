@@ -1,0 +1,26 @@
+# ADR 0024: levende schermen en een nieuwe vormgeving
+
+Status: aanvaard (Daniël, 2026-12-24: "Maak maar" op het prototype)
+
+## Context
+
+De app wordt een Workout tracker voor alle sporten. Daniël wil geen simpele icoontjes, maar een vormgeving die verrast: een
+atleet die echt beweegt, passend bij de gebruiker (man of vrouw). ADR 0012 (UI blijft visueel identiek) gold voor de
+omzetting en is daarmee klaar.
+
+## Besluit
+
+- ADR 0012 vervalt. Thema A krijgt nieuwe kleuren; thema B en C blijven.
+- De tekenmotor staat in `frontend/src/studio/`: landschappen op canvas (`engine.js`) en een 3D-atleet in WebGL
+  (`body.js`, `athlete.bin`). Geen 3D-bibliotheek: die is groter dan de hele motor.
+- `engine.js` en `body.js` zijn gewone JavaScript met een getypeerde voorkant (`*.d.ts`). De rest van de app gebruikt alleen
+  `SceneStage`, `SportPicker` en `EffortBars`.
+- Zonder WebGL tekent de motor de atleet in 2D. Bij "Beperk beweging" staat het beeld stil.
+- Man of vrouw staat bij het account (`users.athlete`), niet in het gedeelde profiel (ADR 0011).
+- De positie in de training blijft afgeleid van de klok. Het beeld leest alleen mee en kan uit (Instellingen, Signalen).
+
+## Gevolgen
+
+- Het model (1,5 MB) laadt los van de eerste lading en komt daarna uit de browsercache.
+- Twee eigen lettertypen (samen ongeveer 85 KB), zelf gehost vanwege de CSP.
+- Het 3D-model komt uit MakeHuman (CC0).

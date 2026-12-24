@@ -17,6 +17,7 @@ use Illuminate\Notifications\Notifiable;
  * @property string $name
  * @property string $email
  * @property string $password
+ * @property string|null $athlete
  */
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'remember_token'])]
@@ -24,6 +25,13 @@ class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, HasUuids, Notifiable;
+
+    /**
+     * Not chosen yet; set here so a freshly created model can be read in strict mode.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = ['athlete' => null];
 
     /**
      * Get the attributes that should be cast.

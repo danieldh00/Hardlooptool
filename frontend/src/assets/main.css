@@ -1,14 +1,16 @@
 :root {
-  --bg: #0f172a;
-  --panel: #1e293b;
-  --panel-2: #273449;
-  --line: #334155;
-  --text: #f1f5f9;
-  --muted: #94a3b8;
-  --accent: #22c55e;
-  --accent-text: #052e16;
-  --danger: #ef4444;
-  --radius: 14px;
+  --bg: #150b22;
+  --panel: #241436;
+  --panel-2: #33204a;
+  --line: #452f5e;
+  --text: #fbf4ff;
+  --muted: #bda9d1;
+  --accent: #ffd23f;
+  --accent-text: #2a0d12;
+  --danger: #ff6b5e;
+  --radius: 18px;
+  --font-body: 'Instrument Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Anybody', 'Instrument Sans', -apple-system, 'Segoe UI', sans-serif;
   --tabs-h: 64px;
   /* Spacing scale (8-point grid) and layout margins. */
   --sp-1: 4px;
@@ -19,7 +21,7 @@
   --sp-6: 32px;
   --page-pad: 20px;
   --block-gap: 16px;
-  --topbar-bg: rgba(15, 23, 42, .92);
+  --topbar-bg: rgba(21, 11, 34, .92);
   color-scheme: dark;
 }
 
@@ -56,7 +58,7 @@
 html, body { margin: 0; background: var(--bg); color: var(--text); overscroll-behavior: none; }
 
 body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  font-family: var(--font-body);
   font-size: 16px;
   line-height: 1.45;
   padding-bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom) + 16px);
@@ -102,8 +104,8 @@ main { max-width: 640px; margin: 0 auto; padding: 0 var(--page-pad); }
 }
 
 .card { display: block; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; color: var(--text); text-decoration: none; }
-.resume { border-color: var(--accent); background: #14532d; margin-top: 16px; }
-.resume span { display: block; font-size: .9rem; color: #bbf7d0; }
+.resume { border-color: var(--accent); background: var(--panel-2); margin-top: 16px; }
+.resume span { display: block; font-size: .9rem; color: var(--muted); }
 
 .section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: .6rem; }
 .section-head h2 { margin: 0; }
@@ -381,7 +383,7 @@ a.icon { display: inline-flex; align-items: center; justify-content: center; tex
 .v-fast .an-verdict, .v-fast td:nth-child(3) { color: #fbbf24; }
 .an-tip { font-size: .9rem; }
 .an-warn { border-color: #f59e0b; background: #451a03; color: #fde68a; }
-.an-good { border-color: #16a34a; background: #052e16; color: #bbf7d0; }
+.an-good { border-color: #16a34a; background: #052e16; color: var(--muted); }
 .health-pick { cursor: pointer; }
 
 /* API-toegang (js/access.js) */
@@ -464,7 +466,7 @@ body.locked .tabs { display: none; }
     padding: var(--sp-5) var(--sp-4);
     border-top: 0; border-right: 1px solid var(--line);
   }
-  .tabs::before { content: 'Hardlopen'; color: var(--accent); font-weight: 700; font-size: 1.15rem; padding: 0 var(--sp-3) var(--sp-4); }
+  .tabs::before { content: 'Workout tracker'; color: var(--accent); font-weight: 700; font-size: 1.15rem; padding: 0 var(--sp-3) var(--sp-4); }
   .tabs a { flex: none; flex-direction: row; justify-content: flex-start; gap: var(--sp-3); height: 48px; padding: 0 var(--sp-3); border-radius: 12px; font-size: .95rem; }
   .tabs a span { width: 24px; text-align: center; font-size: 1.15rem; }
   .tabs a:hover { background: var(--panel-2); }
@@ -504,7 +506,7 @@ body.locked .tabs { display: none; }
 .home-tiles { display: none; }
 /* Home on desktop: stat tiles row; today next to the week, then two columns (schema | own trainings). */
 @media (min-width: 900px) {
-  .home-top { display: grid; grid-template-columns: 1.4fr 1fr; gap: var(--block-gap); align-items: stretch; margin-bottom: var(--block-gap); }
+  .home-top { display: grid;  margin-bottom: var(--block-gap); }
   .home-top .hero { margin-bottom: 0; }
   .home-week { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--page-pad); display: flex; flex-direction: column; gap: var(--sp-3); }
   .home-week .day-strip, .home-week .home-block { margin-bottom: 0; }
