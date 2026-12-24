@@ -19,6 +19,8 @@ final class HistoryCleaner
 
     public const NOTE_LENGTH = 500;
 
+    private const MAX_SETS = 200;
+
     /**
      * @param  array<string, mixed>  $input
      * @return array<string, mixed>
@@ -56,7 +58,35 @@ final class HistoryCleaner
             'avgHr' => self::optionalInt($input['avgHr'] ?? null, 60, 230, 'gemiddelde hartslag'),
             'stepLog' => self::cleanStepLog($input['stepLog'] ?? null),
             'activityId' => RecordMeta::idOrNull($input['activityId'] ?? null),
-        ] + (($sport = Sport::fromClient($input['sport'] ?? null)) !== null ? ['sport' => $sport->value] : []);
+        ] + (($sport = Sport::fromClient($input['sport'] ?? null)) !== null ? ['sport' => $sport->value] : [])
+            + (($sets = self::cleanSets($input['sets'] ?? null)) !== [] ? ['sets' => $sets] : []);
+    }
+
+    /**
+     * Sets of a strength training, in the order they were done; empty when there are none.
+     *
+     * @return list<array{exercise: string, reps: int, kg: float|null}>
+     */
+    private static function cleanSets(mixed $input): array
+    {
+        if ($input === null) {
+            return [];
+        }
+        if (! is_array($input) || ! array_is_list($input) || count($input) > self::MAX_SETS) {
+            throw new InvalidRecord('Ongeldige sets');
+        }
+        $sets = [];
+        foreach ($input as $set) {
+            $exercise = is_array($set) && is_string($set['exercise'] ?? null) ? JsCompat::text($set['exercise'], 60) : '';
+            $reps = is_array($set) ? self::intIn($set['reps'] ?? null, 1, 1000) : null;
+            $kg = is_array($set) ? ($set['kg'] ?? null) : null;
+            if ($exercise === '' || ! is_int($reps) || ($kg !== null && (! (is_int($kg) || is_float($kg)) || $kg <= 0 || $kg > 1000))) {
+                throw new InvalidRecord('Ongeldige set');
+            }
+            $sets[] = ['exercise' => $exercise, 'reps' => $reps, 'kg' => $kg === null ? null : round((float) $kg, 2)];
+        }
+
+        return $sets;
     }
 
     /**

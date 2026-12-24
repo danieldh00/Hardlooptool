@@ -1,7 +1,8 @@
-import { hasDistance, sportOf } from './sport'
+import { hasDistance, sportOf, type SportKind } from './sport'
 import { Store } from './storage'
 import * as Stats from './stats'
 import type { ProfileRecord, Run } from './types'
+import { volume } from './strength'
 import * as Workout from './workout'
 import type { FlatStep, Program, Step, StepKind, TrainingRecord } from './workout'
 import * as Zones from './zones'
@@ -273,6 +274,13 @@ export function runLine(run: { distance?: number | null; elapsed: number; avgHr?
   return parts.join(' · ')
 }
 
+/** Speed in the unit of the sport, from metres per second. */
+export function speedText(sport: SportKind, speed: number): string {
+  if (sport === 'ride') return `${(speed * 3.6).toFixed(1).replace('.', ',')} km/u`
+  if (sport === 'swim') return `${Zones.formatPace(100 / speed)} /100 m`
+  return `${Zones.formatPace(1000 / speed)} /km`
+}
+
 /** What a training of any sport amounted to; speed is in the unit of the sport. */
 export function workoutLine(run: Run): string {
   const sport = sportOf(run)
@@ -281,10 +289,11 @@ export function workoutLine(run: Run): string {
   const seconds = run.activity?.movingTime || run.elapsed
   if (run.distance && hasDistance(sport)) {
     parts.push(Workout.formatDistance(Math.round(run.distance)))
-    const pace = Stats.paceOf(run.distance, seconds)
-    if (pace && sport === 'ride') parts.push(`${(3600 / pace).toFixed(1).replace('.', ',')} km/u`)
-    else if (pace && sport === 'swim') parts.push(`${Zones.formatPace(pace / 10)} /100 m`)
-    else if (pace) parts.push(`${Zones.formatPace(pace)} /km`)
+    if (seconds > 0) parts.push(speedText(sport, run.distance / seconds))
+  }
+  if (run.sets?.length) {
+    const kg = volume(run.sets)
+    parts.push(`${String(run.sets.length)} set${run.sets.length === 1 ? '' : 's'}${kg > 0 ? `, ${Math.round(kg).toLocaleString('nl-NL')} kg verzet` : ''}`)
   }
   if (run.avgHr) parts.push(`♥ ${String(Math.round(run.avgHr))}`)
   if (run.activity?.elevation && run.activity.elevation >= 20) parts.push(`↗ ${String(Math.round(run.activity.elevation))} m`)

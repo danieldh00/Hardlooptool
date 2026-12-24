@@ -5,6 +5,7 @@ import SelectField from '@/components/ui/SelectField.vue'
 import AppCard from '@/components/ui/AppCard.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import RunDataFields from '@/components/RunDataFields.vue'
+import SetEditor from '@/components/SetEditor.vue'
 import { showToast, syncNow } from '@/composables/useAppState'
 import { parseHr, parseKm } from '@/domain/app-data'
 import * as Stats from '@/domain/stats'
@@ -23,6 +24,7 @@ const painArea = ref(record.value?.painArea ?? '')
 const painLevel = ref(record.value?.painLevel ?? 3)
 const note = ref(record.value?.note ?? '')
 const distance = ref(record.value?.distance ? String(Math.round(record.value.distance / 10) / 100).replace('.', ',') : '')
+const sets = ref(record.value?.sets ?? [])
 const avgHr = ref(record.value?.avgHr ? String(record.value.avgHr) : '')
 
 function save(): void {
@@ -50,6 +52,7 @@ function save(): void {
     note: note.value.trim().slice(0, Stats.NOTE_LENGTH) || null,
     distance: meters,
     avgHr: bpm,
+    ...(sportOf(current) === 'strength' ? { sets: sets.value.length > 0 ? sets.value : null } : {}),
   })
   void syncNow()
   showToast('Opgeslagen')
@@ -108,6 +111,10 @@ as="form" class="log-form"
         placeholder="Bijv. warm, zware benen, lekker ritme"
       />
     </label>
+    <SetEditor
+      v-if="record && sportOf(record) === 'strength'"
+      v-model="sets"
+    />
     <RunDataFields
       v-model:distance="distance"
       v-model:avg-hr="avgHr"

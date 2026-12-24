@@ -32,6 +32,7 @@ final class HistoryCollection implements SyncCollection
             'stepLog' => ['step_log', 'json'],
             'activityId' => ['activity_ref', 'text'],
             'sport' => ['sport', 'text', true],
+            'sets' => ['strength_sets', 'json', true],
         ]);
     }
 

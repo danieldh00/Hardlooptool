@@ -114,10 +114,33 @@ export function buildExportSheets(input: ExportInput): Sheet[] {
   }
 
   const sheets = [historySheet, planSheet, weekSheet, ...progressSheets(runs, { trainings, profile, timeZone, today: day })]
+  if (history.some((h) => h.sets?.length)) sheets.push(strengthSheet(history, timeZone))
   if (activities.length) sheets.push(stravaSheet(activities, timeZone))
   const intervals = intervalSheet(runs, { streams: input.streams ?? new Map(), trainings, profile, timeZone })
   if (intervals) sheets.push(intervals)
   return sheets
+}
+
+function strengthSheet(history: HistoryRecord[], timeZone: string): Sheet {
+  return {
+    name: 'Kracht',
+    columns: [
+      { header: 'Datum en tijd', type: 'datetime', width: 17 },
+      { header: 'Training', width: 34 },
+      { header: 'Oefening', width: 26 },
+      { header: 'Set', type: 'integer', width: 6 },
+      { header: 'Herhalingen', type: 'integer', width: 12 },
+      { header: 'Gewicht (kg)', type: 'number', width: 13 },
+    ],
+    rows: history.flatMap((h) => {
+      const done = new Map<string, number>()
+      return (h.sets ?? []).map((set) => {
+        const number = (done.get(set.exercise) ?? 0) + 1
+        done.set(set.exercise, number)
+        return [wallClockMs(h.startedAt, timeZone), h.name, set.exercise, number, set.reps, set.kg]
+      })
+    }),
+  }
 }
 
 function stravaSheet(activities: Activity[], timeZone: string): Sheet {

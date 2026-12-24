@@ -24,9 +24,9 @@ Bijgewerkt: 2026-12-10.
 | 2b | Scherm Pas: stappen per minuut en staplengte uit Strava, met advies | PR 130 |
 | 2c | Jaardoel als vlucht over een echte route (ADR 0025) | af (PR 131) |
 | 2c2 | Dashboard met 3D-lichaam | af (PR 132) |
-| 2d | Sportfilter en sport kiezen bij loggen | deze PR |
-| 3 | Voortgang per sport | open |
-| 4 | Kracht: sets en herhalingen | open |
+| 2d | Sportfilter en sport kiezen bij loggen | af (PR 133) |
+| 3 | Voortgang per sport | deze PR |
+| 4 | Kracht: sets en herhalingen | deze PR |
 
 ## Kaart bij een loopje
 

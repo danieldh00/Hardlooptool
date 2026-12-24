@@ -20,3 +20,22 @@ test('logs a walk by hand and finds it back under its sport', async ({ page }) =
   await expect(list).toHaveCount(1)
   await expect(list).toContainText('5 km · 12:00 /km')
 })
+
+test('saves a set during a strength training and shows it under progress', async ({ page }) => {
+  await mockApi(page)
+  await page.goto('/#/run/preset%3Astrength-kettlebell-1')
+  await page.locator('[data-act=go]').click()
+  await page.locator('[data-act=skip]').click()
+  const save = page.getByRole('button', { name: 'Set bewaren' })
+  if (!(await save.isVisible())) await page.locator('[data-act=skip]').click()
+  await page.getByRole('button', { name: 'Zwaarder' }).click()
+  await save.click()
+  await expect(page.getByRole('button', { name: 'Set bewaard' })).toBeVisible()
+
+  page.on('dialog', (dialog) => void dialog.accept())
+  await page.locator('[data-act=stop]').click()
+  await expect(page.locator('.set-row')).toHaveCount(1)
+  await page.getByRole('button', { name: 'Opslaan' }).click()
+  await page.goto('/#/progress?sport=strength')
+  await expect(page.locator('.lifts')).toContainText('Beste set: 10 x 1 kg')
+})

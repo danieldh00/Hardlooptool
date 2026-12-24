@@ -5,6 +5,7 @@ import ChipTag from '@/components/ui/ChipTag.vue'
 import { computed, ref } from 'vue'
 
 import AppButton from '@/components/ui/AppButton.vue'
+import SportFilter from '@/components/SportFilter.vue'
 import WeekOverview from '@/components/WeekOverview.vue'
 import { syncNow } from '@/composables/useAppState'
 import { exportExcel } from '@/composables/useExport'
@@ -43,7 +44,7 @@ function remove(id: string): void {
     <div class="head-actions">
       <AppButton
         size="small"
-        to="/progress"
+        :to="sport ? `/progress?sport=${sport}` : '/progress'"
       >
         <AppIcon name="chart" /> Progressie
       </AppButton>
@@ -54,31 +55,11 @@ function remove(id: string): void {
         + Training toevoegen
       </AppButton>
     </div>
-    <div
-      v-if="sports.length > 1"
-      class="sport-filter"
-      role="group"
-      aria-label="Toon sport"
-      data-layout-scroll-x
-    >
-      <button
-        type="button"
-        :aria-pressed="sport === null"
-        @click="sport = null"
-      >
-        Alles
-      </button>
-      <button
-        v-for="kind in sports"
-        :key="kind"
-        type="button"
-        :aria-pressed="sport === kind"
-        :style="{ '--c': SPORT_COLORS[kind] }"
-        @click="sport = kind"
-      >
-        {{ SPORT_NAMES[kind] }}
-      </button>
-    </div>
+    <SportFilter
+      v-model="sport"
+      :sports="sports"
+      all
+    />
     <WeekOverview
       :workouts="shown"
       :sport="sport ?? (sports.length === 1 ? sports[0] : null)"
