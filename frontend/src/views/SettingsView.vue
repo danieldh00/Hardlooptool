@@ -19,6 +19,7 @@ import HealthSettings from './settings/HealthSettings.vue'
 import PushSettings from './settings/PushSettings.vue'
 import SignalsSettings from './settings/SignalsSettings.vue'
 import StravaSettings from './settings/StravaSettings.vue'
+import GarminSettings from './settings/GarminSettings.vue'
 import VersionSettings from './settings/VersionSettings.vue'
 import WeatherSettings from './settings/WeatherSettings.vue'
 
@@ -39,6 +40,7 @@ const pages = computed<Record<string, Page>>(() => ({
   signalen: { icon: 'volume', title: 'Signalen en geluid', group: 'Training', hint: 'Piepjes, spraak, trillen, scherm uit', component: SignalsSettings },
   weer: { icon: 'cloud', title: 'Weer', group: 'Training', hint: weatherPlace.value ? weatherPlace.value.name : 'Nog geen plaats', component: WeatherSettings },
   strava: { icon: 'activity', title: 'Strava', group: 'Koppelingen', hint: 'Loopjes automatisch ophalen', component: StravaSettings },
+  garmin: { icon: 'activity', title: 'Garmin', group: 'Koppelingen', hint: 'Persoonlijke API-sleutel', component: GarminSettings },
   health: { icon: 'heart', title: 'Apple Health import', group: 'Koppelingen', hint: 'Oude loopjes importeren', component: HealthSettings },
   meldingen: { icon: 'bell', title: 'Meldingen', group: 'Planning en meldingen', hint: 'Pushmeldingen op dit toestel', component: PushSettings },
   agenda: { icon: 'calendar', title: 'Agenda', group: 'Planning en meldingen', hint: 'Abonneerlink en Microsoft 365', component: AgendaSettings },
