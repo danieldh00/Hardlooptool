@@ -28,7 +28,8 @@ Bijgewerkt: 2026-12-10.
 | 3 | Voortgang per sport | af (PR 134) |
 | 4 | Kracht: sets en herhalingen | af (PR 134) |
 | 5 | Paars eruit (donkerblauw met groen), titel vrij van statusbalk en appnaam | af (PR 135) |
-| 6 | Nieuw hoofd voor de atleet (man en vrouw), labels op het Dashboard | deze PR |
+| 6 | Nieuw hoofd voor de atleet (man en vrouw), labels op het Dashboard | af (PR 136) |
+| 7 | App ververst zichzelf bij een nieuwe versie | deze PR |
 
 ## Kaart bij een loopje
 
