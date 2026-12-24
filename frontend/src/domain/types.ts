@@ -1,3 +1,4 @@
+import type { SportKind } from './sport'
 import type { TrainingRecord } from './workout'
 
 /** Sync metadata shared by all stored records. */
@@ -31,6 +32,8 @@ export interface HistoryRecord extends SyncMeta {
   avgHr?: number | null
   stepLog?: StepLog | null
   activityId?: string | null
+  /** Missing means run. */
+  sport?: SportKind
 }
 
 /** A server-only activity (Strava or Apple Health). */

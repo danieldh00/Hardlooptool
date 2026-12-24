@@ -15,6 +15,15 @@ Bijgewerkt: 2026-12-10.
 | 4 | Cutover | plan in `docs/CUTOVER.md`; servertaak 0010 (controle en omzetten) klaar; Daniël draait hem |
 | 5 | Oude code verwijderen | wacht op expliciet akkoord |
 
+## Workout tracker (alle sporten)
+
+| Stap | Inhoud | Stand |
+|---|---|---|
+| 1 | Veld `sport` op trainingen en geschiedenis (leeg = hardlopen), vertaling van Strava- en Garmin-namen | deze PR |
+| 2 | Nieuw ontwerp, sportfilter en sport kiezen bij loggen | mockup, wacht op keuze Daniël |
+| 3 | Voortgang per sport | open |
+| 4 | Kracht: sets en herhalingen | open |
+
 ## Prestatie
 
 Budget en meting: `docs/PRESTATIE.md` (CI-job `Perf`). Hoofdbundel 44,8 KB gzip; eerste lading niet trager dan 1,2x de oude app.

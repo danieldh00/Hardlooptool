@@ -22,6 +22,7 @@ final class TrainingCollection implements SyncCollection
             'planId' => ['plan_id', 'text', true],
             'plannedDates' => ['planned_dates', 'json', true],
             'plannedTimes' => ['planned_times', 'json', true],
+            'sport' => ['sport', 'text', true],
         ]);
     }
 
