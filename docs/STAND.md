@@ -15,6 +15,15 @@ Bijgewerkt: 2026-12-10.
 | 4 | Cutover | plan in `docs/CUTOVER.md`; servertaak 0010 (controle en omzetten) klaar; Daniël draait hem |
 | 5 | Oude code verwijderen | wacht op expliciet akkoord |
 
+## Workout tracker (alle sporten)
+
+| Stap | Inhoud | Stand |
+|---|---|---|
+| 1 | Veld `sport` op trainingen en geschiedenis (leeg = hardlopen), vertaling van Strava- en Garmin-namen | deze PR |
+| 2 | Nieuw ontwerp, sportfilter en sport kiezen bij loggen | mockup, wacht op keuze Daniël |
+| 3 | Voortgang per sport | open |
+| 4 | Kracht: sets en herhalingen | open |
+
 ## Kaart bij een loopje
 
 Het analysescherm toont de GPS-lijn (`ll` in de streams) en de beschrijving uit Strava. Streams van vóór deze wijziging worden bij openen één keer opnieuw opgehaald. Garmin-activiteiten worden nog niet opgehaald en hebben dus geen kaart.

@@ -112,6 +112,31 @@ final class SyncTest extends TestCase
         $this->assertSame($response->json('trainings'), $this->getJson('/api/sync')->json('trainings'));
     }
 
+    public function test_sport_survives_the_round_trip_and_is_left_out_when_absent_or_unknown(): void
+    {
+        $this->signIn();
+
+        $response = $this->postJson('/api/sync', [
+            'trainings' => [$this->training(over: ['sport' => 'walk'])],
+            'history' => [
+                $this->runRecord(over: ['sport' => 'swim']),
+                $this->runRecord('run-00002'),
+                $this->runRecord('run-00003', ['sport' => 'quidditch']),
+            ],
+        ])->assertOk();
+
+        $this->assertSame('walk', $response->json('trainings.0.sport'));
+        $byId = [];
+        foreach ([0, 1, 2] as $index) {
+            $record = $this->recordAt($response, "history.{$index}");
+            $this->assertIsString($record['id']);
+            $byId[$record['id']] = $record;
+        }
+        $this->assertSame('swim', $byId['run-00001']['sport'] ?? null);
+        $this->assertArrayNotHasKey('sport', $byId['run-00002']);
+        $this->assertArrayNotHasKey('sport', $byId['run-00003']);
+    }
+
     public function test_ids_are_stored_as_uuid_v5_with_the_client_id_as_legacy_id(): void
     {
         $this->signIn();

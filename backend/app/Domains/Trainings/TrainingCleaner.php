@@ -2,6 +2,7 @@
 
 namespace App\Domains\Trainings;
 
+use App\Support\Sport;
 use App\Support\Sync\InvalidRecord;
 use App\Support\Sync\JsCompat;
 use App\Support\Sync\RecordMeta;
@@ -82,6 +83,10 @@ final class TrainingCleaner
             if (isset($input[$key]) && is_string($input[$key]) && preg_match('/^[A-Za-z0-9-]{1,40}$/', $input[$key]) === 1) {
                 $training[$key] = $input[$key];
             }
+        }
+        $sport = Sport::fromClient($input['sport'] ?? null);
+        if ($sport !== null) {
+            $training['sport'] = $sport->value;
         }
         $plannedDates = self::cleanDates($input['plannedDates'] ?? null);
         if ($plannedDates !== []) {

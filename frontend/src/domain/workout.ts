@@ -1,3 +1,4 @@
+import type { SportKind } from './sport'
 // Trainingsmodel: gedeeld tussen de browser (als gewoon <script>, zet
 // `window.Workout`) en de backend (`require()` vanuit backend/src/store.js).
 // Geen afhankelijkheden, geen DOM -- alleen pure functies, zodat de server
@@ -32,6 +33,8 @@ export interface Training {
   planId?: string
   plannedDates?: string[]
   plannedTimes?: Record<string, string>
+  /** Missing means run. */
+  sport?: SportKind
 }
 
 /** A stored record: training plus sync metadata. */

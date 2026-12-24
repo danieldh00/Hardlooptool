@@ -3,6 +3,7 @@
 namespace App\Domains\History;
 
 use App\Domains\Trainings\TrainingCleaner;
+use App\Support\Sport;
 use App\Support\Sync\InvalidRecord;
 use App\Support\Sync\JsCompat;
 use App\Support\Sync\RecordMeta;
@@ -55,7 +56,7 @@ final class HistoryCleaner
             'avgHr' => self::optionalInt($input['avgHr'] ?? null, 60, 230, 'gemiddelde hartslag'),
             'stepLog' => self::cleanStepLog($input['stepLog'] ?? null),
             'activityId' => RecordMeta::idOrNull($input['activityId'] ?? null),
-        ];
+        ] + (($sport = Sport::fromClient($input['sport'] ?? null)) !== null ? ['sport' => $sport->value] : []);
     }
 
     /**

@@ -31,6 +31,7 @@ final class HistoryCollection implements SyncCollection
             'avgHr' => ['avg_hr', 'int'],
             'stepLog' => ['step_log', 'json'],
             'activityId' => ['activity_ref', 'text'],
+            'sport' => ['sport', 'text', true],
         ]);
     }
 
