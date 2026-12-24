@@ -2,6 +2,7 @@
 import PageHeader from '@/components/ui/PageHeader.vue'
 import StatTile from '@/components/ui/StatTile.vue'
 import { ask } from '@/composables/useAsk'
+import { calories } from '@/composables/useAthlete'
 import { effortOf } from '@/studio/scene'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { computed, ref, watch } from 'vue'
@@ -265,6 +266,8 @@ const tiles = computed(() => {
   list.push({ value: Workout.formatDuration(Math.round(seconds)), label: 'Tijd' })
   if (pace) list.push({ value: Zones.formatPace(pace), unit: '/km', label: 'Tempo' })
   if (hr) list.push({ value: String(Math.round(hr)), unit: 'bpm', label: 'Hartslag' })
+  const burnt = calories(current)
+  if (burnt) list.push({ value: burnt.kcal.toLocaleString('nl-NL'), unit: 'kcal', label: burnt.estimated ? 'Calorieën, geschat' : 'Calorieën, via Strava' })
   return list
 })
 </script>

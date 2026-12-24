@@ -7,7 +7,8 @@ test('chooses a route on the globe and travels along it', async ({ page }) => {
   await mockApi(page)
   await page.route(/tiles\.maps\.eox\.at|amazonaws\.com/, (route) => route.abort())
   let saved: unknown = null
-  const day = new Date().toISOString().slice(0, 10)
+  // The app counts days in the time zone of the browser: near midnight that is already tomorrow in UTC terms.
+  const day = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' })
   await page.route('**/api/sync', (route) => {
     const body = route.request().postDataJSON() as { profile?: { journey?: unknown }[] }
     if (body.profile?.[0]) saved = body.profile[0]

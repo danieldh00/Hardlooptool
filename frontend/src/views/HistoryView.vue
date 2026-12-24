@@ -9,6 +9,7 @@ import SheetPanel from '@/components/ui/SheetPanel.vue'
 import ScreenScene from '@/components/ScreenScene.vue'
 import SportFilter from '@/components/SportFilter.vue'
 import WeekOverview from '@/components/WeekOverview.vue'
+import { calories, caloriesText } from '@/composables/useAthlete'
 import { syncNow } from '@/composables/useAppState'
 import { exportExcel } from '@/composables/useExport'
 import { allWorkouts, formatDate, formatTime, workoutLine } from '@/domain/app-data'
@@ -131,7 +132,7 @@ async function remove(id: string): Promise<void> {
               class="log-note"
             >{{ run.note }}</span>
           </div>
-          <b class="history-time">{{ formatDuration(run.elapsed) }}</b>
+          <b class="history-time">{{ formatDuration(run.elapsed) }}<small v-if="caloriesText(run)">{{ caloriesText(run) }}</small></b>
           <button
             type="button"
             class="round bare"
@@ -154,6 +155,17 @@ async function remove(id: string): Promise<void> {
       <template v-if="menu">
         <p class="session-about muted">
           {{ SPORT_NAMES[sportOf(menu)] }}, {{ formatDate(menu.startedAt) }} om {{ formatTime(menu.startedAt) }}{{ menu.activity ? `, via ${menu.activity.source === 'health' ? 'Apple Health' : 'Strava'}` : '' }}{{ menu.completed ? '' : `. Gestopt na ${formatDuration(menu.elapsed)} van ${formatDuration(menu.planned ?? 0)}` }}
+        </p>
+        <p class="session-about">
+          <template v-if="calories(menu)">
+            <strong>{{ caloriesText(menu) }}</strong>, {{ calories(menu)?.estimated ? 'geschat met je gewicht, de tijd en je snelheid' : 'volgens Strava' }}.
+          </template>
+          <RouterLink
+            v-else
+            to="/settings/atleet"
+          >
+            Vul je gewicht in voor de calorieën
+          </RouterLink>
         </p>
         <div class="sheet-menu">
           <AppButton

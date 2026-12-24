@@ -66,6 +66,8 @@ export interface Activity extends SyncMeta {
   /** As Strava lists it: one leg per minute for runs and walks. Missing when the watch sent no steps. */
   avgCadence?: number | null
   description?: string | null
+  /** As Strava shows them; 0 = Strava has none, missing = not looked up yet. */
+  calories?: number | null
 }
 
 /** App run joined with its matched activity, or an activity without an app run. */

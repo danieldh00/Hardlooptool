@@ -19,6 +19,7 @@ const athlete = ref(user?.athlete ?? undefined)
 const height = ref(user?.heightCm ?? Math.round(AVERAGE[athleteSex.value] * 100))
 const inseam = ref<string | number>(user?.inseamCm ?? '')
 const birthYear = ref<string | number>(user?.birthYear ?? '')
+const weight = ref<string | number>(user?.weightKg ?? '')
 const { busy, error, run } = useSubmit()
 
 const whole = (value: string | number): number | null => (value === '' ? null : Math.round(Number(value)))
@@ -33,7 +34,7 @@ watch(athlete, (value) => {
 })
 
 function save(): void {
-  const physique: Partial<Physique> = { heightCm: height.value, inseamCm: whole(inseam.value), birthYear: whole(birthYear.value) }
+  const physique: Partial<Physique> = { heightCm: height.value, inseamCm: whole(inseam.value), birthYear: whole(birthYear.value), weightKg: whole(weight.value) }
   void run(async () => {
     await changePhysique(physique)
     showToast('Opgeslagen')
@@ -78,6 +79,16 @@ function save(): void {
       :max="new Date().getFullYear() - 5"
     />
     <HintText>De Coach schat hiermee je maximale hartslag.</HintText>
+    <FormField
+      v-model="weight"
+      label="Gewicht in kg (mag leeg)"
+      name="weight"
+      type="number"
+      inputmode="numeric"
+      min="30"
+      max="250"
+    />
+    <HintText>Voor de calorieën per training. Heeft Strava een waarde, dan gaat die voor.</HintText>
     <HintText v-if="error">
       {{ error }}
     </HintText>

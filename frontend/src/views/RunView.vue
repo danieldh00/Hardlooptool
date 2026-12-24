@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { caloriesText } from '@/composables/useAthlete'
 import { ask } from '@/composables/useAsk'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
@@ -515,7 +516,7 @@ onBeforeUnmount(() => {
       {{ Workout.formatDuration(done.elapsed) }}
     </p>
     <p class="muted">
-      {{ done.name }}{{ done.completed ? '' : `, ${String(Math.round((done.elapsed / done.planned) * 100))}% van het schema` }}
+      {{ done.name }}{{ done.completed ? '' : `, ${String(Math.round((done.elapsed / done.planned) * 100))}% van het schema` }}<template v-if="done.saved && caloriesText(done.saved)">, {{ caloriesText(done.saved) }}</template>
     </p>
     <p
       v-if="done.elapsed < 30"
