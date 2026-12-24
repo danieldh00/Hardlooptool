@@ -18,6 +18,7 @@ const AthleteChoice = defineAsyncComponent(() => import('@/components/AthleteCho
 const tabs = [
   { to: '/', icon: 'home', label: 'Vandaag', name: 'home' },
   { to: '/plan', icon: 'plan', label: 'Plan', name: 'plan' },
+  { to: '/pas', icon: 'steps', label: 'Pas', name: 'pas' },
   { to: '/route', icon: 'route', label: 'Route', name: 'route' },
   { to: '/coach', icon: 'coach', label: 'Coach', name: 'coach' },
   { to: '/settings', icon: 'more', label: 'Meer', name: 'settings' },
@@ -27,7 +28,7 @@ const tabs = [
 const section = computed(() => (typeof route.name === 'string' ? route.name : ''))
 
 /** Screens with a desktop layout use the full content width; the rest stays a readable column. */
-const wide = computed(() => ['home', 'plan', 'route'].includes(section.value))
+const wide = computed(() => ['home', 'plan', 'route', 'pas'].includes(section.value))
 
 watch(
   () => route.name === 'run',
@@ -80,7 +81,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <header :class="['topbar', { over: section === 'home' }]">
+  <header :class="['topbar', { over: section === 'home' || section === 'pas' }]">
     <RouterLink
       to="/"
       class="brand"
@@ -102,7 +103,7 @@ onBeforeUnmount(() => {
   </div>
   <main
     id="app"
-    :class="{ wide, 'stage-top': section === 'home' }"
+    :class="{ wide, 'stage-top': section === 'home' || section === 'pas' }"
   >
     <RouterView />
   </main>

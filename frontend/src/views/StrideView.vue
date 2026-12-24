@@ -1,0 +1,235 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
+
+import { fetchActivityDetail } from '@/api/activities'
+import AppButton from '@/components/ui/AppButton.vue'
+import { athleteSex } from '@/composables/useAthlete'
+import { useMetronome } from '@/composables/useMetronome'
+import { formatDate } from '@/domain/app-data'
+import { sportFromProvider } from '@/domain/sport'
+import { stepAdvice, stepStats, type StepStats } from '@/domain/steps'
+import { Store, track } from '@/domain/storage'
+import { formatDuration } from '@/domain/workout'
+import { loadFigure } from '@/studio/figure'
+import { fitCanvas, runLoop } from '@/studio/scene'
+import { createStride, type StrideGoal } from '@/studio/stride'
+
+/** "Pas": the athlete runs with the steps per minute and step length the watch measured, next to the advice. */
+interface Session {
+  id: string
+  name: string
+  date: string
+  walking: boolean
+  stats: StepStats | null
+}
+
+const SHOWN = 6
+const sessions = ref<Session[]>([])
+const loading = ref(true)
+const failed = ref(false)
+const picked = ref('')
+const advised = ref(false)
+const slow = ref(false)
+const metronome = useMetronome()
+const canvas = useTemplateRef('canvas')
+const beat = useTemplateRef<HTMLElement>('beat')
+
+/** The latest runs and walks from Strava: only those carry the cadence of the watch. */
+const recent = computed(() => {
+  track()
+  return Store.activities
+    .all()
+    .filter((activity) => activity.source !== 'health' && activity.detail !== 'none' && ['run', 'walk', 'hike'].includes(sportFromProvider(activity.sport ?? 'Run')))
+    .sort((a, b) => b.startedAt - a.startedAt)
+    .slice(0, SHOWN)
+})
+
+const session = computed(() => sessions.value.find((item) => item.id === picked.value) ?? null)
+const stats = computed(() => session.value?.stats ?? null)
+const advice = computed(() => (stats.value ? stepAdvice(stats.value, session.value?.walking ?? false) : null))
+const hasGoal = computed(() => advice.value !== null && advice.value.cadence !== stats.value?.cadence)
+const shown = computed(() => {
+  if (!stats.value || !advice.value) return null
+  const source = advised.value ? advice.value : stats.value
+  return { cadence: source.cadence, length: source.length, pace: formatDuration(Math.round(1000 / ((source.cadence * source.length) / 60))) }
+})
+const goal = computed<StrideGoal>(() => ({
+  cadence: shown.value?.cadence ?? 170,
+  length: shown.value?.length ?? 1,
+  walking: session.value?.walking ?? false,
+  overstride: hasGoal.value && !advised.value,
+}))
+const bars = computed(() => {
+  const values = stats.value?.perKm ?? []
+  if (values.length < 2 || !advice.value) return null
+  const low = Math.min(...values, advice.value.cadence) - 6
+  const high = Math.max(...values, advice.value.cadence) + 3
+  const height = (value: number): number => ((value - low) / (high - low)) * 100
+  return { items: values.map((value) => ({ value, height: height(value) })), goal: hasGoal.value ? height(advice.value.cadence) : null, label: `Stappen per minuut per kilometer: ${values.join(', ')}` }
+})
+
+let ticket = 0
+async function load(): Promise<void> {
+  const mine = ++ticket
+  const results = await Promise.all(
+    recent.value.map(async (activity): Promise<Session | 'error'> => {
+      const walking = sportFromProvider(activity.sport ?? 'Run') !== 'run'
+      try {
+        const { streams } = await fetchActivityDetail(activity.id)
+        return { id: activity.id, name: activity.name, date: formatDate(activity.startedAt), walking, stats: streams ? stepStats(streams, walking) : null }
+      } catch {
+        return 'error'
+      }
+    }),
+  )
+  if (mine !== ticket) return
+  failed.value = results.length > 0 && results.every((result) => result === 'error')
+  sessions.value = results.filter((result): result is Session => result !== 'error' && result.stats !== null)
+  if (!session.value) picked.value = sessions.value[0]?.id ?? ''
+  loading.value = false
+}
+// Compare ids: a background sync hands out new objects for the same activities.
+watch(() => recent.value.map((activity) => activity.id).join(), load, { immediate: true })
+watch(picked, () => {
+  advised.value = false
+  metronome.stop()
+})
+
+const stride = createStride(goal.value)
+let stop: (() => void) | undefined
+onMounted(() => {
+  void loadFigure()
+  stop = runLoop((dt, quality, still) => {
+    if (!canvas.value) return
+    const c = fitCanvas(canvas.value, quality)
+    if (!c) return
+    stride.scene.sex = athleteSex.value
+    stride.draw(c, canvas.value.clientWidth, canvas.value.clientHeight, goal.value, dt, slow.value, still)
+    if (beat.value) beat.value.style.transform = `scale(${1 + stride.pulse * 0.9})`
+  })
+})
+onBeforeUnmount(() => stop?.())
+
+function toggleBeat(): void {
+  if (metronome.playing.value) metronome.stop()
+  else if (advice.value) metronome.start(advice.value.cadence)
+}
+</script>
+
+<template>
+  <div class="stride">
+    <div
+      class="stride-scene"
+      data-layout-ignore
+    >
+      <canvas
+        ref="canvas"
+        role="img"
+        aria-label="Atleet die loopt met jouw stappen per minuut en staplengte"
+      />
+      <div
+        v-if="shown"
+        class="stride-numbers"
+      >
+        <p class="stride-main">
+          <strong>{{ shown.cadence }}</strong>
+          <span><i ref="beat" />stappen per minuut</span>
+        </p>
+        <p><strong>{{ shown.length.toFixed(2).replace('.', ',') }} m</strong><span>per stap</span></p>
+        <p><strong>{{ shown.pace }}</strong><span>per kilometer</span></p>
+      </div>
+    </div>
+    <div
+      v-if="session && advice && stats"
+      class="stride-info"
+    >
+      <div
+        v-if="hasGoal"
+        class="stride-switch"
+        role="group"
+        aria-label="Vergelijk"
+      >
+        <button
+          type="button"
+          :aria-pressed="!advised"
+          @click="advised = false"
+        >
+          Zo loop je nu
+        </button>
+        <button
+          type="button"
+          :aria-pressed="advised"
+          @click="advised = true"
+        >
+          Zo is het advies
+        </button>
+      </div>
+      <h1>{{ advice.title }}</h1>
+      <p>{{ advice.text }}</p>
+      <div class="stride-actions">
+        <AppButton
+          variant="primary"
+          @click="toggleBeat"
+        >
+          {{ metronome.playing.value ? 'Stop de maat' : `Loop op de maat van ${String(advice.cadence)}` }}
+        </AppButton>
+        <AppButton
+          :aria-pressed="slow"
+          @click="slow = !slow"
+        >
+          Vertraagd
+        </AppButton>
+      </div>
+      <section v-if="bars">
+        <h2>Per kilometer</h2>
+        <div
+          class="stride-bars"
+          role="img"
+          :aria-label="bars.label"
+        >
+          <i
+            v-for="(bar, index) in bars.items"
+            :key="index"
+            :style="{ height: `${String(bar.height)}%` }"
+          ><b v-if="bars.items.length <= 10">{{ bar.value }}</b></i>
+          <em
+            v-if="bars.goal !== null"
+            :style="{ bottom: `${String(bars.goal)}%` }"
+          ><span>advies {{ advice.cadence }}</span></em>
+        </div>
+      </section>
+      <section>
+        <h2>Gemeten trainingen</h2>
+        <div class="stride-sessions">
+          <button
+            v-for="item in sessions"
+            :key="item.id"
+            type="button"
+            :aria-pressed="item.id === picked"
+            @click="picked = item.id"
+          >
+            <span><strong>{{ item.name }}</strong>{{ item.date }}</span><b>{{ item.stats?.cadence }}</b>
+          </button>
+        </div>
+      </section>
+    </div>
+    <div
+      v-else
+      class="stride-info"
+    >
+      <h1>{{ loading ? 'Stappen ophalen' : failed ? 'Geen verbinding' : 'Nog geen stappen gemeten' }}</h1>
+      <p v-if="loading">
+        De app leest de cadans uit je laatste trainingen.
+      </p>
+      <p v-else-if="failed">
+        Je trainingen zijn nu niet op te halen. Probeer het straks opnieuw.
+      </p>
+      <template v-else>
+        <p>Loop of wandel met een horloge dat je stappen telt en laat de training in Strava zetten. Daarna zie je hier je stappen per minuut, je staplengte en advies.</p>
+        <AppButton to="/settings/strava">
+          Strava bekijken
+        </AppButton>
+      </template>
+    </div>
+  </div>
+</template>

@@ -10,7 +10,7 @@ describe('app shell in index.html', () => {
   it('has the same tabs as App.vue', () => {
     const fromApp = [...app.matchAll(/\{ to: '([^']+)', icon: '[^']+', label: '([^']+)'/g)].map((m) => [m[1], m[2]])
     const fromHtml = [...html.matchAll(/<a href="#([^"]+)"><span[^>]*>.*?<\/span>([^<]+)<\/a>/g)].map((m) => [m[1], m[2]])
-    expect(fromApp).toHaveLength(5)
+    expect(fromApp).toHaveLength(6)
     // The brand link ("#/") has no icon span, so only the tab links match.
     expect(fromHtml).toEqual(fromApp)
   })
