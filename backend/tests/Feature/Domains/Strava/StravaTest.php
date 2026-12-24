@@ -296,7 +296,7 @@ final class StravaTest extends TestCase
             ]),
             'www.strava.com/api/v3/athlete' => Http::response(['shoes' => []]),
             'www.strava.com/api/v3/activities/111/streams*' => $streams === null ? Http::response([], 500) : Http::response($streams),
-            'www.strava.com/api/v3/activities/111' => Http::response(['laps' => [], 'description' => $description]),
+            'www.strava.com/api/v3/activities/111' => Http::response(['laps' => [], 'description' => $description, 'calories' => 63.4]),
         ]);
     }
 
@@ -317,6 +317,33 @@ final class StravaTest extends TestCase
         // A later sync gets no description in the list and must keep the stored one.
         $this->postJson('/api/strava/sync')->assertOk();
         $this->getJson('/api/activities/strava-111/detail')->assertOk()->assertJsonPath('activity.description', "Rustig rondje\nMet wind mee");
+    }
+
+    public function test_calories_come_from_the_details_and_survive_the_next_sync(): void
+    {
+        $this->connect();
+        $this->fakeRun(['time' => ['data' => [0, 200]], 'distance' => ['data' => [0, 800]]]);
+        $this->actingAs(User::factory()->create())->postJson('/api/strava/sync')->assertOk();
+        $this->postJson('/api/strava/sync')->assertOk();
+
+        $this->getJson('/api/activities/strava-111/detail')->assertOk()->assertJsonPath('activity.calories', 63);
+    }
+
+    public function test_background_sync_adds_calories_to_activities_stored_without_them(): void
+    {
+        $this->travelTo('2026-12-24T12:00:00Z');
+        $this->connect();
+        $this->fakeRun(null);
+        app(ActivityWriter::class)->write([
+            ['id' => 'strava-111', 'updatedAt' => 1, 'name' => 'Loop', 'startedAt' => 1764572400000, 'distance' => 800, 'detail' => 'ok', 'laps' => [['start' => 0, 'end' => 200, 'distance' => 800]]],
+        ]);
+
+        app(StravaSync::class)->sync(background: true);
+
+        $row = DB::table('activities')->where('legacy_id', 'strava-111')->first(['calories', 'detail', 'laps']);
+        $this->assertSame(63, $row?->calories);
+        $this->assertSame('ok', $row->detail);
+        $this->assertNotNull($row->laps);
     }
 
     public function test_streams_stored_without_gps_are_fetched_once_more_on_open(): void

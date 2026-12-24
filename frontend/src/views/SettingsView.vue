@@ -39,7 +39,7 @@ interface Page {
   note?: boolean
 }
 const pages = computed<Record<string, Page>>(() => ({
-  atleet: { icon: 'body', title: 'Jouw atleet', group: 'Training', hint: 'Man of vrouw, lengte, beenlengte, geboortejaar', component: AthleteSettings },
+  atleet: { icon: 'body', title: 'Jouw atleet', group: 'Training', hint: 'Man of vrouw, lengte, gewicht, geboortejaar', component: AthleteSettings },
   weergave: { icon: 'palette', title: 'Weergave', group: 'Training', hint: 'Wat je ziet, en de kleuren', component: DisplaySettings },
   signalen: { icon: 'volume', title: 'Signalen en geluid', group: 'Training', hint: 'Piepjes, spraak, trillen, scherm uit', component: SignalsSettings },
   weer: { icon: 'cloud', title: 'Weer', group: 'Training', hint: weatherPlace.value ? weatherPlace.value.name : 'Nog geen plaats', component: WeatherSettings },

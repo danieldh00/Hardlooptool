@@ -90,6 +90,12 @@ final class StravaSync
                     $this->fetchDetail($tokens, $id);
                     $detailed++;
                 }
+                foreach ($background ? $this->writer->withoutCalories(self::BACKGROUND_DETAIL_BATCH) : [] as $id) {
+                    if ($this->client->quotaLow() || RecordMeta::nowMs() - $startedAt > self::DETAIL_SECONDS * 1000) {
+                        break;
+                    }
+                    $this->fetchCalories($tokens, $id);
+                }
             } catch (StravaException $e) {
                 // Limit reached or Strava briefly away: the next sync continues.
                 $this->log->write('strava', 'warn', 'Details ophalen gestopt: '.$e->getMessage());
@@ -109,7 +115,7 @@ final class StravaSync
         });
     }
 
-    /** True while old activities are still to be fetched or still lack laps and streams. */
+    /** True while old activities are still to be fetched or still lack laps, streams or calories. */
     public function pending(): bool
     {
         $tokens = $this->client->tokens();
@@ -117,7 +123,7 @@ final class StravaSync
             return false;
         }
 
-        return ! self::backfillDone($tokens) || $this->writer->withoutDetail(1) !== [];
+        return ! self::backfillDone($tokens) || $this->writer->withoutDetail(1) !== [] || $this->writer->withoutCalories(1) !== [];
     }
 
     /**
@@ -251,7 +257,7 @@ final class StravaSync
             if ($known !== null) {
                 $record['updatedAt'] = max($stamp, $known['updatedAt'] + 1);
                 if (! $known['deleted'] && $known['detail'] !== null) {
-                    $record += ['laps' => $known['laps'], 'bestEfforts' => $known['bestEfforts'], 'detail' => $known['detail'], 'description' => $known['description']];
+                    $record += ['laps' => $known['laps'], 'bestEfforts' => $known['bestEfforts'], 'detail' => $known['detail'], 'description' => $known['description'], 'calories' => $known['calories']];
                 }
             }
             $records[] = $record;
@@ -352,8 +358,34 @@ final class StravaSync
             'laps' => $laps,
             'bestEfforts' => $streams !== null ? StreamAnalysis::bestEfforts($streams) : null,
             'description' => is_array($full) && is_string($full['description'] ?? null) ? $full['description'] : ($known['description'] ?? null),
+            'calories' => self::calories($full),
             'detail' => $streams !== null ? 'ok' : 'none',
         ]]);
+    }
+
+    /**
+     * Only the calories, for an activity whose details were stored before they were kept (1 request).
+     *
+     * @param  array<mixed, mixed>  $tokens
+     */
+    private function fetchCalories(array $tokens, string $id): void
+    {
+        $sid = preg_replace('/^strava-/', '', $id) ?? '';
+        $full = preg_match('/^\d{1,20}$/', $sid) === 1 ? $this->client->get($tokens, "/activities/{$sid}", allow404: true) : null;
+        $known = $this->writer->existing([$id])[$id] ?? null;
+        $this->writer->write([[
+            ...$this->activity($id),
+            'updatedAt' => max(RecordMeta::nowMs(), ($known['updatedAt'] ?? 0) + 1),
+            'calories' => self::calories($full),
+        ]]);
+    }
+
+    /** Calories of a detailed activity; 0 when Strava has none, so it is not asked again. */
+    private static function calories(mixed $full): int
+    {
+        $value = is_array($full) ? ($full['calories'] ?? null) : null;
+
+        return is_numeric($value) && $value > 0 ? (int) round((float) $value) : 0;
     }
 
     /**

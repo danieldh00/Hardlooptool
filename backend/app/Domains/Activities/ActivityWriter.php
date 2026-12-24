@@ -37,14 +37,14 @@ final class ActivityWriter
      * Stored detail (laps, best efforts) and version of known activities, so a re-sync keeps them.
      *
      * @param  list<string>  $ids  client ids
-     * @return array<string, array{updatedAt: int, deleted: bool, source: string|null, detail: string|null, description: string|null, laps: mixed, bestEfforts: mixed}>
+     * @return array<string, array{updatedAt: int, deleted: bool, source: string|null, detail: string|null, description: string|null, calories: int|null, laps: mixed, bestEfforts: mixed}>
      */
     public function existing(array $ids): array
     {
         $out = [];
         foreach (array_chunk($ids, 500) as $chunk) {
             $rows = DB::table('activities')->whereIn('legacy_id', $chunk)
-                ->selectRaw('legacy_id, deleted, source, detail, description, laps, best_efforts, (extract(epoch from updated_at) * 1000)::bigint as updated_ms')
+                ->selectRaw('legacy_id, deleted, source, detail, description, calories, laps, best_efforts, (extract(epoch from updated_at) * 1000)::bigint as updated_ms')
                 ->get();
             foreach ($rows as $row) {
                 $out[self::text($row->legacy_id)] = [
@@ -53,6 +53,7 @@ final class ActivityWriter
                     'source' => is_string($row->source) ? $row->source : null,
                     'detail' => is_string($row->detail) ? $row->detail : null,
                     'description' => is_string($row->description) ? $row->description : null,
+                    'calories' => is_numeric($row->calories) ? (int) $row->calories : null,
                     'laps' => is_string($row->laps) ? json_decode($row->laps, true) : null,
                     'bestEfforts' => is_string($row->best_efforts) ? json_decode($row->best_efforts, true) : null,
                 ];
@@ -117,6 +118,19 @@ final class ActivityWriter
     public function withoutDetail(int $limit): array
     {
         $ids = DB::table('activities')->where('deleted', false)->where('source', '!=', 'health')->whereNull('detail')
+            ->orderByDesc('started_at')->limit($limit)->pluck('legacy_id')->all();
+
+        return array_values(array_map(static fn (mixed $id): string => self::text($id), $ids));
+    }
+
+    /**
+     * Strava activities with details from before calories were kept, newest first.
+     *
+     * @return list<string> client ids
+     */
+    public function withoutCalories(int $limit): array
+    {
+        $ids = DB::table('activities')->where('deleted', false)->where('source', '!=', 'health')->whereNotNull('detail')->whereNull('calories')
             ->orderByDesc('started_at')->limit($limit)->pluck('legacy_id')->all();
 
         return array_values(array_map(static fn (mixed $id): string => self::text($id), $ids));
