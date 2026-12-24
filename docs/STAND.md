@@ -27,7 +27,8 @@ Bijgewerkt: 2026-12-10.
 | 2d | Sportfilter en sport kiezen bij loggen | af (PR 133) |
 | 3 | Voortgang per sport | af (PR 134) |
 | 4 | Kracht: sets en herhalingen | af (PR 134) |
-| 5 | Paars eruit (donkerblauw met groen), titel vrij van statusbalk en appnaam | deze PR |
+| 5 | Paars eruit (donkerblauw met groen), titel vrij van statusbalk en appnaam | af (PR 135) |
+| 6 | Nieuw hoofd voor de atleet (man en vrouw), labels op het Dashboard | deze PR |
 
 ## Kaart bij een loopje
 

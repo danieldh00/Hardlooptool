@@ -1,5 +1,5 @@
 /** Types of the WebGL athlete (body.js). */
-export interface BodyMeta { n: number; i: number; parts: (string | number)[][] }
+export interface BodyMeta { n: number; points: number; i: number; parts: (string | number)[][] }
 /** What to draw: turn, size and place of the figure, and which muscle group is selected (-1 = all). */
 export interface BodyState {
   sex: number

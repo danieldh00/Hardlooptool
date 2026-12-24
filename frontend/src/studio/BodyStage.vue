@@ -22,11 +22,11 @@ const selected = defineModel<number>({ required: true })
 
 /** Bone, offset from it, side of the screen and height of the label. */
 const PLACES: Record<number, { bone: number; offset: number[]; side: number; y: number }> = {
-  1: { bone: 7, offset: [-0.45, -0.15, 0.5], side: -1, y: 0.25 },
+  1: { bone: 7, offset: [-0.45, -0.15, 0.5], side: -1, y: 0.28 },
   2: { bone: 2, offset: [0.5, 1.6, 1.45], side: 1, y: 0.19 },
-  3: { bone: 1, offset: [0.7, 0.9, 1.3], side: -1, y: 0.38 },
-  4: { bone: 13, offset: [-0.35, -2.2, 1], side: 1, y: 0.45 },
-  5: { bone: 11, offset: [0.35, -1.5, -0.5], side: -1, y: 0.56 },
+  3: { bone: 1, offset: [0.7, 0.9, 1.3], side: -1, y: 0.4 },
+  4: { bone: 13, offset: [-0.35, -2.2, 1], side: 1, y: 0.54 },
+  5: { bone: 11, offset: [0.4, -2.1, -0.1], side: -1, y: 0.56 },
 }
 const KIT = { m: ['#e9ebee', '#17191d', '#30353d', '#d9dce0'], f: ['#54606c', '#17191d', '#30353d', '#d9dce0'] }
 const COOL = hex('#3fb6c8')

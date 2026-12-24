@@ -28,3 +28,7 @@ omzetting en is daarmee klaar.
 ## Aanvulling 24 december 2026: kleuren
 
 Daniël vindt het paars niet mooi. Thema A is nu donkerblauw met groen. De landschappen krijgen natuurlijke kleuren: groene heuvels en bomen, een bakstenen sportzaal. De naam van de app staat niet meer op schermen met een grote titel; de titel begint onder de statusbalk van de iPhone.
+
+## Aanvulling 24 december 2026: het hoofd
+
+Het half realistische gezicht viel af. Hoofd, haar, helm en badmuts zijn nu eigen vormen (uit afstandsvelden) op het bestaande lichaam; ogen, wenkbrauwen en mond worden getekend in de shader. Het model is 1,8 MB en wordt één keer geladen.

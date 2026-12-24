@@ -542,6 +542,8 @@ const BUILD = {
   f: { size: 0.95, hip: 0.118, waist: 0.084, chest: 0.108, neck: 0.043, arm: 0.84, leg: 1, jaw: 0.9, short: 0.4 },
 }
 const Fig = {
+  max: 1100, // largest size of the figure in pixels
+  roomy: 0, // frames in a row that the canvas was too large
   on: false,
   cv: null,
   body: null,
@@ -564,6 +566,17 @@ const KITS = {
   strength: [['#8d959e', '#1a1c21', '#d9dce0', '#2b2f36'], ['#22262c', '#33383f', '#d9dce0', '#2b2f36']],
   mobility: [['#7d8894', '#23272d', '#23272d', '#23272d'], ['#5b6772', '#23272d', '#23272d', '#23272d']],
 }
+// The whole canvas is cleared and copied every frame, so it is no larger than the figure needs.
+function figureSize(n) {
+  const size = Math.min(Fig.max, Math.ceil(n / 128) * 128),
+    now = Fig.cv.width
+  Fig.roomy = now > size * 1.3 ? Fig.roomy + 1 : 0
+  if (now < size || Fig.roomy > 20) {
+    Fig.cv.width = Fig.cv.height = size
+    Fig.roomy = 0
+  }
+  return n
+}
 function athlete3(c, ox, oy, u, P, w, pal, S) {
   const F = Fig.body,
     B = Fig.B,
@@ -581,7 +594,7 @@ function athlete3(c, ox, oy, u, P, w, pal, S) {
   const k = c.getTransform(),
     sf = Math.hypot(k.a, k.b),
     span = 2.7 * u,
-    n = Math.min(Fig.cv.width, Math.ceil(span * sf))
+    n = figureSize(Math.min(Fig.max, Math.ceil(span * sf)))
   B.vp = n
   B.H = n / 860
   B.sc = 1 / 1.35
