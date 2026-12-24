@@ -3,11 +3,13 @@
 use App\Domains\Account\EndOtherSessionsController;
 use App\Domains\Account\MeController;
 use App\Domains\Account\UpdateAthleteController;
+use App\Domains\Account\UpdatePhysiqueController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth:sanctum', 'throttle:60,1'])->group(function (): void {
     Route::get('/me', MeController::class)->name('account.me');
     Route::put('/me/athlete', UpdateAthleteController::class)->name('account.me.athlete');
+    Route::put('/me/physique', UpdatePhysiqueController::class)->name('account.me.physique');
 });
 
 // "Overal elders uitloggen" (ADR 0030): only ever reduces access, so no password confirmation; a tight limit instead.

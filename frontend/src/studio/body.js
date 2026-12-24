@@ -358,7 +358,9 @@ export const makeBody = (A, raw) => {
         J = A.jm.map((v, i) => v.map((q, k) => lerp(q, A.jf[i][k], B.sex))),
         sub = (a, b) => a.map((v, i) => v - b[i]),
         len = (a, b) => Math.hypot(...sub(J[a], J[b])),
-        k = 8.7 / (len(13, 14) + len(14, 15)),
+        long = o.leg ?? 1, // length of the legs against the rest of the body
+        size = (i) => (i === 10 || i === 11 || i === 13 || i === 14 ? long : 1),
+        k = 8.7 / (len(13, 14) + len(14, 15)) / long,
         Rw = [],
         O = []
       const tw = clamp(Math.sin(n1) - Math.sin(f1), -1.4, 1.4) * (o.twist ?? 0.13),
@@ -366,7 +368,7 @@ export const makeBody = (A, raw) => {
       Rw[0] = mm(rx(to * hip), ry(-tw))
       O[0] = [0, 0, 0]
       const chain = (i, p, R) => {
-        O[i] = mv(Rw[p], sub(J[i], J[p])).map((v, q) => v + O[p][q])
+        O[i] = mv(Rw[p], sub(J[i], J[p])).map((v, q) => v * size(p) + O[p][q])
         Rw[i] = R
       }
       chain(1, 0, mm(rx(to * 0.8), ry(tw * 0.3)))
@@ -405,9 +407,12 @@ export const makeBody = (A, raw) => {
       this.J3 = (i) => O[i].map((v, q) => (v - mid[q]) * K)
       this.end = (i, v) => mv(Rw[i], v).map((q, n) => (q + O[i][n] - mid[n]) * K)
       for (let i = 0; i < NB; i++) {
-        const T = sub(O[i], mv(Rw[i], J[i]))
+        const T = sub(
+          O[i],
+          mv(Rw[i], J[i]).map((v) => v * size(i)),
+        )
         for (let r = 0; r < 3; r++) {
-          for (let c = 0; c < 3; c++) mats[i * 12 + r * 4 + c] = Rw[i][r * 3 + c] * K
+          for (let c = 0; c < 3; c++) mats[i * 12 + r * 4 + c] = Rw[i][r * 3 + c] * K * size(i)
           mats[i * 12 + r * 4 + 3] = (T[r] - mid[r]) * K + (r === 1 ? 0.92 + (o.y || 0) : 0)
         }
       }

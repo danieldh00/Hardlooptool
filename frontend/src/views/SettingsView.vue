@@ -13,6 +13,7 @@ import { session } from '@/session'
 
 import AccountSettings from './settings/AccountSettings.vue'
 import AgendaSettings from './settings/AgendaSettings.vue'
+import AthleteSettings from './settings/AthleteSettings.vue'
 import DisplaySettings from './settings/DisplaySettings.vue'
 import ExportSettings from './settings/ExportSettings.vue'
 import HealthSettings from './settings/HealthSettings.vue'
@@ -36,6 +37,7 @@ interface Page {
   note?: boolean
 }
 const pages = computed<Record<string, Page>>(() => ({
+  atleet: { icon: 'body', title: 'Jouw atleet', group: 'Training', hint: 'Man of vrouw, lengte, beenlengte, geboortejaar', component: AthleteSettings },
   weergave: { icon: 'palette', title: 'Weergave', group: 'Training', hint: 'Kleurthema van de app', component: DisplaySettings },
   signalen: { icon: 'volume', title: 'Signalen en geluid', group: 'Training', hint: 'Piepjes, spraak, trillen, scherm uit', component: SignalsSettings },
   weer: { icon: 'cloud', title: 'Weer', group: 'Training', hint: weatherPlace.value ? weatherPlace.value.name : 'Nog geen plaats', component: WeatherSettings },

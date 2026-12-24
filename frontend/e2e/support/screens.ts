@@ -21,6 +21,7 @@ export const screens: Screen[] = [
   { name: 'coach', path: '/#/coach', view: 'src/views/CoachView.vue' },
   { name: 'analyse', path: '/#/analyse/h-2', view: 'src/views/AnalysisView.vue' },
   { name: 'settings', path: '/#/settings', view: 'src/views/SettingsView.vue' },
+  { name: 'settings-atleet', path: '/#/settings/atleet', view: 'src/views/settings/AthleteSettings.vue' },
   { name: 'settings-signalen', path: '/#/settings/signalen', view: 'src/views/settings/SignalsSettings.vue' },
   { name: 'settings-strava', path: '/#/settings/strava', view: 'src/views/settings/StravaSettings.vue' },
   { name: 'settings-meldingen', path: '/#/settings/meldingen', view: 'src/views/settings/PushSettings.vue' },

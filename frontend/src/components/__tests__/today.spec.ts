@@ -3,13 +3,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { fakeApi, owner, stubFetch } from '@/__tests__/fake-api'
-import { athleteSex, athleteUnknown } from '@/composables/useAthlete'
+import { athleteSex, athleteStature, athleteUnknown, estimatedMaxHr, heightUnknown } from '@/composables/useAthlete'
 import { isoDay } from '@/domain/app-data'
 import { Store } from '@/domain/storage'
 import { forgetUser, refreshSession } from '@/session'
 import SceneStage from '@/studio/SceneStage.vue'
+import AthleteSettings from '@/views/settings/AthleteSettings.vue'
 
 import AthleteChoice from '../AthleteChoice.vue'
+import HeightPrompt from '../HeightPrompt.vue'
 import TodayStage from '../TodayStage.vue'
 
 const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<div />' } }, { path: '/run/:id', component: { template: '<div />' } }] })
@@ -90,6 +92,55 @@ describe('AthleteChoice', () => {
     await flushPromises()
     expect(wrapper.text()).not.toContain('Eén keer kiezen')
     expect(athleteUnknown.value).toBe(true)
+  })
+})
+
+describe('height', () => {
+  const nobody = { heightCm: null, inseamCm: null, birthYear: null, weightKg: null }
+  const signIn = (details: object): Promise<unknown> => refreshSession(fakeApi({ 'GET /api/me': [200, { ...owner, athlete: 'male', ...details }] }))
+
+  it('is asked once, stored with the account and drawn next to the rod', async () => {
+    await signIn(nobody)
+    const calls = stubFetch({ 'PUT /api/me/physique': [200, {}] })
+    expect(heightUnknown.value).toBe(true)
+    wrapper = mount(HeightPrompt)
+    play(3)
+    const canvas = wrapper.find('.height-wall canvas').element as HTMLCanvasElement
+    canvas.setPointerCapture = () => undefined
+    // 780 px high and 2.42 m in view: 30 px up is 10 cm.
+    for (const [name, y] of [['pointerdown', 400], ['pointermove', 370], ['pointerup', 370], ['pointermove', 100]] as const) canvas.dispatchEvent(new MouseEvent(name, { clientY: y }))
+    await flushPromises()
+    expect(wrapper.find('.height-wall strong').text()).toBe('1,91')
+    await wrapper.find('.btn.primary').trigger('click')
+    await flushPromises()
+    expect(calls).toContain('PUT /api/me/physique')
+    expect(heightUnknown.value).toBe(false)
+    expect(athleteStature.value).toEqual({ tall: 1.91, inseam: null })
+    expect(bad).toEqual([])
+  })
+
+  it('can be put off', async () => {
+    await signIn(nobody)
+    wrapper = mount(HeightPrompt)
+    await wrapper.findAll('.actions button')[1]?.trigger('click')
+    expect(Store.settings().heightAsked).toBe(true)
+  })
+
+  it('is not asked of a backend without the field', async () => {
+    await signIn({})
+    expect(heightUnknown.value).toBe(false)
+  })
+
+  it('is changed in the settings, with inseam and year of birth', async () => {
+    await signIn({ ...nobody, heightCm: 184 })
+    stubFetch({ 'PUT /api/me/physique': [200, {}] })
+    wrapper = mount(AthleteSettings)
+    await wrapper.find('input[name=inseam]').setValue('88')
+    await wrapper.find('input[name=birthYear]').setValue('1986')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(athleteStature.value).toEqual({ tall: 1.84, inseam: 0.88 })
+    expect(estimatedMaxHr(2026)).toBe(180)
   })
 })
 

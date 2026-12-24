@@ -121,6 +121,8 @@ export interface Settings {
   theme: 'A' | 'B' | 'C'
   /** Moving picture during a training; off saves battery. */
   liveScene: boolean
+  /** The question for the height was closed on this device; it can still be filled in under Meer. */
+  heightAsked: boolean
 }
 
 const DEFAULT_SETTINGS: Settings = {
@@ -138,6 +140,7 @@ const DEFAULT_SETTINGS: Settings = {
   routePrefs: null,
   theme: 'A',
   liveScene: true,
+  heightAsked: false,
 }
 
 /** The run in progress (position is derived from the wall clock, see CLAUDE.md "Hoe het lopen werkt"). */

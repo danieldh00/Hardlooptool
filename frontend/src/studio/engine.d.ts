@@ -26,6 +26,10 @@ export interface SceneState {
   fx?: number
   yaw?: number
   nopack?: boolean
+  /** Length of the legs against the rest of the body; 1 = the model itself. */
+  leg?: number
+  /** Size of the athlete against the scene, from the ground up. */
+  size?: number
 }
 export interface Layout { gy: number; u: number; cx: number }
 export interface Sport {

@@ -1,7 +1,9 @@
 /**
  * Steps per minute and step length from the watch, with advice.
  * No fixed 180 for everybody: only a low cadence at a running pace gets a small raise of 5 percent, which takes load off
- * hip and knee (Heiderscheit et al. 2011, PMID 20581720).
+ * hip and knee (Heiderscheit et al. 2011, PMID 20581720). What counts as low depends on height: tall runners take fewer
+ * steps (Burns et al. 2019, PMID 30543498: 1.2 steps per minute less per cm among 20 elite runners). That group is
+ * small and far from everyday running, so half of it is used.
  */
 export interface StepStreams {
   t: number[]
@@ -28,6 +30,8 @@ export interface StepAdvice {
 }
 
 const LOW_RUNNING_CADENCE = 168
+const REFERENCE_HEIGHT = 1.75
+const PER_METRE = 60
 const WALKING_GOAL = 120
 
 /** Null when the watch recorded no usable cadence. */
@@ -70,7 +74,13 @@ export function stepStats(streams: StepStreams, walking: boolean): StepStats | n
   }
 }
 
-export function stepAdvice(stats: StepStats, walking: boolean): StepAdvice {
+/** Below this a running cadence is low for somebody of this height (metres, null = unknown). */
+export function lowCadence(tall: number | null): number {
+  if (tall === null) return LOW_RUNNING_CADENCE
+  return Math.round(Math.min(176, Math.max(158, LOW_RUNNING_CADENCE - (tall - REFERENCE_HEIGHT) * PER_METRE)))
+}
+
+export function stepAdvice(stats: StepStats, walking: boolean, tall: number | null = null): StepAdvice {
   const { cadence, length, speed, perKm } = stats
   if (walking) {
     if (cadence >= WALKING_GOAL) return { cadence, length, title: 'Flink tempo.', text: `Met ${String(cadence)} stappen per minuut wandel je stevig door. Houd dit vast.` }
@@ -78,8 +88,8 @@ export function stepAdvice(stats: StepStats, walking: boolean): StepAdvice {
     const goal = Math.min(WALKING_GOAL, cadence + 8)
     return { cadence: goal, length, title: 'Lekker tempo.', text: `Je zet ${String(cadence)} stappen per minuut. Wil je er meer uithalen? Ga naar ${String(goal)} en houd je pas even lang. Je armen geven het ritme aan.` }
   }
-  if (cadence >= LOW_RUNNING_CADENCE) {
-    return { cadence, length, title: 'Zo houden.', text: `${String(cadence)} stappen per minuut past goed bij dit tempo. Sneller worden komt nu uit kracht in je afzet; je pas wordt dan vanzelf langer.` }
+  if (cadence >= lowCadence(tall)) {
+    return { cadence, length, title: 'Zo houden.', text: `${String(cadence)} stappen per minuut past goed bij dit tempo${tall === null ? '' : ' en je lengte'}. Sneller worden komt nu uit kracht in je afzet; je pas wordt dan vanzelf langer.` }
   }
   const goal = Math.round(cadence * 1.05)
   const shorter = Math.round((length - (speed * 60) / goal) * 100)

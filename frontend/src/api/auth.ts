@@ -14,7 +14,13 @@ export interface Me {
   email: string
   /** The athlete the app draws; null = not asked yet, missing = a backend from before the choice existed. */
   athlete?: Athlete | null
+  /** Build of the person; null = not filled in, missing = a backend from before these fields. */
+  heightCm?: number | null
+  inseamCm?: number | null
+  birthYear?: number | null
+  weightKg?: number | null
 }
+export type Physique = Required<Pick<Me, 'heightCm' | 'inseamCm' | 'birthYear' | 'weightKg'>>
 export interface LoginResult {
   two_factor: boolean
 }
@@ -30,8 +36,9 @@ function guard<T>(description: string, is: (value: Record<string, unknown>) => b
 }
 
 const isAthlete = (value: unknown): value is Athlete => value === 'male' || value === 'female'
+const isAmount = (value: unknown): boolean => value === undefined || value === null || typeof value === 'number'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const meSchema = guard<Me>('a user', (v) => typeof v.id === 'string' && UUID.test(v.id) && typeof v.name === 'string' && typeof v.email === 'string' && v.email.includes('@') && (v.athlete === undefined || v.athlete === null || isAthlete(v.athlete)))
+const meSchema = guard<Me>('a user', (v) => typeof v.id === 'string' && UUID.test(v.id) && typeof v.name === 'string' && typeof v.email === 'string' && v.email.includes('@') && (v.athlete === undefined || v.athlete === null || isAthlete(v.athlete)) && [v.heightCm, v.inseamCm, v.birthYear, v.weightKg].every(isAmount))
 const loginResultSchema = guard<LoginResult>('a login result', (v) => typeof v.two_factor === 'boolean')
 
 export function fetchMe(client: ApiClient = api): Promise<Me> {
@@ -41,6 +48,11 @@ export function fetchMe(client: ApiClient = api): Promise<Me> {
 /** Remembers which athlete (man or woman) the app draws for this account. */
 export async function saveAthlete(athlete: Athlete, client: ApiClient = api): Promise<void> {
   await client.request('/api/me/athlete', { method: 'PUT', body: { athlete } })
+}
+
+/** Stores height, inseam, year of birth and weight; null clears a field. */
+export async function savePhysique(physique: Physique, client: ApiClient = api): Promise<void> {
+  await client.request('/api/me/physique', { method: 'PUT', body: physique })
 }
 
 /**

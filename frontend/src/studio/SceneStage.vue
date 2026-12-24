@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 
-import { athleteSex } from '@/composables/useAthlete'
+import { athleteSex, athleteStature } from '@/composables/useAthlete'
 import type { SportKind } from '@/domain/sport'
 
 import { advance, blend, burst, drawBack, drawFront, keepTrail, lerp, one, palette, spawn, SPORTS, type Layout } from './engine.js'
 import { loadFigure } from './figure'
 import { fitCanvas, newScene, reducedMotion, runLoop, sceneIndex, sceneVars } from './scene'
+import { applyStature } from './stature'
 
 /** A living landscape with the athlete of this account. The title rises from behind the hills; the slot lies on top. */
 const props = withDefaults(
@@ -93,6 +94,7 @@ function draw(dt: number, quality: number, still: boolean): void {
   scene.w = weights.map((weight) => weight / sum)
   scene.pal = palette(scene.w)
   scene.sex = athleteSex.value
+  applyStature(scene, athleteStature.value)
   scene.I = lerp(scene.I, props.paused ? 0 : props.effort, ease(2.4))
   scene.cheer = lerp(scene.cheer, props.cheering ? 1 : 0, ease(6))
   scene.lift = lerp(scene.lift, props.progress * 0.5, ease(1))

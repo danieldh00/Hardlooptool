@@ -1,5 +1,6 @@
 import { athlete, clamp, hash, hex, lerp, one, palette, POSES, smooth, TAU, type SceneState } from './engine.js'
 import { newScene } from './scene'
+import { applyStature, type Stature } from './stature'
 
 /** Scene of the stride screen: the athlete runs over a measured track with exactly the given cadence and step length. */
 export interface StrideGoal {
@@ -22,6 +23,8 @@ export interface Stride {
   pulse: number
   draw: (c: CanvasRenderingContext2D, width: number, height: number, goal: StrideGoal, dt: number, slow: boolean, still: boolean) => void
   scene: SceneState
+  /** The person who runs: the track is in metres, so the athlete is drawn at real size. */
+  stature: Stature
 }
 
 const number = (value: number): string => value.toLocaleString('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -35,7 +38,7 @@ export function createStride(first: StrideGoal): Stride {
   const reachOf = (goal: StrideGoal): number => (goal.walking ? 0.3 : goal.overstride ? 0.34 : 0.27)
   const now = { cadence: first.cadence, length: first.length, reach: reachOf(first) }
   let prints: Print[] = []
-  const stride: Stride = { now, pulse: 0, scene, draw }
+  const stride: Stride = { now, pulse: 0, scene, draw, stature: { tall: null, inseam: null } }
 
   function stadium(c: CanvasRenderingContext2D, width: number, height: number, gy: number, u: number, still: boolean): void {
     const sky = c.createLinearGradient(0, 0, 0, gy)
@@ -158,12 +161,15 @@ export function createStride(first: StrideGoal): Stride {
     scene.t += dt
     scene.phase += rate * step
     scene.scroll += rate * cycle * step
-    const long = clamp((now.length - 0.85) / 0.35)
+    applyStature(scene, stride.stature, true)
+    // Poses are in body units, the track in metres.
+    const size = scene.size ?? 1
+    const long = clamp((now.length / size - 0.85) / 0.35)
     const ground = lerp(0.36, 0.28, long)
     const pose = goal.walking
       ? POSES.walk(scene.phase % 1, 0.5)
-      : POSES.run(scene.phase % 1, 0.4, { T: ground, span: Math.min(0.72, cycle * ground), reach: now.reach, osc: 0.026, A: lerp(0.66, 1, long) })
-    const landing = goal.walking ? 0.27 : now.reach + 0.04
+      : POSES.run(scene.phase % 1, 0.4, { T: ground, span: Math.min(0.72, (cycle * ground) / size), reach: now.reach, osc: 0.026, A: lerp(0.66, 1, long) })
+    const landing = (goal.walking ? 0.27 : now.reach + 0.04) * size
     if (Math.floor(scene.phase * 2) !== Math.floor(before * 2)) {
       prints = [...prints, { x: scene.scroll + landing + 0.02, near: Math.floor(scene.phase * 2) % 2 === 0, t: scene.t }].slice(-9)
       stride.pulse = 1
