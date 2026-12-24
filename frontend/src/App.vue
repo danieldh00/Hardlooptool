@@ -5,6 +5,7 @@ import { RouterLink, RouterView, useRoute } from 'vue-router'
 import TabBar from '@/components/ui/TabBar.vue'
 import { earlySyncBusy, online, statusText, syncNow, toast, updateStatus } from '@/composables/useAppState'
 import { athleteUnknown } from '@/composables/useAthlete'
+import { refreshWhenOutdated } from '@/composables/useFreshBuild'
 import { session } from '@/session'
 
 /**
@@ -42,6 +43,12 @@ watch(
 )
 
 let minuteTimer: ReturnType<typeof setInterval> | undefined
+let buildTimer: ReturnType<typeof setInterval> | undefined
+
+/** On return to the app and every ten minutes: is there a newer build? */
+function checkBuild(): void {
+  if (document.visibilityState === 'visible') void refreshWhenOutdated(() => route.name)
+}
 
 function onVisible(): void {
   if (document.visibilityState === 'visible' && route.name !== 'run' && session.user !== null) void syncNow()
@@ -71,14 +78,18 @@ onMounted(() => {
   window.addEventListener('online', onOnline)
   window.addEventListener('offline', onOffline)
   document.addEventListener('visibilitychange', onVisible)
+  document.addEventListener('visibilitychange', checkBuild)
   minuteTimer = setInterval(onVisible, 60 * 1000)
+  buildTimer = setInterval(checkBuild, 10 * 60 * 1000)
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('online', onOnline)
   window.removeEventListener('offline', onOffline)
   document.removeEventListener('visibilitychange', onVisible)
+  document.removeEventListener('visibilitychange', checkBuild)
   clearInterval(minuteTimer)
+  clearInterval(buildTimer)
 })
 
 </script>
