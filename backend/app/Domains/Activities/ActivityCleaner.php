@@ -28,6 +28,7 @@ final class ActivityCleaner
             throw new InvalidRecord('Ongeldige starttijd');
         }
         $gearId = $input['gearId'] ?? null;
+        $description = JsCompat::truthy($input['description'] ?? null) ? JsCompat::multiline($input['description'], 2000) : '';
 
         return $meta + [
             'source' => ($input['source'] ?? null) === 'health' ? 'health' : 'strava',
@@ -41,11 +42,10 @@ final class ActivityCleaner
             'avgHr' => self::whole($input['avgHr'] ?? null),
             'maxHr' => self::whole($input['maxHr'] ?? null),
             'gearId' => JsCompat::truthy($gearId) ? JsCompat::text($gearId, 40) : null,
-            'description' => JsCompat::truthy($input['description'] ?? null) ? (JsCompat::multiline($input['description'], 2000) ?: null) : null,
             'laps' => self::cleanLaps($input['laps'] ?? null),
             'bestEfforts' => self::cleanEfforts($input['bestEfforts'] ?? null),
             'detail' => in_array($input['detail'] ?? null, ['ok', 'none'], true) ? $input['detail'] : null,
-        ];
+        ] + ($description === '' ? [] : ['description' => $description]);
     }
 
     /**

@@ -29,7 +29,7 @@ final class ActivityCollection implements SyncCollection
             'laps' => ['laps', 'json'],
             'bestEfforts' => ['best_efforts', 'json'],
             'detail' => ['detail', 'text'],
-            'description' => ['description', 'text'],
+            'description' => ['description', 'text', true],
         ]);
     }
 
