@@ -17,6 +17,8 @@ interface RecordDistance {
   meters: number
   label: string
   effortsOnly?: boolean
+  /** The clock counts, breaks included: a marathon with an hour of rest is not a faster marathon. */
+  onTheClock?: boolean
 }
 
 /** Distance, time and heart rate of a run that counts for the progress (see `metrics`). */
@@ -59,6 +61,7 @@ const RECORD_DISTANCES: RecordDistance[] = [
   { meters: 5000, label: '5 km' },
   { meters: 10000, label: '10 km' },
   { meters: 21098, label: 'Halve marathon' },
+  { meters: 42195, label: 'Marathon', onTheClock: true },
 ];
 
 // GPS en handmatige afstanden zijn nooit exact: 4,9 km telt als 5 km.
@@ -88,6 +91,7 @@ function metrics(run: RunInput | null | undefined): Metrics | null {
 // ondergrens (je liep minstens zo snel). `recent` = binnen 14 dagen.
 function records(runs: RunInput[] = [], { now = Date.now() }: { now?: number } = {}): PersonalRecord[] {
   const list = runs.map(metrics).filter((entry): entry is Metrics => entry !== null);
+  const clock = new Map(runs.map((run) => [run.id, Math.max(run.activity?.elapsedTime ?? 0, run.activity?.movingTime ?? 0, run.activity ? 0 : run.elapsed)]));
   // Snelste stukken binnen een loopje (sinds 0.9, uit de streams): echte
   // tijden op precies die afstand, ook als het loopje langer was.
   const efforts: { meters: number; seconds: number; run: RecordRun }[] = [];
@@ -102,9 +106,10 @@ function records(runs: RunInput[] = [], { now = Date.now() }: { now?: number } =
     if (!d.effortsOnly) {
       for (const m of list) {
         if (m.meters < d.meters * (1 - DISTANCE_TOLERANCE)) continue;
-        const time = (m.pace * d.meters) / 1000;
+        const pace = d.onTheClock ? ((clock.get(m.id) ?? m.seconds) / m.meters) * 1000 : m.pace;
+        const time = (pace * d.meters) / 1000;
         if (!best || time < best.time || (time === best.time && m.startedAt < best.run.startedAt)) {
-          best = { time, pace: m.pace, exact: Math.abs(m.meters - d.meters) <= d.meters * DISTANCE_TOLERANCE, run: m };
+          best = { time, pace, exact: Math.abs(m.meters - d.meters) <= d.meters * DISTANCE_TOLERANCE, run: m };
         }
       }
     }
@@ -116,7 +121,7 @@ function records(runs: RunInput[] = [], { now = Date.now() }: { now?: number } =
       }
     }
     if (!best) continue;
-    const { effortsOnly: _effortsOnly, ...rest } = d;
+    const { effortsOnly: _effortsOnly, onTheClock: _onTheClock, ...rest } = d;
     out.push({
       ...rest,
       time: Math.round(best.time),

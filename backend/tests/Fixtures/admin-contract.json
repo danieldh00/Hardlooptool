@@ -2119,7 +2119,7 @@
       "type": "integer",
       "minimum": 1
      },
-     "description": "Sleutel = afstand in meters (400, 1000, 3000, 5000, 10000, 21098), waarde = snelste tijd in seconden"
+     "description": "Sleutel = afstand in meters (400, 1000, 3000, 5000, 10000, 21098, 42195), waarde = snelste tijd in seconden"
     },
     "ProgramTrainings": {
      "type": "array",

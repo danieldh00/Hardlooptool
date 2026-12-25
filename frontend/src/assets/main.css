@@ -728,6 +728,10 @@ section > h2:first-child, .list-head h2 { margin-top: 0; }
 .records li { grid-template-columns: 1fr auto; align-items: baseline; padding: 12px 0; }
 .records :is(.rec-time, li > strong) { font-family: var(--font-display); font-weight: 850; font-size: 1.6rem; line-height: 1; }
 .records .small { grid-column: 1 / -1; margin: 0; }
+.records li:has(.row-link) { position: relative; }
+.records .row-link { color: inherit; text-decoration: none; }
+.records .row-link::after { content: ''; position: absolute; inset: 0 calc(-1 * var(--page-pad)); }
+.records .row-link:active::after { background: color-mix(in srgb, var(--text) 9%, transparent); }
 .records.an-sets li { grid-template-columns: 1fr; }
 .records.an-sets li > strong { font-size: 1.2rem; line-height: 1.25; }
 .coach > section, .big-gap > section { margin-bottom: 40px; }

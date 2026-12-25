@@ -52,3 +52,20 @@ test('returns to the same spot in the history', async ({ page }) => {
   await page.getByRole('link', { name: 'Geschiedenis' }).first().click()
   await expect(row).toBeInViewport()
 })
+
+test('a personal record opens the training it was run in, and back returns to the records', async ({ page }) => {
+  const run = (id: string, name: string, days: number, distance: number, seconds: number) => ({ id, updatedAt: 1, name, sport: 'Run', source: 'strava', startedAt: Date.now() - days * 86_400_000, distance, movingTime: seconds, elapsedTime: seconds, detail: 'none' })
+  const activities = [run('strava-1', 'Vijf kilometer', 3, 5000, 1500), run('strava-2', 'Marathon om de stad', 40, 42_300, 15_600)]
+  await mockApi(page)
+  await page.route('**/api/sync', (route) => route.fulfill({ json: { trainings: [], history: [], profile: [], activities } }))
+  await page.route('**/api/activities/*/detail', (route) => route.fulfill({ json: { activity: activities[1], streams: null } }))
+  await page.goto('/#/progress')
+  const row = page.locator('.records li').filter({ has: page.getByRole('link', { name: /^Marathon:/ }) })
+  await row.scrollIntoViewIfNeeded()
+  // Anywhere on the row, not only on the name.
+  await row.click()
+  await expect(page).toHaveURL(/\/analyse\/strava-2/)
+  await expect(page.getByRole('heading', { name: 'Marathon om de stad' })).toBeVisible()
+  await page.getByRole('link', { name: 'Progressie' }).first().click()
+  await expect(row).toBeInViewport()
+})

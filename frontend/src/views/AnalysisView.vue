@@ -171,10 +171,15 @@ const result = computed(() => {
   if (!streams.value || !plan.value || !act) return null
   return Analysis.analyse({ steps: plan.value.steps, streams: streams.value, laps: laps.value, stepLog: plan.value.stepLog, activityStart: act.startedAt, targetFor })
 })
+/** The way back: the screen this training was opened from. */
+const previous: unknown = (window.history.state as { back?: unknown } | null)?.back
+const origin = typeof previous === 'string' && previous.startsWith('/progress') ? { name: 'Progressie', to: previous } : { name: 'Geschiedenis', to: '/history' }
 const efforts = computed(() => {
   if (!isRun.value) return []
   const fromServer = detail.value?.activity?.bestEfforts
-  const map: Record<string, number> = fromServer ?? (streams.value ? Object.fromEntries(Object.entries(Analysis.bestEfforts(streams.value))) : {})
+  // Runs that were stored before a distance was added (the marathon) get it from their own data.
+  const own: Record<string, number> = streams.value ? Analysis.bestEfforts(streams.value) : {}
+  const map = { ...own, ...fromServer }
   return Object.entries(map).sort((a, b) => Number(a[0]) - Number(b[0]))
 })
 const sourceText = computed(() => ({ laps: 'rondes van je horloge', app: 'de stappen zoals je ze in de app liep', plan: 'het plan, vanaf de start (geschat)' })[result.value?.source ?? 'plan'])
@@ -313,8 +318,8 @@ const tiles = computed(() => {
   >
     <PageHeader
       :title="run.name"
-      back="Geschiedenis"
-      back-to="/history"
+      :back="origin.name"
+      :back-to="origin.to"
     />
     <p class="analysis-when muted">
       {{ formatDate(run.startedAt) }} om {{ formatTime(run.startedAt) }}

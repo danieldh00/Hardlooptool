@@ -37,7 +37,8 @@ Bijgewerkt: 2026-12-10.
 | 8c | Geschiedenis: hele rij opent de training, detailscherm voor elke sport | gemerged (PR 144) |
 | 8d | Natuurlijke wandelcyclus voor het lichaam op het Dashboard en de wandelscènes; Pas: voet op de afdruk, meetlijn en leesbare cijfers | gemerged (PR 145) |
 | 8e | Gemodelleerde hardloopschoenen voor de atleet | gemerged (PR 146) |
-| 8f | Dashboard: lichaam in volle loop, rechte benen, nieuw gezicht en haar | deze PR |
+| 8f | Dashboard: lichaam in volle loop, rechte benen, nieuw gezicht en haar | gemerged (PR 147) |
+| 8g | Persoonlijke records: marathon erbij, tik opent de training; nieuwe broeken voor de atleet per sport | deze PR |
 
 ## Kaart bij een loopje
 
