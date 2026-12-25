@@ -37,6 +37,16 @@ final class RecordMeta
     }
 
     /**
+     * A moment in epoch milliseconds, or null when it is not one the database can store (up to the year 9999).
+     */
+    public static function moment(mixed $value): ?int
+    {
+        $ms = JsCompat::number($value);
+
+        return is_finite($ms) && $ms > 0 && $ms <= 253_402_300_799_999 ? (int) floor($ms + 0.5) : null;
+    }
+
+    /**
      * The value as client id when it is one (like the previous implementation, a number such as 123456 counts), else null.
      */
     public static function idOrNull(mixed $value): ?string

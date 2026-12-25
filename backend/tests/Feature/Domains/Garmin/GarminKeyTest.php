@@ -52,4 +52,10 @@ final class GarminKeyTest extends TestCase
         $this->actingAs($user)->postJson('/api/garmin/key/remove')->assertOk()->assertJsonPath('configured', false);
         $this->assertDatabaseMissing('integrations', ['provider' => 'garmin-key']);
     }
+
+    public function test_the_log_of_the_connection_can_be_read(): void
+    {
+        $this->getJson('/api/integrations/log?provider=garmin')->assertUnauthorized();
+        $this->actingAs(User::factory()->create())->getJson('/api/integrations/log?provider=garmin')->assertOk()->assertJsonPath('entries', []);
+    }
 }

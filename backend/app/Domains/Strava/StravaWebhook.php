@@ -140,7 +140,7 @@ final class StravaWebhook
 
             return false;
         } catch (StravaException $e) {
-            if (! in_array($e->errorCode, ['not_connected', 'strava_error'], true)) {
+            if ($e->errorCode !== 'not_connected') {
                 throw $e;
             }
             $this->client->forgetTokens();

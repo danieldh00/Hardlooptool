@@ -3,8 +3,10 @@
 namespace App\Domains\Strava;
 
 use App\Domains\Integrations\IntegrationStore;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -97,18 +99,71 @@ final class StravaClient
     public function freshTokens(): array
     {
         $tokens = $this->tokens();
-        if ($tokens === null) {
-            throw new StravaException('Strava is niet gekoppeld', 409, 'not_connected');
-        }
-        $expiresAt = $tokens['expiresAt'] ?? 0;
-        if (is_numeric($expiresAt) && (int) $expiresAt - 60_000 > (int) (microtime(true) * 1000)) {
+        if ($tokens !== null && self::isFresh($tokens)) {
             return $tokens;
         }
-        $t = $this->tokenRequest(['grant_type' => 'refresh_token', 'refresh_token' => $tokens['refreshToken']]);
-        $next = [...$tokens, 'accessToken' => $t['access_token'] ?? null, 'refreshToken' => $t['refresh_token'] ?? null, 'expiresAt' => $this->ms($t['expires_at'] ?? 0)];
-        $this->saveTokens($next);
 
-        return $next;
+        // Strava replaces the refresh token, so two refreshes at the same time would lose the connection.
+        return $this->withTokenLock(function (): array {
+            $tokens = $this->tokens();
+            if ($tokens === null) {
+                throw new StravaException('Strava is niet gekoppeld', 409, 'not_connected');
+            }
+            if (self::isFresh($tokens)) {
+                return $tokens;
+            }
+            $t = $this->tokenRequest(['grant_type' => 'refresh_token', 'refresh_token' => $tokens['refreshToken']]);
+            $next = [...$tokens, 'accessToken' => $t['access_token'] ?? null, 'refreshToken' => $t['refresh_token'] ?? $tokens['refreshToken'], 'expiresAt' => $this->ms($t['expires_at'] ?? 0)];
+            $this->saveTokens($next);
+
+            return $next;
+        });
+    }
+
+    /**
+     * Stores extra fields next to the tokens, without undoing a refresh or a disconnect that happened meanwhile.
+     *
+     * @param  array<string, mixed>  $fields
+     */
+    public function mergeTokens(array $fields): void
+    {
+        $this->withTokenLock(function () use ($fields): void {
+            $current = $this->tokens();
+            if ($current !== null) {
+                $this->saveTokens([...$current, ...$fields]);
+            }
+        });
+    }
+
+    /**
+     * @param  array<mixed, mixed>  $tokens
+     */
+    private static function isFresh(array $tokens): bool
+    {
+        $expiresAt = $tokens['expiresAt'] ?? 0;
+
+        return is_numeric($expiresAt) && (int) $expiresAt - 60_000 > (int) (microtime(true) * 1000);
+    }
+
+    /**
+     * @template T
+     *
+     * @param  callable(): T  $work
+     * @return T
+     */
+    private function withTokenLock(callable $work): mixed
+    {
+        $lock = Cache::lock('strava-tokens', 30);
+        try {
+            $lock->block(20);
+        } catch (LockTimeoutException) {
+            throw new StravaException('Er loopt al een Strava-actie', 409, 'busy');
+        }
+        try {
+            return $work();
+        } finally {
+            $lock->release();
+        }
     }
 
     /**
@@ -221,6 +276,10 @@ final class StravaClient
             'client_secret' => $credentials['clientSecret'],
             ...$params,
         ]));
+        // Access revoked on strava.com. A refusal of the client id or secret names the resource "Application".
+        if (($params['grant_type'] ?? null) === 'refresh_token' && in_array($response->status(), [400, 401], true) && $response->json('errors.0.resource') === 'RefreshToken') {
+            throw new StravaException('Strava-koppeling verlopen: koppel opnieuw', 409, 'not_connected');
+        }
         if (! $response->successful()) {
             throw new StravaException('Strava weigerde de aanvraag ('.$response->status().')', 424, 'strava_error');
         }

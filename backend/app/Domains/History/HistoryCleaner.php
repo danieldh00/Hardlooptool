@@ -32,11 +32,11 @@ final class HistoryCleaner
             return $meta + ['deleted' => true];
         }
 
-        $startedAt = JsCompat::number($input['startedAt'] ?? null);
+        $startedAt = RecordMeta::moment($input['startedAt'] ?? null);
         // A missing key is undefined in JavaScript (NaN, rejected), an explicit null is 0 (accepted).
         $elapsed = array_key_exists('elapsed', $input) ? JsCompat::roundedInt($input['elapsed']) : null;
         $planned = array_key_exists('planned', $input) ? JsCompat::roundedInt($input['planned']) : null;
-        if (! is_finite($startedAt) || $startedAt <= 0) {
+        if ($startedAt === null) {
             throw new InvalidRecord('Ongeldige starttijd');
         }
         if ($elapsed === null || $elapsed < 0 || $elapsed > 24 * 3600) {
@@ -49,7 +49,7 @@ final class HistoryCleaner
         return $meta + [
             'trainingId' => RecordMeta::idOrNull($input['trainingId'] ?? null),
             'name' => JsCompat::text(JsCompat::truthy($input['name'] ?? null) ? $input['name'] : 'Training', 80) ?: 'Training',
-            'startedAt' => (int) floor($startedAt + 0.5),
+            'startedAt' => $startedAt,
             'elapsed' => $elapsed,
             'planned' => $planned,
             'completed' => JsCompat::truthy($input['completed'] ?? null),
@@ -213,13 +213,13 @@ final class HistoryCleaner
         if (! is_array($mark) || ! array_is_list($mark) || count($mark) !== 3) {
             throw new InvalidRecord('Ongeldig moment in stappenlogboek');
         }
-        $wall = JsCompat::number($mark[0]);
+        $wall = RecordMeta::moment($mark[0]);
         $elapsed = JsCompat::number($mark[1]);
         $running = JsCompat::number($mark[2]);
-        if (! is_finite($wall) || $wall <= 0 || ! is_finite($elapsed) || abs($elapsed) > 24 * 3600 * 1000) {
+        if ($wall === null || ! is_finite($elapsed) || abs($elapsed) > 24 * 3600 * 1000) {
             throw new InvalidRecord('Ongeldig moment in stappenlogboek');
         }
 
-        return [(int) floor($wall + 0.5), (int) floor($elapsed + 0.5), $running !== 0.0 && ! is_nan($running) ? 1 : 0];
+        return [$wall, (int) floor($elapsed + 0.5), $running !== 0.0 && ! is_nan($running) ? 1 : 0];
     }
 }
