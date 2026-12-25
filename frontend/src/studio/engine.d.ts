@@ -38,6 +38,8 @@ export interface Sport {
   zoom: number
   rate: [number, number]
   stride: number
+  /** Metres per movement cycle at an effort of 0..1, where that differs from `stride`. */
+  speed?: (effort: number) => number
   pal: Record<'s0' | 's1' | 's2' | 'sun' | 'g' | 'd' | 'path' | 'acc' | 'on' | 'ink' | 'title', string>
 }
 export interface GaitOptions { T?: number; reach?: number; span?: number; A?: number; osc?: number; base?: number; stride?: number }

@@ -215,7 +215,7 @@ body.running .topbar { display: none; }
 
 /* Dashboard */
 .dash { padding-bottom: var(--sp-5); }
-.dash-hero { position: relative; height: 82vh; height: 82svh; min-height: 540px; margin: 0 calc(-1 * var(--page-pad)); overflow: hidden; background: radial-gradient(50% 44% at 50% 42%, #24577a, #133350 55%, var(--bg)); color: #fff; }
+.dash-hero { position: relative; height: 82vh; height: 82svh; min-height: 540px; margin: 0 calc(-1 * var(--page-pad)); overflow: hidden; background: #0b1424; color: #fff; }
 :root[data-theme='C'] .dash-hero { --bg: #0b1424; }
 .body-stage { position: absolute; inset: 0; }
 .body-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; }

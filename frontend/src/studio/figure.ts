@@ -5,7 +5,7 @@ import { Fig } from './engine.js'
 let loading: Promise<boolean> | null = null
 
 /**
- * Loads the 3D athlete once (1.8 MB, cached by the browser) and hands it to the drawing engine. Until then, and on
+ * Loads the 3D athlete once (2 MB, cached by the browser) and hands it to the drawing engine. Until then, and on
  * devices without WebGL, the engine draws its flat athlete, so a scene never waits for this.
  */
 export function loadFigure(): Promise<boolean> {
