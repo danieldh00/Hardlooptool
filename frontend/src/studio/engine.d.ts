@@ -40,13 +40,16 @@ export interface Sport {
   stride: number
   pal: Record<'s0' | 's1' | 's2' | 'sun' | 'g' | 'd' | 'path' | 'acc' | 'on' | 'ink' | 'title', string>
 }
-export interface GaitOptions { T?: number; reach?: number; span?: number; A?: number; osc?: number; base?: number }
+export interface GaitOptions { T?: number; reach?: number; span?: number; A?: number; osc?: number; base?: number; stride?: number }
 
 export const TAU: number
+/** Metres the ground moves per walking cycle (two steps). */
+export const WALK_STRIDE: number
+export function walkReach(stride: number): number
 export const SPORTS: Sport[]
 export const POSES: Record<string, (phase: number, effort: number, options?: GaitOptions) => number[]> & {
   run: (phase: number, effort: number, options?: GaitOptions) => number[]
-  walk: (phase: number, effort: number) => number[]
+  walk: (phase: number, effort: number, options?: { stride: number }) => number[]
 }
 /** Shared 3D figure: once `on`, `athlete` draws the 3D model instead of the flat one. */
 export const Fig: { on: boolean; cv: HTMLCanvasElement | null; max: number; body: unknown }

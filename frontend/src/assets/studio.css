@@ -120,6 +120,8 @@ body.running .topbar { display: none; }
 .stride-switch button[aria-pressed='true'] { background: var(--accent); color: var(--accent-text); }
 .stride-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .stride-actions .primary { flex: 1; }
+.stride-info section { margin-top: var(--sp-6); }
+.stride-info h2 { margin-top: 0; }
 .stride-actions [aria-pressed='true'] { background: var(--text); color: var(--bg); }
 .stride-bars { position: relative; display: flex; align-items: flex-end; gap: 5px; height: 120px; }
 .stride-bars i { flex: 1; min-width: 2px; min-height: 26px; border-radius: 7px 7px 3px 3px; background: var(--text); color: var(--bg); text-align: center; font-style: normal; }

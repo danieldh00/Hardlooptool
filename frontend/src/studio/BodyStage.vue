@@ -4,7 +4,7 @@ import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { athleteSex } from '@/composables/useAthlete'
 
 import type { Body, BodyState } from './body.js'
-import { clamp, hex, lerp, smooth, type Rgb } from './engine.js'
+import { clamp, hex, lerp, smooth, WALK_STRIDE, type Rgb } from './engine.js'
 import { createBody } from './figure'
 import { runLoop } from './scene'
 
@@ -19,6 +19,9 @@ export interface BodySpot {
 }
 const props = defineProps<{ spots: BodySpot[]; heartRate: number | null }>()
 const selected = defineModel<number>({ required: true })
+
+/** Strides per second of a calm walk: about 100 steps per minute. */
+const PACE = 0.84
 
 /** Bone, offset from it, side of the screen and height of the label. */
 const PLACES: Record<number, { bone: number; offset: number[]; side: number; y: number }> = {
@@ -48,7 +51,7 @@ let gone = false
 let spin = 1.4
 let begun = 0
 let drag: number | null = null
-const state: BodyState = { sex: 0, rot: -1.1, tilt: 0.06, t: 0, form: 0, asp: 1, dpr: 1, sel: -1, beat: 0, H: 1, off: [0, 0], sc: 0.8, ph: 0.12 }
+const state: BodyState = { sex: 0, rot: -1.1, tilt: 0.06, t: 0, form: 0, asp: 1, dpr: 1, sel: -1, beat: 0, H: 1, off: [0, 0], sc: 0.8, ph: 0.12, go: 0, fist: true }
 
 function draw(dt: number, quality: number, still: boolean): void {
   const box = root.value
@@ -69,7 +72,8 @@ function draw(dt: number, quality: number, still: boolean): void {
     state.rot = 0.5
   } else {
     state.t += dt
-    state.ph += dt * 0.42
+    state.ph += dt * PACE
+    state.go = state.ph * WALK_STRIDE
     // On the clock, not per frame: the labels must also appear in time on a slow device.
     begun = begun || performance.now()
     state.form = Math.min(1, (performance.now() - begun) / 1900)

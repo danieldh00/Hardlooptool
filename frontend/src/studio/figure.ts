@@ -26,7 +26,7 @@ async function model(): Promise<ArrayBuffer> {
 export async function createBody(canvas: HTMLCanvasElement): Promise<Body | null> {
   if (typeof WebGLRenderingContext === 'undefined') return null
   const body = makeBody(meta, await model())
-  body.init(canvas)
+  body.init(canvas, true)
   return body.ok ? body : null
 }
 
