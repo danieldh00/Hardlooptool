@@ -49,11 +49,9 @@ Het analysescherm toont de GPS-lijn (`ll` in de streams) en de beschrijving uit 
 
 ## Prestatie
 
-Budget en meting: `docs/PRESTATIE.md` (CI-job `Perf`). Hoofdbundel 44,8 KB gzip; eerste lading niet trager dan 1,2x de oude app.
+Budget en meting: `docs/PRESTATIE.md` (CI-job `Perf`). Hoofdbundel 47,9 KB gzip; eerste lading niet trager dan 1,2x de oude app.
 
 ## Open punten
 
-- De Playwright-controle op overlap, afgekapte tekst en axe draait niet per scherm in CI; alleen de rooktest opent elk scherm
-  (`frontend/CLAUDE.md`, Tests).
 - Backend-tests draaien niet in een sandbox zonder PHP 8.5; daar is CI leidend.
 - Handwerk Daniël: zie `docs/GITHUB-INSTELLINGEN.md`.

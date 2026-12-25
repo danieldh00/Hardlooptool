@@ -14,8 +14,10 @@ import type { Page } from '@playwright/test'
  *   value is exempt, because the owner can scroll inside it with the cursor, and so is inline text that ends in
  *   a visible ellipsis (not a flex/grid box or a block-level child: there the ellipsis does not render),
  * - overlapping siblings (two visible, non-positioned children of one parent that intersect; inline
- *   elements are compared per line box via getClientRects, so wrapped text does not count),
+ *   elements are compared per line box via getClientRects, so wrapped text does not count). Shapes inside an
+ *   SVG are drawn over each other on purpose; there only text over text counts,
  * - interactive elements smaller than 24×24 px (WCAG 2.2 target size, minimum; links in running text exempt).
+ *   An absolute `::after` that stretches the click area over the whole row counts as part of the target.
  *
  * Elements can opt out with `data-layout-ignore` (e.g. intentional overlays); an intended sideways
  * scroller gets `data-layout-scroll-x`.
@@ -111,12 +113,17 @@ export async function findLayoutProblems(page: Page): Promise<string[]> {
       }
       // WCAG 2.5.8 exempts links inside running text (inline exception).
       const inlineTextLink = el.matches('a[href]') && style.display === 'inline' && el.closest('p, li, td, dd') !== null
-      if (!inlineTextLink && el.matches('a[href], button, input, select, textarea') && (rect.width < 24 || rect.height < 24)) {
+      const after = getComputedStyle(el, '::after')
+      const stretched = after.content !== 'none' && after.position === 'absolute'
+      const targetWidth = Math.max(rect.width, stretched ? parseFloat(after.width) || 0 : 0)
+      const targetHeight = Math.max(rect.height, stretched ? parseFloat(after.height) || 0 : 0)
+      if (!inlineTextLink && el.matches('a[href], button, input, select, textarea') && (targetWidth < 24 || targetHeight < 24)) {
         problems.push(`target smaller than 24px: ${describe(el)} (${String(Math.round(rect.width))}×${String(Math.round(rect.height))})`)
       }
     }
 
-    const inFlow = (el: Element): boolean => ['static', 'relative', 'sticky'].includes(getComputedStyle(el).position)
+    const isDrawing = (el: Element): boolean => el instanceof SVGElement && el.ownerSVGElement !== null && el.tagName !== 'text'
+    const inFlow = (el: Element): boolean => !isDrawing(el) && ['static', 'relative', 'sticky'].includes(getComputedStyle(el).position)
     for (const parent of elements.concat(document.body)) {
       const children = Array.from(parent.children).filter((c) => isVisible(c) && !ignored(c) && inFlow(c))
       for (let i = 0; i < children.length; i++) {

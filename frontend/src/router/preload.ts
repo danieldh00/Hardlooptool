@@ -17,11 +17,15 @@ export function preloadCurrentRoute(router: Router, hash: string): void {
   for (const record of router.resolve(path).matched) load(record)
 }
 
-/** Once the first screen is shown and the browser is idle: fetch the other tab screens, so a menu tap does not wait for the network. */
-export function prefetchTabRoutes(router: Router): void {
-  const run = (): void => {
-    for (const name of TAB_ROUTES) load(router.getRoutes().find((record) => record.name === name))
-  }
+/** Runs `run` when the browser has nothing more important to do. */
+export function whenIdle(run: () => void): void {
   if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 5000 })
   else setTimeout(run, 2000)
+}
+
+/** Once the first screen is shown and the browser is idle: fetch the other tab screens, so a menu tap does not wait for the network. */
+export function prefetchTabRoutes(router: Router): void {
+  whenIdle(() => {
+    for (const name of TAB_ROUTES) load(router.getRoutes().find((record) => record.name === name))
+  })
 }

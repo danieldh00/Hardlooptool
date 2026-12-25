@@ -61,9 +61,10 @@ vooraf alleen als hij erom vraagt.
 - Nieuwe route? Voeg het scherm toe aan `e2e/support/screens.ts` (met `visitor` als het niet de ingelogde eigenaar is).
   `screens-smoke.spec.ts` opent dan elk scherm op 1440 px, 375 px en in de iPhone-engine (WebKit), en controleert op fouten,
   zijwaarts scrollen en de navigatie.
-- Overlap, afgekapte tekst, klikdoelen (minstens 24 px) en axe (WCAG 2.2 AA) draaien **niet** vanzelf per scherm. De
-  controle bestaat wel: `findLayoutProblems` in `e2e/support/layout.ts` en `@axe-core/playwright`. Gebruik ze bij een nieuw of
-  ingrijpend gewijzigd scherm in een eigen spec (voorbeeld: `analysis-map.spec.ts`) of via de subagent `design`.
+- `screens-layout.spec.ts` controleert elk scherm uit dezelfde lijst op 1440 en 375 px op overlap, afgekapte tekst, klikdoelen
+  (minstens 24 px) en axe (WCAG 2.2 AA), gevuld met de gegevens uit `e2e/baseline/fixtures.ts`. Op een PR draaien alleen de
+  gewijzigde schermen, of alle bij een wijziging in gedeelde code. Een toestand die pas na een handeling verschijnt, zoals een
+  open venster, valt daarbuiten: roep dan `findLayoutProblems` aan in een eigen spec (voorbeeld: `analysis-map.spec.ts`).
 - Bewust overlappende elementen (overlays) krijgen `data-layout-ignore`.
 - Een bewust zijwaarts scrollende container (zoals de recordtabel van een bron) krijgt `data-layout-scroll-x`; zonder dat attribuut
   meldt de controle horizontaal scrollen, ook in een verticale scrollzone.

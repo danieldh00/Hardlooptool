@@ -219,6 +219,7 @@ onBeforeUnmount(() => {
         class="journey-routes"
         role="group"
         aria-label="Routes"
+        data-layout-scroll-x
       >
         <button
           v-for="route in matches"
