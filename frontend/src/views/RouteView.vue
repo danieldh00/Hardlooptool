@@ -9,7 +9,7 @@ import HintText from '@/components/ui/HintText.vue'
 import SelectField from '@/components/ui/SelectField.vue'
 import SheetPanel from '@/components/ui/SheetPanel.vue'
 import StatTile from '@/components/ui/StatTile.vue'
-import ScreenScene from '@/components/ScreenScene.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
 import ListRow from '@/components/ui/ListRow.vue'
 import { showToast } from '@/composables/useAppState'
 import * as RoutePlan from '@/domain/routeplan'
@@ -77,7 +77,7 @@ const notes = computed(() => {
   const parts = [`${pct(st.overlap)} dubbel gelopen`]
   if (st.unpaved > 0.01) parts.push(`${pct(st.unpaved)} onverhard`)
   if (st.busy > 0.01) parts.push(`${pct(st.busy)} drukke weg`)
-  return `${parts.join(' · ')}. Verlichting komt uit OpenStreetMap en ontbreekt soms; loop de eerste keer met daglicht of controleer de route.`
+  return `${parts.join(', ')}. Verlichting komt uit OpenStreetMap en ontbreekt soms; loop de eerste keer met daglicht of controleer de route.`
 })
 
 function readPrefs(): RoutePlan.RoutePrefs {
@@ -381,13 +381,7 @@ async function downloadGpx(share: boolean): Promise<void> {
 
 <template>
   <section class="route">
-    <ScreenScene
-      sport="run"
-      title="Route"
-    >
-      Rondje vanaf je startpunt
-      <strong>{{ String(km).replace('.', ',') }} km {{ prefs.lit === 'strict' ? 'over verlichte wegen' : 'om te lopen' }}</strong>
-    </ScreenScene>
+    <PageHeader title="Route" />
     <div class="route-layout">
     <div class="route-side">
     <form

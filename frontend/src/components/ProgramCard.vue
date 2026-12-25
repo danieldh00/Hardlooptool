@@ -68,10 +68,10 @@ async function copy(presetId: string): Promise<void> {
       </div>
     </div>
     <p v-else>
-      <strong>Schema afgerond!</strong>
+      Je hebt het hele schema gedaan.
     </p>
     <details class="more">
-      <summary>Over dit schema en alle trainingen</summary>
+      <summary>Alle trainingen</summary>
       <p class="muted">
         {{ program.description }}
       </p>
@@ -91,7 +91,7 @@ async function copy(presetId: string): Promise<void> {
               name="check"
             /> Training {{ training.session }}</strong>
             <HintText as="span">
-              {{ training.summary || training.notes }} · {{ Workout.formatDuration(Workout.totalDuration(training)) }}
+              {{ training.summary || training.notes }}, {{ Workout.formatDuration(Workout.totalDuration(training)) }}
             </HintText>
           </div>
           <button

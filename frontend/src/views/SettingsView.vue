@@ -9,9 +9,7 @@ import ActionRow from '@/components/ui/ActionRow.vue'
 import ListRow from '@/components/ui/ListRow.vue'
 import { online } from '@/composables/useAppState'
 import { useSetting } from '@/composables/useSetting'
-import type { SportKind } from '@/domain/sport'
 import { session } from '@/session'
-import SceneTiles from '@/studio/SceneTiles.vue'
 
 import AccountSettings from './settings/AccountSettings.vue'
 import AgendaSettings from './settings/AgendaSettings.vue'
@@ -31,7 +29,6 @@ const route = useRoute()
 const weatherPlace = useSetting('weatherPlace')
 
 interface Page {
-  icon: string
   title: string
   group: string
   hint: string
@@ -39,28 +36,28 @@ interface Page {
   note?: boolean
 }
 const pages = computed<Record<string, Page>>(() => ({
-  atleet: { icon: 'body', title: 'Jouw atleet', group: 'Training', hint: 'Man of vrouw, lengte, gewicht, geboortejaar', component: AthleteSettings },
-  weergave: { icon: 'palette', title: 'Weergave', group: 'Training', hint: 'Wat je ziet, en de kleuren', component: DisplaySettings },
-  signalen: { icon: 'volume', title: 'Signalen en geluid', group: 'Training', hint: 'Piepjes, spraak, trillen, scherm uit', component: SignalsSettings },
-  weer: { icon: 'cloud', title: 'Weer', group: 'Training', hint: weatherPlace.value ? weatherPlace.value.name : 'Nog geen plaats', component: WeatherSettings },
-  strava: { icon: 'activity', title: 'Strava', group: 'Koppelingen', hint: 'Trainingen automatisch ophalen', component: StravaSettings },
-  garmin: { icon: 'activity', title: 'Garmin', group: 'Koppelingen', hint: 'Persoonlijke API-sleutel', component: GarminSettings },
-  health: { icon: 'heart', title: 'Apple Health import', group: 'Koppelingen', hint: 'Oude trainingen importeren', component: HealthSettings },
-  meldingen: { icon: 'bell', title: 'Meldingen', group: 'Planning en meldingen', hint: 'Pushmeldingen op dit toestel', component: PushSettings },
-  agenda: { icon: 'calendar', title: 'Agenda', group: 'Planning en meldingen', hint: 'Abonneerlink en Microsoft 365', component: AgendaSettings },
-  account: { icon: 'lock', title: 'Wachtwoord en API-toegang', group: 'Account en data', hint: 'Inloggen, tokens, koppeling testen', component: AccountSettings, note: true },
-  versie: { icon: 'download', title: 'Versie en updates', group: 'Account en data', hint: 'Welke versie draait, nu bijwerken', component: VersionSettings, note: true },
-  export: { icon: 'download', title: 'Exporteren naar Excel', group: 'Account en data', hint: 'Geschiedenis en planning', component: ExportSettings, note: true },
+  atleet: { title: 'Jouw atleet', group: 'Instellingen', hint: 'lengte, gewicht, leeftijd', component: AthleteSettings },
+  weergave: { title: 'Weergave', group: 'Instellingen', hint: 'kleuren, verbergen', component: DisplaySettings },
+  signalen: { title: 'Signalen en geluid', group: 'Instellingen', hint: 'piepjes, spraak, trillen', component: SignalsSettings },
+  weer: { title: 'Weer', group: 'Instellingen', hint: weatherPlace.value ? weatherPlace.value.name : 'kies een plaats', component: WeatherSettings },
+  strava: { title: 'Strava', group: 'Koppelingen', hint: 'trainingen ophalen', component: StravaSettings },
+  garmin: { title: 'Garmin-sleutel', group: 'Koppelingen', hint: 'horloge koppelen', component: GarminSettings },
+  health: { title: 'Apple Health', group: 'Koppelingen', hint: 'oude trainingen inlezen', component: HealthSettings },
+  meldingen: { title: 'Meldingen', group: 'Planning', hint: 'op dit toestel', component: PushSettings },
+  agenda: { title: 'Agenda', group: 'Planning', hint: 'Microsoft 365, iCal', component: AgendaSettings },
+  account: { title: 'Wachtwoord en API-toegang', group: 'Account', hint: '', component: AccountSettings, note: true },
+  versie: { title: 'Versie en updates', group: 'Account', hint: '', component: VersionSettings, note: true },
+  export: { title: 'Excel-export', group: 'Account', hint: '', component: ExportSettings, note: true },
 }))
 
 /** The screens without a tab of their own. */
-const tiles: { to: string; title: string; hint: string; sport: SportKind }[] = [
-  { to: '/history', title: 'Geschiedenis', hint: 'Alles wat je deed', sport: 'run' },
-  { to: '/progress', title: 'Progressie', hint: 'Records per sport', sport: 'ride' },
-  { to: '/coach', title: 'Coach', hint: 'Tempo en zones', sport: 'strength' },
-  { to: '/route', title: 'Route', hint: 'Rondje van huis', sport: 'hike' },
-  { to: '/week', title: 'Week', hint: 'Dagen kiezen', sport: 'mobility' },
-  { to: '/garmin', title: 'Garmin', hint: 'Slaap en herstel', sport: 'swim' },
+const screens: { to: string; title: string; hint: string }[] = [
+  { to: '/history', title: 'Geschiedenis', hint: 'alle trainingen' },
+  { to: '/progress', title: 'Progressie', hint: 'records, tempo' },
+  { to: '/coach', title: 'Coach', hint: 'tempo\'s, zones, schema' },
+  { to: '/route', title: 'Route', hint: 'rondje maken' },
+  { to: '/week', title: 'Week', hint: 'trainingsdagen kiezen' },
+  { to: '/garmin', title: 'Garmin', hint: 'slaap, HRV, stress' },
 ]
 
 const key = computed(() => (typeof route.params.page === 'string' && route.params.page in pages.value ? route.params.page : null))
@@ -94,7 +91,16 @@ const hub = computed(() => {
       <h1 class="page-title">
         Meer
       </h1>
-      <SceneTiles :tiles="tiles" />
+      <nav
+        class="screens"
+        aria-label="Meer schermen"
+      >
+        <ListRow
+          v-for="screen in screens"
+          :key="screen.to"
+          v-bind="screen"
+        />
+      </nav>
       <template
         v-for="row in hub"
         :key="'group' in row ? row.group : row.key"
@@ -108,7 +114,6 @@ const hub = computed(() => {
         <ListRow
           v-else
           :to="`/settings/${row.key}`"
-          :icon="row.page.icon"
           :title="row.page.title"
           :hint="row.page.hint"
         />

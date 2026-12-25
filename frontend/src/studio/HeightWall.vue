@@ -36,7 +36,7 @@ function rod(c: CanvasRenderingContext2D, x: number, right: number, ground: numb
     c.fillStyle = ten ? '#ffffffb0' : '#ffffff48'
     c.fillRect(x, y - 0.5, ten ? 18 : 9, ten ? 1.5 : 1)
     if (cm % 20 !== 0 || cm === 0) continue
-    c.font = '700 12px Instrument Sans, sans-serif'
+    c.font = '600 12px Archivo, sans-serif'
     c.fillStyle = '#ffffffc4'
     c.fillText(String(cm), Math.min(x + 24, right - 26), y)
   }

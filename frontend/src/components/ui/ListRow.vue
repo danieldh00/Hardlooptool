@@ -1,17 +1,15 @@
 <script setup lang="ts" generic="T extends boolean | string = boolean | string">
 import { RouterLink } from 'vue-router'
 
-import AppIcon from '@/components/ui/AppIcon.vue'
-
 /**
  * The one list row. Three kinds:
- * - `to` (+ icon, title, hint): link row with chevron (settings hub)
+ * - `to` (+ title, hint): link row, the hint stands on the right
  * - `type="checkbox"`: toggle row, `v-model` is a boolean; attributes go to the input
  * - `type="radio"`: radio row, `v-model` is the chosen value, rows of one group share `name`
  * Checkbox and radio rows take a `label` (or the default slot) and an optional `hint`.
  */
 defineOptions({ inheritAttrs: false })
-const props = defineProps<{ modelValue?: T; to?: string; icon?: string; title?: string; type?: 'checkbox' | 'radio'; name?: string; value?: string; label?: string; hint?: string }>()
+const props = defineProps<{ modelValue?: T; to?: string; title?: string; type?: 'checkbox' | 'radio'; name?: string; value?: string; label?: string; hint?: string }>()
 const emit = defineEmits<{ 'update:modelValue': [value: T] }>()
 
 function change(event: Event): void {
@@ -27,7 +25,7 @@ function change(event: Event): void {
     :to="to"
     v-bind="$attrs"
   >
-    <span class="ic"><AppIcon :name="icon ?? ''" /></span><span class="tx"><b>{{ title }}</b><small>{{ hint }}</small></span><span class="chev">›</span>
+    <b>{{ title }}</b><small v-if="hint">{{ hint }}</small>
   </RouterLink>
   <label
     v-else

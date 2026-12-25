@@ -30,7 +30,7 @@ const rows = computed(() =>
       :key="row.key"
     >
       <span><i :class="['shoe-dot', row.icon]" /> {{ row.name }}<template v-if="row.primary">{{ ' ' }}<small class="muted">(standaard)</small></template></span>
-      <span>{{ row.km }} km<template v-if="row.text"> · {{ row.text }}</template></span>
+      <span>{{ row.km }} km<template v-if="row.text">, {{ row.text }}</template></span>
     </li>
   </ul>
 </template>

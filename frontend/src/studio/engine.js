@@ -1,4 +1,6 @@
 /* Scene engine: one jointed athlete, six sports, six landscapes. Everything is drawn, nothing is an image. */
+import { cloud, grass, tree } from './nature.js'
+
 const TAU = Math.PI * 2,
   D = Math.PI / 180
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v)
@@ -37,20 +39,20 @@ const SPORTS = [
     stride: 3,
     speed: (I) => gait(I).v,
     pal: {
-      s0: '#ec6a32',
-      s1: '#ffa65c',
-      s2: '#ffe3a8',
-      sun: '#ffe08a',
-      h0: '#c6b46c',
-      h1: '#6f9c5a',
-      h2: '#346a4b',
-      g: '#1b4236',
-      d: '#0b1a2e',
-      path: '#d9a86c',
-      acc: '#3ddc84',
-      on: '#04240f',
-      ink: '#3a1a08',
-      title: '#fff1d6',
+      s0: '#40698f',
+      s1: '#9cbccb',
+      s2: '#f3e2c0',
+      sun: '#fff4d8',
+      h0: '#93aea9',
+      h1: '#5d8763',
+      h2: '#33634a',
+      g: '#28503c',
+      d: '#0f2036',
+      path: '#c0a273',
+      acc: '#74c97a',
+      on: '#0a2413',
+      ink: '#ffffff',
+      title: '#ffffff',
       kit: '#fff4dc',
       kit2: '#e4412f',
     },
@@ -62,19 +64,19 @@ const SPORTS = [
     rate: [1.1, 1.55],
     stride: 5.4,
     pal: {
-      s0: '#0fa3c4',
-      s1: '#5fd0d3',
-      s2: '#e2f7d9',
-      sun: '#fffbe0',
-      h0: '#94d6b2',
-      h1: '#3fa67c',
-      h2: '#17745f',
-      g: '#123f4a',
-      d: '#08252f',
-      path: '#46606b',
-      acc: '#ffdc2e',
-      on: '#10262c',
-      ink: '#06303c',
+      s0: '#4a86ae',
+      s1: '#a4cbdb',
+      s2: '#eef0da',
+      sun: '#fffbe6',
+      h0: '#abc7a4',
+      h1: '#6d9f63',
+      h2: '#3f774a',
+      g: '#2b5b3f',
+      d: '#0f2a36',
+      path: '#6f7a80',
+      acc: '#74c97a',
+      on: '#0a2413',
+      ink: '#ffffff',
       title: '#ffffff',
       kit: '#ffdc2e',
       kit2: '#122f3a',
@@ -87,20 +89,20 @@ const SPORTS = [
     rate: [0.55, 0.8],
     stride: 2.3,
     pal: {
-      s0: '#1546a8',
-      s1: '#3f8fe0',
-      s2: '#c6ecf5',
-      sun: '#ffffff',
-      h0: '#7fb8e6',
-      h1: '#3f7fc4',
-      h2: '#205a9f',
-      g: '#0a4f96',
-      d: '#052455',
-      path: '#3fb2e6',
-      acc: '#ff7a3d',
-      on: '#2b0d02',
+      s0: '#3d739f',
+      s1: '#90bad0',
+      s2: '#e4ece2',
+      sun: '#fffdf2',
+      h0: '#96b5bf',
+      h1: '#5f8b8c',
+      h2: '#3b6a63',
+      g: '#22586f',
+      d: '#0d2b42',
+      path: '#5b9bb2',
+      acc: '#74c97a',
+      on: '#0a2413',
       ink: '#ffffff',
-      title: '#eafaff',
+      title: '#ffffff',
       kit: '#ff7a3d',
       kit2: '#ff7a3d',
     },
@@ -112,20 +114,20 @@ const SPORTS = [
     rate: [0.82, 1],
     stride: 1.28,
     pal: {
-      s0: '#f2b632',
-      s1: '#f9d469',
-      s2: '#fdf1c2',
-      sun: '#fffdf0',
-      h0: '#edb044',
-      h1: '#d1742a',
-      h2: '#8f3f1c',
-      g: '#4a2415',
-      d: '#101b28',
-      path: '#c98a4c',
-      acc: '#c9e265',
-      on: '#1d2606',
-      ink: '#48200c',
-      title: '#5b2410',
+      s0: '#6f8d99',
+      s1: '#bfcabf',
+      s2: '#f4e5c2',
+      sun: '#fff6de',
+      h0: '#c0a873',
+      h1: '#99713d',
+      h2: '#5f4a2b',
+      g: '#453722',
+      d: '#14202a',
+      path: '#ab8a60',
+      acc: '#74c97a',
+      on: '#0a2413',
+      ink: '#ffffff',
+      title: '#ffffff',
       kit: '#2f7f6d',
       kit2: '#33302c',
     },
@@ -137,20 +139,20 @@ const SPORTS = [
     rate: [0.42, 0.56],
     stride: 0,
     pal: {
-      s0: '#7d2a1c',
-      s1: '#c44a2c',
-      s2: '#ff9d63',
-      sun: '#ffe3b8',
-      h0: '#ad3f27',
-      h1: '#74291d',
-      h2: '#4f1f19',
-      g: '#271a1c',
-      d: '#0d1626',
-      path: '#46251f',
-      acc: '#5ff0d0',
-      on: '#04261f',
+      s0: '#1f3a57',
+      s1: '#34597a',
+      s2: '#6b8ea6',
+      sun: '#d7e4ea',
+      h0: '#2f4d69',
+      h1: '#253f59',
+      h2: '#1b3049',
+      g: '#3d3a38',
+      d: '#0f1c2c',
+      path: '#6a5a48',
+      acc: '#74c97a',
+      on: '#0a2413',
       ink: '#ffffff',
-      title: '#ffecd8',
+      title: '#ffffff',
       kit: '#1a1c22',
       kit2: '#1a1c22',
     },
@@ -162,20 +164,20 @@ const SPORTS = [
     rate: [0.085, 0.1],
     stride: 0,
     pal: {
-      s0: '#0b1638',
-      s1: '#1b3a66',
-      s2: '#5f9a9c',
-      sun: '#f6f1d3',
-      h0: '#326b7c',
-      h1: '#1c4a60',
-      h2: '#103247',
-      g: '#0b2233',
-      d: '#06121f',
-      path: '#1f5561',
-      acc: '#f7b2c4',
-      on: '#33101c',
+      s0: '#0d1e38',
+      s1: '#274a66',
+      s2: '#8fa79c',
+      sun: '#f3eed6',
+      h0: '#4a7078',
+      h1: '#2c5059',
+      h2: '#1b3a43',
+      g: '#17303a',
+      d: '#0b1a28',
+      path: '#35565c',
+      acc: '#74c97a',
+      on: '#0a2413',
       ink: '#ffffff',
-      title: '#dff3e6',
+      title: '#ffffff',
       kit: '#f7b2c4',
       kit2: '#2b4a5e',
     },
@@ -1177,18 +1179,40 @@ function bike(c, ox, oy, u, w, pal, S, part) {
 }
 
 /* ---------- landscape ---------- */
-function hills(c, W, H, gy, u, S, par, base, amp, freq, col, seed, flat) {
-  c.fillStyle = col
+/** A ridge that is lit along its top and fades into the morning mist at its foot. */
+function hills(c, W, H, gy, u, S, par, base, amp, freq, col, seed, flat, mist = 0) {
+  const y0 = gy - base * u * (1 - flat),
+    top = y0 - amp * 1.4 * u * (1 - flat),
+    g = c.createLinearGradient(0, top, 0, Math.max(top + 1, gy))
+  g.addColorStop(0, css(mix(col, WHITE, 0.1)))
+  g.addColorStop(0.45, css(col))
+  g.addColorStop(1, css(mix(col, S.pal.s2, mist)))
+  c.fillStyle = g
   c.beginPath()
   c.moveTo(0, H)
-  const y0 = gy - base * u * (1 - flat)
-  for (let x = 0; x <= W + 10; x += 10) {
+  for (let x = 0; x <= W + 6; x += 6) {
     const q = ((x - W / 2) / u) * freq + S.scroll * par * freq + seed
-    c.lineTo(x, y0 - (noise(q) + 0.4 * noise(q * 2.7 + 9)) * amp * u * (1 - flat))
+    c.lineTo(x, y0 - (noise(q) + 0.4 * noise(q * 2.7 + 9) + 0.05 * noise(q * 17)) * amp * u * (1 - flat))
   }
   c.lineTo(W, H)
   c.fill()
 }
+/** Leaf and bark colours, from far (hazy) to near. */
+const TREES = {
+  far: { bark: '#6f8a86', bark2: '#7d938b', leaf: ['#6d9189', '#7c9f92', '#93b09c'] },
+  pine: { bark: '#4a4238', bark2: '#a0673f', leaf: ['#1f4638', '#34644a', '#6c9660'] },
+  fir: { bark: '#3b3a33', bark2: '#3b3a33', leaf: ['#24493f', '#376353', '#5d8a6c'] },
+  night: { bark: '#17303a', bark2: '#17303a', leaf: ['#1c3c46', '#264b55', '#3d6a70'] },
+  poplar: { bark: '#4d4a3a', bark2: '#4d4a3a', leaf: ['#3a6a42', '#5a8b4e', '#93b566'] },
+  autumn: { bark: '#54412d', bark2: '#54412d', leaf: ['#8a5426', '#b87a32', '#dfae55'] },
+  hazel: { bark: '#8a7a5c', bark2: '#8a7a5c', leaf: ['#b99a5e', '#c9ac6e', '#dcc48b'] },
+}
+const GRASS = [
+  ['#2c5a3f', '#44764b', '#8aa765'],
+  ['#3a6d40', '#588b4c', '#9dba6c'],
+  ['#22586f', '#22586f', '#22586f'],
+  ['#5c4a2a', '#7d6336', '#a98a4c'],
+]
 function row(W, u, S, sp, par, seed, fn, pad = 2) {
   const o = S.scroll * par,
     h = W / 2 / u + pad
@@ -1200,59 +1224,6 @@ function row(W, u, S, sp, par, seed, fn, pad = 2) {
 const blob = (c, x, y, a, b) => {
   c.moveTo(x + a, y)
   c.ellipse(x, y, a, b, 0, 0, TAU)
-}
-function pine(c, x, y, h, col, col2) {
-  // Scots pine: bare leaning trunk with flat clouds of needles
-  c.strokeStyle = col
-  c.lineWidth = h * 0.035
-  c.lineCap = 'round'
-  c.beginPath()
-  c.moveTo(x, y)
-  c.quadraticCurveTo(x + h * 0.05, y - h * 0.5, x - h * 0.02, y - h * 0.9)
-  c.lineWidth = h * 0.02
-  c.moveTo(x + h * 0.015, y - h * 0.66)
-  c.lineTo(x + h * 0.12, y - h * 0.74)
-  c.moveTo(x + h * 0.01, y - h * 0.6)
-  c.lineTo(x - h * 0.1, y - h * 0.7)
-  c.stroke()
-  c.fillStyle = col
-  c.beginPath()
-  for (const [a, b, q] of [
-    [-0.12, 0.71, 0.062],
-    [0.14, 0.76, 0.07],
-    [-0.1, 0.8, 0.08],
-    [0.05, 0.8, 0.075],
-    [0.1, 0.87, 0.075],
-    [-0.05, 0.89, 0.085],
-    [0.02, 0.97, 0.07],
-  ])
-    blob(c, x + h * a, y - h * b, h * q * 1.15, h * q * 0.82)
-  c.fill()
-  c.fillStyle = col2
-  c.beginPath()
-  for (const [a, b, q] of [
-    [0.16, 0.785, 0.036],
-    [-0.08, 0.83, 0.042],
-    [0.12, 0.9, 0.036],
-    [-0.03, 0.925, 0.042],
-    [0.035, 1.0, 0.036],
-  ])
-    blob(c, x + h * a, y - h * b, h * q * 1.2, h * q * 0.55)
-  c.fill()
-}
-function fir(c, x, y, h, col) {
-  c.fillStyle = col
-  c.beginPath()
-  for (let i = 0; i < 4; i++) {
-    const t = y - h * (0.12 + i * 0.2),
-      w = h * (0.21 - i * 0.043)
-    c.moveTo(x - w, t)
-    c.quadraticCurveTo(x - w * 0.25, t - h * 0.1, x, t - h * 0.33)
-    c.quadraticCurveTo(x + w * 0.25, t - h * 0.1, x + w, t)
-    c.quadraticCurveTo(x, t + h * 0.035, x - w, t)
-  }
-  c.rect(x - h * 0.014, y - h * 0.14, h * 0.028, h * 0.14)
-  c.fill()
 }
 function mill(c, x, y, h, t, pal) {
   const d = css(mix(pal.h2, pal.d, 0.35)),
@@ -1335,25 +1306,28 @@ function drawBack(c, W, H, S, L) {
     }
   }
   // sun or moon: low at sunrise, high at noon
-  const sy = gy - u * (w[0] * 0.72 + w[1] * 2.6 + w[2] * 1.0 + w[3] * 1.7 + w[4] * 1.6 + w[5] * 2.35) - (S.lift || 0) * u,
+  const sy = gy - u * (w[0] * 0.72 + w[1] * 1.75 + w[2] * 1.0 + w[3] * 1.45 + w[4] * 1.6 + w[5] * 1.65) - (S.lift || 0) * u,
     sx = W / 2 + Math.min(W * 0.3, u * 1.5) * (w[0] * 0.55 + w[1] * 1 + w[2] * 0.9 + w[3] * 0.75 + w[4] * 0 + w[5] * 0.95),
     sr = u * (w[0] * 0.78 + w[1] * 0.34 + w[2] * 0.5 + w[3] * 0.62 + w[4] * 1.35 + w[5] * 0.4)
-  for (let i = 3; i > 0; i--) {
-    c.fillStyle = css(p.sun, 0.13)
-    c.beginPath()
-    c.arc(sx, sy, sr * (1 + i * 0.34 + 0.03 * Math.sin(S.t * 1.4 + i)), 0, TAU)
-    c.fill()
-  }
-  c.fillStyle = css(p.sun, 1 - w[4] * 0.72)
-  c.beginPath()
-  c.arc(sx, sy, sr, 0, TAU)
-  c.fill()
+  const glow = c.createRadialGradient(sx, sy, 0, sx, sy, sr * 4.2),
+    shine = 1 - w[4] * 0.75
+  glow.addColorStop(0, css(p.sun, 0.95 * shine))
+  glow.addColorStop(0.09, css(p.sun, 0.8 * shine))
+  glow.addColorStop(0.16, css(p.sun, 0.42 * shine))
+  glow.addColorStop(0.45, css(p.sun, 0.13 * shine))
+  glow.addColorStop(1, css(p.sun, 0))
+  c.fillStyle = glow
+  c.fillRect(0, 0, W, gy)
   if (w[5] > 0.01) {
+    c.fillStyle = css(p.sun, w[5])
+    c.beginPath()
+    c.arc(sx, sy, sr * 0.62, 0, TAU)
+    c.fill()
     c.fillStyle = css(mix(p.sun, p.s1, 0.22), w[5])
     c.beginPath()
-    blob(c, sx - sr * 0.3, sy - sr * 0.2, sr * 0.22, sr * 0.2)
-    blob(c, sx + sr * 0.25, sy + sr * 0.3, sr * 0.3, sr * 0.25)
-    blob(c, sx + sr * 0.3, sy - sr * 0.45, sr * 0.13, sr * 0.12)
+    blob(c, sx - sr * 0.19, sy - sr * 0.12, sr * 0.14, sr * 0.12)
+    blob(c, sx + sr * 0.16, sy + sr * 0.18, sr * 0.18, sr * 0.15)
+    blob(c, sx + sr * 0.19, sy - sr * 0.28, sr * 0.08, sr * 0.07)
     c.fill()
   }
   const gym = smooth(w[4])
@@ -1380,18 +1354,9 @@ function drawBack(c, W, H, S, L) {
       }
     c.stroke()
   }
-  const cl = w[1] + w[2] * 0.8 + w[0] * 0.35
+  const cl = w[1] + w[2] * 0.8 + w[0] * 0.85 + w[3] * 0.6
   if (cl > 0.01)
-    row(W, u, { scroll: S.scroll * 0.02 + S.t * 0.02 }, 1.9, 1, 4, (x, r, q) => {
-      const y = gy - u * (1.5 + q * 1.6),
-        s = u * (0.2 + r * 0.22)
-      c.fillStyle = css(mix(p.s2, WHITE, 0.55), cl * 0.75)
-      c.beginPath()
-      blob(c, x, y, s * 1.5, s * 0.28)
-      blob(c, x - s * 0.4, y - s * 0.22, s * 0.55, s * 0.38)
-      blob(c, x + s * 0.35, y - s * 0.3, s * 0.7, s * 0.5)
-      c.fill()
-    })
+    row(W, u, { scroll: S.scroll * 0.02 + S.t * 0.02 }, 1.7, 1, 4, (x, r, q) => cloud(c, x, gy - u * (1.7 + q * 1.9), u * (1.5 + r * 1.6), Math.min(1, cl) * 0.95, r))
 }
 
 function drawFront(c, W, H, S, L) {
@@ -1401,6 +1366,8 @@ function drawFront(c, W, H, S, L) {
     t = S.t
   S.fx = cx
   const gym = smooth(w[4]),
+    // during a training the trees stay below the clock
+    T = (i) => back(w[i]) * (L.low ? 0.76 : 1),
     G = (i) => back(w[i])
   // gym windows rise while the hills sink
   if (gym > 0.01) {
@@ -1409,50 +1376,19 @@ function drawFront(c, W, H, S, L) {
     c.fillStyle = css(p.h2)
     c.fillRect(0, gy - 0.62 * u * gym, W, 0.05 * u)
   }
-  hills(c, W, H, gy, u, S, 0.05, 0.36, 0.62, 0.42, css(p.h0), 3, gym)
-  if (w[5] > 0.01) row(W, u, S, 0.42, 0.09, 21, (x, r) => fir(c, x, gy - 0.1 * u, u * (0.75 + r * 0.55) * G(5), css(mix(p.h1, p.h0, 0.55))))
-  if (w[3] > 0.01)
-    row(W, u, S, 0.3, 0.1, 31, (x, r, q) => {
-      const h = u * (1.05 + r * 0.4) * G(3)
-      c.fillStyle = css(mix(p.h0, p.s2, 0.28))
-      c.fillRect(x, gy - h, 0.055 * u, h)
-      c.beginPath()
-      blob(c, x, gy - h, u * (0.26 + q * 0.16), u * 0.3 * G(3))
-      c.fill()
-    })
-  hills(c, W, H, gy, u, S, 0.13, 0.2, 0.4, 0.6, css(p.h1), 17, gym)
+  hills(c, W, H, gy, u, S, 0.05, 0.36, 0.62, 0.42, p.h0, 3, gym, 0.55)
+  if (w[5] > 0.01) row(W, u, S, 0.42, 0.09, 21, (x, r) => tree(c, 'spruce', TREES.night, r, x, gy - 0.1 * u, u * (0.75 + r * 0.55) * T(5)))
+  if (w[0] > 0.01) row(W, u, S, 0.36, 0.07, 27, (x, r) => tree(c, 'pine', TREES.far, r, x, gy - 0.2 * u, u * (0.5 + r * 0.4) * T(0)))
+  if (w[3] > 0.01) row(W, u, S, 0.42, 0.1, 31, (x, r) => tree(c, 'leafy', TREES.hazel, r, x, gy - 0.1 * u, u * (0.9 + r * 0.6) * T(3)))
+  hills(c, W, H, gy, u, S, 0.13, 0.2, 0.4, 0.6, p.h1, 17, gym, 0.35)
   if (w[1] > 0.01) row(W, u, S, 4.6, 0.13, 5, (x, r) => mill(c, x, gy - 0.22 * u, u * (1.5 + r * 0.5) * G(1), t * 0.7 + r * 6, p))
-  if (w[0] > 0.01)
-    row(W, u, S, 0.95, 0.16, 9, (x, r) => pine(c, x, gy - 0.15 * u, u * (0.75 + r * 0.5) * G(0), css(mix(p.h2, p.h1, 0.35)), css(mix(p.h1, p.h0, 0.4))))
-  if (w[2] > 0.01) row(W, u, S, 0.55, 0.14, 12, (x, r) => fir(c, x, gy - 0.12 * u, u * (0.4 + r * 0.4) * G(2), css(mix(p.h1, p.h2, 0.4))))
-  hills(c, W, H, gy, u, S, 0.3, 0.06, 0.2, 0.9, css(p.h2), 41, gym)
-  if (w[1] > 0.01)
-    row(W, u, S, 0.95, 0.32, 15, (x, r) => {
-      const h = u * (0.95 + r * 0.4) * G(1)
-      c.fillStyle = css(mix(p.h2, p.d, 0.3))
-      c.beginPath()
-      blob(c, x, gy - h * 0.52, h * 0.13, h * 0.5)
-      c.fill()
-      c.fillStyle = css(mix(p.h2, p.h1, 0.5))
-      c.beginPath()
-      blob(c, x + h * 0.04, gy - h * 0.58, h * 0.055, h * 0.38)
-      c.fill()
-    })
-  if (w[3] > 0.01)
-    row(W, u, S, 1.9, 0.42, 52, (x, r) => {
-      const g = G(3),
-        h = 4.6 * u * g,
-        b = u * (0.075 + r * 0.05)
-      c.fillStyle = css(mix(p.h2, p.d, 0.2))
-      c.beginPath()
-      c.moveTo(x - b * 1.7, gy + 4)
-      c.quadraticCurveTo(x - b * 0.9, gy - u * 0.3, x - b * 0.8, gy - h)
-      c.lineTo(x + b * 0.8, gy - h)
-      c.quadraticCurveTo(x + b * 0.9, gy - u * 0.3, x + b * 1.7, gy + 4)
-      c.fill()
-      c.fillStyle = css(mix(p.h1, p.h2, 0.35))
-      c.fillRect(x + b * 0.15, gy - h, b * 0.55, h - u * 0.2)
-    })
+  if (w[0] > 0.01) row(W, u, S, 1.05, 0.16, 9, (x, r) => tree(c, 'pine', TREES.pine, r, x, gy - 0.12 * u, u * (1.0 + r * 0.75) * T(0)))
+  if (w[2] > 0.01) row(W, u, S, 0.5, 0.14, 12, (x, r) => tree(c, 'spruce', TREES.fir, r, x, gy - 0.12 * u, u * (0.5 + r * 0.5) * T(2)))
+  if (w[3] > 0.01) row(W, u, S, 1.0, 0.24, 37, (x, r) => tree(c, 'leafy', TREES.autumn, r, x, gy - 0.05 * u, u * (1.25 + r * 0.6) * T(3)))
+  hills(c, W, H, gy, u, S, 0.3, 0.06, 0.2, 0.9, p.h2, 41, gym, 0.1)
+  if (w[1] > 0.01) row(W, u, S, 0.82, 0.32, 15, (x, r) => tree(c, 'poplar', TREES.poplar, r, x, gy + 0.01 * u, u * (1.15 + r * 0.5) * T(1)))
+  // tall grass behind the path
+  for (const i of [0, 1, 3]) if (w[i] > 0.01) grass(c, W, gy + 0.03 * u, 0.3 * u * G(i), (S.scroll * 0.75 + 3 * i) * u, GRASS[i])
   if (gym > 0.01) {
     // dumbbell rack
     const y = gy - 0.5 * u * gym
@@ -1515,16 +1451,8 @@ function drawFront(c, W, H, S, L) {
     }
     c.globalAlpha = 1
   }
-  if (w[0] > 0.01)
-    row(W, u, S, 0.2, 1, 61, (x, r, q) => {
-      const h = u * (0.07 + r * 0.09) * G(0)
-      c.fillStyle = css(mix(p.h2, p.h1, q))
-      c.beginPath()
-      blob(c, x, gy + 0.19 * u - h * 0.3, u * 0.13, h)
-      c.fill()
-      c.fillStyle = css(mix(p.h1, p.s2, 0.45))
-      for (let k = 0; k < 4; k++) c.fillRect(x + (hash(k + r * 9) - 0.5) * 0.2 * u, gy + 0.19 * u - h * (0.4 + hash(k + q * 7) * 0.8), 0.018 * u, 0.018 * u)
-    })
+  // and in front of it, over the dark of the ground
+  for (const i of [0, 1, 3]) if (w[i] > 0.01) grass(c, W, gy + 0.36 * u, 0.24 * u * G(i), (S.scroll + 5 * i) * u, GRASS[i])
   if (w[3] > 0.01)
     row(W, u, S, 0.13, 1, 71, (x, r, q) => {
       c.fillStyle = css(LEAF[(q * 3) | 0], w[3])
@@ -1551,7 +1479,7 @@ function drawFront(c, W, H, S, L) {
     tent(c, cx, gy, u, p, t)
     return
   }
-  // shadow and ribbons behind the athlete
+  // shadow under the athlete
   const P = S.pose || blend(S.all || w, S.phase, S.I)
   if (wat < 0.95) {
     const air = clamp(1 - (-P[1] - 0.8) * 1.2, 0.5, 1)
@@ -1560,7 +1488,6 @@ function drawFront(c, W, H, S, L) {
     c.ellipse(cx - 0.06 * u, gy + 0.055 * u, u * lerp(0.4, 0.72, w[1]) * air, 0.032 * u, 0, 0, TAU)
     c.fill()
   }
-  if (S.trails) ribbons(c, S, L)
   const J = athlete(c, cx, gy, u, P, w, p, S)
   S.J = J
   if (wat > 0.01) {
@@ -1620,29 +1547,6 @@ function tent(c, x, y, u, p, t) {
   c.fill()
 }
 
-/* light ribbons drawn by hand and foot */
-function ribbons(c, S, L) {
-  const a = clamp(0.25 + S.I * 0.9) * (1 - S.w[5] * 0.3)
-  ;[
-    ['wr', 0.034],
-    ['an', 0.046],
-  ].forEach(([k, r]) => {
-    const h = S.trails[k]
-    if (h.length < 4) return
-    for (let i = 1; i < h.length; i++) {
-      const q = i / h.length,
-        A = h[i - 1],
-        B = h[i]
-      c.strokeStyle = css(S.pal.acc, q * q * a)
-      c.lineWidth = r * L.u * q
-      c.lineCap = 'butt'
-      c.beginPath()
-      c.moveTo(L.cx + (A[0] - S.scroll) * L.u, L.gy + A[1] * L.u)
-      c.lineTo(L.cx + (B[0] - S.scroll) * L.u, L.gy + B[1] * L.u)
-      c.stroke()
-    }
-  })
-}
 function keepTrail(S, L) {
   for (const k of ['wr', 'an']) {
     const j = S.J && S.J[k]
@@ -1663,7 +1567,7 @@ function spawn(S, L, dt, W) {
     },
     vw = W / L.u
   const every = (r) => n() < r * dt
-  if (every(9 * w[0] * (1 + S.I)))
+  if (every(2 * w[0]))
     add({ k: 0, x: S.scroll + (n() - 0.1) * vw * 0.7, y: -n() * 1.6, vx: -0.2, vy: -0.06, life: 3, s: 0.012 + n() * 0.015, c: S.pal.sun })
   if (S.J && w[0] + w[3] * 0.4 > 0.5 && every(16 * (0.3 + S.I))) {
     const j = S.J.an,
@@ -1850,7 +1754,6 @@ export {
   rr,
   drawBack,
   drawFront,
-  ribbons,
   keepTrail,
   spawn,
   burst,

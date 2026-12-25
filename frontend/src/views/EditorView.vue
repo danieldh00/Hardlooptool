@@ -276,8 +276,8 @@ async function save(): Promise<void> {
       </AppButton>
     </div>
     <HintText>
-      Een stap loopt altijd op de ingestelde tijd; de afstand staat erbij als richtlijn.<template v-if="showWatch">
-        Op de Apple Watch eindigt een stap met afstand op die afstand.
+      Een stap duurt de ingestelde tijd; de afstand is een richtlijn.<template v-if="showWatch">
+        Op de Apple Watch telt de afstand.
       </template>
     </HintText>
     <div class="planning">

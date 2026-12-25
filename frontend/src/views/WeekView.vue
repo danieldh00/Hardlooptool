@@ -3,16 +3,13 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import ListRow from '@/components/ui/ListRow.vue'
-import AlertNote from '@/components/ui/AlertNote.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import HintText from '@/components/ui/HintText.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { fetchAgendaWeek, type AgendaWeek } from '@/api/agenda'
-import { ApiError } from '@/api/errors'
 import { isOnline, showToast, syncNow } from '@/composables/useAppState'
-import { allRuns, formatDay, isoDay, planningWeekStart, planTraining, refOf, suggestionQueue, unplanTraining, visiblePrograms } from '@/domain/app-data'
-import * as Coach from '@/domain/coach'
+import { formatDay, isoDay, planningWeekStart, planTraining, refOf, suggestionQueue, unplanTraining, visiblePrograms } from '@/domain/app-data'
 import * as Stats from '@/domain/stats'
 import { Store, track } from '@/domain/storage'
 import * as Workout from '@/domain/workout'
@@ -28,10 +25,6 @@ const start = computed(() => {
   return Workout.isDate(param) ? Stats.weekStart(param) : planningWeekStart(today)
 })
 const days = computed(() => [0, 1, 2, 3, 4, 5, 6].map((offset) => Stats.addDays(start.value, offset)))
-const warnings = computed(() => {
-  track()
-  return Coach.warnings({ history: allRuns(), trainings: Store.trainings.all(), today })
-})
 
 interface DayState {
   checked: boolean
@@ -122,10 +115,8 @@ async function showAgenda(): Promise<void> {
   if (!session.user || !isOnline()) return
   try {
     agenda.value = await fetchAgendaWeek(start.value)
-  } catch (error) {
-    // Same wording as the legacy app: the status, or the reason when there was no answer at all.
-    const message = error instanceof ApiError ? (error.status > 0 ? `HTTP ${String(error.status)}` : error.userMessage.replace(/\.$/, '')) : ''
-    agendaNote.value = `Gezamenlijke agenda niet beschikbaar${message ? `: ${message}` : ''}.`
+  } catch {
+    agendaNote.value = 'De gezamenlijke agenda is nu niet bereikbaar.'
     return
   }
   if (!agenda.value.configured) unlinked.value = true
@@ -151,7 +142,7 @@ onMounted(() => void showAgenda())
 <template>
   <section>
     <PageHeader :title="`Week ${String(Stats.isoWeek(start))}`">
-      <div class="actions">
+      <div class="step-nav">
         <AppButton
           size="small"
           :to="`/week?start=${Stats.addDays(start, -7)}`"
@@ -169,14 +160,8 @@ onMounted(() => void showAgenda())
       </div>
     </PageHeader>
     <HintText>
-      {{ formatDay(start) }} t/m {{ formatDay(days[6] ?? start) }}. Zet de dagen aan waarop je traint. Een tijd komt ook in de gezamenlijke agenda; leeg is de hele dag.
+      {{ formatDay(start) }} t/m {{ formatDay(days[6] ?? start) }}. Zet de dagen aan waarop je traint.
     </HintText>
-    <AlertNote
-      v-for="warning in warnings"
-      :key="warning.code"
-    >
-      {{ warning.text }}
-    </AlertNote>
     <form
       class="week-form"
       @submit.prevent="submit"
@@ -207,7 +192,7 @@ onMounted(() => void showAgenda())
                     :key="index"
                     :class="{ free: event.free }"
                   >
-                    {{ event.allDay ? 'Hele dag' : `${event.start ?? ''}–${event.end ?? ''}` }} · {{ event.subject }}
+                    {{ event.allDay ? 'Hele dag' : `${event.start ?? ''}–${event.end ?? ''}` }}, {{ event.subject }}
                   </div>
                 </template>
                 <div v-else>

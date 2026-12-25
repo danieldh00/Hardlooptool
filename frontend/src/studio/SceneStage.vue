@@ -9,7 +9,7 @@ import { loadFigure } from './figure'
 import { fitCanvas, newScene, reducedMotion, runLoop, sceneIndex, sceneVars } from './scene'
 import { applyStature } from './stature'
 
-/** A living landscape with the athlete of this account. The title rises from behind the hills; the slot lies on top. */
+/** A living landscape with the athlete of this account. The title stands in the sky; the slot lies on top. */
 const props = withDefaults(
   defineProps<{
     sport: SportKind
@@ -50,14 +50,14 @@ function layout(width: number, height: number): Layout {
   // A strip above other content: the athlete stands low and fills most of the height.
   const strip = isStrip(height)
   const ground = strip ? 0.88 : phone ? (props.live ? 0.63 : height < 640 ? 0.52 : 0.535) : 0.66
-  return { gy: height * ground, u: Math.min(height * (strip ? 0.4 : phone ? 0.2 : 0.245), width * 0.4) * size * zoom, cx: width * 0.5 }
+  return { gy: height * ground, u: Math.min(height * (strip ? 0.3 : phone ? 0.2 : 0.245), width * 0.4) * size * zoom, cx: width * 0.5, low: props.live }
 }
 
-/** Makes the title as wide as the scene allows and lets it sit right behind the head of the athlete. */
+/** During the training the clock is as wide as the scene allows, right behind the head of the athlete. */
 function fitTitle(): void {
   const el = heading.value
   const box = root.value
-  if (!el || !box) return
+  if (!props.live || !el || !box) return
   const { clientWidth: width, clientHeight: height } = box
   const phone = width <= 860
   el.style.fontSize = '100px'
@@ -66,20 +66,7 @@ function fitTitle(): void {
   el.style.fontSize = `${size}px`
   const at = layout(width, height)
   const behindHead = at.gy - 1.83 * at.u - size * (clock.value || props.title.length > 8 ? 0.72 : 0.62)
-  titleStyle.value = { top: `max(calc(var(--scene-top) + ${String(props.live ? (phone ? 112 : 106) : phone ? 26 : 48)}px), ${String(behindHead)}px)` }
-}
-
-function riseTitle(): void {
-  const el = heading.value
-  if (!el || reducedMotion() || clock.value || typeof el.animate !== 'function') return
-  ;[...el.children].forEach((letter, index) => {
-    letter.animate([{ transform: `translateY(${(root.value?.clientHeight ?? 0) * 0.5}px) rotate(${index % 2 ? 9 : -9}deg)` }, { transform: 'none' }], {
-      duration: 900,
-      delay: index * 38,
-      easing: 'cubic-bezier(.16,1.25,.3,1)',
-      fill: 'backwards',
-    })
-  })
+  titleStyle.value = { top: `max(calc(var(--scene-top) + ${String(phone ? 112 : 106)}px), ${String(behindHead)}px)` }
 }
 
 function draw(dt: number, quality: number, still: boolean): void {
@@ -88,7 +75,7 @@ function draw(dt: number, quality: number, still: boolean): void {
   const target = sceneIndex(props.sport)
   const weights = scene.w.map((weight, index) => {
     const next = lerp(weight, index === target ? 1 : 0, ease(4.2))
-    return next < 0.002 ? 0 : next
+    return next < 0.012 ? 0 : next
   })
   const sum = weights.reduce((a, b) => a + b, 0)
   scene.w = weights.map((weight) => weight / sum)
@@ -131,13 +118,12 @@ watch(
   },
   { immediate: true },
 )
-// Digits of the clock tick in place; anything else gets the full entrance.
+// Digits of the clock tick in place; anything else is measured again.
 watch(
   () => [props.title.replace(/\d/g, '0'), props.live] as const,
   () => {
     void nextTick(() => {
       fitTitle()
-      riseTitle()
     })
   },
 )
@@ -145,7 +131,6 @@ watch(
 onMounted(() => {
   void loadFigure()
   fitTitle()
-  riseTitle()
   if (root.value && typeof ResizeObserver !== 'undefined') {
     observer = new ResizeObserver(fitTitle)
     observer.observe(root.value)
@@ -174,7 +159,7 @@ onBeforeUnmount(() => {
     <component
       :is="live ? 'div' : 'h1'"
       ref="heading"
-      :class="['scene-title', { clock }]"
+      :class="['scene-title', { clock, name: !live }]"
       :style="titleStyle"
       :aria-label="live ? undefined : title"
       :role="live ? 'timer' : undefined"

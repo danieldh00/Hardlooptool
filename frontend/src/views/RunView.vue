@@ -201,7 +201,7 @@ function finish(completed: boolean): void {
   Store.saveActiveRun(null)
   stopLoop()
   if (completed) {
-    Audio.speak('Training voltooid. Goed gedaan!')
+    Audio.speak('Training voltooid. Goed gedaan.')
     Audio.vibrate([500, 200, 500, 200, 800])
   }
   setTimeout(() => {
@@ -209,7 +209,7 @@ function finish(completed: boolean): void {
   }, completed ? 4000 : 0)
   done.value = { sport: sportOf(run), completed, elapsed, planned, name: run.name, saved }
   phase.value = 'done'
-  setTheme('#0b1424')
+  setTheme('#0f2036')
 }
 
 async function requestWakeLock(): Promise<void> {
@@ -338,7 +338,7 @@ watch(
 
 onBeforeUnmount(() => {
   stopLoop()
-  setTheme('#0b1424')
+  setTheme('#0f2036')
 })
 </script>
 
@@ -387,9 +387,9 @@ onBeforeUnmount(() => {
       Start
     </AppButton>
     <HintText>
-      Tip: zet het volume omhoog. {{ settings.audioMode === 'background'
-        ? 'De piepjes gaan door met het scherm uit; muziek van een andere app wordt op iPhone daarbij gepauzeerd.'
-        : 'Houd het scherm aan (de app voorkomt vergrendelen waar dat kan); de piepjes spelen over je muziek heen.' }}
+      {{ settings.audioMode === 'background'
+        ? 'De piepjes gaan door met het scherm uit. Muziek van een andere app stopt dan.'
+        : 'Laat het scherm aan. De piepjes klinken over je muziek heen.' }}
     </HintText>
     <AppButton
       to="/"
@@ -450,7 +450,7 @@ onBeforeUnmount(() => {
           Straks <strong>{{ current.next.label }}</strong>, {{ current.next.duration }}
         </template>
         <template v-else>
-          Laatste stap!
+          Laatste stap
         </template>
       </div>
       <EffortBars
@@ -511,12 +511,12 @@ onBeforeUnmount(() => {
       :cheering="done.completed"
       :effort="0.1"
     />
-    <h2>{{ done.completed ? 'Training voltooid!' : 'Training gestopt' }}</h2>
+    <h2>{{ done.name }}</h2>
     <p class="big-total">
       {{ Workout.formatDuration(done.elapsed) }}
     </p>
     <p class="muted">
-      {{ done.name }}{{ done.completed ? '' : `, ${String(Math.round((done.elapsed / done.planned) * 100))}% van het schema` }}<template v-if="done.saved && caloriesText(done.saved)">, {{ caloriesText(done.saved) }}</template>
+      {{ done.completed ? 'Helemaal gedaan' : `${String(Math.round((done.elapsed / done.planned) * 100))}% van de training` }}<template v-if="done.saved && caloriesText(done.saved)">, {{ caloriesText(done.saved) }}</template>
     </p>
     <p
       v-if="done.elapsed < 30"

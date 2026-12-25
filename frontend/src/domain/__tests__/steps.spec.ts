@@ -44,7 +44,7 @@ describe('steps from watch data', () => {
     expect(lowCadence(1.6)).toBe(176)
     const stats = stepStats(streams(82, 2.6, 20), false)
     if (!stats) throw new Error('expected stats')
-    expect(stepAdvice(stats, false, 1.95).title).toBe('Zo houden.')
+    expect(stepAdvice(stats, false, 1.95).title).toContain('is een goede maat')
     expect(stepAdvice(stats, false, 1.7).cadence).toBe(172)
   })
 })

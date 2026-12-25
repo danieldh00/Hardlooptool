@@ -19,7 +19,7 @@ const ratio = computed(() => String(load.value.ratio).replace('.', ','))
     v-if="load.ratio === null || load.status === null"
     class="muted small"
   >
-    Belasting: {{ load.acute }} deze week (sessie-RPE × minuten). Na 3 weken lopen zie je hier of je niet te snel opbouwt.
+    Belasting deze week {{ load.acute }}. Na drie weken zie je hier of je niet te snel opbouwt.
   </p>
   <div
     v-else

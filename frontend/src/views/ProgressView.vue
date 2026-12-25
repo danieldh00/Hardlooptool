@@ -4,13 +4,13 @@ import HintText from '@/components/ui/HintText.vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
-import ScreenScene from '@/components/ScreenScene.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
 import LineChart from '@/components/LineChart.vue'
 import SportFilter from '@/components/SportFilter.vue'
 import SportProgress from '@/components/SportProgress.vue'
 import { allRuns, allWorkouts, formatDate, isoDay, profile } from '@/domain/app-data'
 import { steadyFilter, summary } from '@/domain/progress'
-import { hasDistance, isSport, SPORT_NAMES, SPORTS, type SportKind } from '@/domain/sport'
+import { hasDistance, isSport, SPORTS, type SportKind } from '@/domain/sport'
 import { Store, track } from '@/domain/storage'
 import { formatDistance, formatDuration, findPreset } from '@/domain/workout'
 import { formatPace, predictTime } from '@/domain/zones'
@@ -60,17 +60,7 @@ const sourceText = computed(() => {
 
 <template>
   <section class="big-gap">
-    <ScreenScene
-      :key="shown"
-      :sport="shown"
-      :title="headline || 'Progressie'"
-      :effort="0.45"
-    >
-      <template v-if="headline">
-        {{ shown === 'run' ? 'Voorspelde 5 km' : `Dit jaar, ${SPORT_NAMES[shown].toLowerCase()}` }}
-        <strong>Progressie</strong>
-      </template>
-    </ScreenScene>
+    <PageHeader title="Progressie" />
     <SportFilter
       v-model="sport"
       :sports="sports"
@@ -83,31 +73,22 @@ const sourceText = computed(() => {
     <section v-if="data.sum.counted === 0">
       <h2>Nog geen gegevens</h2>
       <p class="small">
-        Vul bij een loopje de <strong>afstand</strong> en je <strong>gemiddelde hartslag</strong> in (potlood in de geschiedenis, of direct na het lopen). Staat het niet in de app, voeg het dan toe met <RouterLink to="/log/new">Training toevoegen</RouterLink>.
+        Koppel <RouterLink to="/settings/strava">Strava</RouterLink> of <RouterLink to="/log/new">voeg een training toe</RouterLink> met afstand en hartslag.
       </p>
-      <HintText>
-        Zodra er een automatische koppeling met je horloge is, komen deze gegevens vanzelf binnen.
-      </HintText>
     </section>
     <section>
-      <h2>Voorspelde 5 km</h2>
-      <template v-if="data.sum.prediction">
-        <HintText>
-          VDOT {{ String(data.sum.prediction.vdot).replace('.', ',') }}, {{ sourceText }}. 10 km: {{ formatDuration(predictTime(data.sum.prediction.vdot, 10000) ?? 0) }}.
-        </HintText>
-        <p
-          v-if="data.sum.prediction.source === 'run'"
-          class="muted small"
-        >
-          Een training is geen wedstrijd: de echte 5 km-tijd ligt meestal iets sneller.
-        </p>
-      </template>
       <p
-        v-else
-        class="muted small"
+        v-if="data.sum.prediction"
+        class="figure"
       >
-        Nog geen loopje met afstand in de laatste 12 weken, en geen wedstrijdtijd in je profiel (Coach).
+        <strong>{{ headline }}</strong> voorspeld op 5 km
       </p>
+      <HintText v-if="data.sum.prediction">
+        VDOT {{ String(data.sum.prediction.vdot).replace('.', ',') }}, {{ sourceText }}. Op 10 km: {{ formatDuration(predictTime(data.sum.prediction.vdot, 10000) ?? 0) }}.
+      </HintText>
+      <HintText v-else>
+        Nog geen loopje met afstand in de laatste 12 weken, en geen wedstrijdtijd bij Coach.
+      </HintText>
       <LineChart
         :points="data.sum.vdotTrend.map((entry) => ({ month: entry.month, value: entry.time5k }))"
         :format="formatDuration"
@@ -131,11 +112,11 @@ const sourceText = computed(() => {
               {{ record.label }}
             </RouterLink>
             <span class="rec-time">{{ record.exact ? '' : 'max. ' }}{{ formatDuration(record.time) }}<template v-if="record.recent">{{ ' ' }}<ChipTag class="new-chip">nieuw</ChipTag></template></span>
-            <HintText as="span">{{ formatPace(record.pace) }} /km · {{ formatDate(record.run.startedAt) }}<template v-if="!record.exact"> · uit {{ formatDistance(Math.round(record.run.meters ?? 0)) }}</template></HintText>
+            <HintText as="span">{{ formatPace(record.pace) }} /km, {{ formatDate(record.run.startedAt) }}<template v-if="!record.exact">, uit {{ formatDistance(Math.round(record.run.meters ?? 0)) }}</template></HintText>
           </li>
         </ul>
         <HintText v-if="data.sum.records.some((record) => !record.exact)">
-          Max.: het gemiddelde tempo van een langere loop. Je liep die afstand dus minstens zo snel.
+          Max. is het gemiddelde van een langere loop: zo snel was je minstens.
         </HintText>
       </template>
       <p
@@ -148,7 +129,7 @@ const sourceText = computed(() => {
     <section>
       <h2>Tempo bij {{ data.sum.trend.refHr }} bpm</h2>
       <HintText>
-        Je tempo omgerekend naar dezelfde hartslag ({{ data.athlete.maxHr ? '70% van je hartslagreserve' : 'stel je max- en rusthartslag in bij Coach voor een persoonlijke waarde' }}). Gaat de lijn omhoog, dan loop je sneller bij dezelfde inspanning. Alleen rustige, gelijkmatige loopjes tellen mee.
+        Je tempo bij een vaste hartslag, uit rustige loopjes. Omhoog is fitter.{{ data.athlete.maxHr ? '' : ' Vul bij Coach je max- en rusthartslag in voor een eigen waarde.' }}
       </HintText>
       <LineChart
         v-if="data.sum.withHr"

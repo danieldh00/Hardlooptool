@@ -10,14 +10,13 @@ import AppCard from '@/components/ui/AppCard.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import MonthGrid, { type MonthEvent } from '@/components/ui/MonthGrid.vue'
 import StatTile from '@/components/ui/StatTile.vue'
-import ScreenScene from '@/components/ScreenScene.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
 import WatchLink from '@/components/WatchLink.vue'
 import { showToast, syncNow } from '@/composables/useAppState'
 import { useSetting } from '@/composables/useSetting'
 import { minutesText, thisWeek } from '@/composables/useWeek'
 import { allRuns, trainedDays, describeTraining, formatDay, isoDay, missedTrainings, planTraining, shiftPlanning, shiftWeeksNeeded, skipMissed, unplanTraining, upcoming, visiblePrograms } from '@/domain/app-data'
 import * as Coach from '@/domain/coach'
-import { sportOf } from '@/domain/sport'
 import * as Stats from '@/domain/stats'
 import { Store, track } from '@/domain/storage'
 import * as Weather from '@/domain/weather'
@@ -65,8 +64,6 @@ const warnings = computed(() => {
   return Coach.warnings({ history: allRuns(), trainings: Store.trainings.all(), today })
 })
 const week = computed(() => thisWeek())
-/** The opening: the first training to come, in the landscape of its sport. */
-const first = computed(() => rows.value[0] ?? null)
 const programs = computed(() => visiblePrograms())
 const hasPlace = computed(() => {
   track()
@@ -88,7 +85,7 @@ async function showWeather(): Promise<void> {
     if (!entry) continue
     const described = Weather.describe(entry.code)
     const near = day <= Stats.addDays(today, 1)
-    forecast[day] = `${described.icon} ${String(entry.tMax)}°/${String(entry.tMin)}° · ${String(entry.rain)}% regen · ${String(entry.wind)} km/u${near ? ` — ${Weather.clothing(entry)}` : ''}`
+    forecast[day] = `${described.text}, ${String(entry.tMin)} tot ${String(entry.tMax)}°, ${String(entry.rain)}% kans op regen, wind ${String(entry.wind)} km/u${near ? `. ${Weather.clothing(entry)}` : ''}`
     titles[day] = described.text
   }
 }
@@ -163,16 +160,7 @@ onMounted(() => void showWeather())
 
 <template>
   <section>
-    <ScreenScene
-      :sport="first ? sportOf(first.record) : 'run'"
-      title="Planning"
-    >
-      <template v-if="first">
-        {{ first.day === today ? 'Vandaag' : formatDay(first.day) }}{{ first.record.plannedTimes?.[first.day] ? ` om ${first.record.plannedTimes[first.day]}` : '' }}
-        <strong>{{ first.record.name }}</strong>
-      </template>
-      <strong v-else>Nog niets gepland</strong>
-    </ScreenScene>
+    <PageHeader title="Planning" />
     <AlertNote
       v-for="warning in warnings"
       :key="warning.code"
@@ -309,7 +297,7 @@ onMounted(() => void showWeather())
           <b>{{ dateBlock(day).number }}</b>
         </div>
         <div class="plan-info">
-          <span class="plan-day">{{ day === today ? 'Vandaag' : formatDay(day) }}{{ record.plannedTimes?.[day] ? ` · ${record.plannedTimes[day]}` : '' }}</span>
+          <span class="plan-day">{{ day === today ? 'Vandaag' : formatDay(day) }}{{ record.plannedTimes?.[day] ? `, ${record.plannedTimes[day]}` : '' }}</span>
           <strong>{{ record.name }}</strong>
           <span class="plan-time small muted">{{ record.plannedTimes?.[day] ?? '' }}</span>
           <HintText as="span">{{ describeTraining(record) }}</HintText>
@@ -352,6 +340,9 @@ onMounted(() => void showWeather())
           v-if="showWatch"
           :id="menu.id"
         />
+        <HintText v-if="showWatch">
+          Open het bestand op je iPhone en bewaar het, dan staat de training op je Watch.
+        </HintText>
         <AppButton :to="`/edit/${encodeURIComponent(menu.id)}`">
           <AppIcon name="edit" /> Bewerken
         </AppButton>
@@ -378,7 +369,7 @@ onMounted(() => void showWeather())
       v-if="current"
       class="plan-detail pd-detail hero"
     >
-      <span class="kicker">{{ current.day === today ? 'Vandaag' : formatDay(current.day) }}{{ current.record.plannedTimes?.[current.day] ? ` · ${current.record.plannedTimes[current.day]}` : '' }}</span>
+      <span class="kicker">{{ current.day === today ? 'Vandaag' : formatDay(current.day) }}{{ current.record.plannedTimes?.[current.day] ? `, ${current.record.plannedTimes[current.day]}` : '' }}</span>
       <h2>{{ current.record.name }}</h2>
       <EffortBars
         :key="current.record.id"
@@ -414,12 +405,11 @@ onMounted(() => void showWeather())
     </div>
     <p
       v-if="!hasPlace"
-      class="muted small"
+      class="muted"
     >
-      Stel bij Instellingen een plaats in om het weer bij je trainingen te zien.
+      <RouterLink to="/settings/weer">
+        Kies een plaats
+      </RouterLink> om hier het weer te zien.
     </p>
-    <HintText v-if="showWatch">
-      <strong>Naar Watch</strong> downloadt de training als Apple-workout. Open het bestand op je iPhone en bewaar het; daarna staat hij in de Workout-app op je Watch en blijft hij daar staan. Je kunt dus alles voor de komende weken in één keer klaarzetten. Stappen met een afstand eindigen op de Watch op afstand, de rest op tijd.
-    </HintText>
   </section>
 </template>

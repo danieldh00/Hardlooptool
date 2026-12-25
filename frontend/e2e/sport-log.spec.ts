@@ -18,7 +18,7 @@ test('logs a walk by hand and finds it back under its sport', async ({ page }) =
   await expect(list).toHaveCount(2)
   await page.getByRole('button', { name: 'Wandelen', exact: true }).click()
   await expect(list).toHaveCount(1)
-  await expect(list).toContainText('5 km · 12:00 /km')
+  await expect(list).toContainText('5 km, 12:00 /km')
 })
 
 test('saves a set during a strength training and shows it under progress', async ({ page }) => {

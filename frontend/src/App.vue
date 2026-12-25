@@ -21,12 +21,12 @@ const HeightPrompt = defineAsyncComponent(() => import('@/components/HeightPromp
 const askHeight = computed(() => heightUnknown.value && ['home', 'dashboard', 'pas'].includes(section.value) && !Store.settings().heightAsked)
 
 const tabs = [
-  { to: '/', icon: 'home', label: 'Vandaag', name: 'home' },
-  { to: '/dashboard', icon: 'body', label: 'Dashboard', name: 'dashboard' },
-  { to: '/plan', icon: 'plan', label: 'Plan', name: 'plan' },
-  { to: '/pas', icon: 'steps', label: 'Pas', name: 'pas' },
-  { to: '/jaar', icon: 'globe', label: 'Jaar', name: 'jaar' },
-  { to: '/settings', icon: 'more', label: 'Meer', name: 'settings' },
+  { to: '/', label: 'Vandaag', name: 'home' },
+  { to: '/dashboard', label: 'Dashboard', name: 'dashboard' },
+  { to: '/plan', label: 'Plan', name: 'plan' },
+  { to: '/pas', label: 'Pas', name: 'pas' },
+  { to: '/jaar', label: 'Jaar', name: 'jaar' },
+  { to: '/settings', label: 'Meer', name: 'settings' },
 ] as const
 
 /** The first path segment decides the active tab (`/edit/x` belongs to no tab, like the legacy app). */
@@ -36,7 +36,7 @@ const section = computed(() => (typeof route.name === 'string' ? route.name : ''
 const tab = computed(() => (tabs.some((item) => item.name === section.value) || ['edit', 'run', ''].includes(section.value) ? section.value : section.value === 'week' ? 'plan' : 'settings'))
 
 /** Screens that start with a full-bleed scene: the top bar lies over it. */
-const stage = computed(() => ['home', 'dashboard', 'pas', 'jaar', 'plan', 'history', 'progress', 'coach', 'route', 'login'].includes(section.value))
+const stage = computed(() => ['home', 'dashboard', 'pas', 'jaar', 'login'].includes(section.value))
 
 /** Screens with a desktop layout use the full content width; the rest stays a readable column. */
 const wide = computed(() => ['home', 'dashboard', 'plan', 'route', 'pas', 'jaar'].includes(section.value))

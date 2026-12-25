@@ -8,8 +8,8 @@ describe('app shell in index.html', () => {
   const app = readFileSync(resolve(process.cwd(), 'src/App.vue'), 'utf8')
 
   it('has the same tabs as App.vue', () => {
-    const fromApp = [...app.matchAll(/\{ to: '([^']+)', icon: '[^']+', label: '([^']+)'/g)].map((m) => [m[1], m[2]])
-    const fromHtml = [...html.matchAll(/<a href="#([^"]+)"><span[^>]*>.*?<\/span>([^<]+)<\/a>/g)].map((m) => [m[1], m[2]])
+    const fromApp = [...app.matchAll(/\{ to: '([^']+)', label: '([^']+)'/g)].map((m) => [m[1], m[2]])
+    const fromHtml = [...html.matchAll(/<a href="#([^"]+)">([^<]+)<\/a>/g)].map((m) => [m[1], m[2]])
     expect(fromApp).toHaveLength(6)
     expect(fromHtml).toEqual(fromApp)
   })
