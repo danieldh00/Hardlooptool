@@ -191,7 +191,7 @@ function toggleBeat(): void {
           variant="primary"
           @click="toggleBeat"
         >
-          {{ metronome.playing.value ? 'Stop de maat' : `Loop op de maat van ${String(advice.cadence)}` }}
+          {{ metronome.playing.value ? 'Stop de maat' : `Maat van ${String(advice.cadence)}` }}
         </AppButton>
         <AppButton
           :aria-pressed="slow"

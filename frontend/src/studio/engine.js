@@ -110,7 +110,7 @@ const SPORTS = [
     name: 'Wandelen',
     zoom: 1,
     rate: [0.82, 1],
-    stride: 1.36,
+    stride: 1.28,
     pal: {
       s0: '#f2b632',
       s1: '#f9d469',
@@ -202,58 +202,6 @@ const TH = 0.44,
   UA = 0.285,
   FA = 0.255,
   TO = 0.53
-const key = (arr, p) => {
-  // periodic Catmull-Rom over [phase,value]
-  p -= Math.floor(p)
-  const n = arr.length
-  let i = n - 1
-  for (let k = 0; k < n; k++) if (arr[k][0] <= p) i = k
-  const g = (j) => {
-    const q = arr[((j % n) + n) % n]
-    return [q[0] + Math.floor(j / n), q[1]]
-  }
-  const a = g(i - 1),
-    b = g(i),
-    c = g(i + 1),
-    d = g(i + 2),
-    t = (p - b[0]) / (c[0] - b[0])
-  const m1 = ((c[1] - a[1]) / (c[0] - a[0])) * (c[0] - b[0]),
-    m2 = ((d[1] - b[1]) / (d[0] - b[0])) * (c[0] - b[0])
-  const t2 = t * t,
-    t3 = t2 * t
-  return (2 * t3 - 3 * t2 + 1) * b[1] + (t3 - 2 * t2 + t) * m1 + (-2 * t3 + 3 * t2) * c[1] + (t3 - t2) * m2
-}
-const WT = [
-  [0, 24],
-  [0.15, 15],
-  [0.3, 1],
-  [0.5, -19],
-  [0.62, -6],
-  [0.75, 19],
-  [0.9, 29],
-]
-const WK = [
-  [0, 4],
-  [0.15, 12],
-  [0.3, 6],
-  [0.5, 12],
-  [0.62, 50],
-  [0.75, 54],
-  [0.9, 17],
-]
-const WF = [
-  [0, 108],
-  [0.15, 90],
-  [0.3, 90],
-  [0.5, 62],
-  [0.62, 34],
-  [0.75, 72],
-  [0.9, 104],
-]
-const depth = (a, b, f) => {
-  const y = TH * Math.cos(a) + SH * Math.cos(b)
-  return Math.max(y + 0.075, y + 0.19 * Math.cos(f) + 0.035)
-}
 const ik = (ax, ay, bx, by, l1, l2, dir) => {
   let dx = bx - ax,
     dy = by - ay
@@ -265,7 +213,8 @@ const ik = (ax, ay, bx, by, l1, l2, dir) => {
   return [a1, Math.atan2(ax + Math.sin(base) * d - kx, ay + Math.cos(base) * d - ky)]
 }
 const BALL = 0.135,
-  SOLE = 0.078
+  SOLE = 0.078,
+  HEEL = 0.05
 const gait = (I, o = {}) => {
   const T = o.T ?? lerp(0.3, 0.225, I),
     reach = o.reach ?? 0.27,
@@ -273,11 +222,12 @@ const gait = (I, o = {}) => {
     v = span / T,
     A = o.A ?? lerp(0.8, 1.08, I),
     osc = o.osc ?? 0.026,
-    pk = (T + 0.5) / 2,
+    pk = o.pk ?? (T + 0.5) / 2,
     base = o.base ?? 0.909
   const hip = (q) => base + osc * Math.cos(TAU * 2 * (q - pk))
   const foot = (q) => {
     const s = q / T
+    if (o.foot) return o.foot(s) * D
     return lerp(lerp(97, 90, smooth(s / 0.22)), 36, smooth((s - 0.42) / 0.62)) * D
   }
   const plant = (q) => {
@@ -285,6 +235,12 @@ const gait = (I, o = {}) => {
       bx = reach + 0.04 - v * q,
       lift = Math.max(0, Math.PI / 2 - f),
       up = Math.max(0, f - Math.PI / 2)
+    if (o.heel) {
+      // the sole tips over the heel first and over the ball later
+      const x = up ? bx - BALL - HEEL + HEEL * Math.cos(up) - SOLE * Math.sin(up) : bx - BALL * Math.cos(lift) + SOLE * Math.sin(lift),
+        y = up ? HEEL * Math.sin(up) + SOLE * Math.cos(up) : BALL * Math.sin(lift) + SOLE * Math.cos(lift)
+      return [...ik(0, 0, x, hip(q) - y, TH, SH, 1), f]
+    }
     const ax = bx - BALL * Math.sin(f) - SOLE * Math.sin(lift) * -0.35,
       ay = SOLE + BALL * Math.cos(f) * 1.02 - up * 0.02
     const [a, b] = ik(0, 0, ax, hip(q) - ay, TH, SH, 1)
@@ -296,13 +252,13 @@ const gait = (I, o = {}) => {
     on = plant(0),
     on1 = plant(e),
     w = 1 - T,
-    K = [
+    K = (o.swing ?? [
       [0.17, -19, -80, -6],
       [0.36, 12 * A, -92 * lerp(0.86, 1.04, I), -6],
       [0.55, 40 * A, -56, 32],
       [0.72, 49 * A, -10, 78],
       [0.87, 39 * A, 17, 104],
-    ].map((k) => [k[0], k[1] * D, k[2] * D, k[3] * D])
+    ]).map((k) => [k[0], k[1] * D, k[2] * D, k[3] * D])
   const swing = (s) =>
     [1, 2, 3].map((c) => {
       const pts = [[0, off[c - 1]], ...K.map((k) => [k[0], k[c]]), [1, on[c - 1]]],
@@ -332,6 +288,28 @@ const gait = (I, o = {}) => {
     },
   }
 }
+// Metres the ground moves per walking cycle (two steps) at the pace of a calm walk.
+const WALK_STRIDE = 1.28
+// How far in front of the hips the foot is planted for that stride.
+const walkReach = (stride) => 0.385 + (stride - WALK_STRIDE) * 0.3
+// Heel first, foot flat, then rolling off over the ball; swing as [share of the swing, thigh, shank, foot].
+const walking = (stride) => gait(0, {
+  heel: true,
+  T: 0.61,
+  reach: walkReach(stride),
+  span: stride * 0.61,
+  base: 0.93 - (stride - WALK_STRIDE) * 0.07,
+  osc: 0.012,
+  pk: 0.265,
+  foot: (s) => lerp(lerp(109, 90, smooth(s / 0.16)), 15, smooth((s - 0.6) / 0.55)),
+  swing: [
+    [0.22, 6, -53, 30],
+    [0.45, 23, -36, 66],
+    [0.7, 29, 0, 92],
+    [0.88, 27, 19, 106],
+  ],
+})
+const WALK = walking(WALK_STRIDE)
 // pose = [hx, hy, torso, head, nearLeg(3), farLeg(3), nearArm(2), farArm(2)]
 const POSES = {
   // running: the planted foot travels exactly as fast as the ground, the swing leg is a smooth spline from toe-off to landing
@@ -387,20 +365,18 @@ const POSES = {
       ...arm(p + 0.5),
     ]
   },
-  walk(p) {
-    const leg = (q) => {
-      const t = key(WT, q) * D
-      return [t, t - Math.max(2, key(WK, q)) * D, key(WF, q) * D]
-    }
-    const n = leg(p),
-      f = leg(p + 0.5),
-      y = Math.max(depth(...n), depth(...f))
+  // walking: the same planted foot as in running, but always one foot on the ground and the hips highest over the standing leg
+  walk(p, I, o) {
+    const G = o?.stride ? walking(o.stride) : WALK,
+      n = G.leg(p),
+      f = G.leg(p + 0.5)
+    // Arms hang and swing from the shoulder, opposite to the leg on the same side; the elbow opens at the back.
     const arm = (q) => {
-      const c = Math.cos(TAU * q)
-      const a = (2 + 23 * c) * D
-      return [a, a + (20 + 12 * c) * D]
+      const c = Math.cos(TAU * (q - 0.03)),
+        a = (-3 - 19 * c) * D
+      return [a, a + (17 - 9 * c) * D]
     }
-    return [0, -y, 5 * D, 2 * D, ...n, ...f, ...arm(p + 0.5), ...arm(p)]
+    return [0, -G.hip(p), 2.5 * D, 1 * D, ...n, ...f, ...arm(p), ...arm(p + 0.5)]
   },
   strength(p) {
     const e = (q) => {
@@ -1847,6 +1823,8 @@ function advance(S, dt) {
 }
 
 export {
+  WALK_STRIDE,
+  walkReach,
   TAU,
   D,
   clamp,

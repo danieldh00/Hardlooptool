@@ -17,13 +17,19 @@ export interface BodyState {
   off: [number, number]
   sc: number
   ph: number
+  /** How far the floor has moved under the feet, in metres. */
+  go: number
+  /** Hands closed (or relaxed, see `init`) instead of flat. */
+  fist?: boolean
   /** Colours of shirt, shorts, shoes and shoe accent. */
   kit?: string[]
 }
 export interface Body {
   ok: boolean
-  init: (canvas: HTMLCanvasElement) => void
-  pose: (state: BodyState, phase: number, run?: boolean) => void
+  /** `relaxed`: hands half open, for a walking body. */
+  init: (canvas: HTMLCanvasElement, relaxed?: boolean) => void
+  /** Walking on the spot; `phase` counts whole strides. */
+  pose: (state: BodyState, phase: number) => void
   /** Point beside a bone in the current pose, and its place on screen. */
   bend: (state: BodyState, bone: number, offset: number[]) => number[]
   project: (state: BodyState, point: number[], width: number, height: number) => [number, number, number]

@@ -5,7 +5,6 @@ export const makeBody = (A, raw) => {
   // the shader tells the parts of the mesh apart by this order
   const PARTS = ['skin', 'cloth', 'shorts', 'shoe', 'face', 'hairM', 'hairF', 'pony', 'helmet', 'cap']
   const NB = 16,
-    UP = 0.85,
     SC = 0.1
   // small 3x4 matrix helpers, row major
   const rx = (a) => {
@@ -25,7 +24,6 @@ export const makeBody = (A, raw) => {
     }
   const mm = (a, b) => [0, 1, 2].flatMap((i) => [0, 1, 2].map((j) => a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j])),
     mv = (m, v) => [0, 1, 2].map((i) => m[i * 3] * v[0] + m[i * 3 + 1] * v[1] + m[i * 3 + 2] * v[2])
-  const PAR = [-1, 0, 1, 2, 2, 4, 5, 2, 7, 8, 0, 10, 11, 0, 13, 14]
   const VS = `precision highp float;attribute vec3 a,b,r,na,nb,j;attribute vec2 w,o;uniform vec4 M[48];uniform float sex,rot,tilt,t,asp,dpr,H,sc,pts,sway;uniform vec2 off;uniform float cd;uniform vec3 la,sa,lc,rc;varying vec3 n,c,p;varying float ao,rnd;
   void main(){c=lc+r*rc;vec3 q=la+mix(a,b,sex)*sa,m=normalize(mix(na,nb,sex));vec3 x=vec3(0.),y=vec3(0.);float w3=max(0.,1.-w.x-w.y);
   if(c.y>15.){float k=c.y-20.;q.x+=sway*k*k;q.z-=abs(sway)*.4*k*k;}
@@ -102,7 +100,7 @@ export const makeBody = (A, raw) => {
   col+=vec3(1.,.72,.2)*exp(-(line-p.y)*26.)*1.6*(1.-smoothstep(.97,1.,form));
   col=col*(2.51*col+.03)/(col*(2.43*col+.59)+.14);gl_FragColor=vec4(pow(clamp(col,0.,1.),vec3(.72)),1.);}`
   const GV = `attribute vec2 v;uniform float rot,tilt,asp,sc;uniform vec2 off;varying vec2 g;void main(){g=v*1.05;float cr=cos(rot),sr=sin(rot),ct=cos(tilt),st=sin(tilt);vec3 q=vec3(g.x*cr+g.y*sr,-.92,-g.x*sr+g.y*cr);q=vec3(q.x,q.y*ct-q.z*st,q.y*st+q.z*ct);float d=4.6-q.z;gl_Position=vec4(q.x*sc*4.6/asp+off.x*d,q.y*sc*4.6+off.y*d,.9*d,d);}`
-  const GF = `precision highp float;varying vec2 g;uniform vec4 ft;uniform float t,form;void main(){float r=length(g),ring=0.;for(int i=0;i<3;i++){float k=.42+float(i)*.22;ring+=(1.-smoothstep(.0,.008,abs(r-k)))*(.5-.14*float(i));}float pu=fract(t*.28);ring+=(1.-smoothstep(0.,.05,abs(r-pu)))*(1.-pu)*.35;vec3 c=vec3(.2,.6,.9)*ring+vec3(.08,.3,.46)*.75*exp(-r*r*3.2);float s=.85*exp(-dot(g-ft.xy,g-ft.xy)*70.)+.85*exp(-dot(g-ft.zw,g-ft.zw)*70.)+.5*exp(-r*r*16.);float f=smoothstep(1.05,.55,r)*smoothstep(0.,.3,form);gl_FragColor=vec4(c*(1.-min(s,1.))*f,max(ring*.4,min(s,1.)*.8)*f);}`
+  const GF = `precision highp float;varying vec2 g;uniform vec4 ft;uniform float t,form,go;void main(){float r=length(g),ring=0.;for(int i=0;i<3;i++){float k=.42+float(i)*.22;ring+=(1.-smoothstep(.0,.008,abs(r-k)))*(.5-.14*float(i));}float pu=fract(t*.28);ring+=(1.-smoothstep(0.,.05,abs(r-pu)))*(1.-pu)*.35;vec3 c=vec3(.2,.6,.9)*ring+vec3(.08,.3,.46)*.75*exp(-r*r*3.2);float m=abs(fract((g.y+go)/.26)-.5)*.26;c+=vec3(.2,.6,.9)*.55*(1.-smoothstep(.004,.012,m))*smoothstep(.3,.27,abs(g.x))*smoothstep(.62,.2,abs(g.y));float s=.85*exp(-dot(g-ft.xy,g-ft.xy)*70.)+.85*exp(-dot(g-ft.zw,g-ft.zw)*70.)+.5*exp(-r*r*16.);float f=smoothstep(1.05,.55,r)*smoothstep(0.,.3,form);gl_FragColor=vec4(c*(1.-min(s,1.))*f,max(ring*.4,min(s,1.)*.8)*f);}`
   let gl,
     P1,
     P2,
@@ -135,7 +133,8 @@ export const makeBody = (A, raw) => {
   }
   return {
     ok: false,
-    init(cv) {
+    // `relaxed`: hands hang half open instead of gripping
+    init(cv, relaxed = false) {
       gl = cv.getContext('webgl', { alpha: true, antialias: true, depth: true, premultipliedAlpha: true })
       if (!gl) return
       P1 = program(VS, FS)
@@ -239,16 +238,20 @@ export const makeBody = (A, raw) => {
             c0 = -c0
           }
           const k0 = L * 0.5,
-            r = L * 0.165
+            r = L * 0.165,
+            sd = cr(ax, nr)
           for (const [i, d] of vs) {
             const x = dot(d, ax)
             if (x <= k0) continue
             const h = dot(d, nr) - c0,
-              th = Math.min((x - k0) / r, 3.5),
-              ex = x - k0 - th * r,
-              nx = k0 + (r - h) * Math.sin(th) + ex * Math.cos(th),
-              nh = r - (r - h) * Math.cos(th) + ex * Math.sin(th)
-            for (let k = 0; k < 3; k++) P[i * 3 + k] = clamp((at(i)[k] + ax[k] * (nx - x) + nr[k] * (nh - h) - A.lo[k]) / S3[k], 0, 65535)
+              th = relaxed ? Math.min(((x - k0) / r) * 0.34, 1.25) : Math.min((x - k0) / r, 3.5),
+              bent = relaxed ? r / 0.34 : r, // a wider curl, so the fingers stay as long as they are
+              ex = x - k0 - th * bent,
+              // fingers next to each other instead of spread
+              wide = relaxed ? -0.42 * dot(d, sd) * clamp((x - k0) / (L * 0.3)) : 0,
+              nx = k0 + (bent - h) * Math.sin(th) + ex * Math.cos(th),
+              nh = bent - (bent - h) * Math.cos(th) + ex * Math.sin(th)
+            for (let k = 0; k < 3; k++) P[i * 3 + k] = clamp((at(i)[k] + ax[k] * (nx - x) + nr[k] * (nh - h) + sd[k] * wide - A.lo[k]) / S3[k], 0, 65535)
           }
         }
         return P
@@ -285,71 +288,14 @@ export const makeBody = (A, raw) => {
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
       this.ok = true
     },
-    // one gait angle set drives sixteen bones
-    pose(B, ph, run) {
-      const P = run ? POSES.run(ph, 0.55) : POSES.walk(ph, 0.4),
-        leg = (o) => [P[o], P[o + 1] - P[o], P[o + 2] - Math.PI / 2 - P[o + 1]],
-        lr = leg(4),
-        ll = leg(7),
-        am = [P[10], P[11] - P[10], P[12], P[13] - P[12]],
-        J = A.jm.map((v, i) => v.map((q, k) => lerp(q, A.jf[i][k], B.sex))),
-        tw = Math.sin(ph * TAU) * 0.09,
-        L = [],
-        sub = (a, b) => a.map((v, i) => v - b[i])
-      const arm = (s, u, l, sw, el) => {
-        const d = sub(J[l], J[u]),
-          a = Math.atan2(d[0] * s, -d[1]) - lerp(0.12, 0.2, B.sex),
-          Z = rz(-s * a),
-          f = mv(Z, sub(J[l + 1], J[l])),
-          be = Math.atan2(f[2], -f[1])
-        L[u] = mm(rx(-sw * 0.8), Z)
-        L[l] = mm(mm(mm(rz(s * a), rx(be - Math.max(0.18, el * 0.9))), ry(-s * 0.25)), Z)
-        L[l + 1] = rx(0.12)
-      }
-      L[0] = ry(tw)
-      L[1] = mm(ry(-tw), rx(P[2] * 0.35 + 0.01))
-      L[2] = mm(ry(-tw), rx(P[2] * 0.35))
-      L[3] = mm(ry(tw), rx(-P[2] * 0.5))
-      arm(1, 4, 5, am[0], am[1])
-      arm(-1, 7, 8, am[2], am[3])
-      const out = (s) => rz(-s * 0.035)
-      L[10] = mm(rx(-lr[0]), out(1))
-      L[11] = rx(-lr[1])
-      L[12] = rx(-lr[2] * 0.9)
-      L[13] = mm(rx(-ll[0]), out(-1))
-      L[14] = rx(-ll[1])
-      L[15] = rx(-ll[2] * 0.9)
-      world = []
-      for (let i = 0; i < NB; i++) {
-        const p = PAR[i]
-        if (p < 0) world[i] = { R: L[i], o: J[i] }
-        else {
-          const W = world[p]
-          world[i] = { R: mm(W.R, L[i]), o: mv(W.R, sub(J[i], J[p])).map((v, k) => v + W.o[k]) }
-        }
-        world[i].j = J[i]
-      }
-      // keep the lowest sole on the ground
-      const sole = (i) =>
-          Math.min(
-            ...[
-              [0, -0.83, -0.62],
-              [0, -0.83, 1.75],
-            ].map((v) => mv(world[i].R, v)[1] + world[i].o[1]),
-          ),
-        dy = -8.44 - Math.min(sole(12), sole(15)) + (run ? Math.max(0, Math.sin(ph * TAU * 2)) * 0.5 : 0)
+    // walking on the spot, to look at from all sides: narrow steps, and the hips move over the leg that carries the weight
+    pose(B, ph) {
+      const P = POSES.walk(ph),
+        side = -Math.sin((ph + 0.03) * TAU)
+      this.figure(B, P, { twist: 0.2, hip: 0.3, spread: lerp(0.13, 0.17, B.sex), cross: 0.1, wrist: 0.14, step: 0.125, side: side * 0.02, list: side * 0.035, y: -P[1] - 0.92 })
       this.feet = [12, 15].flatMap((i) => {
-        const q = mv(world[i].R, [0, -0.8, 0.5])
-        return [(q[0] + world[i].o[0]) * SC, (q[2] + world[i].o[2]) * SC]
-      })
-      world.forEach((W, i) => {
-        const T = sub(W.o, mv(W.R, W.j))
-        T[1] += dy
-        W.t = T
-        for (let k = 0; k < 3; k++) {
-          for (let c = 0; c < 3; c++) mats[i * 12 + k * 4 + c] = W.R[k * 3 + c] * SC
-          mats[i * 12 + k * 4 + 3] = T[k] * SC + (k === 1 ? UP : 0)
-        }
+        const q = this.bend(B, i, [0, -0.8, 0.5])
+        return [q[0], q[2]]
       })
     },
     /* side-on figure from the shared pose format; hip lands at the canvas centre. grip = [x, y] below the hip for both hands */
@@ -365,7 +311,7 @@ export const makeBody = (A, raw) => {
         O = []
       const tw = clamp(Math.sin(n1) - Math.sin(f1), -1.4, 1.4) * (o.twist ?? 0.13),
         hip = o.hip ?? 0.3
-      Rw[0] = mm(rx(to * hip), ry(-tw))
+      Rw[0] = mm(mm(rx(to * hip), ry(-tw)), rz(o.list ?? 0))
       O[0] = [0, 0, 0]
       const chain = (i, p, R) => {
         O[i] = mv(Rw[p], sub(J[i], J[p])).map((v, q) => v * size(p) + O[p][q])
@@ -375,7 +321,7 @@ export const makeBody = (A, raw) => {
       chain(2, 1, mm(rx(to), ry(tw * 1.15)))
       chain(3, 2, mm(rx(he * 0.8 + to * 0.1), ry(tw * 0.1)))
       const leg = (s, t, a, b, f) => {
-        const Q = rz(-s * 0.055)
+        const Q = rz(-s * (o.step ?? 0.055) - (o.side ?? 0) / 0.87)
         chain(t, 0, mm(rx(-a), Q))
         chain(t + 1, t, mm(rx(-b), Q))
         chain(t + 2, t + 1, rx(-(f - Math.PI / 2)))
@@ -413,19 +359,15 @@ export const makeBody = (A, raw) => {
         )
         for (let r = 0; r < 3; r++) {
           for (let c = 0; c < 3; c++) mats[i * 12 + r * 4 + c] = Rw[i][r * 3 + c] * K * size(i)
-          mats[i * 12 + r * 4 + 3] = (T[r] - mid[r]) * K + (r === 1 ? 0.92 + (o.y || 0) : 0)
+          mats[i * 12 + r * 4 + 3] = (T[r] - mid[r]) * K + (r === 1 ? 0.92 + (o.y || 0) : r === 0 ? (o.side ?? 0) : 0)
         }
       }
       this.feet = [0, 0, 0, 0]
     },
     // a point given relative to a bone, in the standing pose
     bend(B, bone, v) {
-      const W = world[bone],
-        p = mv(
-          W.R,
-          v.map((q, i) => q + W.j[i]),
-        )
-      return p.map((q, i) => (q + W.t[i]) * SC + (i === 1 ? UP : 0))
+      const p = v.map((q, i) => q + world[bone].j[i])
+      return [0, 1, 2].map((r) => mats[bone * 12 + r * 4 + 3] + p.reduce((sum, q, c) => sum + mats[bone * 12 + r * 4 + c] * q, 0))
     },
     project(B, p, W, H) {
       const cr = Math.cos(B.rot),
@@ -452,7 +394,7 @@ export const makeBody = (A, raw) => {
       const v = gl.getAttribLocation(P2, 'v')
       gl.enableVertexAttribArray(v)
       gl.vertexAttribPointer(v, 2, gl.FLOAT, false, 0, 0)
-      for (const k of ['rot', 'tilt', 'asp', 'sc', 't', 'form']) if (G[k]) gl.uniform1f(G[k], B[k])
+      for (const k of ['rot', 'tilt', 'asp', 'sc', 't', 'form', 'go']) if (G[k]) gl.uniform1f(G[k], B[k])
       gl.uniform2f(G.off, ...B.off)
       gl.uniform4f(G.ft, ...this.feet)
       if (!B.bare) gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
