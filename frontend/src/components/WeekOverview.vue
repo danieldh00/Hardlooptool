@@ -9,7 +9,6 @@ import * as Stats from '@/domain/stats'
 import { Store, track } from '@/domain/storage'
 import type { SportKind } from '@/domain/sport'
 import type { Run } from '@/domain/types'
-import { formatDuration } from '@/domain/workout'
 
 const props = defineProps<{ workouts?: Run[]; sport?: SportKind | null }>()
 const workouts = computed(() => props.workouts ?? allRuns())
@@ -48,19 +47,19 @@ const comma = (value: number): string => String(value).replace('.', ',')
     </p>
     <div
       class="week-columns"
-      role="list"
+      role="group"
+      aria-label="Weken"
     >
       <button
         v-for="(week, index) in columns"
         :key="week.start"
         type="button"
-        role="listitem"
         :aria-pressed="week.start === chosen.start"
-        :aria-label="`${label(week)}: ${week.seconds ? formatDuration(week.seconds) : 'niets'}`"
         @click="picked = week.start"
       >
         <b>{{ week.seconds ? minutesText(week.seconds / 60) : '' }}</b>
         <i :style="{ height: `${String((week.seconds / max) * 100)}%`, animationDelay: `${String(index * 60)}ms` }" />
+        <span class="visually-hidden">{{ week.seconds ? ' in week ' : 'niets in week ' }}</span>
         <span>{{ week.week }}</span>
       </button>
     </div>

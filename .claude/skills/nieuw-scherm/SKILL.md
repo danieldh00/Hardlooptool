@@ -16,5 +16,6 @@ De vormgeving en de testopzet staan in `frontend/CLAUDE.md`. Een scherm is klaar
 - **Op de iPhone** staat niets onder de statusbalk of de tabbalk en schuift niets opzij. Bekijk het scherm zelf op 375 en
   1440 px met een screenshot; een groene test zegt niets over hoe het eruitziet.
 - **Tests**: unit-tests in `__tests__/` naast de code, het scherm in `e2e/support/screens.ts`, en een e2e-test als er een
-  belangrijke handeling op zit. Laat overlap, afgekapte tekst en axe controleren met `findLayoutProblems` en axe.
+  belangrijke handeling op zit. `screens-layout.spec.ts` controleert elk scherm uit die lijst
+  op overlap, afgekapte tekst en axe; toestanden na een handeling controleer je zelf met `findLayoutProblems`.
 - `npm test`, `npm run type-check` en `npm run lint` zijn schoon.

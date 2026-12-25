@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, type Component } from 'vue'
+import { computed, defineAsyncComponent, onMounted, type Component } from 'vue'
 import { useRoute } from 'vue-router'
 
 import AppButton from '@/components/ui/AppButton.vue'
@@ -9,23 +9,47 @@ import ActionRow from '@/components/ui/ActionRow.vue'
 import ListRow from '@/components/ui/ListRow.vue'
 import { online } from '@/composables/useAppState'
 import { useSetting } from '@/composables/useSetting'
+import { whenIdle } from '@/router/preload'
 import { session } from '@/session'
 
-import AccountSettings from './settings/AccountSettings.vue'
-import AgendaSettings from './settings/AgendaSettings.vue'
-import AthleteSettings from './settings/AthleteSettings.vue'
-import DisplaySettings from './settings/DisplaySettings.vue'
-import ExportSettings from './settings/ExportSettings.vue'
-import HealthSettings from './settings/HealthSettings.vue'
-import PushSettings from './settings/PushSettings.vue'
-import SignalsSettings from './settings/SignalsSettings.vue'
-import StravaSettings from './settings/StravaSettings.vue'
-import GarminSettings from './settings/GarminSettings.vue'
-import VersionSettings from './settings/VersionSettings.vue'
-import WeatherSettings from './settings/WeatherSettings.vue'
 
 /** "Instellingen": a hub with groups of links and one sub page per topic (`#/settings/<page>`). */
 const route = useRoute()
+
+/** Each sub page loads on its own, so the list itself does not wait for twelve forms. */
+const loaders = {
+  AccountSettings: () => import('./settings/AccountSettings.vue'),
+  AgendaSettings: () => import('./settings/AgendaSettings.vue'),
+  AthleteSettings: () => import('./settings/AthleteSettings.vue'),
+  DisplaySettings: () => import('./settings/DisplaySettings.vue'),
+  ExportSettings: () => import('./settings/ExportSettings.vue'),
+  HealthSettings: () => import('./settings/HealthSettings.vue'),
+  PushSettings: () => import('./settings/PushSettings.vue'),
+  SignalsSettings: () => import('./settings/SignalsSettings.vue'),
+  StravaSettings: () => import('./settings/StravaSettings.vue'),
+  GarminSettings: () => import('./settings/GarminSettings.vue'),
+  VersionSettings: () => import('./settings/VersionSettings.vue'),
+  WeatherSettings: () => import('./settings/WeatherSettings.vue'),
+}
+const AccountSettings = defineAsyncComponent(loaders.AccountSettings)
+const AgendaSettings = defineAsyncComponent(loaders.AgendaSettings)
+const AthleteSettings = defineAsyncComponent(loaders.AthleteSettings)
+const DisplaySettings = defineAsyncComponent(loaders.DisplaySettings)
+const ExportSettings = defineAsyncComponent(loaders.ExportSettings)
+const HealthSettings = defineAsyncComponent(loaders.HealthSettings)
+const PushSettings = defineAsyncComponent(loaders.PushSettings)
+const SignalsSettings = defineAsyncComponent(loaders.SignalsSettings)
+const StravaSettings = defineAsyncComponent(loaders.StravaSettings)
+const GarminSettings = defineAsyncComponent(loaders.GarminSettings)
+const VersionSettings = defineAsyncComponent(loaders.VersionSettings)
+const WeatherSettings = defineAsyncComponent(loaders.WeatherSettings)
+/** Fetch them once the list is on screen, so a tap does not wait for the network. */
+onMounted(() => {
+  whenIdle(() => {
+    for (const load of Object.values(loaders)) load().catch(() => undefined)
+  })
+})
+
 const weatherPlace = useSetting('weatherPlace')
 
 interface Page {
