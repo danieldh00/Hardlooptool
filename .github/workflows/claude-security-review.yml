@@ -40,20 +40,38 @@ jobs:
             (`gh pr diff`). De PR-branch is al uitgecheckt; lees omliggende code
             waar nodig om context te begrijpen.
 
-            Let in het bijzonder op de harde regels uit CLAUDE.md:
-            - geen secrets in de repo (access_code, sessiesleutel, tokens);
-            - ingress alleen vertrouwen op header + Supervisor-IP 172.30.32.2;
-            - authenticatie/autorisatie van alle /api-routes, rate limiting;
-            - invoervalidatie van alles wat de client stuurt (sync, imports);
-            - frontend: XSS (innerHTML met gebruikersdata), relatieve URL's;
-            - Docker/Compose: draaien als root, gepubliceerde poorten, standaardwachtwoorden;
-            - SQL-injectie, path traversal, SSRF, onveilige deserialisatie;
+            De repo is publiek en de app staat op internet. `backend/` is een
+            Laravel-API met Sanctum-sessies, `frontend/` een Vue-SPA en `ops/` de
+            Docker-stack. De map `hardlopen/` is een oude app die uit staat.
+
+            Let in het bijzonder op:
+            - secrets, tokens, IP-adressen, interne hostnamen of
+              persoonsgegevens in bestanden, logs of foutmeldingen;
+            - routes zonder `auth:sanctum` of rate limit. Bewust zonder sessie
+              zijn de Strava-webhook, de agendafeed en de admin-API
+              (`/api/admin/v1`, alleen Bearer-token met lees- of schrijfrecht);
+            - invoer die niet door een FormRequest gaat, vooral `/api/sync` en
+              imports;
+            - SSRF: uitgaande verzoeken gaan alleen naar vaste hosts (ADR 0023);
+            - geheimen van koppelingen die niet versleuteld worden opgeslagen of
+              in een antwoord terechtkomen;
+            - XSS in de SPA (`v-html`, `innerHTML` met gegevens van buiten);
+            - SQL-injectie, path traversal en onveilige deserialisatie;
+            - containers die als root draaien, gepubliceerde poorten en
+              standaardwachtwoorden;
+            - GitHub-workflows: te ruime `permissions` en PR-tekst die in een
+              shell terechtkomt;
             - nieuwe dependencies met bekende kwetsbaarheden.
 
-            Rapporteer alleen echte, uitbuitbare problemen met hoge zekerheid
-            (geen theoretische of stijlpunten, geen DoS door volume). Geef per
-            bevinding: ernst (HOOG/MIDDEL/LAAG), bestand:regel, het
-            aanvalsscenario en een concrete oplossing.
+            Gegevens zijn bewust gedeeld tussen de twee accounts (ADR 0011); dat
+            een account de training van het andere ziet is dus geen bevinding.
+            Lichaamsgegevens horen wel bij één account (ADR 0024).
+
+            Meld elk probleem waarvoor je een concreet aanvalsscenario in deze
+            wijziging kunt aanwijzen, ook als je niet helemaal zeker bent.
+            Theoretische punten, stijl en DoS door volume tellen niet mee. Geef
+            per bevinding: ernst (HOOG/MIDDEL/LAAG), zekerheid (hoog/middel/laag),
+            bestand:regel, het aanvalsscenario en een concrete oplossing.
 
             Plaats precies één PR-comment met `gh pr comment`, in het Nederlands,
             met als kop "Security review". Zijn er geen bevindingen, zeg dat dan
