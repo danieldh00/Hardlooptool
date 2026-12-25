@@ -58,6 +58,11 @@ ok "/up"
 expect / '<div id="root"' "SPA index.html"
 expect /some/client/route '<div id="root"' "SPA history fallback"
 ok "SPA and history fallback"
+index="$(get /)" || fail "SPA index.html"
+asset="$(grep -oE '/assets/[A-Za-z0-9_.-]+\.js' <<<"$index" | head -n1)" || fail "no script in index.html"
+expect "$asset" 'cache-control: public, max-age=31536000, immutable' "$asset is cached"
+if get /assets/missing-00000000.js >/dev/null; then fail "a missing asset must be a 404, not index.html"; fi
+ok "assets are cached, a missing one is a 404"
 expect /robots.txt 'Disallow: /' "robots.txt"
 ok "robots.txt disallows all"
 psql_as() { compose exec -T db psql -v ON_ERROR_STOP=1 -qtA -U "$1" -d app -c "$2"; }

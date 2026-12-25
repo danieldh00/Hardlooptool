@@ -4,14 +4,18 @@ namespace Tests\Feature\Domains\Strava;
 
 use App\Domains\Activities\ActivityWriter;
 use App\Domains\Integrations\IntegrationStore;
+use App\Domains\Strava\StravaClient;
 use App\Domains\Strava\StravaConfig;
 use App\Domains\Strava\StravaSync;
 use App\Domains\Strava\SyncStravaJob;
 use App\Models\User;
+use Illuminate\Cache\ArrayStore;
+use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -368,5 +372,53 @@ final class StravaTest extends TestCase
         app(ActivityWriter::class)->putStream('strava-111', ['t' => [0, 100], 'd' => [0, 400]]);
 
         $this->actingAs(User::factory()->create())->getJson('/api/activities/strava-111/detail')->assertOk()->assertJsonPath('streams.t', [0, 100]);
+    }
+
+    /** @param array<string, mixed> $answer */
+    private function revokedMessage(array $answer, int $status): void
+    {
+        $this->connect();
+        $store = app(IntegrationStore::class);
+        $store->put('strava', ['expiresAt' => 0] + (array) $store->get('strava'));
+        $store->put('strava-webhook', ['id' => 7, 'callback' => 'https://app.example.test/x']);
+        Http::fake(['www.strava.com/oauth/token' => Http::response($answer, $status)]);
+        $this->postJson('/api/strava/webhook/'.app(StravaConfig::class)->webhookToken(), ['subscription_id' => 7, 'owner_id' => 99, 'object_type' => 'athlete', 'object_id' => 99, 'aspect_type' => 'update', 'updates' => ['authorized' => 'false']]);
+    }
+
+    public function test_access_revoked_at_strava_forgets_the_connection(): void
+    {
+        $this->revokedMessage(['errors' => [['resource' => 'RefreshToken', 'field' => 'refresh_token', 'code' => 'invalid']]], 400);
+
+        $this->assertNull(app(IntegrationStore::class)->get('strava'));
+    }
+
+    public function test_a_failure_at_strava_never_forgets_the_connection(): void
+    {
+        $this->revokedMessage([], 503);
+        $this->assertNotNull(app(IntegrationStore::class)->get('strava'));
+    }
+
+    public function test_a_refused_client_secret_never_forgets_the_connection(): void
+    {
+        $this->revokedMessage(['errors' => [['resource' => 'Application', 'field' => 'client_secret', 'code' => 'invalid']]], 401);
+        $this->assertNotNull(app(IntegrationStore::class)->get('strava'));
+    }
+
+    public function test_a_refresh_by_another_process_is_reused(): void
+    {
+        $this->connect();
+        $store = app(IntegrationStore::class);
+        $fresh = (array) $store->get('strava');
+        $store->put('strava', ['expiresAt' => 0] + $fresh);
+        Http::fake();
+        // Somebody else refreshes between the first look and the lock.
+        Cache::shouldReceive('lock')->once()->with('strava-tokens', 30)->andReturnUsing(static function () use ($store, $fresh): Lock {
+            $store->put('strava', ['accessToken' => 'newer'] + $fresh);
+
+            return (new ArrayStore)->lock('strava-tokens', 30);
+        });
+
+        $this->assertSame('newer', app(StravaClient::class)->freshTokens()['accessToken'] ?? null);
+        Http::assertNothingSent();
     }
 }

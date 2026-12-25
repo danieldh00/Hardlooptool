@@ -233,6 +233,16 @@ final class SyncTest extends TestCase
             ->assertStatus(400)->assertJson(['message' => 'Ongeldige updatedAt']);
     }
 
+    public function test_numbers_the_database_cannot_store_are_refused_as_an_invalid_record(): void
+    {
+        $this->signIn();
+
+        foreach (['startedAt' => 1.0e18, 'elapsed' => 1.0e30, 'distance' => 1.0e30] as $field => $value) {
+            $this->postJson('/api/sync', ['history' => [$this->runRecord(over: [$field => $value])]])
+                ->assertStatus(400)->assertJson(['error' => 'invalid_request']);
+        }
+    }
+
     public function test_bad_shape_is_a_422(): void
     {
         $this->signIn();

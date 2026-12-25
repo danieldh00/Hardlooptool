@@ -153,7 +153,9 @@ fi
 
 # Keep the last good version: only move images.env aside when the images really change
 # (a --force on the same digests must not overwrite images.prev.env).
+SAME_IMAGES=1
 if [ "$new_env" != "$(cat "$STACK_DIR/images.env" 2>/dev/null)" ]; then
+  SAME_IMAGES=
   cp "$STACK_DIR/images.env" "$STACK_DIR/images.prev.env" 2>/dev/null || true
 fi
 printf '%s\n' "$new_env" >"$STACK_DIR/images.env"
@@ -182,9 +184,11 @@ if compose "${PROFILE[@]}" up -d --remove-orphans --wait --wait-timeout 240 && p
   exit 0
 fi
 
-log "start mislukt; terug naar vorige images"
 printf '%s\n' "$new_env" >"$STACK_DIR/images.failed.env"
 compose logs --no-color --tail=100 || true
+# These images already ran: the cause is the configuration or the server, so an older version would not help.
+[ -z "$SAME_IMAGES" ] || die "start mislukt met dezelfde images; controleer .env, compose.yaml en de server, daarna --force"
+log "start mislukt; terug naar vorige images"
 if [ -s "$STACK_DIR/images.prev.env" ]; then
   cp "$STACK_DIR/images.prev.env" "$STACK_DIR/images.env"
   compose "${PROFILE[@]}" up -d --remove-orphans --wait --wait-timeout 240 || die "ook terugrollen mislukt"

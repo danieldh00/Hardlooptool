@@ -53,12 +53,12 @@ final class JsCompat
     }
 
     /**
-     * Math.round(Number(value)) as an int, or null when the value is not a finite number.
+     * Math.round(Number(value)) as an int, or null when the value is not a finite number or too large to be exact.
      */
     public static function roundedInt(mixed $value): ?int
     {
         $number = self::number($value);
-        if (! is_finite($number)) {
+        if (! is_finite($number) || abs($number) >= 9.0e15) {
             return null;
         }
 

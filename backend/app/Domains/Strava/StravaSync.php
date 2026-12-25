@@ -76,10 +76,7 @@ final class StravaSync
             }
 
             $shoes = $this->shoes($tokens, $tokens['shoes'] ?? []);
-            $current = $this->client->tokens();
-            if ($current !== null) {
-                $this->client->saveTokens([...$current, 'lastSync' => $startedAt, 'shoes' => $shoes, ...$progress]);
-            }
+            $this->client->mergeTokens(['lastSync' => $startedAt, 'shoes' => $shoes, ...$progress]);
 
             $detailed = 0;
             try {

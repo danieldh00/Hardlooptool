@@ -50,19 +50,30 @@ export interface GlobeView {
   covered: number
 }
 
+function makePrograms(gl: WebGLRenderingContext) {
+  try {
+    return {
+      sky: makeProgram(gl, shaders.SKY_VERTEX, shaders.SKY_FRAGMENT),
+      land: makeProgram(gl, shaders.LAND_VERTEX, shaders.LAND_FRAGMENT),
+      line: makeProgram(gl, shaders.LINE_VERTEX, shaders.LINE_FRAGMENT),
+      beam: makeProgram(gl, shaders.BEAM_VERTEX, shaders.BEAM_FRAGMENT),
+      space: makeProgram(gl, shaders.SKY_VERTEX, shaders.SPACE_FRAGMENT),
+      globe: makeProgram(gl, shaders.GLOBE_VERTEX, shaders.GLOBE_FRAGMENT),
+      arc: makeProgram(gl, shaders.ARC_VERTEX, shaders.ARC_FRAGMENT),
+    }
+  } catch {
+    return null
+  }
+}
+
 export function createWorld(canvas: HTMLCanvasElement, small: boolean): World | null {
   const context = canvas.getContext('webgl', { alpha: false, antialias: true, powerPreference: 'high-performance' })
   if (!context) return null
   const gl = context
-  const programs = {
-    sky: makeProgram(gl, shaders.SKY_VERTEX, shaders.SKY_FRAGMENT),
-    land: makeProgram(gl, shaders.LAND_VERTEX, shaders.LAND_FRAGMENT),
-    line: makeProgram(gl, shaders.LINE_VERTEX, shaders.LINE_FRAGMENT),
-    beam: makeProgram(gl, shaders.BEAM_VERTEX, shaders.BEAM_FRAGMENT),
-    space: makeProgram(gl, shaders.SKY_VERTEX, shaders.SPACE_FRAGMENT),
-    globe: makeProgram(gl, shaders.GLOBE_VERTEX, shaders.GLOBE_FRAGMENT),
-    arc: makeProgram(gl, shaders.ARC_VERTEX, shaders.ARC_FRAGMENT),
-  }
+  const made = makePrograms(gl)
+  // Too old or too busy for these shaders: the screen then says so, instead of stopping halfway.
+  if (!made) return null
+  const programs = made
   const quad = makeBuffer(gl, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]))
   const mesh = makeGrid(gl)
   let store = makeTileStore(gl, () => undefined)
