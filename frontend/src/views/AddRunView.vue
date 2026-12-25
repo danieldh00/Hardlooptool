@@ -11,7 +11,8 @@ import RpeBars from '@/components/RpeBars.vue'
 import RunDataFields from '@/components/RunDataFields.vue'
 import SetEditor from '@/components/SetEditor.vue'
 import { showToast, syncNow } from '@/composables/useAppState'
-import { isoDay, parseHr, parseKm } from '@/domain/app-data'
+import { currentDay } from '@/composables/useDay'
+import { parseHr, parseKm } from '@/domain/app-data'
 import { hasDistance, isSport, SPORT_NAMES, type SportKind } from '@/domain/sport'
 import { Store } from '@/domain/storage'
 import type { StrengthSet } from '@/domain/types'
@@ -25,10 +26,10 @@ const sport = ref<SportKind>(isSport(asked) ? asked : 'run')
 /** The server refuses longer trainings. */
 const MAX_ELAPSED = 24 * 3600
 const now = new Date()
-const today = isoDay(now)
+const today = currentDay
 const name = ref('')
 const usualName = computed(() => (sport.value === 'run' ? 'Loopje' : SPORT_NAMES[sport.value]))
-const day = ref(today)
+const day = ref(today.value)
 const time = ref(`${String(now.getHours()).padStart(2, '0')}:00`)
 const elapsedText = ref('')
 const distance = ref('')

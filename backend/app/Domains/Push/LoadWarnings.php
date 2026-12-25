@@ -2,6 +2,7 @@
 
 namespace App\Domains\Push;
 
+use App\Support\Sport;
 use App\Support\Workout\WorkoutText;
 use Carbon\CarbonImmutable;
 
@@ -68,7 +69,8 @@ final class LoadWarnings
         $past /= 3;
         $ahead = 0;
         foreach ($trainings as $t) {
-            if (($t['deleted'] ?? false) === true || ! is_array($t['plannedDates'] ?? null) || ! is_array($t['items'] ?? null)) {
+            // The history holds runs only, so other sports in the planning say nothing about more running.
+            if (($t['deleted'] ?? false) === true || Sport::of($t) !== Sport::Run || ! is_array($t['plannedDates'] ?? null) || ! is_array($t['items'] ?? null)) {
                 continue;
             }
             $days = 0;

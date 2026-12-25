@@ -14,11 +14,11 @@ final class TestMail extends Mailable implements ShouldQueue
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'Hardlopen: testmail');
+        return new Envelope(subject: 'Workout tracker: testmail');
     }
 
     public function content(): Content
     {
-        return new Content(htmlString: '<p>De mailkoppeling van je hardlopen werkt.</p>');
+        return new Content(htmlString: '<p>De mailkoppeling van Workout tracker werkt.</p>');
     }
 }

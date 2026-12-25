@@ -2,8 +2,10 @@
 import { computed, onMounted, ref } from 'vue'
 
 import { fetchGarminDays, fetchGarminStatus, type GarminDays } from '@/api/garmin'
+import { minutesText as time } from '@/composables/useWeek'
 import ListRow from '@/components/ui/ListRow.vue'
-import { allRuns, isoDay, profile } from '@/domain/app-data'
+import { currentDay } from '@/composables/useDay'
+import { allRuns, profile } from '@/domain/app-data'
 import { formCurve, freshness, muscleLoad, ZONES, type Zone } from '@/domain/condition'
 import { average, buildSeries, latest } from '@/domain/garmin'
 import { prediction } from '@/domain/progress'
@@ -22,8 +24,7 @@ const MUSCLES: Record<Zone, { zone: number; name: string }> = {
   thighs: { zone: 4, name: 'bovenbenen' },
   calves: { zone: 5, name: 'kuiten' },
 }
-const today = isoDay()
-const opened = Date.now()
+const today = currentDay
 const selected = ref(-1)
 const contexts = ref(0)
 
@@ -31,7 +32,7 @@ const garmin = ref<GarminDays | null>(null)
 onMounted(async () => {
   try {
     const status = await fetchGarminStatus()
-    if (status.configured) garmin.value = await fetchGarminDays(addDays(today, -29), today)
+    if (status.configured) garmin.value = await fetchGarminDays(addDays(today.value, -29), today.value)
   } catch {
     // Without a watch or a connection the dashboard shows what the trainings tell.
   }
@@ -47,7 +48,7 @@ const hrv = computed(() => {
 const night = computed(() => {
   const stages = watchData.value?.stages
   const last = stages?.[stages.length - 1]
-  return last && last.day >= addDays(today, -1) ? last : null
+  return last && last.day >= addDays(today.value, -1) ? last : null
 })
 
 const all = computed<Session[]>(() => {
@@ -59,8 +60,8 @@ const heart = computed(() => {
   const { maxHr, restHr } = profile()
   return maxHr && restHr ? { max: maxHr, rest: restHr } : null
 })
-const muscles = computed(() => muscleLoad(all.value, opened, heart.value))
-const curve = computed(() => formCurve(all.value, today, 84, heart.value))
+const muscles = computed(() => muscleLoad(all.value, Date.now(), heart.value))
+const curve = computed(() => formCurve(all.value, today.value, 84, heart.value))
 const fresh = computed(() => freshness(curve.value, hrv.value))
 
 const percent = (value: number): string => `${Math.round(value * 100)}%`
@@ -85,24 +86,23 @@ function advice(load: number): string {
   return load > 0.7 ? 'Spaar die vandaag.' : load > 0.4 ? 'Neem de tijd om warm te worden.' : 'Die kan weer wat hebben.'
 }
 
-const start = weekStart(today)
+const start = computed(() => weekStart(today.value))
 const DAYS = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo']
 const week = computed(() => {
   const days = DAYS.map((label, index) => {
-    const day = addDays(start, index)
+    const day = addDays(start.value, index)
     return { label, day, items: all.value.filter((session) => session.day === day) }
   })
   const most = Math.max(45, ...days.map((day) => day.items.reduce((sum, item) => sum + item.minutes, 0)))
   const minutes = days.reduce((sum, day) => sum + day.items.reduce((part, item) => part + item.minutes, 0), 0)
   return { days, most, minutes }
 })
-const usualWeek = computed(() => all.value.filter((session) => session.day >= addDays(start, -28) && session.day < start).reduce((sum, item) => sum + item.minutes, 0) / 4)
-const time = (minutes: number): string => (minutes < 60 ? `${Math.round(minutes)} min` : `${Math.floor(minutes / 60)} u ${String(Math.round(minutes % 60)).padStart(2, '0')}`)
+const usualWeek = computed(() => all.value.filter((session) => session.day >= addDays(start.value, -28) && session.day < start.value).reduce((sum, item) => sum + item.minutes, 0) / 4)
 
 const year = computed(() => {
   const totals = new Map<SportKind, { km: number; minutes: number; count: number }>()
   for (const session of all.value) {
-    if (!session.day.startsWith(today.slice(0, 4))) continue
+    if (!session.day.startsWith(today.value.slice(0, 4))) continue
     const total = totals.get(session.sport) ?? { km: 0, minutes: 0, count: 0 }
     totals.set(session.sport, { km: total.km + session.km, minutes: total.minutes + session.minutes, count: total.count + 1 })
   }
@@ -139,7 +139,7 @@ const STAGES = [
   { key: 'light', name: 'Licht', color: '#c9d3d4' },
   { key: 'awake', name: 'Wakker', color: '#ee8d5b' },
 ] as const
-const hours = (value: number): string => `${Math.floor(value)}:${String(Math.round((value % 1) * 60)).padStart(2, '0')}`
+const hours = (value: number): string => `${Math.floor(Math.round(value * 60) / 60)}:${String(Math.round(value * 60) % 60).padStart(2, '0')}`
 </script>
 
 <template>

@@ -221,7 +221,7 @@ function suggestLink({ day, trainings = [], history = [], programs = [], activeP
   const live = history.filter((h) => !h.deleted);
   const done = new Set(live.filter((h) => h.completed && h.trainingId).map((h) => h.trainingId));
   const doneThatDay = new Set(live.filter((h) => h.trainingId && dayOf(h.startedAt, timeZone) === day).map((h) => h.trainingId));
-  const plannedThatDay = trainings.filter((t) => !t.deleted && (t.plannedDates || []).includes(day));
+  const plannedThatDay = trainings.filter((t) => !t.deleted && sportOf(t) === 'run' && (t.plannedDates || []).includes(day));
   const program = programs.find((p) => p.id === activeProgram);
   if (program) {
     const inProgram = new Set(program.trainings.map((t) => t.presetId));
@@ -255,14 +255,20 @@ interface WeekSummary {
   pain: number
 }
 
+/**
+ * Tells whether a planned training was done on that day. A planned copy of an example (`fromPreset`) is stored in the
+ * history as the example itself ('preset-<id>'), so both ids count.
+ */
+function plannedDone(history: Pick<Run, 'trainingId' | 'startedAt' | 'deleted'>[], timeZone?: string): (training: Pick<TrainingRecord, 'id' | 'fromPreset'>, day: string) => boolean {
+  const done = new Set(history.filter((h) => !h.deleted).map((h) => `${h.trainingId}|${dayOf(h.startedAt, timeZone)}`));
+  return (training, day) => done.has(`${training.id}|${day}`) || Boolean(training.fromPreset && done.has(`preset-${training.fromPreset}|${day}`));
+}
+
 function weekSummaries({ history = [], logged = history, trainings = [], weeks = 6, today, timeZone }: { history?: Run[]; logged?: Run[]; trainings?: TrainingRecord[]; weeks?: number; today?: string; timeZone?: string } = {}): WeekSummary[] {
   const current = weekStart(today || dayOf(Date.now(), timeZone));
   const runs = history.filter((h) => !h.deleted).map((h) => ({ ...h, day: dayOf(h.startedAt, timeZone) }));
-  const doneKeys = new Set(logged.filter((h) => !h.deleted).map((h) => `${h.trainingId}|${dayOf(h.startedAt, timeZone)}`));
-  // Een ingeplande schematraining (kopie met fromPreset) is gedaan als er
-  // een loopje van die kopie óf van het voorbeeld zelf ('preset-<id>') is.
   // `logged` = alles uit de app, ook andere sporten: een geplande krachttraining telt dan als gedaan.
-  const isDone = (t: TrainingRecord, day: string): boolean => doneKeys.has(`${t.id}|${day}`) || Boolean(t.fromPreset && doneKeys.has(`preset-${t.fromPreset}|${day}`));
+  const isDone = plannedDone(logged, timeZone);
   const planned = trainings.filter((t) => !t.deleted).flatMap((t) => (t.plannedDates || []).map((day) => ({ day, done: isDone(t, day) })));
 
   const out: WeekSummary[] = [];
@@ -306,4 +312,4 @@ function weekStreak({ history = [], today, timeZone }: { history?: Run[]; today?
 
 
 export type { WeekSummary }
-export { RPE_LABELS, PAIN_AREAS, NOTE_LENGTH, painLabel, cleanLog, matchActivities, combinedRuns, combinedWorkouts, suggestLink, paceOf, dayOf, addDays, weekStart, isoWeek, weekSummaries, weekStreak }
+export { RPE_LABELS, PAIN_AREAS, NOTE_LENGTH, painLabel, cleanLog, matchActivities, combinedRuns, combinedWorkouts, suggestLink, paceOf, dayOf, addDays, weekStart, isoWeek, weekSummaries, weekStreak, plannedDone, isRunActivity }

@@ -3,6 +3,7 @@
 namespace App\Domains\Push;
 
 use App\Domains\Activities\RunSports;
+use App\Support\Workout\DoneDays;
 use App\Support\Workout\WorkoutText;
 use Carbon\CarbonImmutable;
 
@@ -32,20 +33,15 @@ final class DueMessages
         $trained = array_values(array_filter($history, static fn (array $h): bool => RunSports::isRun($h) || is_string($h['trainingId'] ?? null)));
         $local = $now->setTimezone($timeZone);
         $day = $local->format('Y-m-d');
-        $time = $local->format('H:i');
         $out = [];
         $mark = [];
-        if ($time > self::LATEST) {
-            return ['messages' => $out, 'mark' => $mark];
-        }
-
-        if ($time >= $prefs['dayTime'] && ! isset($sent["day:{$day}"])) {
+        if (self::dayIsDue($prefs, $sent, $local)) {
             $mark["day:{$day}"] = true;
             if ($prefs['trainingDay']) {
                 $list = self::plannedOn($trainings, $history, $day, $timeZone);
                 if ($list !== []) {
                     $body = implode(', ', array_map(static fn (array $t): string => $t['name'].($t['time'] !== null ? ' om '.$t['time'] : '').' ('.(int) round($t['duration'] / 60).' min)', $list));
-                    $out[] = ['title' => 'Vandaag hardlopen 🏃', 'body' => $body, 'url' => '#/plan', 'tag' => "day-{$day}"];
+                    $out[] = ['title' => 'Vandaag op je planning', 'body' => $body, 'url' => '#/plan', 'tag' => "day-{$day}"];
                 }
             }
             if ($prefs['trainingDay']) {
@@ -74,19 +70,58 @@ final class DueMessages
             }
         }
 
-        // Sunday evening: which days do we run next week (Mon to Sun)?
-        if ($local->dayOfWeek === 0 && $time >= $prefs['weeklyTime'] && ! isset($sent["week:{$day}"])) {
+        // Sunday evening: which days do we train next week (Mon to Sun)?
+        if (self::weekIsDue($prefs, $sent, $local)) {
             $mark["week:{$day}"] = true;
             if ($prefs['weekly']) {
                 $n = self::countPlanned($trainings, self::addDays($day, 1), self::addDays($day, 7));
                 $body = $n > 0
                     ? 'Er '.($n === 1 ? 'staat al 1 training' : "staan al {$n} trainingen").' gepland. Tik om de dagen te kiezen of aan te passen.'
                     : 'Tik om jullie trainingsdagen te kiezen; ze komen ook in de gezamenlijke agenda.';
-                $out[] = ['title' => 'Welke dagen rennen jullie deze week?', 'body' => $body, 'url' => '#/week', 'tag' => "week-{$day}"];
+                $out[] = ['title' => 'Welke dagen trainen jullie deze week?', 'body' => $body, 'url' => '#/week', 'tag' => "week-{$day}"];
             }
         }
 
         return ['messages' => $out, 'mark' => $mark];
+    }
+
+    /**
+     * Whether the clock can make anything due now. Cheap: the caller asks this every minute, before it reads all trainings.
+     *
+     * @param  array{trainingDay: bool, dayTime: string, weekly: bool, weeklyTime: string, load: bool}  $prefs
+     * @param  array<string, mixed>  $sent
+     */
+    public static function mayBeDue(array $prefs, array $sent, CarbonImmutable $now, string $timeZone): bool
+    {
+        $local = $now->setTimezone($timeZone);
+
+        return self::dayIsDue($prefs, $sent, $local) || self::weekIsDue($prefs, $sent, $local);
+    }
+
+    /**
+     * @param  array{trainingDay: bool, dayTime: string, weekly: bool, weeklyTime: string, load: bool}  $prefs
+     * @param  array<string, mixed>  $sent
+     */
+    private static function dayIsDue(array $prefs, array $sent, CarbonImmutable $local): bool
+    {
+        return self::inTime($prefs['dayTime'], $local) && ! isset($sent['day:'.$local->format('Y-m-d')]);
+    }
+
+    /**
+     * @param  array{trainingDay: bool, dayTime: string, weekly: bool, weeklyTime: string, load: bool}  $prefs
+     * @param  array<string, mixed>  $sent
+     */
+    private static function weekIsDue(array $prefs, array $sent, CarbonImmutable $local): bool
+    {
+        return $local->dayOfWeek === 0 && self::inTime($prefs['weeklyTime'], $local) && ! isset($sent['week:'.$local->format('Y-m-d')]);
+    }
+
+    /** From the chosen time until LATEST; a time chosen after LATEST counts until midnight. */
+    private static function inTime(string $chosen, CarbonImmutable $local): bool
+    {
+        $time = $local->format('H:i');
+
+        return $time >= $chosen && ($time <= self::LATEST || $chosen > self::LATEST);
     }
 
     /**
@@ -98,16 +133,10 @@ final class DueMessages
      */
     private static function plannedOn(array $trainings, array $history, string $day, string $timeZone): array
     {
-        $done = [];
-        foreach ($history as $h) {
-            if (($h['deleted'] ?? false) !== true && is_numeric($h['startedAt'] ?? null) && is_string($h['trainingId'] ?? null)) {
-                $done[$h['trainingId'].'|'.CarbonImmutable::createFromTimestampMs((int) $h['startedAt'], $timeZone)->format('Y-m-d')] = true;
-            }
-        }
+        $done = DoneDays::fromHistory($history, $timeZone);
         $list = [];
         foreach ($trainings as $t) {
-            $id = $t['id'] ?? null;
-            if (($t['deleted'] ?? false) === true || ! is_string($id) || ! is_array($t['plannedDates'] ?? null) || ! in_array($day, $t['plannedDates'], true) || isset($done["{$id}|{$day}"])) {
+            if (($t['deleted'] ?? false) === true || ! is_string($t['id'] ?? null) || ! is_array($t['plannedDates'] ?? null) || ! in_array($day, $t['plannedDates'], true) || $done->has($t, $day)) {
                 continue;
             }
             $times = is_array($t['plannedTimes'] ?? null) ? $t['plannedTimes'] : [];

@@ -43,7 +43,9 @@ final class AutoLinker
         }
 
         $matched = [];
-        foreach (self::match($history, $activities) as $activity) {
+        // Only runs are linked here, so a ride or swim around the same time is not the same training.
+        $runs = array_values(array_filter($history, static fn (array $h): bool => RunSports::isRun($h) || ($h['activityId'] ?? null) !== null));
+        foreach (self::match($runs, $activities) as $activity) {
             $matched[self::s($activity['id'] ?? null)] = true;
         }
         usort($activities, static fn (array $a, array $b): int => $a['startedAt'] <=> $b['startedAt']);
@@ -162,7 +164,7 @@ final class AutoLinker
                 $doneThatDay[$trainingId] = true;
             }
         }
-        $plannedThatDay = array_values(array_filter($trainings, static fn (array $t): bool => ($t['deleted'] ?? false) !== true && is_array($t['plannedDates'] ?? null) && in_array($day, $t['plannedDates'], true)));
+        $plannedThatDay = array_values(array_filter($trainings, static fn (array $t): bool => ($t['deleted'] ?? false) !== true && RunSports::isRun($t) && is_array($t['plannedDates'] ?? null) && in_array($day, $t['plannedDates'], true)));
         $program = $activeProgram !== null ? (self::presets()['programs'][$activeProgram] ?? null) : null;
         if ($program !== null) {
             foreach ($plannedThatDay as $t) {

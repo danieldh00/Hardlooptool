@@ -3,6 +3,7 @@
 namespace App\Domains\Watch;
 
 use App\Domains\Sync\SyncService;
+use App\Support\Sport;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use InvalidArgumentException;
@@ -22,6 +23,9 @@ final class WatchWorkoutController
             $snapshot = $sync->snapshot();
             foreach (is_array($snapshot['trainings'] ?? null) ? $snapshot['trainings'] : [] as $training) {
                 if (is_array($training) && ($training['id'] ?? null) === $id && empty($training['deleted'])) {
+                    if (Sport::of($training) !== Sport::Run) {
+                        return new JsonResponse(['error' => 'invalid_workout', 'message' => 'Alleen hardlooptrainingen kunnen naar de Watch.'], 400);
+                    }
                     $plan = WatchPlan::fromTraining($training);
                     break;
                 }

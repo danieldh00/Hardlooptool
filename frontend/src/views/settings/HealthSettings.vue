@@ -16,6 +16,8 @@ async function pick(event: Event): Promise<void> {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   if (!file) return
+  // The same file can be picked again after an error.
+  input.value = ''
   if (typeof DecompressionStream === 'undefined') {
     status.value = 'Deze browser kan het zipbestand niet uitpakken (iOS 16.4 of nieuwer nodig).'
     return
@@ -51,7 +53,6 @@ async function pick(event: Event): Promise<void> {
   }
   await syncNow()
   status.value = `${String(imported)} loopje(s) geïmporteerd${skipped ? `, ${String(skipped)} overgeslagen (al bekend)` : ''}.`
-  input.value = ''
 }
 </script>
 

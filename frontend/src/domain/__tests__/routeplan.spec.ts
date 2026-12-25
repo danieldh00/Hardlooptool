@@ -52,7 +52,7 @@ describe('routeplan', () => {
     expect(mine.routes.map((r) => r.stats)).toEqual(legacy.routes.map((r: any) => r.stats))
     const first = mine.routes[0]
     if (!first) throw new Error('no route')
-    expect(routeplan.toGpx(first, 'Rondje 3 km')).toBe(old.toGpx(legacy.routes[0], 'Rondje 3 km'))
+    expect(routeplan.toGpx(first, 'Rondje 3 km')).toBe(old.toGpx(legacy.routes[0], 'Rondje 3 km').replace('Hardlooptool', 'Workout tracker'))
   })
 
   it('measures the distance to the nearest road whatever the preferences', () => {

@@ -262,7 +262,7 @@ final class CalendarSync
     /**
      * Looks at what is really in the calendar before anything is created, so a lost or reset state (new connection,
      * events from the previous app) never leads to double events. Events of ours are recognised by subject
-     * ("🏃/✅ Hardlopen: <name>") and day. Per planned training the first matching event is adopted (the stored one
+     * ("🏃 Hardlopen: <name>", see EventPlanner::subject) and day. Per planned training the first matching event is adopted (the stored one
      * first); extra copies are deleted. Stored events that are gone from the calendar are forgotten, so they are
      * made again. Events that match no planned training are left alone. Returns the number of changes made.
      *
@@ -331,10 +331,10 @@ final class CalendarSync
         return $changes;
     }
 
-    /** Subject without the done/planned icon, plus the day: the identity of a planned training in the calendar. */
+    /** The training name in the subject plus the day: the identity of a planned training in the calendar. */
     private static function identity(string $subject, string $day): string
     {
-        return mb_strtolower((string) preg_replace('/^.*?Hardlopen: /u', '', $subject, 1)).'|'.$day;
+        return mb_strtolower(EventPlanner::nameFromSubject($subject) ?? $subject).'|'.$day;
     }
 
     /**
@@ -362,7 +362,7 @@ final class CalendarSync
                 $subject = is_array($e) && is_string($e['subject'] ?? null) ? $e['subject'] : '';
                 $startAt = is_array($e) && is_array($e['start'] ?? null) && is_string($e['start']['dateTime'] ?? null) ? $e['start']['dateTime'] : '';
                 if (! is_array($e) || ! is_string($e['id'] ?? null) || ($e['isCancelled'] ?? false) === true
-                    || preg_match('/^(🏃|✅) Hardlopen: /u', $subject) !== 1 || $startAt === '') {
+                    || EventPlanner::nameFromSubject($subject) === null || $startAt === '') {
                     continue;
                 }
                 $out[] = ['id' => $e['id'], 'subject' => $subject, 'day' => substr($startAt, 0, 10)];

@@ -20,7 +20,8 @@ import StatTile from '@/components/ui/StatTile.vue'
 import { isOnline, showToast, syncNow } from '@/composables/useAppState'
 import { useSetting } from '@/composables/useSetting'
 import { estimatedMaxHr } from '@/composables/useAthlete'
-import { allRuns, CUSTOM_PROGRAM, currentVdot, daysUntil, formatDay, isoDay, plansList, profile, saveProfile, targetText } from '@/domain/app-data'
+import { currentDay } from '@/composables/useDay'
+import { allRuns, CUSTOM_PROGRAM, currentVdot, daysUntil, formatDay, plansList, profile, saveProfile, targetText } from '@/domain/app-data'
 import * as Coach from '@/domain/coach'
 import * as Stats from '@/domain/stats'
 import { newId, Store, track } from '@/domain/storage'
@@ -29,9 +30,9 @@ import * as Zones from '@/domain/zones'
 
 /** "Coach": level and paces, heart-rate zones, race goal, load and the custom plan. */
 const router = useRouter()
-const today = isoDay()
+const today = currentDay
 const showSchemas = useSetting('showSchemas')
-const tomorrow = Stats.addDays(today, 1)
+const tomorrow = Stats.addDays(today.value, 1)
 
 const data = computed(() => {
   track()
@@ -43,7 +44,7 @@ const data = computed(() => {
     paces: vdot ? Zones.trainingPaces(vdot) : null,
     hr: Zones.hrZones(athlete.maxHr ?? null, athlete.restHr ?? null),
     plans: plansList(),
-    warnings: Coach.warnings({ history: allRuns(), trainings: Store.trainings.all(), today }),
+    warnings: Coach.warnings({ history: allRuns(), trainings: Store.trainings.all(), today: today.value }),
   }
 })
 const levelSheet = ref(false)
@@ -89,7 +90,8 @@ fill()
 function parseTime(text: string, message: string): number | null | undefined {
   if (!text.trim()) return null
   const seconds = Workout.parseDuration(text)
-  if (!(seconds >= 60)) {
+  // The server refuses a profile with a time outside these limits (ProfileCleaner).
+  if (!(seconds >= 60 && seconds <= 24 * 3600)) {
     showToast(message)
     return undefined
   }

@@ -546,7 +546,7 @@ const xml = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;',
 export function toGpx(route: Pick<Route, 'points'>, name: string): string {
   const pts = route.points.map((p) => `      <trkpt lat="${p.lat.toFixed(6)}" lon="${p.lon.toFixed(6)}"></trkpt>`).join('\n')
   return `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="Hardlooptool" xmlns="http://www.topografix.com/GPX/1/1">
+<gpx version="1.1" creator="Workout tracker" xmlns="http://www.topografix.com/GPX/1/1">
   <metadata><name>${xml(name)}</name></metadata>
   <trk>
     <name>${xml(name)}</name>

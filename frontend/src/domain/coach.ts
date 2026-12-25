@@ -1,3 +1,4 @@
+import { sportOf } from './sport'
 import * as Stats from './stats'
 import * as Workout from './workout'
 import * as Zones from './zones'
@@ -84,7 +85,7 @@ function warnings({ history = [], trainings = [], today, timeZone }: { history?:
   // Geplande looptijd komende 7 dagen vs. gemiddelde van de vorige 3 weken.
   const past = runs.filter((h) => h.day >= Stats.addDays(day, -21) && h.day < day).reduce((s, h) => s + (h.elapsed || 0), 0) / 3;
   const ahead = trainings
-    .filter((t) => !t.deleted)
+    .filter((t) => !t.deleted && sportOf(t) === 'run') // de geschiedenis hier bevat alleen loopjes
     .reduce((s, t) => s + (t.plannedDates || []).filter((d) => d >= day && d <= Stats.addDays(day, 6)).length * Workout.totalDuration(t), 0);
   if (past >= 30 * 60 && ahead > past * 1.3) {
     out.push({ code: 'planned', level: 'opletten', text: `De komende 7 dagen staat ${Math.round(ahead / 60)} min gepland, ${Math.round((ahead / past - 1) * 100)}% meer dan je gemiddelde week. Meer dan 10-30% erbij per week is riskant.` });

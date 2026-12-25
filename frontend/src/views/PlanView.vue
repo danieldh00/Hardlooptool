@@ -15,7 +15,8 @@ import WatchLink from '@/components/WatchLink.vue'
 import { showToast, syncNow } from '@/composables/useAppState'
 import { useSetting } from '@/composables/useSetting'
 import { minutesText, thisWeek } from '@/composables/useWeek'
-import { allRuns, trainedDays, describeTraining, formatDay, isoDay, missedTrainings, planTraining, shiftPlanning, shiftWeeksNeeded, skipMissed, unplanTraining, upcoming, visiblePrograms } from '@/domain/app-data'
+import { currentDay } from '@/composables/useDay'
+import { allRuns, trainedDays, describeTraining, formatDay, missedTrainings, planTraining, shiftPlanning, shiftWeeksNeeded, skipMissed, unplanTraining, upcoming, visiblePrograms } from '@/domain/app-data'
 import * as Coach from '@/domain/coach'
 import * as Stats from '@/domain/stats'
 import { Store, track } from '@/domain/storage'
@@ -24,9 +25,9 @@ import * as Workout from '@/domain/workout'
 import EffortBars from '@/studio/EffortBars.vue'
 
 /** "Planning": plan a training on a day, list of upcoming planned trainings with the weather. */
-const today = isoDay()
+const today = currentDay
 const training = ref('')
-const date = ref(today)
+const date = ref(today.value)
 const sheet = ref(false)
 const forecast = reactive<Record<string, string>>({})
 const titles = reactive<Record<string, string>>({})
@@ -61,7 +62,7 @@ function pickDay(day: string): void {
 }
 const warnings = computed(() => {
   track()
-  return Coach.warnings({ history: allRuns(), trainings: Store.trainings.all(), today })
+  return Coach.warnings({ history: allRuns(), trainings: Store.trainings.all(), today: today.value })
 })
 const week = computed(() => thisWeek())
 const programs = computed(() => visiblePrograms())
@@ -84,7 +85,7 @@ async function showWeather(): Promise<void> {
     const entry = days[day]
     if (!entry) continue
     const described = Weather.describe(entry.code)
-    const near = day <= Stats.addDays(today, 1)
+    const near = day <= Stats.addDays(today.value, 1)
     forecast[day] = `${described.text}, ${String(entry.tMin)} tot ${String(entry.tMax)}°, ${String(entry.rain)}% kans op regen, wind ${String(entry.wind)} km/u${near ? `. ${Weather.clothing(entry)}` : ''}`
     titles[day] = described.text
   }
@@ -108,17 +109,17 @@ function submit(): void {
 /** Missed planned trainings: shift the planning by whole weeks, or skip them. */
 const missed = computed(() => {
   track()
-  return missedTrainings(today)
+  return missedTrainings(today.value)
 })
-const shiftWeeks = computed(() => shiftWeeksNeeded(missed.value, today))
+const shiftWeeks = computed(() => shiftWeeksNeeded(missed.value, today.value))
 function shiftAll(): void {
-  const moved = shiftPlanning(shiftWeeks.value, today)
+  const moved = shiftPlanning(shiftWeeks.value, today.value)
   if (!moved) return
   void syncNow()
   showToast(`${String(moved)} trainingen opgeschoven`)
 }
 function skipAll(): void {
-  if (!skipMissed(today)) return
+  if (!skipMissed(today.value)) return
   void syncNow()
   showToast('Gemiste trainingen overgeslagen')
 }
@@ -130,7 +131,7 @@ function unplan(id: string, day: string): void {
 
 /** Row menu (phone): the planned row it was opened for, and the new day for "Andere dag kiezen". */
 const menu = ref<{ day: string; id: string; name: string } | null>(null)
-const moveTo = ref(today)
+const moveTo = ref(today.value)
 function openMenu(day: string, id: string, name: string): void {
   menu.value = { day, id, name }
   moveTo.value = day
