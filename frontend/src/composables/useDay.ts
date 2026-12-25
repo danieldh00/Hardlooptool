@@ -1,6 +1,6 @@
 import { readonly, ref } from 'vue'
 
-import { isoDay } from '@/domain/app-data'
+import { isoDay } from '@/domain/day'
 import { storeVersion } from '@/domain/storage'
 
 const day = ref(isoDay())
