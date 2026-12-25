@@ -91,7 +91,7 @@ export interface Insight {
 
 export type SegmentSource = 'laps' | 'app' | 'plan'
 
-const EFFORT_DISTANCES = [400, 1000, 3000, 5000, 10000, 21098]
+const EFFORT_DISTANCES = [400, 1000, 3000, 5000, 10000, 21098, 42195]
 // Kinds where the pace counts; walking/rest is recovery.
 const EFFORT_KINDS = new Set(['run', 'fast'])
 const RECOVERY_KINDS = new Set(['walk', 'rest', 'easy'])

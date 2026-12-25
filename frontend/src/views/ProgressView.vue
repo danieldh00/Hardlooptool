@@ -123,12 +123,18 @@ const sourceText = computed(() => {
             v-for="record in data.sum.records"
             :key="record.meters"
           >
-            <span class="rec-dist">{{ record.label }}</span>
+            <RouterLink
+              class="rec-dist row-link"
+              :to="`/analyse/${encodeURIComponent(record.run.id)}`"
+              :aria-label="`${record.label}: ${record.run.name}`"
+            >
+              {{ record.label }}
+            </RouterLink>
             <span class="rec-time">{{ record.exact ? '' : 'max. ' }}{{ formatDuration(record.time) }}<template v-if="record.recent">{{ ' ' }}<ChipTag class="new-chip">nieuw</ChipTag></template></span>
             <HintText as="span">{{ formatPace(record.pace) }} /km · {{ formatDate(record.run.startedAt) }}<template v-if="!record.exact"> · uit {{ formatDistance(Math.round(record.run.meters ?? 0)) }}</template></HintText>
           </li>
         </ul>
-        <HintText>
+        <HintText v-if="data.sum.records.some((record) => !record.exact)">
           Max.: het gemiddelde tempo van een langere loop. Je liep die afstand dus minstens zo snel.
         </HintText>
       </template>

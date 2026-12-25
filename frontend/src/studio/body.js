@@ -3,7 +3,7 @@ import { D, TAU, POSES, clamp, hex, ik, lerp } from './engine.js'
 /* 3D athlete: one skinned mesh (athlete.js) that is a man or a woman, dressed in running kit, with training load glowing through the fabric. */
 export const makeBody = (A, raw) => {
   // the shader tells the parts of the mesh apart by this order
-  const PARTS = ['skin', 'cloth', 'shorts', 'shoe', 'face', 'hairM', 'hairF', 'pony', 'helmet', 'cap', 'sole', 'eye', 'lash']
+  const PARTS = ['skin', 'cloth', 'shorts', 'shoe', 'face', 'hairM', 'hairF', 'pony', 'helmet', 'cap', 'sole', 'eye', 'lash', 'pants']
   const NB = 16,
     SC = 0.1
   // small 3x4 matrix helpers, row major
@@ -24,13 +24,13 @@ export const makeBody = (A, raw) => {
     }
   const mm = (a, b) => [0, 1, 2].flatMap((i) => [0, 1, 2].map((j) => a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j])),
     mv = (m, v) => [0, 1, 2].map((i) => m[i * 3] * v[0] + m[i * 3 + 1] * v[1] + m[i * 3 + 2] * v[2])
-  const VS = `precision highp float;attribute vec3 a,b,r,na,nb,j;attribute vec2 w,o;uniform vec4 M[48];uniform float sex,rot,tilt,t,asp,dpr,H,sc,pts,sway;uniform vec2 off;uniform float cd;uniform vec3 la,sa,lc,rc;varying vec3 n,c,p;varying float ao,rnd;
-  void main(){c=lc+r*rc;vec3 q=la+mix(a,b,sex)*sa,m=normalize(mix(na,nb,sex));vec3 x=vec3(0.),y=vec3(0.);float w3=max(0.,1.-w.x-w.y);
+  const VS = `precision highp float;attribute vec3 a,b,r,na,nb,j;attribute vec2 w,o;uniform vec4 M[48];uniform float shape,rot,tilt,t,asp,dpr,H,sc,pts,sway;uniform vec2 off;uniform float cd;uniform vec3 la,sa,lc,rc;varying vec3 n,c,p;varying float ao,rnd;
+  void main(){c=lc+r*rc;vec3 q=la+mix(a,b,shape)*sa,m=normalize(mix(na,nb,shape));vec3 x=vec3(0.),y=vec3(0.);float w3=max(0.,1.-w.x-w.y);
   if(c.y>15.){float k=c.y-20.;q.x+=sway*k*k;q.z-=abs(sway)*.4*k*k;}
   if(c.y<15.){float br=sin(t*1.5);q+=m*br*.045*smoothstep(3.,4.4,c.y)*(1.-smoothstep(5.,5.6,c.y))*(1.-smoothstep(1.3,1.9,abs(c.x)));}
   for(int i=0;i<3;i++){float g=i==0?w.x:i==1?w.y:w3;int k=int((i==0?j.x:i==1?j.y:j.z)+.5)*3;vec4 A=M[k],B=M[k+1],C=M[k+2],h=vec4(q,1.);x+=g*vec3(dot(A,h),dot(B,h),dot(C,h));y+=g*vec3(dot(A.xyz,m),dot(B.xyz,m),dot(C.xyz,m));}
   float cr=cos(rot),sr=sin(rot),ct=cos(tilt),st=sin(tilt);p=x;x.y-=.92;vec3 v=vec3(x.x*cr+x.z*sr,x.y,-x.x*sr+x.z*cr);v=vec3(v.x,v.y*ct-v.z*st,v.y*st+v.z*ct);y=vec3(y.x*cr+y.z*sr,y.y,-y.x*sr+y.z*cr);n=vec3(y.x,y.y*ct-y.z*st,y.y*st+y.z*ct);
-  ao=mix(o.x,o.y,sex);rnd=fract(sin(dot(r,vec3(127.1,311.7,74.7)))*43758.5);float d=cd-v.z;gl_Position=vec4(v.x*sc*cd/d/asp+off.x,v.y*sc*cd/d+off.y,-v.z*.4-pts*.004,1.);gl_PointSize=dpr*H*1.7*cd/d;}`
+  ao=mix(o.x,o.y,shape);rnd=fract(sin(dot(r,vec3(127.1,311.7,74.7)))*43758.5);float d=cd-v.z;gl_Position=vec4(v.x*sc*cd/d/asp+off.x,v.y*sc*cd/d+off.y,-v.z*.4-pts*.004,1.);gl_PointSize=dpr*H*1.7*cd/d;}`
   const FS = `precision highp float;varying vec3 n,c,p;varying float ao,rnd;uniform float part,sex,t,sel,form,beat,pts,edge;uniform vec3 cz[6],skin,kit,kit2,trim,trim2,hairc;uniform float ld[6],wear,msk;uniform vec3 kcol,rcol,acol;
   float cap(vec3 q,vec3 a,vec3 b){vec3 d=b-a;return length(q-a-d*clamp(dot(q-a,d)/dot(d,d),0.,1.));}
   float hash(vec2 q){return fract(sin(dot(q,vec2(12.9898,78.233)))*43758.5453);}
@@ -65,7 +65,7 @@ export const makeBody = (A, raw) => {
     return al*mix(.35,1.,smoothstep(.07,-.02,e.y));
   }
   float top(vec3 q){if(wear>1.5&&wear<2.5&&sex<.5)return -1.;float neck,arm,hem;if(wear>2.5&&wear<3.5){neck=6.05-.3*smoothstep(-.3,1.1,q.z)-q.y;arm=3.9-sleeve(q);hem=q.y-(sex<.5?.15:.9);}else if(sex<.5){neck=6.02-.34*smoothstep(-.3,1.1,q.z)-q.y+3.*smoothstep(1.,1.4,q.x);arm=1.28-sleeve(q);hem=q.y-.15;}else{neck=.72*(length(vec2(q.x/.86,(q.y-6.2)/mix(.62,1.25,smoothstep(.1,.8,q.z))))-1.);neck=min(neck,6.1-q.y);arm=min(1.46-q.x+.5*smoothstep(4.9,4.3,q.y),length((q.xy-vec2(2.16,4.82))*vec2(1.,.84))-1.0);hem=q.y-1.0;}return min(neck,min(arm,hem));}
-  float legs(vec3 q){if(wear>1.5&&wear<2.5)return min(1.75-q.y,q.y+(sex<.5?2.1:.95+.5*(1.9-q.x)*step(9.,q.x)));if(wear>.5&&wear<1.5)return min(1.75-q.y,q.y+2.9);if(wear>2.5)return min(1.75-q.y,q.y+(wear>4.5?5.9:6.9));return sex<.5?-1.:min(1.75-q.y,q.y+6.35);}
+  float legs(vec3 q){if(wear>1.5&&wear<2.5)return min(1.75-q.y,q.y+(sex<.5?2.1:.95+.5*(1.9-q.x)*step(9.,q.x)));if(wear>.5&&wear<1.5)return min(1.75-q.y,q.y+2.9);if(wear>2.5)return sex<.5&&wear<4.5?(wear<3.5?min(1.75-q.y,q.y+7.05):-1.):min(1.75-q.y,q.y+(wear>4.5?5.9:6.9));return sex<.5?-1.:min(1.75-q.y,q.y+6.35);}
   float sock(vec3 q){return wear>4.5||(wear>1.5&&wear<2.5)?-1.:-6.35-q.y;}
   void main(){vec3 q=vec3(abs(c.x),c.yz);float line=form*2.15-.1;if(pts>.5){if(p.y<line||length(gl_PointCoord-.5)>.5||rnd>.55)discard;float f=(1.-smoothstep(.95,1.,form))*smoothstep(0.,.12,form);vec3 g=mix(vec3(.25,.62,1.),vec3(1.,.82,.25),exp(-(p.y-line)*7.));gl_FragColor=vec4(g*f*.75,f*.75);return;}
   if(p.y>line)discard;if(msk>.5){bool fl=c.x>0.&&c.y<.5&&c.y<15.;if((msk<1.5)!=fl)discard;}vec3 N=normalize(n);if(!gl_FrontFacing)N=-N;vec3 al=skin;float ro=.52,spec=.35,fz=0.,sh=0.,cloth=0.;float T=top(q),L=legs(q),S=sock(q);
@@ -74,7 +74,7 @@ export const makeBody = (A, raw) => {
   if(part<.5){ // skin; hidden where fabric covers it
     if(max(T,L)>.14||(sex<.5&&(wear<.5||(wear>3.5&&wear<4.5))&&q.y<1.1&&q.y>-1.9&&q.x<3.)||S>.12)discard;
   }else if(part<1.5){ // tight fabric
-    float g=max(T,max(L,S));if(g<0.||(q.y<-7.24))discard;bool sk=S>0.,lg=!sk&&L>T;cloth=1.;al=sk?vec3(.85):lg?kit2:kit;ro=.75;spec=.18;sh=.5;
+    if(sex<.5)L=-1.;float g=max(T,max(L,S));if(g<0.||(q.y<-7.24))discard;bool sk=S>0.,lg=!sk&&L>T;cloth=1.;al=sk?vec3(.85):lg?kit2:kit;ro=.75;spec=.18;sh=.5;
     if(lg){float sd=abs(q.z-.1+.05*q.y);float st=step(1.35-.0*q.y,q.x);al=mix(al,trim,(1.-smoothstep(.05,.075,abs(q.x-1.95-.13*(-q.y-1.)*.55)))*step(q.y,1.)*step(q.z,1.)*0.);if(q.y>1.05)al*=1.35;}
     float seam=g;al*=1.-.4*exp(-pow((seam-.1)*28.,2.));al*=.94+.06*sin(c.y*70.)*sin((c.x+c.z)*70.);if(seam<.03)al*=.55;
   }else if(part<2.5){ // loose shorts
@@ -96,6 +96,8 @@ export const makeBody = (A, raw) => {
     float u=pn?c.x*5.:atan(c.x,c.y-7.4)*9.;float s=noise(vec2(u*3.,pn?c.y*1.5:c.z*.9))*.6+noise(vec2(u*8.,c.z*2.))*.4;al=hairc*(.8+.7*s);ro=.5;spec=.12;fz=.3*pow(max(0.,1.-abs(N.y-.5)*2.4),3.);if(pn&&c.y<20.1)al=trim;
   }else if(part<8.5){ // helmet
     if(wear<.5||wear>1.5)discard;al=mix(vec3(.93),vec3(.06,.07,.1),max(1.-smoothstep(.02,.05,c.y-rim(c)),smoothstep(.93,.86,length((q-vec3(0.,7.8,.42))/vec3(.93,.98,1.2)))));ro=.35;spec=.5;
+  }else if(part>12.5){ // trousers for him: tight or loose, by the shape of the mesh
+    float hem=L;if(hem<0.)discard;cloth=1.;al=kit2;ro=.8;spec=.12;sh=.5;al*=1.-.4*exp(-pow((hem-.1)*28.,2.));al*=.93+.1*noise(vec2(c.x*2.4+c.z,c.y*.9));if(hem<.03)al*=.55;
   }else if(part>11.5){ // lashes
     al=vec3(.03,.02,.018);ro=.8;spec=0.;
   }else if(part>10.5){
@@ -113,7 +115,7 @@ export const makeBody = (A, raw) => {
   float k=clamp((dot(N,K)+wr)/(1.+wr),0.,1.);vec3 kc=kcol*(sk0?1.65:2.)*k;if(sk0)kc*=mix(vec3(1.12,.74,.62),vec3(1.),smoothstep(0.,.42,k));
   vec3 amb=mix(acol*.42,acol,N.y*.5+.5)*1.15;if(sk0)amb*=vec3(1.3,.95,.8);vec3 col=al*(kc*mix(.35,1.,occ)+amb*occ+vec3(.2,.46,.85)*(sk0?.2:.62)*max(0.,dot(N,F))*occ);
   vec3 h=normalize(K+V);float nh=max(0.,dot(N,h)),a2=ro*ro*ro*ro,D=a2/(3.14*pow(nh*nh*(a2-1.)+1.,2.)),fr=pow(1.-max(0.,dot(N,V)),4.);col+=spec*k*D*(.045+.5*fr)*vec3(1.2,1.05,.9)*occ*2.;col+=fz*hairc*2.4*(k+.2)*occ;
-  float rm=pow(1.-max(0.,N.z),2.2);col+=(rcol*1.5*pow(max(0.,dot(N,R1)),1.3)+mix(vec3(.45,.6,1.),rcol,.5)*1.35*pow(max(0.,dot(N,R2)),1.3))*rm*(.35+.65*occ)*(.35+al*1.1);col+=sh*al*fr*.55;
+  float rm=pow(1.-max(0.,N.z),2.2);col+=(rcol*1.5*pow(max(0.,dot(N,R1)),1.3)+mix(vec3(.45,.6,1.),rcol,.5)*1.35*pow(max(0.,dot(N,R2)),1.3))*rm*(.35+.65*occ)*((cloth>.9&&wear>.5&&wear<1.5?.06:.35)+al*1.1);col+=sh*al*fr*.55;
   float fib=noise(vec2(q.x*7.+q.z*5.,c.y*.9-q.x*.8))*.65+noise(vec2(q.x*17.+q.z*13.,c.y*1.6))*.35; // muscle fibres run along the limb
   float any=step(0.,sel);for(int i=0;i<6;i++){float z=i==0?z0:i==1?z1:i==2?z2:i==3?z3:i==4?z4:z5,on=1.-step(.5,abs(float(i)-sel)),am=mix(.04+.9*ld[i]*ld[i],mix(.04,1.,on),any)*step(.001,ld[i]);if(i==2)am*=.55+.9*exp(-beat*5.);float pul=.86+.14*sin(t*1.9+c.y*2.2);vec3 e=cz[i]*(.34+.95*clamp(N.z*.8+.2,0.,1.));z=z*z*(3.-2.*z);z*=mix(.3,1.15,z)*(.5+.85*fib)*(abs(part-2.)<.4?.4:1.);{float g=clamp(z*am*pul*1.15,0.,1.);col=col*(1.-.75*g)+e*g*(.85+.9*k+.7*g);}}
   if(part>10.5&&part<11.5&&(wear<1.5||wear>2.5))col+=vec3(1.6)*(1.-smoothstep(.014,.028,length(vec2(c.x-(c.x>0.?.308:-.308),q.y-7.287)-vec2(-.034,.036))));
@@ -453,15 +455,19 @@ export const makeBody = (A, raw) => {
           helmet: we !== 1,
           cap: !swim,
           lash: swim,
+          pants: f || we === 0 || we === 4,
         }
       A.parts.forEach(([name, at, n]) => {
         if (skip[name]) return // the shader would throw away every pixel, after all the work
         gl.uniform1f(U.part, PARTS.indexOf(name))
+        // his trousers hold a tight and a loose cut where the other parts hold a man and a woman
+        gl.uniform1f(U.shape, name === 'pants' ? (we === 3 ? 1 : 0) : B.sex)
         gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_SHORT, at * 2)
       })
       if (B.form < 1) {
         gl.uniform1f(U.pts, 1)
         gl.uniform1f(U.part, 0)
+        gl.uniform1f(U.shape, B.sex)
         gl.drawArrays(gl.POINTS, 0, A.points)
       }
     },

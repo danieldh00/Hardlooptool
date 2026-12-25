@@ -8,7 +8,7 @@ namespace App\Domains\Strava;
  */
 final class StreamAnalysis
 {
-    public const EFFORT_DISTANCES = [400, 1000, 3000, 5000, 10000, 21098];
+    public const EFFORT_DISTANCES = [400, 1000, 3000, 5000, 10000, 21098, 42195];
 
     private const MAX_SAMPLES = 30000;
 

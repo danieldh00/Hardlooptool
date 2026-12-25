@@ -37,6 +37,17 @@ describe('progress', () => {
     expect(progress.referenceHr(profile)).toEqual(oldProgress.referenceHr(profile))
   })
 
+  it('adds the marathon on the clock, so a run with long breaks does not win', () => {
+    const run = (id: string, distance: number, movingTime: number, elapsedTime: number, bestEfforts: Record<string, number> | null = null) =>
+      ({ id, name: id, startedAt: now - 9 * dayMs, elapsed: movingTime, distance, avgHr: null, activity: { movingTime, elapsedTime, bestEfforts } }) as unknown as RunInput
+    const marathon = (list: RunInput[]) => progress.records(list, { now }).find((record) => record.label === 'Marathon')
+    const breaks = run('breaks', 43750, 15200, 20600)
+    const steady = run('steady', 42770, 15000, 15800)
+    expect(marathon([breaks, steady])).toMatchObject({ time: 15588, exact: true, run: { id: 'steady' } })
+    expect(marathon([breaks, run('steady', 42770, 15000, 15800, { 42195: 15570 })])).toMatchObject({ time: 15570, effort: true })
+    expect(marathon([run('short', 41200, 14000, 14000)])).toBeUndefined()
+  })
+
   it('matches the legacy steady-run filter', () => {
     const trainings = [
       { id: 't1', updatedAt: 1, name: 'T1', items: [{ type: 'step', kind: 'run', duration: 3600 }] },

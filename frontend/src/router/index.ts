@@ -36,17 +36,18 @@ const router = createRouter({
 
 router.beforeEach(authGuard)
 
-/** Where the history list was when a training was opened, to return to the same spot. */
-let listTop = 0
+/** Where a list of trainings was when one was opened, to return to the same spot. */
+const LISTS = ['history', 'progress']
+let list: { name: unknown; top: number } | null = null
 router.beforeEach((to, from) => {
-  if (from.name === 'history') listTop = to.name === 'analyse' || to.name === 'log' ? scroller().scrollTop : 0
+  if (LISTS.includes(String(from.name))) list = to.name === 'analyse' || to.name === 'log' ? { name: from.name, top: scroller().scrollTop } : null
 })
 /** A new screen starts at the top instead of where the previous one was. */
 router.afterEach((to, from, failure) => {
   if (failure || to.path === from.path || from.name === undefined) return
-  const back = to.name === 'history' && (from.name === 'analyse' || from.name === 'log')
+  const top = list?.name === to.name && (from.name === 'analyse' || from.name === 'log') ? list?.top : 0
   void nextTick(() => {
-    scroller().scrollTop = back ? listTop : 0
+    scroller().scrollTop = top ?? 0
   })
 })
 

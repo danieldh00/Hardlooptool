@@ -331,7 +331,7 @@ final class OpenApiBuilder
                 'description' => 'Stappen en herhaalblokken (één niveau diep), samen maximaal '.(TrainingCleaner::MAX_TOTAL / 3600).' uur',
                 'items' => ['oneOf' => [['$ref' => '#/components/schemas/TrainingStep'], ['$ref' => '#/components/schemas/TrainingRepeat']]],
             ],
-            'BestEfforts' => ['type' => ['object', 'null'], 'additionalProperties' => ['type' => 'integer', 'minimum' => 1], 'description' => 'Sleutel = afstand in meters (400, 1000, 3000, 5000, 10000, 21098), waarde = snelste tijd in seconden'],
+            'BestEfforts' => ['type' => ['object', 'null'], 'additionalProperties' => ['type' => 'integer', 'minimum' => 1], 'description' => 'Sleutel = afstand in meters (400, 1000, 3000, 5000, 10000, 21098, 42195), waarde = snelste tijd in seconden'],
             'ProgramTrainings' => [
                 'type' => 'array',
                 'items' => [
