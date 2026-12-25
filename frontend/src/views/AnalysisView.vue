@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import PageHeader from '@/components/ui/PageHeader.vue'
+import TrainingChart from '@/components/TrainingChart.vue'
 import StatTile from '@/components/ui/StatTile.vue'
 import { ask } from '@/composables/useAsk'
 import { calories } from '@/composables/useAthlete'
@@ -207,34 +208,10 @@ const paceWidth = (pace: number | null): number => {
 }
 
 // ---- chart ----
-const chart = computed(() => {
-  if (!streams.value) return null
-  const pts = Analysis.chartSeries(streams.value, 360)
-  if (pts.length < 2) return null
-  const W = 340
-  const H = 150
-  const endT = pts[pts.length - 1]?.t || 1
-  const x = (t: number): string => ((t / endT) * W).toFixed(1)
-  const paces = pts.map((p) => p.pace).filter((p): p is number => Boolean(p)).sort((a, b) => a - b)
-  const lo = paces[Math.floor(paces.length * 0.03)] || 240
-  const hi = paces[Math.floor(paces.length * 0.97)] || 600
-  const py = (p: number): string => (8 + ((Math.min(hi, Math.max(lo, p)) - lo) / (hi - lo || 1)) * (H - 16)).toFixed(1)
-  const hrs = pts.map((p) => p.hr).filter((h): h is number => Boolean(h))
-  const hlo = hrs.length ? Math.min(...hrs) - 5 : 0
-  const hhi = hrs.length ? Math.max(...hrs) + 5 : 1
-  const hy = (h: number): string => (H - 8 - ((h - hlo) / (hhi - hlo || 1)) * (H - 16)).toFixed(1)
-  const line = (key: 'pace' | 'hr', fy: (v: number) => string): string =>
-    pts
-      .filter((p) => p[key])
-      .map((p) => `${x(p.t)},${fy(p[key] as number)}`)
-      .join(' ')
-  const bands = (result.value?.segments ?? []).map((seg) => ({
-    x: x(seg.start ?? 0),
-    width: Math.max(0.5, Number(x(seg.end ?? 0)) - Number(x(seg.start ?? 0))).toFixed(1),
-    effort: 0.12 + 0.8 * effortOf(seg.step.kind as Workout.StepKind),
-  }))
-  return { W, H, bands, pace: line('pace', py), hr: hrs.length ? line('hr', hy) : '', lo, hi, hlo, hhi, hasHr: hrs.length > 0 }
-})
+const bands = computed(() => (result.value?.segments ?? []).map((seg) => ({ start: seg.start ?? 0, end: seg.end ?? 0, effort: 0.12 + 0.8 * effortOf(seg.step.kind as Workout.StepKind) })))
+/** Moment chosen in the chart, and where that was. */
+const moment = ref<number | null>(null)
+const place = computed(() => (streams.value && gpsTrack.value && moment.value !== null ? (gpsTrack.value[Analysis.pointAt(streams.value, moment.value)?.index ?? -1] ?? null) : null))
 
 // ---- link / unlink ----
 function link(): void {
@@ -363,6 +340,7 @@ const tiles = computed(() => {
         <ActivityMap
           v-if="gpsTrack"
           :track="gpsTrack"
+          :mark="place"
         />
         <p
           v-if="description"
@@ -378,47 +356,16 @@ const tiles = computed(() => {
         </p>
       </AppCard>
       <AppCard
-        v-else-if="chart"
+        v-else-if="streams.t.length > 1"
         class="an-chart-card"
       >
-        <svg
-          class="an-chart"
-          :viewBox="`0 0 ${chart.W} ${chart.H}`"
-          preserveAspectRatio="none"
-          role="img"
-          aria-label="Tempo en hartslag over de tijd"
-        >
-          <rect
-            v-for="(band, index) in chart.bands"
-            :key="index"
-            :x="band.x"
-            :y="chart.H * (1 - band.effort)"
-            :width="band.width"
-            :height="chart.H * band.effort"
-            :class="{ hard: band.effort > 0.8 }"
-          />
-          <polyline
-            :points="chart.pace"
-            fill="none"
-            stroke="#f1f5f9"
-            stroke-width="1.4"
-            vector-effect="non-scaling-stroke"
-          />
-          <polyline
-            v-if="chart.hasHr"
-            :points="chart.hr"
-            fill="none"
-            stroke="#fb923c"
-            stroke-width="1.4"
-            vector-effect="non-scaling-stroke"
-          />
-        </svg>
-        <div class="an-legend">
-          <span><b style="background:#f1f5f9" />{{ sport === 'ride' ? 'snelheid' : 'tempo' }} ({{ paceText(chart.hi) }} tot {{ paceText(chart.lo) }})</span><span v-if="chart.hasHr"><b style="background:#fb923c" />hartslag ({{ chart.hlo + 5 }}–{{ chart.hhi - 5 }})</span><span
-            v-if="result?.segments.length"
-            class="muted"
-          >blokken: hoe zwaar de stap was</span>
-        </div>
+        <TrainingChart
+          v-model:at="moment"
+          :streams="streams"
+          :bands="bands"
+          :speed-label="sport === 'ride' ? 'Snelheid' : 'Tempo'"
+          :pace-text="paceText"
+        />
       </AppCard>
       <AppCard
         v-if="!own && groups.length"
