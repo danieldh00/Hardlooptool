@@ -38,7 +38,8 @@ Bijgewerkt: 2026-12-10.
 | 8d | Natuurlijke wandelcyclus voor het lichaam op het Dashboard en de wandelscènes; Pas: voet op de afdruk, meetlijn en leesbare cijfers | gemerged (PR 145) |
 | 8e | Gemodelleerde hardloopschoenen voor de atleet | gemerged (PR 146) |
 | 8f | Dashboard: lichaam in volle loop, rechte benen, nieuw gezicht en haar | gemerged (PR 147) |
-| 8g | Persoonlijke records: marathon erbij, tik opent de training; nieuwe broeken voor de atleet per sport | deze PR |
+| 8g | Persoonlijke records: marathon erbij, tik opent de training; nieuwe broeken voor de atleet per sport | gemerged (PR 148) |
+| 8h | App blijft op iPhone even breed als het scherm; uitzoomen en opzij schuiven kan niet meer | deze PR |
 
 ## Kaart bij een loopje
 

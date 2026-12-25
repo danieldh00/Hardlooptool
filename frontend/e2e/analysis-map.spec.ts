@@ -69,3 +69,18 @@ test('a personal record opens the training it was run in, and back returns to th
   await page.getByRole('link', { name: 'Progressie' }).first().click()
   await expect(row).toBeInViewport()
 })
+
+test('a long training name to link stays inside the screen', async ({ page }) => {
+  const activity = { id: 'strava-1', updatedAt: 1, name: 'Marathon om de stad', sport: 'Run', source: 'strava', startedAt: Date.now() - 86_400_000, distance: 42_300, movingTime: 15_600, elapsedTime: 15_600, detail: 'ok' }
+  await mockApi(page)
+  await page.route('**/tile.openstreetmap.org/**', (route) => route.abort())
+  await page.route('**/api/sync', (route) => route.fulfill({ json: { trainings: [], history: [], profile: [{ id: 'athlete', updatedAt: 1, activeProgram: 'souplesse5k' }], activities: [activity] } }))
+  await page.route('**/api/activities/*/detail', (route) => route.fulfill({ json: { activity, streams: { t: seconds, d: seconds.map((s) => s * 3), ll: null } } }))
+  await page.goto('/#/analyse/strava-1')
+  const choice = page.getByRole('combobox', { name: /^Training/ })
+  await expect(choice).toBeVisible()
+  const long = await choice.locator('option').evaluateAll((options) => (options as HTMLOptionElement[]).sort((a, b) => b.text.length - a.text.length)[0]?.value ?? '')
+  await choice.selectOption(long)
+  await expect(page.getByRole('button', { name: 'Koppelen en afvinken' })).toBeVisible()
+  expect(await findLayoutProblems(page)).toEqual([])
+})
