@@ -4,11 +4,12 @@ import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { athleteSex } from '@/composables/useAthlete'
 
 import type { Body, BodyState } from './body.js'
-import { clamp, hex, lerp, smooth, WALK_STRIDE, type Rgb } from './engine.js'
+import { clamp, hex, lerp, smooth, SPORTS, type Rgb } from './engine.js'
+import { drawDusk, drawShadow, type DuskView } from './dusk'
 import { createBody } from './figure'
-import { runLoop } from './scene'
+import { fitCanvas, runLoop } from './scene'
 
-/** The athlete to look at from all sides; the training load glows through the clothes per muscle group. */
+/** The athlete running in slow motion, to look at from all sides; the training load glows through the clothes per muscle group. */
 export interface BodySpot {
   /** 1 shoulders, 2 heart, 3 core, 4 thighs, 5 calves. */
   zone: number
@@ -20,16 +21,24 @@ export interface BodySpot {
 const props = defineProps<{ spots: BodySpot[]; heartRate: number | null }>()
 const selected = defineModel<number>({ required: true })
 
-/** Strides per second of a calm walk: about 100 steps per minute. */
-const PACE = 0.84
+/** Strides per second: about a third of real running, slow enough to see the muscles at work. */
+const PACE = 0.55
+/** Metres per stride, so the track moves exactly as fast as the planted foot. */
+const STRIDE = SPORTS[0]?.speed?.(0.55) ?? 2.5
+/** Running to the right, turned a little towards you. */
+const SIDE = 1.12
+/** Size of the body, and where it stands: the feet at almost three quarters of the height. */
+const SIZE = 0.66
+const RISE = 0.16
+const LIGHT = { k: [1.25, 1, 0.85], r: [1.3, 0.62, 0.35], a: [0.3, 0.42, 0.62] } satisfies BodyState['light']
 
 /** Bone, offset from it, side of the screen and height of the label. */
 const PLACES: Record<number, { bone: number; offset: number[]; side: number; y: number }> = {
-  1: { bone: 7, offset: [-0.45, -0.15, 0.5], side: -1, y: 0.28 },
-  2: { bone: 2, offset: [0.5, 1.6, 1.45], side: 1, y: 0.19 },
-  3: { bone: 1, offset: [0.7, 0.9, 1.3], side: -1, y: 0.4 },
-  4: { bone: 13, offset: [-0.35, -2.2, 1], side: 1, y: 0.54 },
-  5: { bone: 11, offset: [0.4, -2.1, -0.1], side: -1, y: 0.56 },
+  1: { bone: 7, offset: [-0.45, -0.15, 0.5], side: -1, y: 0.285 },
+  2: { bone: 2, offset: [0.5, 1.6, 1.45], side: 1, y: 0.17 },
+  3: { bone: 1, offset: [0.3, 0.9, 1.3], side: -1, y: 0.4 },
+  4: { bone: 13, offset: [-0.35, -2.2, 1], side: 1, y: 0.46 },
+  5: { bone: 14, offset: [-0.4, -1.9, -0.1], side: -1, y: 0.53 },
 }
 const KIT = { m: ['#e9ebee', '#17191d', '#30353d', '#d9dce0'], f: ['#54606c', '#17191d', '#30353d', '#d9dce0'] }
 const COOL = hex('#3fb6c8')
@@ -43,15 +52,16 @@ const css = (spot: BodySpot): string => `rgb(${colorOf(spot).map(Math.round).joi
 
 const root = useTemplateRef<HTMLElement>('root')
 const canvas = useTemplateRef<HTMLCanvasElement>('canvas')
+const backdrop = useTemplateRef<HTMLCanvasElement>('backdrop')
 const failed = ref(false)
 
 let body: Body | null = null
 let stop: (() => void) | undefined
 let gone = false
-let spin = 1.4
 let begun = 0
+let released = 0
 let drag: number | null = null
-const state: BodyState = { sex: 0, rot: -1.1, tilt: 0.06, t: 0, form: 0, asp: 1, dpr: 1, sel: -1, beat: 0, H: 1, off: [0, 0], sc: 0.8, ph: 0.12, go: 0, fist: true }
+const state: BodyState = { sex: 0, rot: SIDE, tilt: 0.05, t: 0, form: 0, asp: 1, dpr: 1, sel: -1, beat: 0, H: 1, off: [0, RISE], sc: SIZE, ph: 0.3, fist: true, light: LIGHT }
 
 function draw(dt: number, quality: number, still: boolean): void {
   const box = root.value
@@ -69,37 +79,50 @@ function draw(dt: number, quality: number, still: boolean): void {
   if (view.height !== h) view.height = h
   if (still) {
     state.form = 1
-    state.rot = 0.5
   } else {
     state.t += dt
     state.ph += dt * PACE
-    state.go = state.ph * WALK_STRIDE
     // On the clock, not per frame: the labels must also appear in time on a slow device.
     begun = begun || performance.now()
     state.form = Math.min(1, (performance.now() - begun) / 1900)
     state.beat = ((state.t * (props.heartRate ?? 55)) / 60) % 1
-    if (drag === null) {
-      spin = lerp(spin, 0.22, Math.min(1, dt * 1.6))
-      state.rot += spin * dt
+    // Let go: a moment to look, then the shortest way back to running along the track.
+    if (drag === null && performance.now() - released > 2500) {
+      const turn = state.rot - SIDE
+      const away = turn - Math.round(turn / (Math.PI * 2)) * Math.PI * 2
+      state.rot = SIDE + away * Math.exp(-dt * 2.2)
     }
   }
   const sex = athleteSex.value
   state.sex = sex === 'f' ? 1 : 0
   state.kit = KIT[sex]
-  state.asp = (width / height) * 1.08
+  state.asp = width / height
   state.dpr = scale
   state.H = height / 860
-  state.off = [0, 0.07]
   state.sel = selected.value
   const load = [0, 0, 0, 0, 0, 0]
   const colors: Rgb[] = [COOL, COOL, COOL, COOL, COOL, COOL]
   for (const spot of props.spots) {
-    load[spot.zone] = Math.max(0.05, spot.load)
+    // a light load still has to show on a running body
+    load[spot.zone] = clamp(Math.max(0.35, spot.load * 1.25))
     colors[spot.zone] = colorOf(spot)
   }
   body.pose(state, state.ph % 1)
+  drawBackdrop(width, height, quality)
   body.draw(view, state, colors, load)
   placeLabels(width, height)
+}
+
+function drawBackdrop(width: number, height: number, quality: number): void {
+  const context = backdrop.value ? fitCanvas(backdrop.value, quality) : null
+  if (!context || !body) return
+  const metre = (SIZE * height) / 2
+  const ground = body.project(state, [0, 0, 0], width, height)[1]
+  const view: DuskView = { width, height, metre, run: state.ph * STRIDE, ground }
+  drawDusk(context, view)
+  // Both soles in the current pose; the lowest one tells how far the runner is off the ground.
+  const lowest = Math.min(...[12, 15].map((foot) => body?.bend(state, foot, [0, -0.9, 0.9])[1] ?? 0))
+  drawShadow(context, view, clamp(lowest / 0.12) * state.form)
 }
 
 /** Labels stay on their side; a thin line follows the turning muscle. */
@@ -139,13 +162,12 @@ function down(event: PointerEvent): void {
 }
 function move(event: PointerEvent): void {
   if (drag === null) return
-  const turn = (event.clientX - drag) * 0.011
-  state.rot += turn
-  spin = clamp(turn * 60, -9, 9)
+  state.rot += (event.clientX - drag) * 0.011
   drag = event.clientX
 }
 function up(): void {
   drag = null
+  released = performance.now()
 }
 async function start(): Promise<void> {
   if (!canvas.value) return
@@ -186,9 +208,13 @@ function lost(): void {
     data-layout-ignore
   >
     <canvas
+      ref="backdrop"
+      aria-hidden="true"
+    />
+    <canvas
       ref="canvas"
       role="img"
-      aria-label="Draaibaar 3D-lichaam, gekleurd naar belasting per spiergroep"
+      aria-label="Draaibare hardloper in 3D, gekleurd naar belasting per spiergroep"
       @pointerdown="down"
       @pointermove="move"
       @pointerup="up"

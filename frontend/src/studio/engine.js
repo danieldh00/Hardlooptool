@@ -523,7 +523,7 @@ const Fig = {
   on: false,
   cv: null,
   body: null,
-  B: { sex: 0, rot: 0, tilt: 0.035, t: 0, form: 1, asp: 1, dpr: 1, sel: -1, beat: 1, H: 1, off: [0, 0], sc: 1, bare: true, cd: 13, ph: 0 },
+  B: { sex: 0, rot: 0, tilt: 0.035, t: 0, form: 1, asp: 1, dpr: 1, sel: -1, beat: 1, H: 1, off: [0, 0], sc: 1, cd: 13, ph: 0 },
 }
 const FO = {
   run: { twist: 0.15, spread: 0.2, cross: 0.34, hip: 0.5 },

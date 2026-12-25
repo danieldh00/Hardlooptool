@@ -17,18 +17,18 @@ export interface BodyState {
   off: [number, number]
   sc: number
   ph: number
-  /** How far the floor has moved under the feet, in metres. */
-  go: number
   /** Hands closed (or relaxed, see `init`) instead of flat. */
   fist?: boolean
   /** Colours of shirt, shorts, shoes and shoe accent. */
   kit?: string[]
+  /** Linear colours of the key light, the light from behind and the surroundings. */
+  light?: Record<'k' | 'r' | 'a', [number, number, number]>
 }
 export interface Body {
   ok: boolean
-  /** `relaxed`: hands half open, for a walking body. */
+  /** `relaxed`: hands half open, for a body without anything to hold. */
   init: (canvas: HTMLCanvasElement, relaxed?: boolean) => void
-  /** Walking on the spot; `phase` counts whole strides. */
+  /** Running on the spot; `phase` is 0..1 within a stride (two steps). */
   pose: (state: BodyState, phase: number) => void
   /** Point beside a bone in the current pose, and its place on screen. */
   bend: (state: BodyState, bone: number, offset: number[]) => number[]
