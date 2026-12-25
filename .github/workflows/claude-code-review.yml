@@ -36,7 +36,7 @@ jobs:
           prompt: |
             /code-review:code-review --comment ${{ github.repository }}/pull/${{ github.event.pull_request.number }}
 
-            Schrijf de review in het Nederlands. Houd je aan de regels in CLAUDE.md.
+            Schrijf de review in het Nederlands. Toets aan CLAUDE.md in de hoofdmap en in de map van het gewijzigde bestand.
 
             Taal van bestanden, identifiers, commentaar en teksten (Nederlands of Engels) is nooit een bevinding: meld het niet,
             ook niet als niet-blokkerend punt. Alleen bugs, beveiligingsproblemen en gebroken regels die de werking raken tellen.
