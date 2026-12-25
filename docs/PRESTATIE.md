@@ -18,6 +18,12 @@ Eisen en werkwijze voor de eerste lading en navigatie. Meting: `frontend/e2e/per
 - Per scherm de mediaan van 5 runs: eerste lading (koude cache), F5 (warme cache) en menuklik (tabbalk).
 - Lokaal: `cd frontend && npm run build-only && PW_CHROMIUM_PATH=... npm run perf -- --runs 5`.
 
+## Menuklik vanaf Vandaag
+
+De meting geeft voor Vandaag naar Plan op gesimuleerd mobiel ongeveer 0,6 seconde. Plan zelf staat er binnen 30 tot 70 ms (gemeten met
+4x vertraagde processor); de rest is wachten op het landschap van Vandaag, dat in CI zonder grafische kaart wordt getekend, en
+op de controles die Playwright vóór een klik doet. Een echte aanraking duurt in dezelfde opstelling 0,15 tot 0,35 seconde.
+
 ## Regels
 
 - Elke route is lazy (`() => import()`); geen barrel-imports en geen globale componentregistratie.
