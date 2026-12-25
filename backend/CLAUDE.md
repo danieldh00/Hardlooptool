@@ -18,4 +18,9 @@ Laravel 13 als pure JSON-API. Geen Blade, geen webroutes. Alles onder `/api`, pl
 - Migraties: nieuw bestand `NNNN_<omschrijving>.php` en `database/laatste-migratie.txt` bijwerken.
   `tests/Unit/MigrationNumberingTest.php` bewaakt dit.
 - `tests/Feature/Fundament/DatabaseConventionsTest.php` bewaakt PostgreSQL, uuid en timestamptz.
-- Tests draaien op PostgreSQL (`app_test`); stel `DB_*` of `DB_URL` in via de omgeving.
+- Haal alleen de kolommen op die je nodig hebt, geen `SELECT *`; PHPStan staat op max.
+- Uitgaande verzoeken gaan alleen naar vaste hosts uit de config, nooit naar een URL uit invoer (ADR 0023).
+- Geheimen van koppelingen staan versleuteld via `Integrations/IntegrationStore.php` en komen niet in antwoorden of logs.
+- Tests draaien op PostgreSQL (`app_test`); de SessionStart-hook zet `DB_*` klaar. Heeft de omgeving geen PHP 8.5 of lukt
+  `composer install` niet, dan is CI leidend: lees de annotaties van `test`, `typecheck` en `lint` en meld dat je lokaal niet
+  hebt getest.

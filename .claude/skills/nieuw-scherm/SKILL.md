@@ -1,19 +1,20 @@
 ---
 name: nieuw-scherm
-description: Bouw een nieuw scherm in de Vue-SPA: eerst mockup met 3 opties, dan view, route, API-client met Zod, tests, layout- en axe-check. Gebruik bij elk nieuw of visueel gewijzigd scherm.
+description: "Bouw of verbouw een scherm in de Vue-app: view, route, API-client, vormgeving en tests. Gebruik bij elk nieuw of ingrijpend gewijzigd scherm."
 ---
 
 # Nieuw scherm
 
-1. Visueel werk vraagt eerst akkoord: maak een mockup met **3 opties** en wacht op Daniëls keuze.
-   Bouw pas daarna.
-2. View in `frontend/src/views/<Naam>View.vue`, herbruikbare delen in `frontend/src/components/`.
-   Kleine bestanden; splits vóór een bestand richting 200 regels gaat.
-3. Route in `frontend/src/router/index.ts` (kernbestand: stem af met de eigenaar-thread).
-4. Data via `frontend/src/api/<onderwerp>.ts`; valideer elk antwoord met een Zod-schema en leid
-   het TypeScript-type af met `z.infer`.
-5. Teksten in het Nederlands, tijden in Europe/Amsterdam, zo min mogelijk handelingen voor de gebruiker.
-6. Tests: unit-tests naast de code in `__tests__/`; e2e voor de kernflow; layouttest op 1440 en 375 px
-   (overlap, uitlijning, overflow via DOM/CSS, geen screenshots) en een axe-check.
-   Laat de subagent `design` de geraakte schermen nalopen.
-7. Draai `npm test`, `npm run type-check` en `npm run lint`.
+De vormgeving en de testopzet staan in `frontend/CLAUDE.md`. Een scherm is klaar als dit klopt:
+
+- **View** in `frontend/src/views/<Naam>View.vue`, met herbruikbare delen in `frontend/src/components/`. Zoek eerst in
+  `components/ui/` en `composables/` of het onderdeel al bestaat. Splits een bestand voordat het richting 200 regels gaat.
+- **Route** in `frontend/src/router/index.ts`, lazy geladen (`() => import(...)`). Routes zijn standaard privé.
+- **Data** via `frontend/src/api/<onderwerp>.ts` met een schema uit `zod/mini`. Trainingen, geschiedenis en profiel komen uit de
+  lokale opslag (`domain/storage.ts`) en werken dus ook offline.
+- **Alle toestanden**: laden, leeg, fout en offline hebben een eigen, gewone tekst.
+- **Op de iPhone** staat niets onder de statusbalk of de tabbalk en schuift niets opzij. Bekijk het scherm zelf op 375 en
+  1440 px met een screenshot; een groene test zegt niets over hoe het eruitziet.
+- **Tests**: unit-tests in `__tests__/` naast de code, het scherm in `e2e/support/screens.ts`, en een e2e-test als er een
+  belangrijke handeling op zit. Laat overlap, afgekapte tekst en axe controleren met `findLayoutProblems` en axe.
+- `npm test`, `npm run type-check` en `npm run lint` zijn schoon.

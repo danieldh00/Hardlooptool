@@ -1,4 +1,10 @@
-# Hardlopen
+# Workout tracker
+
+De app draait op Laravel (`backend/`) en Vue (`frontend/`). Begin bij [`docs/ARCHITECTUUR.md`](docs/ARCHITECTUUR.md),
+[`docs/WERKWIJZE.md`](docs/WERKWIJZE.md) en [`ops/README.md`](ops/README.md). Alles hieronder beschrijft de vorige versie in
+`hardlopen/`, die uit staat.
+
+# Hardlopen (vorige versie)
 
 Home Assistant add-on + installeerbare webapp om hardlooptrainingen met
 automatische timers te maken en te lopen. Stel je schema vooraf samen
@@ -59,4 +65,4 @@ op apps01, datamigratie uit de add-on, tunnel en back-ups.
 | Poort | 3200 |
 | Branches | `master` (productie, HA installeert hiervan), `develop` (integratie) |
 
-Zie [`CLAUDE.md`](CLAUDE.md) voor architectuur, branchmodel en valkuilen.
+Zie [`docs/oude-app.md`](docs/oude-app.md) voor de opbouw en valkuilen van deze oude versie.

@@ -1,6 +1,6 @@
 # Stand van zaken
 
-Bijgewerkt: 2026-12-10.
+Bijgewerkt: 2026-12-25.
 
 ## Omzetting naar Laravel en Vue (ADR 0002)
 
@@ -8,12 +8,12 @@ Bijgewerkt: 2026-12-10.
 |---|---|---|
 | A | Inventaris van de huidige app | klaar |
 | B | Omzetplan | akkoord Daniël |
-| 0 | Fundament: skelet, CI, ops, Claude Code-inrichting | gemerged (PR 26), ops en docs opgeschoond |
-| 1 | Auth en gebruikers | fundament klaar: inloggen, "Ingelogd blijven", auditlog |
-| 2 | Domeinen één voor één | backend: datamodel, `/api/sync` en `hardlopen:import` voor trainingen, geschiedenis, profiel, activiteiten (ADR 0014); admin-API `/api/admin/v1` contract 1.8.0 (ADR 0015, tokenbeheer in de app, `/summary`); routeplanner-wegencache `GET /api/roads` (ADR 0021); Vue-views, runner en export volgen |
-| 3 | Achtergrondtaken, mail, koppelingen (Strava, agenda, push) | Strava, agenda en push (ADR 0020) in PR; mail volgt |
-| 4 | Cutover | plan in `docs/CUTOVER.md`; servertaak 0010 (controle en omzetten) klaar; Daniël draait hem |
-| 5 | Oude code verwijderen | wacht op expliciet akkoord |
+| 0 | Fundament: skelet, CI, ops, Claude Code-inrichting | klaar |
+| 1 | Auth en gebruikers | klaar |
+| 2 | Domeinen: sync, schermen, export, admin-API (ADR 0014, 0015, 0021) | klaar |
+| 3 | Koppelingen: Strava, agenda, push, Garmin (ADR 0020) | klaar |
+| 4 | Cutover (`docs/CUTOVER.md`) | uitgevoerd op 2026-12-11 met servertaak 0010 |
+| 5 | Oude code en oude database verwijderen | wacht op expliciet akkoord |
 
 ## Workout tracker (alle sporten)
 
@@ -41,7 +41,7 @@ Bijgewerkt: 2026-12-10.
 | 8g | Persoonlijke records: marathon erbij, tik opent de training; nieuwe broeken voor de atleet per sport | gemerged (PR 148) |
 | 8h | App blijft op iPhone even breed als het scherm; uitzoomen en opzij schuiven kan niet meer | gemerged (PR 149) |
 | 8i | Trainingsgrafiek: hartslag, tempo, tijd en afstand aflezen op elk punt, met stip op de kaart | gemerged (PR 150) |
-| 8j | Nieuwe vormtaal voor de hele app: één letterfamilie, open lijsten met dunne lijnen, geschilderde landschappen, gewone teksten | deze PR |
+| 8j | Nieuwe vormtaal voor de hele app: één letterfamilie, open lijsten met dunne lijnen, geschilderde landschappen, gewone teksten | gemerged (PR 151) |
 
 ## Kaart bij een loopje
 
@@ -51,9 +51,9 @@ Het analysescherm toont de GPS-lijn (`ll` in de streams) en de beschrijving uit 
 
 Budget en meting: `docs/PRESTATIE.md` (CI-job `Perf`). Hoofdbundel 44,8 KB gzip; eerste lading niet trager dan 1,2x de oude app.
 
-## Open punten fase 0
+## Open punten
 
-- Backend-tests lokaal niet gedraaid (sandbox heeft PHP 8.3, doel is 8.5); CI is leidend.
-- CSP in `ops/docker/web/Caddyfile` staat nu externe hosts toe voor routeplanner en weer (Overpass, Nominatim, OSM-tegels, Open-Meteo). Vóór de cutover met een e2e-check bevestigen.
-- `docs/WERKWIJZE.md` en `docs/GITHUB-INSTELLINGEN.md` nog nalopen op restanten van de referentie-opzet.
+- De Playwright-controle op overlap, afgekapte tekst en axe draait niet per scherm in CI; alleen de rooktest opent elk scherm
+  (`frontend/CLAUDE.md`, Tests).
+- Backend-tests draaien niet in een sandbox zonder PHP 8.5; daar is CI leidend.
 - Handwerk Daniël: zie `docs/GITHUB-INSTELLINGEN.md`.

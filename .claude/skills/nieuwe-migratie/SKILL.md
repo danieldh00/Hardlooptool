@@ -5,8 +5,9 @@ description: Maak een nieuwe databasemigratie volgens de projectregels (position
 
 # Nieuwe migratie
 
-Migraties en kernbestanden hebben één eigenaar-thread tegelijk (zie het pakketplan in `docs/STAND.md`).
-Ben je niet de eigenaar, stem dan eerst af.
+Er loopt één migratie tegelijk. Kijk of een open PR er ook een toevoegt en stem dan af met die thread. Kijk vlak voor de merge
+nog eens of `master` intussen een nieuwe migratie heeft (`git fetch origin master`) en nummer de jouwe dan door; dat mag zolang
+hij niet op `master` staat.
 
 1. Lees `backend/database/laatste-migratie.txt`. Het nieuwe nummer is dat nummer + 1, vier cijfers.
 2. Maak `backend/database/migrations/NNNN_<omschrijving_in_snake_case>.php`. Wijzig nooit een migratie

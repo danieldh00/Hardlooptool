@@ -5,7 +5,7 @@ description: Voeg een API-route toe in een domeinmap met auth, rate limit, FormR
 
 # Nieuwe API-route
 
-1. Beslisladder: moet het endpoint bestaan, bestaat er al een, kan Laravel het al?
+1. Kijk eerst of een bestaand endpoint volstaat. Trainingen, geschiedenis en profiel lopen al via `/api/sync`.
 2. Domeinmap: `backend/app/Domains/<Onderwerp>/`. Bestaat die nog niet, maak dan
    `<onderwerp>-routes.php` aan (wordt automatisch geladen door `routes/api.php`).
 3. Route: altijd `auth:sanctum` (tenzij bewust publiek, dan uitleggen in de PR) en een `throttle:`-limiet.
@@ -18,4 +18,4 @@ description: Voeg een API-route toe in een domeinmap met auth, rate limit, FormR
 7. Tests in `backend/tests/Feature/Domains/<Onderwerp>/`: 401 zonder login, 403 zonder recht,
    404 bij onbekend id, 422 bij foute invoer, en het goede pad.
 8. Draai `php artisan test`, `vendor/bin/phpstan analyse` en `vendor/bin/pint --test`.
-9. Frontend gebruikt het endpoint via `frontend/src/api/<onderwerp>.ts` met Zod-validatie van het antwoord.
+9. Frontend gebruikt het endpoint via `frontend/src/api/<onderwerp>.ts` met een schema uit `zod/mini` voor het antwoord.

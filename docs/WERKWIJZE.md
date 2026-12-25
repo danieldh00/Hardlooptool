@@ -3,35 +3,31 @@
 Hoe er aan dit project gewerkt wordt, door Daniël en door Claude. Harde regels: `CLAUDE.md`.
 Inrichting van Claude Code: `.claude/CLAUDE.md`.
 
-## Fases
+## Zelfstandig werken
 
-1. **Fase 0** – vragen: doel, doelgroep, hosting, stack, dure keuzes. Afgerond.
-2. **Fase 1** – opzet en pakketplan (P0, P1, …), ook als Excel. Eén akkoordmoment. Afgerond.
-3. **Fase 2** – autonoom bouwen, pakket voor pakket. Geen akkoord per pakket, behalve bij:
-   visueel werk (eerst mockup met 3 opties), onomkeerbare keuzes en afwijkingen van de standaard.
-   Het fundament (P0) staat volledig vóór de eerste feature.
+Claude bouwt, test en merget zonder tussentijds akkoord, ook bij visueel werk: Daniël ziet het resultaat in de app en komt erop
+terug als het anders moet. Een mockup vooraf maakt Claude alleen als hij erom vraagt. Vooraf akkoord is wel nodig voor de
+onomkeerbare stappen onder "Harde regels" in `CLAUDE.md` en voor een keuze die het doel van de opdracht verandert.
 
 ## Threads
 
 - Maximaal 3 parallelle threads, elk in een eigen codegebied, ongeveer 5 PR's per thread.
-- Migraties en kernbestanden (`docs/ARCHITECTUUR.md`) hebben één eigenaar-thread tegelijk.
-  Andere threads stemmen af voordat ze die aanraken.
+- Migraties en kernbestanden (`docs/ARCHITECTUUR.md`) wijzigt één thread tegelijk.
 - Migraties zijn achterwaarts compatibel met de vorige image (expand/contract), omdat terugrollen alleen
   de image terugzet en niet de database. Details in de skill `/nieuwe-migratie`.
-- Elk pakket is een eigen PR of een paar kleine PR's.
+- Elk onderwerp is een eigen PR of een paar kleine PR's.
 
 ## Van wijziging tot merge
 
 1. Branch vanaf `master`. Nooit direct naar `master` pushen (vangrail en pre-push-hook blokkeren het).
-2. Kleine, leesbare, gedocumenteerde wijziging. Geen opruimslag achteraf.
+2. Houd de wijziging bij de opdracht. Zie je iets anders dat beter kan, noem het dan in de PR.
 3. Bij app-wijzigingen (`backend/`, `frontend/`) een fragment `changes/<naam>.md` met `bump:`.
    De pre-push-hook weigert een push zonder fragment en draait `version-must-increase`.
    Versies zijn git-tags (`vX.Y.Z`) met GitHub Releases; die maakt alleen de release-workflow.
 4. PR in het Nederlands volgens de template. Skill `/pr-afronden` loopt alles na.
 5. Mergen mag zelfstandig, maar alleen met groene CI en geslaagde Claude code review en Claude
-   security review. Per PR draait één echte review (ADR 0038): na een geslaagde review zet de workflow het label
-   `claude-review-ok`/`claude-security-ok` en slaat latere pushes over. Alleen blokkerende bevindingen fixen;
-   overige opmerkingen kort beantwoorden en mergen. Geen fix-review-lus. Label weghalen = opnieuw reviewen.
+   security review. De reviews draaien bij elke push. Los alleen
+   blokkerende bevindingen op, gebundeld in één push; beantwoord de overige kort en merge (ADR 0009).
 6. `docs/STAND.md` werk je bij in dezelfde PR, vóór de merge (geen aparte PR); besluiten staan in `docs/adr/`.
 
 ## Claude Code-inrichting
@@ -56,8 +52,10 @@ geen vervanging van de ruleset en CI. Elke regel heeft een eigen test; CI draait
 
 ### Overige hooks
 
+- **PreToolUse, tweede script** (`guard-bash.js`): blokkeert elke force-push.
+- **PreToolUse, Graphify**: hint met treffers uit de code-graph bij een zoekopdracht. Blokkeert nooit.
 - **PostToolUse**: ESLint op het net bewerkte frontendbestand (fouten gaan terug naar Claude),
-  Pint formatteert het net bewerkte PHP-bestand.
+  Pint formatteert het net bewerkte PHP-bestand. Bij een bewerking in `hardlopen/` draaien de tests van de oude app.
 - **pre-push** (`.githooks/pre-push`): geen push naar `master`, geen versietags, geen app-wijziging
   zonder fragment, en `scripts/release/check.mjs` (version-must-increase) als die bestaat.
 
@@ -77,17 +75,22 @@ De repo is publiek, dus de lijst met namen staat er niet in. Bronnen:
 |---|---|
 | `/nieuwe-migratie` | elke schemawijziging |
 | `/nieuwe-route` | elk nieuw API-endpoint |
-| `/nieuw-scherm` | elk nieuw of visueel gewijzigd scherm |
+| `/nieuw-scherm` | elk nieuw of ingrijpend gewijzigd scherm |
+| `/nieuw-schema` | wijzigingen aan ingebouwde trainingen en schema's |
 | `/servertaak` | alles wat op de server moet gebeuren |
 | `/pr-afronden` | vóór elke PR |
 | `/claude-code-setup:claude-automation-recommender` | periodiek: aanbevelingen voor nieuwe automatisering (officiële Anthropic-plugin, vastgezet op commit `6690391`) |
 
 | Subagent | Doel |
 |---|---|
-| `map` | codegebied in kaart brengen vóór een wijziging |
+| `map` | een groot, onbekend codegebied in kaart brengen |
 | `callers` | alle gebruikers van een symbool, route of veld vinden |
-| `tests` | juiste tests draaien en alleen falende rapporteren |
-| `design` | geraakte schermen op 1440 en 375 px en met axe controleren |
+| `tests` | tests over meerdere lagen draaien en alleen falende rapporteren |
+| `design` | nieuwe schermen nameten op 1440 en 375 px en met axe |
+| `security-reviewer` | wijzigingen aan inloggen, rechten, geheimen, uitgaand verkeer en `ops/` |
+
+Een subagent begint zonder voorkennis en kost dus extra. Gebruik er een voor groot, zelfstandig werk; een paar bestanden lezen of
+een gerichte test draaien gaat sneller in het hoofdgesprek.
 
 De plugin bijwerken: nieuwe commit-SHA van `anthropics/claude-plugins-official` in
 `.claude/settings.json` zetten, in een eigen PR met de reden.
