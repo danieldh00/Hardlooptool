@@ -1,6 +1,8 @@
+import { nextTick } from 'vue'
 import { createRouter, createWebHashHistory } from 'vue-router'
 
 import { api, type AuthFailure } from '@/api/http'
+import { scroller } from '@/scroller'
 import { forgetUser } from '@/session'
 
 import { authGuard, onAuthFailure } from './guard'
@@ -33,6 +35,20 @@ const router = createRouter({
 })
 
 router.beforeEach(authGuard)
+
+/** Where the history list was when a training was opened, to return to the same spot. */
+let listTop = 0
+router.beforeEach((to, from) => {
+  if (from.name === 'history') listTop = to.name === 'analyse' || to.name === 'log' ? scroller().scrollTop : 0
+})
+/** A new screen starts at the top instead of where the previous one was. */
+router.afterEach((to, from, failure) => {
+  if (failure || to.path === from.path || from.name === undefined) return
+  const back = to.name === 'history' && (from.name === 'analyse' || from.name === 'log')
+  void nextTick(() => {
+    scroller().scrollTop = back ? listTop : 0
+  })
+})
 
 function handleAuthFailure(reason: AuthFailure): void {
   const target = onAuthFailure(reason, router.currentRoute.value, { forget: forgetUser })

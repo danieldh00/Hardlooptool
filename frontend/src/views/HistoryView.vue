@@ -1,3 +1,8 @@
+<script lang="ts">
+/** Kept outside the component: returning from a training shows the same list. */
+const sport = ref<SportKind | null>(null)
+</script>
+
 <script setup lang="ts">
 import { ask } from '@/composables/useAsk'
 import AppIcon from '@/components/ui/AppIcon.vue'
@@ -20,7 +25,6 @@ import type { Run } from '@/domain/types'
 import { formatDuration } from '@/domain/workout'
 
 /** "Geschiedenis": week overview and all trainings (own and imported, matched together), all sports or one. */
-const sport = ref<SportKind | null>(null)
 const items = computed(() => {
   track()
   return allWorkouts().sort((a, b) => b.startedAt - a.startedAt)
@@ -112,7 +116,12 @@ async function remove(id: string): Promise<void> {
             <small>{{ weekday(run.startedAt) }}</small><b>{{ new Date(run.startedAt).getDate() }}</b>
           </div>
           <div class="history-text">
-            <strong>{{ run.name }}</strong>
+            <RouterLink
+              class="history-open"
+              :to="`/analyse/${encodeURIComponent(run.id)}`"
+            >
+              {{ run.name }}
+            </RouterLink>
             <span>{{ workoutLine(run) || `${SPORT_NAMES[sportOf(run)]}, ${formatTime(run.startedAt)}` }}</span>
             <span
               v-if="run.rpe || run.painArea"
@@ -168,13 +177,6 @@ async function remove(id: string): Promise<void> {
           </RouterLink>
         </p>
         <div class="sheet-menu">
-          <AppButton
-            v-if="menu.sport === 'run' && menu.activity && menu.activity.source !== 'health'"
-            variant="primary"
-            :to="`/analyse/${menu.id}`"
-          >
-            <AppIcon name="chart" /> Analyse
-          </AppButton>
           <AppButton
             v-if="menu.fromStrava && menu.sport === 'run'"
             :to="`/analyse/${menu.id}`"
