@@ -33,7 +33,8 @@ Bijgewerkt: 2026-12-10.
 | 8a | Lengte, beenlengte en geboortejaar bij het account, atleet op ware grootte op Pas | PR 140 |
 | 9a | Nieuwe stijl voor de hele app: gedeelde vormgeving, Vandaag onder de scène, Plan, Week, Meer, trainingseditor; schema's, trainingslijst en "Naar Watch" te verbergen | PR 141 |
 | 9b | Nieuwe stijl: Coach, Progressie, Geschiedenis, analyse, dagboek, routeplanner, Garmin, toegang, inloggen, vraagvensters | PR 142 |
-| 8b | Calorieën per training: waarde van Strava, anders schatting met gewicht, tijd en snelheid | deze PR |
+| 8b | Calorieën per training: waarde van Strava, anders schatting met gewicht, tijd en snelheid | gemerged (PR 143) |
+| 8c | Geschiedenis: hele rij opent de training, detailscherm voor elke sport | deze PR |
 
 ## Kaart bij een loopje
 

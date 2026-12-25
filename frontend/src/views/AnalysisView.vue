@@ -14,7 +14,7 @@ import { ApiError } from '@/api/errors'
 import { showToast, syncNow } from '@/composables/useAppState'
 import {
   activeProgramId,
-  allRuns,
+  allWorkouts,
   completedPresetIds,
   currentVdot,
   formatDate,
@@ -24,28 +24,35 @@ import {
   kindInfo,
   ownTrainings,
   presetTrainingId,
+  speedText,
 } from '@/domain/app-data'
 import AppCard from '@/components/ui/AppCard.vue'
 import ActivityMap from '@/views/route/ActivityMap.vue'
 import HintText from '@/components/ui/HintText.vue'
 import SelectField from '@/components/ui/SelectField.vue'
 import * as Analysis from '@/domain/analysis'
+import { hasDistance, sportOf, type SportKind } from '@/domain/sport'
 import * as Stats from '@/domain/stats'
 import { Store, track } from '@/domain/storage'
+import { formatSet } from '@/domain/strength'
 import type { Run } from '@/domain/types'
 import * as Workout from '@/domain/workout'
 import * as Zones from '@/domain/zones'
 
-/** "Analyse" of one run: plan against actual per step, best efforts, laps, and linking a Strava run to a training. */
+/** One training of any sport: route, chart, laps and how it felt. A run also gets plan against actual, best efforts and linking to a training. */
 const route = useRoute()
 const router = useRouter()
 
 const id = computed(() => (typeof route.params.id === 'string' ? route.params.id : ''))
 const run = computed<Run | undefined>(() => {
   track()
-  return allRuns().find((candidate) => candidate.id === id.value)
+  return allWorkouts().find((candidate) => candidate.id === id.value)
 })
 const activity = computed(() => run.value?.activity ?? null)
+const sport = computed<SportKind>(() => (run.value ? sportOf(run.value) : 'run'))
+const isRun = computed(() => sport.value === 'run')
+/** Pace in seconds per kilometre, in the unit of the sport. */
+const paceText = (pace: number): string => speedText(sport.value, 1000 / pace)
 
 type Choice = string | null
 interface Plan {
@@ -124,7 +131,7 @@ async function load(): Promise<void> {
   loadedFor = current.id
   loading.value = true
   const day = isoDay(new Date(current.startedAt))
-  groups.value = plannedStepsFor(current) ? [] : linkChoices(day)
+  groups.value = isRun.value && !plannedStepsFor(current) ? linkChoices(day) : []
   choice.value = defaultChoice(groups.value, day)
   try {
     const result = await fetchActivityDetail(act.id)
@@ -150,6 +157,7 @@ const vdot = currentVdot()
 const targetFor = (step: Analysis.PlanStep): Analysis.PaceTarget | null => (step.target && vdot ? Zones.targetPace(vdot, step.target as Workout.TargetKey) : null)
 
 const plan = computed<Plan | null>(() => {
+  if (!isRun.value) return null
   if (own.value) return own.value
   if (choice.value && choice.value !== 'none') {
     const training = resolveChoice(choice.value)?.training
@@ -164,13 +172,14 @@ const result = computed(() => {
   return Analysis.analyse({ steps: plan.value.steps, streams: streams.value, laps: laps.value, stepLog: plan.value.stepLog, activityStart: act.startedAt, targetFor })
 })
 const efforts = computed(() => {
+  if (!isRun.value) return []
   const fromServer = detail.value?.activity?.bestEfforts
   const map: Record<string, number> = fromServer ?? (streams.value ? Object.fromEntries(Object.entries(Analysis.bestEfforts(streams.value))) : {})
   return Object.entries(map).sort((a, b) => Number(a[0]) - Number(b[0]))
 })
 const sourceText = computed(() => ({ laps: 'rondes van je horloge', app: 'de stappen zoals je ze in de app liep', plan: 'het plan, vanaf de start (geschat)' })[result.value?.source ?? 'plan'])
 const lapRows = computed(() => (!result.value && laps.value ? laps.value : null))
-const decoupling = computed(() => (!result.value && streams.value ? Analysis.aerobicDecoupling(streams.value) : null))
+const decoupling = computed(() => (isRun.value && !result.value && streams.value ? Analysis.aerobicDecoupling(streams.value) : null))
 const linkedByHand = computed(() => Boolean(run.value && !run.value.fromStrava && run.value.activityId && !run.value.stepLog))
 
 const verdictText = (verdict: Analysis.Verdict | null): string => (verdict ? { ok: 'op tempo', slow: 'te traag', fast: 'te snel' }[verdict] : '')
@@ -253,19 +262,34 @@ async function unlink(): Promise<void> {
   void router.push(`/analyse/${encodeURIComponent(act.id)}`)
 }
 
+const felt = computed(() => {
+  const current = run.value
+  if (!current) return ''
+  return [current.rpe ? `Zwaarte ${String(current.rpe)} van 10` : '', current.painArea ? `${Stats.painLabel(current.painArea)} ${String(current.painLevel)} van 10` : ''].filter(Boolean).join(', ')
+})
+/** The sets of a strength training, one line per exercise. */
+const sets = computed(() => {
+  const lines = new Map<string, string[]>()
+  for (const set of run.value?.sets ?? []) lines.set(set.exercise, [...(lines.get(set.exercise) ?? []), formatSet(set)])
+  return [...lines].map(([exercise, items]) => ({ exercise, text: items.join(', ') }))
+})
+
 const tiles = computed(() => {
   const act = activity.value
   const current = run.value
   if (!current) return []
   const seconds = act?.movingTime || current.elapsed
   const meters = act?.distance ?? current.distance ?? 0
-  const pace = Stats.paceOf(meters, seconds)
   const hr = act?.avgHr ?? current.avgHr
   const list: { value: string; unit?: string; label: string }[] = []
   if (meters) list.push({ value: (meters / 1000).toLocaleString('nl-NL', { maximumFractionDigits: 2 }), unit: 'km', label: 'Afstand' })
   list.push({ value: Workout.formatDuration(Math.round(seconds)), label: 'Tijd' })
-  if (pace) list.push({ value: Zones.formatPace(pace), unit: '/km', label: 'Tempo' })
+  if (meters && seconds && hasDistance(sport.value)) {
+    const [value = '', ...unit] = speedText(sport.value, meters / seconds).split(' ')
+    list.push({ value, unit: unit.join(' '), label: sport.value === 'ride' ? 'Snelheid' : 'Tempo' })
+  }
   if (hr) list.push({ value: String(Math.round(hr)), unit: 'bpm', label: 'Hartslag' })
+  if (act?.elevation && act.elevation >= 20) list.push({ value: String(Math.round(act.elevation)), unit: 'm', label: 'Hoogtemeters' })
   const burnt = calories(current)
   if (burnt) list.push({ value: burnt.kcal.toLocaleString('nl-NL'), unit: 'kcal', label: burnt.estimated ? 'Calorieën, geschat' : 'Calorieën, via Strava' })
   return list
@@ -275,7 +299,7 @@ const tiles = computed(() => {
 <template>
   <template v-if="!run">
     <p class="muted">
-      Loopje niet gevonden.
+      Training niet gevonden.
     </p>
     <AppButton
       to="/history"
@@ -304,18 +328,31 @@ const tiles = computed(() => {
         :label="tile.label"
       />
     </div>
-    <AppCard v-if="!activity">
+    <AppCard
+      v-if="sets.length"
+      title="Sets"
+    >
+      <ul class="records an-sets">
+        <li
+          v-for="item in sets"
+          :key="item.exercise"
+        >
+          <span>{{ item.exercise }}</span><strong>{{ item.text }}</strong>
+        </li>
+      </ul>
+    </AppCard>
+    <AppCard v-if="!activity && isRun">
       <p class="small">
         Voor de analyse per stap is per-seconde data nodig. Koppel Strava (Instellingen) en loop met je horloge mee; dit loopje heeft nog geen Strava-activiteit gevonden binnen 20 minuten van de start.
       </p>
     </AppCard>
     <p
-      v-else-if="loading || failure"
+      v-if="activity && (loading || failure)"
       class="muted small an-loading"
     >
       {{ failure || 'Gegevens ophalen…' }}
     </p>
-    <template v-else-if="detail">
+    <template v-else-if="activity && detail">
       <AppCard v-if="gpsTrack || description">
         <ActivityMap
           v-if="gpsTrack"
@@ -331,7 +368,7 @@ const tiles = computed(() => {
       </AppCard>
       <AppCard v-if="!streams">
         <p class="small">
-          Strava heeft geen per-seconde data van dit loopje (handmatig ingevoerd of zonder GPS).
+          Van deze training zijn alleen de totalen bekend: er is geen verloop per seconde opgeslagen.
         </p>
       </AppCard>
       <AppCard
@@ -371,7 +408,7 @@ const tiles = computed(() => {
           />
         </svg>
         <div class="an-legend">
-          <span><b style="background:#f1f5f9" />tempo ({{ Zones.formatPace(chart.lo) }}–{{ Zones.formatPace(chart.hi) }} /km)</span><span v-if="chart.hasHr"><b style="background:#fb923c" />hartslag ({{ chart.hlo + 5 }}–{{ chart.hhi - 5 }})</span><span
+          <span><b style="background:#f1f5f9" />{{ sport === 'ride' ? 'snelheid' : 'tempo' }} ({{ paceText(chart.hi) }} tot {{ paceText(chart.lo) }})</span><span v-if="chart.hasHr"><b style="background:#fb923c" />hartslag ({{ chart.hlo + 5 }}–{{ chart.hhi - 5 }})</span><span
             v-if="result?.segments.length"
             class="muted"
           >blokken: hoe zwaar de stap was</span>
@@ -469,14 +506,14 @@ const tiles = computed(() => {
       >
         <table>
           <thead>
-            <tr><th>#</th><th>Afstand</th><th>Tijd</th><th>Tempo</th></tr>
+            <tr><th>#</th><th>Afstand</th><th>Tijd</th><th>{{ sport === 'ride' ? 'Snelheid' : 'Tempo' }}</th></tr>
           </thead>
           <tbody>
             <tr
               v-for="(lap, index) in lapRows"
               :key="index"
             >
-              <td>{{ index + 1 }}</td><td>{{ lap.distance }} m</td><td>{{ Workout.formatDuration(Math.round(lap.end - lap.start)) }}</td><td>{{ lap.distance > 20 ? Zones.formatPace(((lap.end - lap.start) / lap.distance) * 1000) : '–' }}</td>
+              <td>{{ index + 1 }}</td><td>{{ lap.distance }} m</td><td>{{ Workout.formatDuration(Math.round(lap.end - lap.start)) }}</td><td>{{ lap.distance > 20 && lap.end > lap.start ? speedText(sport, lap.distance / (lap.end - lap.start)) : '–' }}</td>
             </tr>
           </tbody>
         </table>
@@ -495,5 +532,28 @@ const tiles = computed(() => {
         </ul>
       </AppCard>
     </template>
+    <AppCard
+      v-if="!run.fromStrava"
+      title="Hoe ging het"
+    >
+      <p
+        v-if="felt"
+        class="an-felt"
+      >
+        {{ felt }}
+      </p>
+      <p
+        v-if="run.note"
+        class="an-felt"
+      >
+        {{ run.note }}
+      </p>
+      <AppButton
+        size="small"
+        :to="`/log/${run.id}`"
+      >
+        <AppIcon name="edit" /> {{ felt || run.note ? 'Aanpassen' : 'Gevoel en notitie' }}
+      </AppButton>
+    </AppCard>
   </section>
 </template>
