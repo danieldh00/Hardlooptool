@@ -3,7 +3,7 @@ import { D, TAU, POSES, clamp, hex, ik, lerp } from './engine.js'
 /* 3D athlete: one skinned mesh (athlete.js) that is a man or a woman, dressed in running kit, with training load glowing through the fabric. */
 export const makeBody = (A, raw) => {
   // the shader tells the parts of the mesh apart by this order
-  const PARTS = ['skin', 'cloth', 'shorts', 'shoe', 'face', 'hairM', 'hairF', 'pony', 'helmet', 'cap']
+  const PARTS = ['skin', 'cloth', 'shorts', 'shoe', 'face', 'hairM', 'hairF', 'pony', 'helmet', 'cap', 'sole']
   const NB = 16,
     SC = 0.1
   // small 3x4 matrix helpers, row major
@@ -68,13 +68,20 @@ export const makeBody = (A, raw) => {
   if(part<.5){ // skin; hidden where fabric covers it
     if(max(T,L)>.14||(sex<.5&&(wear<.5||(wear>3.5&&wear<4.5))&&q.y<1.1&&q.y>-1.9&&q.x<3.)||S>.12)discard;
   }else if(part<1.5){ // tight fabric
-    float g=max(T,max(L,S));if(g<0.||(q.y<-7.5))discard;bool sk=S>0.,lg=!sk&&L>T;cloth=1.;al=sk?vec3(.85):lg?kit2:kit;ro=.75;spec=.18;sh=.5;
+    float g=max(T,max(L,S));if(g<0.||(q.y<-7.24))discard;bool sk=S>0.,lg=!sk&&L>T;cloth=1.;al=sk?vec3(.85):lg?kit2:kit;ro=.75;spec=.18;sh=.5;
     if(lg){float sd=abs(q.z-.1+.05*q.y);float st=step(1.35-.0*q.y,q.x);al=mix(al,trim,(1.-smoothstep(.05,.075,abs(q.x-1.95-.13*(-q.y-1.)*.55)))*step(q.y,1.)*step(q.z,1.)*0.);if(q.y>1.05)al*=1.35;}
     float seam=g;al*=1.-.4*exp(-pow((seam-.1)*28.,2.));al*=.94+.06*sin(c.y*70.)*sin((c.x+c.z)*70.);if(seam<.03)al*=.55;
   }else if(part<2.5){ // loose shorts
     if(sex>.5||q.y>1.25||q.y<-1.95||!(wear<.5||(wear>3.5&&wear<4.5)))discard;cloth=1.;al=kit2;ro=.8;spec=.12;sh=.6;float sl=smoothstep(.03,.06,q.x-1.72+.05*q.y+.0);al=mix(al,trim,sl*(1.-smoothstep(.2,.23,abs(q.z-.2)))*0.);al*=1.-.35*exp(-pow((q.y+1.85)*22.,2.));al*=.92+.12*noise(vec2(c.x*2.4+c.z,c.y*.9));
   }else if(part<3.5){ // shoes
-    if(wear>4.5||(wear>1.5&&wear<2.5))discard;float y=(c.y+8.21)*.085;float b=smoothstep(.024,.027,y+.006*smoothstep(1.2,1.8,c.z));al=mix(vec3(.96,.94,.9),trim,b);al=mix(al,trim2,smoothstep(.0,.03,.06-c.z-1.6*(y-.05)*3.)*b*smoothstep(-.02,.01,y-.045));float wd=c.z-.55-(c.y+7.7)*.9;al=mix(al,trim2,(1.-smoothstep(.1,.12,abs(wd)))*step(.3,abs(abs(c.x)-2.02))*b);if(c.y>-7.12)al=trim2*.8;float lace=step(.7,c.z)*step(c.z,1.35)*(1.-smoothstep(.26,.3,abs(abs(c.x)-2.02)))*step(-7.86,c.y);al=mix(al,vec3(1.),lace*step(.5,fract(c.z*9.)));ro=.55;spec=.3;cloth=.6;if(c.y>-6.93)discard;
+    if(wear>4.5||(wear>1.5&&wear<2.5))discard;float mid=abs(q.x-2.03),lz=smoothstep(.62,.7,c.z)*(1.-smoothstep(1.5,1.58,c.z))*step(-7.6,c.y);
+    al=trim*(.86+.2*noise(vec2(c.z*46.,(c.y+q.x)*46.)));
+    float hl=1.-smoothstep(-.02,.0,c.z+.34*(c.y+7.55)-.02);al=mix(al,trim2,hl*step(c.y,-7.12)); // heel counter
+    float st=c.z-.36-(c.y+7.9)*.62;al=mix(al,trim2,(1.-smoothstep(.045,.06,abs(abs(st)-.11)))*step(c.y,-7.32)*step(.3,mid)); // side stripes
+    al=mix(al,trim*.62,lz*(1.-smoothstep(.2,.23,mid)));float lx=c.z*7.5+mid*1.1*sign(q.x-2.03);
+    al=mix(al,trim2,lz*(1.-smoothstep(.27,.3,mid))*smoothstep(.52,.62,fract(lx))*(1.-smoothstep(.9,1.,fract(lx))));
+    al=mix(al,trim*.7,smoothstep(1.98,2.06,c.z)*(1.-smoothstep(-7.93,-7.86,c.y))); // toe bumper
+    ro=.7;spec=.16;sh=.35;cloth=.6;
   }else if(part<4.5){
     if(top(q)>.14)discard;al=face(q,al);ro=.55;
   }else if(part<7.5){ // hair
@@ -82,11 +89,13 @@ export const makeBody = (A, raw) => {
     float u=pn?c.x*5.:q.x*7.+c.y*6.*smoothstep(.3,.7,q.x);float s=noise(vec2(u*3.,pn?c.y*1.5:c.z*1.3))*.6+noise(vec2(u*8.,c.z*2.))*.4;al=hairc*(.8+.7*s);ro=.5;spec=.12;fz=.3*pow(max(0.,1.-abs(N.y-.5)*2.4),3.);if(pn&&c.y<20.1)al=trim;
   }else if(part<8.5){ // helmet
     if(wear<.5||wear>1.5)discard;al=mix(vec3(.93),vec3(.06,.07,.1),max(1.-smoothstep(.02,.05,c.y-rim(c)),smoothstep(.93,.86,length((q-vec3(0.,7.8,.42))/vec3(.93,.98,1.2)))));ro=.35;spec=.5;
+  }else if(part>9.5){ // sole: foam with a groove, rubber underneath
+    if(wear>4.5||(wear>1.5&&wear<2.5))discard;float y=c.y+8.21-.34*pow(clamp((c.z-1.45)/1.13,0.,1.),1.9);al=mix(vec3(.93,.93,.9),trim*1.1,1.-smoothstep(.035,.05,y));al*=1.-.3*exp(-pow((y-.235)*34.,2.))*step(.3,abs(q.x-2.));ro=.6;spec=.2;cloth=.6;
   }else{ // swimming cap
     if(wear<1.5||wear>2.5)discard;al=trim;ro=.3;spec=.6;
   }
   if(abs(part-4.)<.5&&wear>.5&&wear<1.5){float gog=(1.-smoothstep(.15,.17,abs(q.y-7.27)*(1.+.5*q.x)))*step(.55,q.z);if(gog>.01&&q.x<.72){al=mix(al,vec3(.02,.02,.05),gog);ro=.16;spec=1.;}}
-  if(part>3.5&&wear>1.5&&wear<2.5&&(part<4.5||part>8.5)&&q.z>-.6){float eg=length(vec2(q.x-.32,(q.y-7.28)*1.35)),st=1.-smoothstep(.045,.06,abs(q.y-7.3));al=mix(al,vec3(.03,.05,.12),max(st*step(.4,q.x),(1.-smoothstep(.2,.215,eg))*step(.4,q.z)));if(eg<.17&&q.z>.4){al=vec3(.05,.12,.25);ro=.1;spec=1.;}}
+  if(part>3.5&&wear>1.5&&wear<2.5&&(part<4.5||(part>8.5&&part<9.5))&&q.z>-.6){float eg=length(vec2(q.x-.32,(q.y-7.28)*1.35)),st=1.-smoothstep(.045,.06,abs(q.y-7.3));al=mix(al,vec3(.03,.05,.12),max(st*step(.4,q.x),(1.-smoothstep(.2,.215,eg))*step(.4,q.z)));if(eg<.17&&q.z>.4){al=vec3(.05,.12,.25);ro=.1;spec=1.;}}
   // load per muscle group, as heat under the surface
   float z0=exp(-pow(length(q-vec3(0.,7.9,1.))/.75,2.))*.0,z1=1.-smoothstep(.45,1.15,cap(q,vec3(1.45,5.45,.1),vec3(2.15,4.7,.15))),z2=(1.-smoothstep(.2,1.,length((q-vec3(.55,4.45,1.1))*vec3(.8,1.15,.8)))),z3=(1.-smoothstep(.35,1.05,cap(q,vec3(.3,3.2,1.),vec3(.25,1.9,1.)))),z4=(1.-smoothstep(.5,1.15,cap(q,vec3(1.25,-.6,.65),vec3(1.5,-2.7,.75)))),z5=(1.-smoothstep(.35,.95,cap(q,vec3(1.65,-4.35,-.35),vec3(1.85,-5.5,-.3))));
   if(part>2.6||c.y>15.){z0=z1=z2=z3=z4=z5=0.;}
@@ -447,6 +456,7 @@ export const makeBody = (A, raw) => {
         skip = {
           shorts: f || (we !== 0 && we !== 4),
           shoe: swim || we === 5,
+          sole: swim || we === 5,
           hairM: f || swim,
           hairF: !f || swim,
           pony: !f || swim,
