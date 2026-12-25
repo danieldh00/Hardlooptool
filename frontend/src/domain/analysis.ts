@@ -459,4 +459,35 @@ export function chartSeries(s: Streams | null, max = 400): { t: number; pace: nu
   return out
 }
 
+export interface StreamPoint {
+  /** Position in the streams, for the place on the map. */
+  index: number
+  t: number
+  d: number
+  pace: number | null
+  hr: number | null
+}
+/** Everything known at `seconds` from the start: the nearest sample, with the pace smoothed as in the chart. */
+export function pointAt(s: Streams, seconds: number): StreamPoint | null {
+  const last = s.t.length - 1
+  if (last < 0) return null
+  let low = 0
+  let high = last
+  while (low < high) {
+    const mid = (low + high) >> 1
+    if ((s.t[mid] ?? 0) < seconds) low = mid + 1
+    else high = mid
+  }
+  const index = low > 0 && seconds - (s.t[low - 1] ?? 0) <= (s.t[low] ?? 0) - seconds ? low - 1 : low
+  const t = s.t[index] ?? 0
+  const a = Math.max(0, t - 10)
+  const b = Math.min(s.t[last] ?? 0, t + 10)
+  const dd = distanceAt(s, b) - distanceAt(s, a)
+  const pace = dd > 5 ? Math.round(((b - a) / dd) * 1000) : null
+  // A watch now and then misses a beat: look a few seconds around it.
+  let hr: number | null = null
+  for (let away = 0; away <= 5 && !hr; away++) hr = s.hr?.[index - away] ?? s.hr?.[index + away] ?? null
+  return { index, t, d: s.d[index] ?? 0, pace: pace && pace < 1500 ? pace : null, hr }
+}
+
 export { EFFORT_DISTANCES }

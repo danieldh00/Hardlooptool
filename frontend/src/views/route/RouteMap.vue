@@ -3,10 +3,10 @@ import AppIcon from '@/components/ui/AppIcon.vue'
 import { computed, ref } from 'vue'
 
 import AppButton from '@/components/ui/AppButton.vue'
-import { mapView, panCenter, type Route, type ViewState, zoomCenter } from '@/domain/routeplan'
+import { type LatLon, mapView, panCenter, type Route, type ViewState, zoomCenter } from '@/domain/routeplan'
 
 /** OSM tile map with the route drawn per lighting class; drag, wheel and buttons change the shown view. */
-const props = defineProps<{ route: Pick<Route, 'points' | 'segments' | 'doubled'>; width: number; height: number; big: boolean; color?: string }>()
+const props = defineProps<{ route: Pick<Route, 'points' | 'segments' | 'doubled'>; width: number; height: number; big: boolean; color?: string; mark?: LatLon | null }>()
 const view = defineModel<ViewState | null>('view', { required: true })
 const emit = defineEmits<{ toggleBig: [] }>()
 
@@ -23,6 +23,7 @@ const lines = computed(() =>
     points: segment.points.map((point) => { const q = shown.value.project(point); return `${q.x.toFixed(1)},${q.y.toFixed(1)}` }).join(' '),
   })),
 )
+const marked = computed(() => (props.mark ? shown.value.project(props.mark) : null))
 const first = computed(() => shown.value.project(props.route.points[0] ?? { lat: 0, lon: 0 }))
 
 function zoom(step: number, focus?: { x: number; y: number }): void {
@@ -116,6 +117,16 @@ function wheel(event: WheelEvent): void {
           r="8"
           fill="#fff"
           stroke="#111"
+          stroke-width="3"
+        />
+        <circle
+          v-if="marked"
+          class="route-mark"
+          :cx="marked.x.toFixed(1)"
+          :cy="marked.y.toFixed(1)"
+          r="9"
+          fill="#fb923c"
+          stroke="#fff"
           stroke-width="3"
         />
       </svg>

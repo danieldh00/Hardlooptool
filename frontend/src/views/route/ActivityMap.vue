@@ -5,7 +5,7 @@ import type { LatLon, ViewState } from '@/domain/routeplan'
 import RouteMap from '@/views/route/RouteMap.vue'
 
 /** GPS track of one activity on the OSM map; opens by itself with the whole track in view. */
-const props = defineProps<{ track: [number, number][] }>()
+const props = defineProps<{ track: [number, number][]; mark?: [number, number] | null }>()
 
 const MAX_POINTS = 1500
 const box = ref<HTMLElement | null>(null)
@@ -48,6 +48,7 @@ onBeforeUnmount(() => { window.removeEventListener('resize', measure) })
       :width="width"
       :height="height"
       :big="big"
+      :mark="mark ? { lat: mark[0], lon: mark[1] } : null"
       color="#2563eb"
       @toggle-big="big = !big"
     />
