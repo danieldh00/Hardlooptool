@@ -3,6 +3,7 @@
 namespace Tests\Unit\Push;
 
 use App\Domains\Push\DueMessages;
+use App\Domains\Push\LoadWarnings;
 use App\Domains\Push\PushPrefs;
 use Carbon\CarbonImmutable;
 use PHPUnit\Framework\TestCase;
@@ -23,7 +24,7 @@ final class DueMessagesTest extends TestCase
         $due = DueMessages::compute($this->trainings('2026-12-11'), [], PushPrefs::DEFAULTS, [], $at, self::TZ);
 
         $this->assertCount(1, $due['messages']);
-        $this->assertSame('Vandaag hardlopen 🏃', $due['messages'][0]['title']);
+        $this->assertSame('Vandaag op je planning', $due['messages'][0]['title']);
         $this->assertSame('Duurloop om 18:30 (30 min)', $due['messages'][0]['body']);
         $this->assertArrayHasKey('day:2026-12-11', $due['mark']);
 
@@ -69,7 +70,7 @@ final class DueMessagesTest extends TestCase
         $due = DueMessages::compute($this->trainings('2026-12-15'), [], PushPrefs::DEFAULTS, ['day:2026-12-13' => true], $sunday, self::TZ);
 
         $this->assertCount(1, $due['messages']);
-        $this->assertSame('Welke dagen rennen jullie deze week?', $due['messages'][0]['title']);
+        $this->assertSame('Welke dagen trainen jullie deze week?', $due['messages'][0]['title']);
         $this->assertStringContainsString('1 training', $due['messages'][0]['body']);
     }
 
@@ -81,5 +82,37 @@ final class DueMessagesTest extends TestCase
         $this->assertSame('08:00', $prefs['dayTime']);
         $this->assertSame('20:15', $prefs['weeklyTime']);
         $this->assertTrue($prefs['load']);
+    }
+
+    public function test_a_planned_copy_of_an_example_is_done_when_the_example_was_done(): void
+    {
+        $copy = [['fromPreset' => 'souplesse-w1-a'] + $this->trainings('2026-12-11')[0]];
+        $done = [['trainingId' => 'preset-souplesse-w1-a', 'startedAt' => CarbonImmutable::parse('2026-12-11 07:00', self::TZ)->getTimestampMs()]];
+        $at = CarbonImmutable::parse('2026-12-11 08:05', self::TZ);
+
+        $this->assertSame([], DueMessages::compute($copy, $done, PushPrefs::DEFAULTS, [], $at, self::TZ)['messages']);
+        $this->assertCount(1, DueMessages::compute($copy, [], PushPrefs::DEFAULTS, [], $at, self::TZ)['messages']);
+    }
+
+    public function test_a_time_chosen_after_21_00_is_sent_that_evening(): void
+    {
+        $prefs = ['weeklyTime' => '21:30', 'dayTime' => '08:00'] + PushPrefs::DEFAULTS;
+        $sent = ['day:2026-12-13' => true];
+        $at = static fn (string $time): CarbonImmutable => CarbonImmutable::parse('2026-12-13 '.$time, self::TZ);
+
+        $this->assertFalse(DueMessages::mayBeDue($prefs, $sent, $at('21:10'), self::TZ));
+        $this->assertTrue(DueMessages::mayBeDue($prefs, $sent, $at('21:35'), self::TZ));
+        $this->assertCount(1, DueMessages::compute([], [], $prefs, $sent, $at('21:35'), self::TZ)['messages']);
+        $this->assertFalse(DueMessages::mayBeDue($prefs, $sent + ['week:2026-12-13' => true], $at('21:36'), self::TZ));
+    }
+
+    public function test_other_sports_in_the_planning_do_not_count_as_more_running(): void
+    {
+        $history = array_map(static fn (int $days): array => ['trainingId' => null, 'rpe' => 3, 'elapsed' => 2400, 'startedAt' => CarbonImmutable::parse('2026-12-11 07:00', self::TZ)->subDays($days)->getTimestampMs()], [2, 9, 16, 23]);
+        $run = ['id' => 'ride-1', 'name' => 'Lange rit', 'plannedDates' => ['2026-12-12'], 'items' => [['type' => 'step', 'kind' => 'run', 'duration' => 10800]]];
+        $codes = static fn (array $training): array => array_column(LoadWarnings::compute($history, [$training], '2026-12-11', self::TZ), 'code');
+
+        $this->assertContains('planned', $codes($run));
+        $this->assertNotContains('planned', $codes(['sport' => 'ride'] + $run));
     }
 }

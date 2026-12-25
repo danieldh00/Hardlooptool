@@ -71,7 +71,7 @@ final class PushService
      */
     public function test(): array
     {
-        return $this->broadcast(['title' => 'Hardlopen', 'body' => 'Testmelding: meldingen werken op dit toestel 👍', 'url' => '#/settings', 'tag' => 'test']);
+        return $this->broadcast(['title' => 'Workout tracker', 'body' => 'Testmelding: meldingen werken op dit toestel.', 'url' => '#/settings', 'tag' => 'test']);
     }
 
     /**
@@ -84,6 +84,10 @@ final class PushService
     {
         $now ??= CarbonImmutable::now();
         if ($this->deviceCount() === 0) {
+            return ['sent' => 0, 'messages' => 0];
+        }
+        $current = $this->state->read();
+        if (! DueMessages::mayBeDue($current['prefs'], $current['sent'], $now, self::TIME_ZONE)) {
             return ['sent' => 0, 'messages' => 0];
         }
         $snapshot = $this->sync->snapshot();

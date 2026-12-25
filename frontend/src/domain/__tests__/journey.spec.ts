@@ -11,10 +11,10 @@ const record = (id: string, day: string, over: Partial<HistoryRecord> = {}): His
 
 describe('trips', () => {
   it('counts a training and its Strava activity once and keeps to the chosen sports', () => {
-    const activities = [activity('b', '2026-03-02', 8), activity('a', '2026-03-01', 5, 'Walk'), activity('c', '2026-03-03', 40, 'Ride')]
+    const activities = [activity('b', '2026-03-02', 8), activity('a', '2026-03-01', 5, 'Walk'), activity('c', '2026-03-03', 40, 'Ride'), activity('d', '2026-03-05', 8)]
     const history = [
       record('same-time', '2026-03-02', { distance: 7900 }),
-      record('linked', '2026-03-05', { distance: 8000, activityId: 'b' }),
+      record('linked', '2026-03-05', { startedAt: at('2026-03-05', '18:00'), distance: 8000, activityId: 'd' }),
       record('by-hand', '2026-03-06', { distance: 3000, sport: 'walk' }),
       record('no-distance', '2026-03-07'),
       record('gone', '2026-03-08', { distance: 9000, deleted: true }),
@@ -22,6 +22,7 @@ describe('trips', () => {
     expect(trips(history, activities, ['walk', 'run'])).toEqual([
       { day: '2026-03-01', km: 5 },
       { day: '2026-03-02', km: 8 },
+      { day: '2026-03-05', km: 8 },
       { day: '2026-03-06', km: 3 },
     ])
   })

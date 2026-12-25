@@ -12,12 +12,18 @@ const session = (over: Partial<Session> = {}): Session => ({ at: NOW - 2 * HOUR,
 describe('sessions', () => {
   it('joins a training with its Strava activity: measured time, own rating', () => {
     const activity = { id: 'strava-1', updatedAt: 1, name: 'a', sport: 'Ride', startedAt: NOW, distance: 20_000, movingTime: 3000, elapsedTime: 3300, avgHr: 130 } satisfies Activity
-    const record = { id: 'r', updatedAt: 1, trainingId: null, name: 'r', startedAt: NOW + 60_000, elapsed: 2900, planned: 1, completed: true, rpe: 7 } satisfies HistoryRecord
+    const record = { id: 'r', updatedAt: 1, trainingId: null, name: 'r', startedAt: NOW + 60_000, elapsed: 2900, planned: 1, completed: true, sport: 'ride' as const, rpe: 7 } satisfies HistoryRecord
     const own = { ...record, id: 's', startedAt: NOW - 5 * HOUR, sport: 'strength' as const, rpe: null }
     expect(sessions([record, own], [activity])).toMatchObject([
       { sport: 'strength', km: 0, rpe: null },
       { sport: 'ride', km: 20, minutes: 50, rpe: 7, avgHr: 130 },
     ])
+  })
+
+  it('keeps the ride to the track apart from the run itself', () => {
+    const ride = { id: 'strava-1', updatedAt: 1, name: 'a', sport: 'Ride', startedAt: NOW, distance: 4000, movingTime: 900, elapsedTime: 960 } satisfies Activity
+    const run = { id: 'r', updatedAt: 1, trainingId: null, name: 'r', startedAt: NOW + 16 * 60_000, elapsed: 1800, planned: 1, completed: true, distance: 5000 } satisfies HistoryRecord
+    expect(sessions([run], [ride])).toMatchObject([{ sport: 'ride', km: 4 }, { sport: 'run', km: 5, minutes: 30 }])
   })
 })
 

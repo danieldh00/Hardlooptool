@@ -6,6 +6,7 @@ import { RouterView, useRoute } from 'vue-router'
 import TabBar from '@/components/ui/TabBar.vue'
 import { earlySyncBusy, online, showToast, statusText, syncNow, toast, updateStatus } from '@/composables/useAppState'
 import { athleteUnknown, heightUnknown } from '@/composables/useAthlete'
+import { refreshDay } from '@/composables/useDay'
 import { refreshWhenOutdated } from '@/composables/useFreshBuild'
 import { storageFull, Store } from '@/domain/storage'
 import { session } from '@/session'
@@ -62,6 +63,7 @@ function checkBuild(): void {
 }
 
 function onVisible(): void {
+  refreshDay()
   if (document.visibilityState === 'visible' && route.name !== 'run' && session.user !== null) void syncNow()
 }
 

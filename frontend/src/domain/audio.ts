@@ -182,7 +182,7 @@ export function test(currentSettings: Settings): void {
   sound('go', 2.1)
   settings.beeps = saved
   setTimeout(() => {
-    speak('Hardlopen, 2 minuten')
+    speak('Volgende stap, 2 minuten')
   }, 2800)
   vibrate([200, 100, 200])
 }

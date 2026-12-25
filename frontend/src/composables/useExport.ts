@@ -1,17 +1,17 @@
 import { fetchActivityDetail } from '@/api/activities'
 import { isOnline, showToast, syncNow } from '@/composables/useAppState'
 import type { ExportInput } from '@/domain/export/sheets'
-import { dayOf } from '@/domain/stats'
+import { dayOf, isRunActivity } from '@/domain/stats'
 import { Store } from '@/domain/storage'
 import { session } from '@/session'
 
-/** Per-second data is fetched for the most recent activities only, to keep the export quick. */
+/** Per-second data (only used for runs) is fetched for the most recent ones, to keep the export quick. */
 const MAX_DETAILED_ACTIVITIES = 25
 
 async function loadStreams(activities: ExportInput['activities']): Promise<NonNullable<ExportInput['streams']>> {
   const streams: NonNullable<ExportInput['streams']> = new Map()
   const recent = activities
-    .filter((a) => a.detail === 'ok')
+    .filter((a) => a.detail === 'ok' && isRunActivity(a))
     .sort((a, b) => b.startedAt - a.startedAt)
     .slice(0, MAX_DETAILED_ACTIVITIES)
   await Promise.all(
@@ -50,7 +50,7 @@ export async function exportExcel(): Promise<void> {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
-  link.download = `hardlopen-${dayOf(Date.now(), DEFAULT_TIME_ZONE)}.xlsx`
+  link.download = `trainingen-${dayOf(Date.now(), DEFAULT_TIME_ZONE)}.xlsx`
   document.body.append(link)
   link.click()
   link.remove()

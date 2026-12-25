@@ -3,6 +3,7 @@
 namespace Tests\Unit\Calendar;
 
 use App\Domains\Calendar\EventPlanner;
+use App\Domains\Calendar\IcsFeed;
 use App\Support\Workout\WorkoutText;
 use PHPUnit\Framework\TestCase;
 
@@ -47,5 +48,28 @@ final class EventPlannerTest extends TestCase
         $this->assertSame('free', $allDay['showAs']);
         $this->assertSame('2026-12-31T00:00:00', data_get($allDay, 'end.dateTime'));
         $this->assertSame('🏃 Hardlopen: Intervallen', $allDay['subject']);
+    }
+
+    public function test_a_planned_copy_of_an_example_gets_a_tick_and_the_subject_names_the_sport(): void
+    {
+        $base = ['plannedDates' => ['2026-12-12'], 'items' => [['type' => 'step', 'kind' => 'run', 'duration' => 1500]]];
+        $trainings = [['id' => 'copy-01', 'name' => 'Week 1', 'fromPreset' => 'souplesse-w1-a'] + $base, ['id' => 'swim-01', 'name' => 'Baantjes', 'sport' => 'swim'] + $base];
+        $history = [['trainingId' => 'preset-souplesse-w1-a', 'startedAt' => strtotime('2026-12-12 09:35:00 Europe/Amsterdam') * 1000]];
+
+        $events = EventPlanner::desired($trainings, $history, '2026-12-10', 'Europe/Amsterdam');
+
+        $this->assertSame('✅ Hardlopen: Week 1', $events['copy-01|2026-12-12']['event']['subject']);
+        $this->assertSame('🏅 Zwemmen: Baantjes', $events['swim-01|2026-12-12']['event']['subject']);
+        $feed = IcsFeed::build($trainings, $history);
+        $this->assertStringContainsString('SUMMARY:✅ Week 1', $feed);
+        $this->assertStringContainsString('SUMMARY:🏅 Baantjes', $feed);
+    }
+
+    public function test_events_of_the_app_are_recognised_whatever_sport_they_name(): void
+    {
+        $this->assertSame('Baantjes', EventPlanner::nameFromSubject('🏅 Zwemmen: Baantjes'));
+        $this->assertSame('Baantjes', EventPlanner::nameFromSubject('🏃 Hardlopen: Baantjes'));
+        $this->assertSame('Kracht: benen', EventPlanner::nameFromSubject('✅ Hardlopen: Kracht: benen'));
+        $this->assertNull(EventPlanner::nameFromSubject('Zwemmen: diploma'));
     }
 }

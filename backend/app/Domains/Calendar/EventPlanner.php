@@ -2,6 +2,8 @@
 
 namespace App\Domains\Calendar;
 
+use App\Support\Sport;
+use App\Support\Workout\DoneDays;
 use App\Support\Workout\WorkoutText;
 use Carbon\CarbonImmutable;
 
@@ -30,15 +32,7 @@ final class EventPlanner
         $to = self::addDays($today, self::AHEAD_DAYS);
         $tz = self::WINDOWS_TZ[$timeZone] ?? $timeZone;
 
-        $done = [];
-        foreach ($history as $record) {
-            $started = $record['startedAt'] ?? null;
-            if (($record['deleted'] ?? false) === true || ! is_numeric($started) || ! is_string($record['trainingId'] ?? null)) {
-                continue;
-            }
-            $done[$record['trainingId'].'|'.CarbonImmutable::createFromTimestampMs((int) $started, $timeZone)->format('Y-m-d')] = true;
-        }
-
+        $done = DoneDays::fromHistory($history, $timeZone);
         $out = [];
         foreach ($trainings as $training) {
             $id = $training['id'] ?? null;
@@ -60,7 +54,7 @@ final class EventPlanner
                 $time = is_string($times[$day] ?? null) && preg_match('/^\d{2}:\d{2}$/', $times[$day]) === 1 ? $times[$day] : null;
                 $lines = ['Duur: '.WorkoutText::duration($total), 'Opbouw: '.WorkoutText::outline(array_values($items)), $notes];
                 $event = [
-                    'subject' => (isset($done[$key]) ? '✅' : '🏃').' Hardlopen: '.$name,
+                    'subject' => self::subject(Sport::of($training), $name, $done->has($training, $day)),
                     'body' => self::body($lines, $appUrl, $id),
                     'start' => ['dateTime' => $time !== null ? self::wallPlus($day, $time, 0) : $day.'T00:00:00', 'timeZone' => $tz],
                     'end' => ['dateTime' => $time !== null ? self::wallPlus($day, $time, $minutes) : self::addDays($day, 1).'T00:00:00', 'timeZone' => $tz],
@@ -73,6 +67,28 @@ final class EventPlanner
         }
 
         return $out;
+    }
+
+    /** "🏃 Hardlopen: 5 km rustig"; ✅ once it is done. */
+    public static function subject(Sport $sport, string $name, bool $done): string
+    {
+        return self::icon($sport, $done).' '.$sport->label().': '.$name;
+    }
+
+    public static function icon(Sport $sport, bool $done): string
+    {
+        return $done ? '✅' : ($sport === Sport::Run ? '🏃' : '🏅');
+    }
+
+    /**
+     * The training name of a subject made by {@see subject()}, or null for an event of somebody else. The sport is left out:
+     * events from before the app knew other sports all say "Hardlopen".
+     */
+    public static function nameFromSubject(string $subject): ?string
+    {
+        $labels = implode('|', array_map(static fn (Sport $sport): string => $sport->label(), Sport::cases()));
+
+        return preg_match("/^(?:🏃|🏅|✅) (?:{$labels}): (.*)$/us", $subject, $match) === 1 ? $match[1] : null;
     }
 
     public static function addDays(string $day, int $n): string

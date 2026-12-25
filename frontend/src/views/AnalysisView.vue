@@ -77,7 +77,7 @@ function plannedStepsFor(candidate: Run): Plan | null {
   return null
 }
 
-const trainingsPlannedOn = (day: string) => Store.trainings.all().filter((training) => (training.plannedDates ?? []).includes(day))
+const trainingsPlannedOn = (day: string) => Store.trainings.all().filter((training) => sportOf(training) === 'run' && (training.plannedDates ?? []).includes(day))
 
 /** Choices to link a Strava run to a training: planned that day, the followed programme and own trainings. */
 function linkChoices(day: string): Group[] {
@@ -91,7 +91,7 @@ function linkChoices(day: string): Group[] {
   }
   const plannedIds = new Set(planned.map((training) => training.id))
   const own = ownTrainings()
-    .filter((training) => !plannedIds.has(training.id))
+    .filter((training) => sportOf(training) === 'run' && !plannedIds.has(training.id))
     .sort((a, b) => a.name.localeCompare(b.name, 'nl'))
   if (own.length) groups.push({ label: 'Mijn trainingen', items: own.map((training) => ({ value: `t:${training.id}`, label: training.name })) })
   return groups
@@ -128,8 +128,9 @@ async function load(): Promise<void> {
   const act = current?.activity
   detail.value = null
   failure.value = ''
+  loading.value = false
+  loadedFor = current?.id ?? ''
   if (!current || !act) return
-  loadedFor = current.id
   loading.value = true
   const day = isoDay(new Date(current.startedAt))
   groups.value = isRun.value && !plannedStepsFor(current) ? linkChoices(day) : []
@@ -143,7 +144,8 @@ async function load(): Promise<void> {
     const status = error instanceof ApiError ? error.status : 0
     failure.value = status === 409 ? 'Strava is niet (meer) gekoppeld; koppel opnieuw in Instellingen.' : status === 429 ? 'Strava-limiet bereikt; probeer het over een kwartier opnieuw.' : 'Ophalen lukte niet (offline?).'
   } finally {
-    loading.value = false
+    // An older request that ends later says nothing about the training on the screen now.
+    if (loadedFor === current.id) loading.value = false
   }
 }
 // Also when the training itself arrives later: on a first start the screen can be ahead of the sync.

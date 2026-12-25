@@ -41,7 +41,7 @@ final class GraphTransportTest extends TestCase
             && $r['scope'] === 'https://graph.microsoft.com/.default');
         Http::assertSent(fn (Request $r) => $r->url() === 'https://graph.microsoft.com/v1.0/users/hardlopen%40example.test/sendMail'
             && $r->hasHeader('Authorization', 'Bearer tok')
-            && data_get($r->data(), 'message.subject') === 'Hardlopen: testmail'
+            && data_get($r->data(), 'message.subject') === 'Workout tracker: testmail'
             && data_get($r->data(), 'message.body.contentType') === 'HTML'
             && data_get($r->data(), 'message.toRecipients.0.emailAddress.address') === 'eigenaar@example.test');
     }

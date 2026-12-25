@@ -2,7 +2,8 @@
 import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue'
 
 import { online, syncNow } from '@/composables/useAppState'
-import { formatDay, isoDay, profile, saveProfile } from '@/domain/app-data'
+import { currentDay } from '@/composables/useDay'
+import { formatDay, profile, saveProfile } from '@/domain/app-data'
 import { journeyProgress, trips, weeklyPace } from '@/domain/journey'
 import type { SportKind } from '@/domain/sport'
 import { Store, track } from '@/domain/storage'
@@ -13,7 +14,7 @@ import JourneyMap from '@/journey/JourneyMap.vue'
 import { along, loadLine, ROUTES, type JourneyLine, type JourneyRoute } from '@/journey/routes'
 
 /** "Jaar": the year goal is a real route somewhere on earth; every kilometre you train moves you along it. */
-const today = isoDay()
+const today = currentDay
 const goal = computed(() => {
   track()
   return profile().journey ?? null
@@ -29,10 +30,10 @@ const at = ref(0)
 const map = useTemplateRef('map')
 
 const tripsOf = (sports: SportKind[]) => trips(Store.history.all(), Store.activities.all(), sports)
-const pace = (sports: SportKind[]): number => weeklyPace(tripsOf(sports), today)
+const pace = (sports: SportKind[]): number => weeklyPace(tripsOf(sports), today.value)
 const progress = computed(() => {
   track()
-  return goal.value && route.value ? journeyProgress(tripsOf(goal.value.sports), goal.value, route.value.km, today) : null
+  return goal.value && route.value ? journeyProgress(tripsOf(goal.value.sports), goal.value, route.value.km, today.value) : null
 })
 const now = computed(() => Math.min(1, (progress.value?.km ?? 0) / (route.value?.km ?? 1)))
 const from = computed(() => Math.min(now.value, (progress.value?.before ?? 0) / (route.value?.km ?? 1)))
@@ -56,13 +57,13 @@ const story = computed(() => {
   const state = progress.value
   if (!state || !route.value) return ''
   if (state.finished && state.arrival) return `Gehaald op ${longDay(state.arrival)}.`
-  if (!state.last) return `Je staat aan de start. Je eerste training telt vanaf ${longDay(goal.value?.start ?? today)}.`
+  if (!state.last) return `Je staat aan de start. Je eerste training telt vanaf ${longDay(goal.value?.start ?? today.value)}.`
   const last = `Je laatste training bracht je ${fine(state.last.km)} km verder (${formatDay(state.last.day)}).`
   return state.arrival ? `${last} In dit tempo kom je aan op ${longDay(state.arrival)}.` : last
 })
 function longDay(iso: string): string {
   const [year = 0, month = 1, day = 1] = iso.split('-').map(Number)
-  return new Date(year, month - 1, day).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: iso.startsWith(today.slice(0, 4)) ? undefined : 'numeric' })
+  return new Date(year, month - 1, day).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: iso.startsWith(today.value.slice(0, 4)) ? undefined : 'numeric' })
 }
 
 async function load(): Promise<void> {

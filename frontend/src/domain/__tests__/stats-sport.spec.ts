@@ -1,8 +1,36 @@
 import { describe, expect, it } from 'vitest'
+import { warnings } from '../coach'
 import * as Stats from '../stats'
-import type { Activity, HistoryRecord } from '../types'
+import type { Activity, HistoryRecord, Run, TrainingRecord } from '../types'
 
 const base = { updatedAt: 1, startedAt: 1_000_000, distance: 5000, movingTime: 1500 }
+
+describe('planned trainings', () => {
+  const at = Date.parse('2026-12-08T09:00:00Z')
+  const training = { id: 'copy-1', updatedAt: 1, name: 'Week 1', fromPreset: 'souplesse-w1-a', plannedDates: ['2026-12-08'], items: [{ type: 'step', kind: 'run', duration: 1800 }] } as unknown as TrainingRecord
+
+  it('counts a planned copy as done when it is stored as the example', () => {
+    const done = Stats.plannedDone([{ trainingId: 'preset-souplesse-w1-a', startedAt: at }], 'Europe/Amsterdam')
+    expect(done(training, '2026-12-08')).toBe(true)
+    expect(done(training, '2026-12-09')).toBe(false)
+    expect(done({ id: 'preset-souplesse-w1-a' }, '2026-12-08')).toBe(true)
+  })
+
+  it('never suggests another sport for a run', () => {
+    const swim = { ...training, sport: 'swim' } as TrainingRecord
+    const suggest = (trainings: TrainingRecord[]) => Stats.suggestLink({ day: '2026-12-08', trainings, timeZone: 'Europe/Amsterdam' })
+    expect(suggest([swim])).toBeNull()
+    expect(suggest([swim, training])).toEqual({ trainingId: 'copy-1' })
+  })
+
+  it('warns about more running only for planned runs', () => {
+    const history = [2, 9, 16, 23].map((days) => ({ id: String(days), startedAt: at - days * 86_400_000, elapsed: 2400, rpe: 3 })) as unknown as Run[]
+    const ride = { ...training, sport: 'ride', plannedDates: ['2026-12-09'], items: [{ type: 'step', kind: 'run', duration: 10_800 }] } as unknown as TrainingRecord
+    const codes = (trainings: TrainingRecord[]) => warnings({ history, trainings, today: '2026-12-08', timeZone: 'Europe/Amsterdam' }).map((w) => w.code)
+    expect(codes([{ ...ride, sport: 'run' }])).toContain('planned')
+    expect(codes([ride])).not.toContain('planned')
+  })
+})
 
 describe('combinedRuns', () => {
   it('ignores activities of other sports', () => {

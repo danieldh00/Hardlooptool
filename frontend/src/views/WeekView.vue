@@ -9,7 +9,8 @@ import AppButton from '@/components/ui/AppButton.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { fetchAgendaWeek, type AgendaWeek } from '@/api/agenda'
 import { isOnline, showToast, syncNow } from '@/composables/useAppState'
-import { formatDay, isoDay, planningWeekStart, planTraining, refOf, suggestionQueue, unplanTraining, visiblePrograms } from '@/domain/app-data'
+import { currentDay } from '@/composables/useDay'
+import { formatDay, planningWeekStart, planTraining, refOf, suggestionQueue, unplanTraining, visiblePrograms } from '@/domain/app-data'
 import * as Stats from '@/domain/stats'
 import { Store, track } from '@/domain/storage'
 import * as Workout from '@/domain/workout'
@@ -18,11 +19,11 @@ import { session } from '@/session'
 /** "Week": tick the days to run, pick a training and time per day, save to the planning. */
 const route = useRoute()
 const router = useRouter()
-const today = isoDay()
+const today = currentDay
 
 const start = computed(() => {
   const param = typeof route.query.start === 'string' ? route.query.start : ''
-  return Workout.isDate(param) ? Stats.weekStart(param) : planningWeekStart(today)
+  return Workout.isDate(param) ? Stats.weekStart(param) : planningWeekStart(today.value)
 })
 const days = computed(() => [0, 1, 2, 3, 4, 5, 6].map((offset) => Stats.addDays(start.value, offset)))
 
@@ -81,7 +82,7 @@ function submit(): void {
   let changed = 0
   let lastTime: string | null = null
   for (const day of days.value) {
-    if (day < today) continue
+    if (day < today.value) continue
     const state = states[day]
     if (!state) continue
     const had = state.had ? Store.trainings.get(state.had) : null
@@ -92,7 +93,7 @@ function submit(): void {
     }
     if (state.checked && state.ref) {
       if (same && had && (had.plannedTimes?.[day] ?? '') === state.time) continue
-      planTraining(same && had ? had.id : state.ref, day, state.time || undefined)
+      planTraining(same && had ? had.id : state.ref, day, state.time)
       if (state.time) lastTime = state.time
       changed++
     }

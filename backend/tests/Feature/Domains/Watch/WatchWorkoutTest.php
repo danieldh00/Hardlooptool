@@ -80,4 +80,13 @@ final class WatchWorkoutTest extends TestCase
         $expected = '4a2430423730353638432d443943322d343043422d393830352d4533383733374232303246325a72082510031a06526f6e646a6522110a0f0801120b0801110000000000c072402a230a15080112110a0f0803220b08011100000000000079400a08080212040a02080410022a190a15080112110a0f0801120b0801110000000000805640100132110a0f0801120b0801110000000000c07240c03e01d03e05';
         $this->assertSame($expected, bin2hex(WorkoutFile::encode($plan)));
     }
+
+    public function test_only_runs_go_to_the_watch(): void
+    {
+        $this->actingAs(User::factory()->create())->postJson('/api/sync', ['trainings' => [[
+            'id' => 'swim-0001', 'updatedAt' => (int) (microtime(true) * 1000), 'name' => 'Baantjes', 'sport' => 'swim', 'items' => [['type' => 'step', 'kind' => 'run', 'duration' => 300]],
+        ]]])->assertOk();
+
+        $this->getJson('/api/watch/swim-0001.workout')->assertStatus(400)->assertJsonPath('error', 'invalid_workout');
+    }
 }

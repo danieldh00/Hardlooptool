@@ -2,9 +2,12 @@
 
 namespace Tests\Feature\Domains\Push;
 
+use App\Domains\Push\PushService;
 use App\Domains\Push\Subscription;
 use App\Domains\Push\WebPushSender;
 use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Mockery\MockInterface;
@@ -80,5 +83,23 @@ final class PushTest extends TestCase
         $user = User::factory()->create();
         $this->actingAs($user)->postJson('/api/push/prefs', ['prefs' => ['dayTime' => '09:15', 'weekly' => false]])->assertOk()
             ->assertJsonPath('prefs.dayTime', '09:15')->assertJsonPath('prefs.weekly', false)->assertJsonPath('prefs.weeklyTime', '19:00');
+    }
+
+    public function test_the_minute_check_reads_the_trainings_only_when_something_can_be_due(): void
+    {
+        $this->actingAs(User::factory()->create())->postJson('/api/push/subscribe', ['subscription' => $this->subscription()])->assertOk();
+        $reads = 0;
+        DB::listen(static function (QueryExecuted $query) use (&$reads): void {
+            $reads += str_contains($query->sql, 'from trainings') ? 1 : 0;
+        });
+        $at = static fn (string $time): CarbonImmutable => CarbonImmutable::parse('2026-12-11 '.$time, 'Europe/Amsterdam');
+
+        app(PushService::class)->tick($at('07:00'));
+        $this->assertSame(0, $reads);
+        app(PushService::class)->tick($at('08:01'));
+        $this->assertGreaterThan(0, $reads);
+        $reads = 0;
+        app(PushService::class)->tick($at('08:02'));
+        $this->assertSame(0, $reads);
     }
 }

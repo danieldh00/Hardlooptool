@@ -1,3 +1,4 @@
+import { isoDay } from './day'
 import { hasDistance, sportOf, type SportKind } from './sport'
 import { Store } from './storage'
 import * as Stats from './stats'
@@ -6,6 +7,8 @@ import { volume } from './strength'
 import * as Workout from './workout'
 import type { FlatStep, Program, Step, StepKind, TrainingRecord } from './workout'
 import * as Zones from './zones'
+
+export { isoDay }
 
 /**
  * Derived data and formatting shared by the screens (the helpers that sat at the top of the legacy
@@ -51,11 +54,6 @@ export const allWorkouts = (): Run[] => Stats.combinedWorkouts(Store.history.all
 /** Days that count as trained in the planning: a run, or any training started from the app. A loose walk does not tick off a planned run. */
 export const trainedDays = (): Set<string> =>
   new Set([...allRuns(), ...Store.history.all().filter((record) => record.trainingId)].map((run) => Stats.dayOf(run.startedAt)))
-
-/** Local calendar day as 'YYYY-MM-DD' (not UTC: late in the evening it would already be "tomorrow"). */
-export function isoDay(date: Date = new Date()): string {
-  return `${String(date.getFullYear())}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-}
 
 export function formatDay(iso: string): string {
   const [year = 0, month = 1, day = 1] = iso.split('-').map(Number)

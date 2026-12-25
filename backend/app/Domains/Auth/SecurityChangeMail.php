@@ -32,7 +32,7 @@ final class SecurityChangeMail extends Mailable implements ShouldQueue
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'Hardlopen: '.$this->change);
+        return new Envelope(subject: 'Workout tracker: '.$this->change);
     }
 
     public function content(): Content
@@ -41,7 +41,7 @@ final class SecurityChangeMail extends Mailable implements ShouldQueue
         $time = e($this->changedAt);
 
         return new Content(htmlString: <<<HTML
-            <p>In Hardlopen is zojuist het volgende gewijzigd: <strong>{$change}</strong> ({$time}).</p>
+            <p>In Workout tracker is zojuist het volgende gewijzigd: <strong>{$change}</strong> ({$time}).</p>
             <p>Was jij dit niet? Draai de noodrem (<code>auth:revoke-sessions</code>) en volg docs/INCIDENT.md.</p>
             HTML);
     }

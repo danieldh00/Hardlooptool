@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 
 import { online, showToast, syncNow } from '@/composables/useAppState'
+import { sportOf } from '@/domain/sport'
 import { Store } from '@/domain/storage'
 import { findPreset, toWatchPlan } from '@/domain/workout'
 
@@ -30,6 +31,9 @@ const href = computed(() => {
   const encoded = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '')
   return `${base}?plan=${encoded}`
 })
+
+/** The server only makes the file for a run (the rest of the format is not known). */
+const isRun = computed(() => sportOf((props.id.startsWith('preset-') ? findPreset(props.id.slice(7)) : Store.trainings.get(props.id)) ?? {}) === 'run')
 
 async function onClick(event: MouseEvent): Promise<void> {
   const link = event.currentTarget as HTMLAnchorElement
@@ -59,6 +63,7 @@ async function onClick(event: MouseEvent): Promise<void> {
 
 <template>
   <a
+    v-if="isRun"
     :class="['btn', { small }]"
     :data-watch="id"
     :href="href"

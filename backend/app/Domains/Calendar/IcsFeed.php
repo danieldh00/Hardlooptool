@@ -2,6 +2,8 @@
 
 namespace App\Domains\Calendar;
 
+use App\Support\Sport;
+use App\Support\Workout\DoneDays;
 use App\Support\Workout\WorkoutText;
 use Carbon\CarbonImmutable;
 
@@ -27,12 +29,7 @@ final class IcsFeed
      */
     public static function build(array $trainings, array $history): string
     {
-        $done = [];
-        foreach ($history as $h) {
-            if (($h['deleted'] ?? false) !== true && is_numeric($h['startedAt'] ?? null) && is_string($h['trainingId'] ?? null)) {
-                $done[$h['trainingId'].'|'.CarbonImmutable::createFromTimestampMs((int) $h['startedAt'], self::TIME_ZONE)->format('Y-m-d')] = true;
-            }
-        }
+        $done = DoneDays::fromHistory($history, self::TIME_ZONE);
         $lines = [
             'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Hardlopen//Planning//NL', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
             'X-WR-CALNAME:Hardlopen', 'X-WR-TIMEZONE:'.self::TIME_ZONE, 'REFRESH-INTERVAL;VALUE=DURATION:PT1H', 'X-PUBLISHED-TTL:PT1H',
@@ -49,7 +46,6 @@ final class IcsFeed
                 if (! is_string($day)) {
                     continue;
                 }
-                $isDone = isset($done["{$id}|{$day}"]);
                 $description = implode("\n", array_filter(['Duur: '.WorkoutText::duration(WorkoutText::totalDuration($items)), 'Opbouw: '.WorkoutText::outline($items), $notes], static fn (string $l): bool => $l !== ''));
                 array_push(
                     $lines,
@@ -58,7 +54,7 @@ final class IcsFeed
                     'DTSTAMP:'.$stamp->format('Ymd\THis\Z'),
                     'DTSTART;VALUE=DATE:'.str_replace('-', '', $day),
                     'DTEND;VALUE=DATE:'.str_replace('-', '', EventPlanner::addDays($day, 1)),
-                    'SUMMARY:'.self::escape(($isDone ? '✅' : '🏃').' '.$name),
+                    'SUMMARY:'.self::escape(EventPlanner::icon(Sport::of($t), $done->has($t, $day)).' '.$name),
                     'DESCRIPTION:'.self::escape($description),
                     'TRANSP:TRANSPARENT',
                     'END:VEVENT',

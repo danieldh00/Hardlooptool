@@ -47,9 +47,9 @@ Bijgewerkt: 2026-12-25.
 
 | Deel | Inhoud | Stand |
 |---|---|---|
-| 1 | Gegevens bewaren: lopende training bij een nieuwe start, ongeldig record in de sync, volle opslag, klok die achterloopt, trainingseditor | in review |
-| 2 | Planning, sporten en tijden: gedaan-status, dag die omslaat, teksten per sport | mee bezig |
-| 3 | Koppelingen en server: Strava, agenda, meldingen, grenzen aan invoer | mee bezig |
+| 1 | Gegevens bewaren: lopende training bij een nieuwe start, ongeldig record in de sync, volle opslag, klok die achterloopt, trainingseditor | klaar |
+| 2 | Planning, sporten en tijden: gedaan-status, dag die omslaat, teksten per sport | klaar |
+| 3 | Koppelingen en server: verversen van Strava-tokens, grenzen aan invoer, ontbrekende bestanden, terugdraaien van een update, bijgewerkte pakketten | klaar |
 
 ## Kaart bij een loopje
 

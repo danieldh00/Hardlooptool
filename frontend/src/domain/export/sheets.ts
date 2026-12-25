@@ -4,7 +4,7 @@
  */
 import * as Analysis from '../analysis'
 import * as Progress from '../progress'
-import { SPORT_NAMES, sportOf } from '../sport'
+import { sportFromProvider, SPORT_NAMES, sportOf } from '../sport'
 import * as Stats from '../stats'
 import type { Activity, HistoryRecord, ProfileRecord, Run } from '../types'
 import * as Workout from '../workout'
@@ -80,7 +80,7 @@ export function buildExportSheets(input: ExportInput): Sheet[] {
     }),
   }
 
-  const runsByKey = new Set(history.map((h) => `${h.trainingId}|${Stats.dayOf(h.startedAt, timeZone)}`))
+  const isDone = Stats.plannedDone(history, timeZone)
   const planned = trainings
     .flatMap((t) => (t.plannedDates ?? []).map((d) => ({ d, t })))
     .sort((a, b) => a.d.localeCompare(b.d) || a.t.name.localeCompare(b.t.name, 'nl'))
@@ -93,7 +93,7 @@ export function buildExportSheets(input: ExportInput): Sheet[] {
       { header: 'Opbouw', width: 50 },
       { header: 'Status', width: 12 },
     ],
-    rows: planned.map(({ d, t }) => [dayMs(d), t.name, Workout.totalDuration(t), Workout.outline(t), runsByKey.has(`${t.id}|${d}`) ? 'Gedaan' : d < day ? 'Niet gedaan' : 'Gepland']),
+    rows: planned.map(({ d, t }) => [dayMs(d), t.name, Workout.totalDuration(t), Workout.outline(t), isDone(t, d) ? 'Gedaan' : d < day ? 'Niet gedaan' : 'Gepland']),
   }
 
   const weeks = Stats.weekSummaries({ history: runs, logged: history, trainings, weeks: 52, today: day, timeZone }).filter((w) => w.runs || w.planned)
@@ -155,10 +155,11 @@ function stravaSheet(activities: Activity[], timeZone: string): Sheet {
       { header: 'Hoogtemeters', type: 'integer', width: 12 },
       { header: 'Gem. hartslag', type: 'integer', width: 13 },
       { header: 'Max. hartslag', type: 'integer', width: 13 },
+      { header: 'Sport', width: 12 },
     ],
     rows: activities.map((a) => {
       const pace = Stats.paceOf(a.distance, a.movingTime)
-      return [wallClockMs(a.startedAt, timeZone), a.name, km(a.distance), a.movingTime, pace ? Math.round(pace) : null, a.elevation, a.avgHr, a.maxHr]
+      return [wallClockMs(a.startedAt, timeZone), a.name, km(a.distance), a.movingTime, pace ? Math.round(pace) : null, a.elevation, a.avgHr, a.maxHr, SPORT_NAMES[sportFromProvider(a.sport || 'Run')]]
     }),
   }
 }

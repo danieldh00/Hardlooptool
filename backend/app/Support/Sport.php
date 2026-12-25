@@ -17,6 +17,31 @@ enum Sport: string
     case Mobility = 'mobility';
     case Other = 'other';
 
+    /** The name in Dutch texts, as SPORT_NAMES in the SPA. */
+    public function label(): string
+    {
+        return match ($this) {
+            self::Run => 'Hardlopen',
+            self::Ride => 'Fietsen',
+            self::Swim => 'Zwemmen',
+            self::Walk => 'Wandelen',
+            self::Hike => 'Hiken',
+            self::Strength => 'Kracht',
+            self::Mobility => 'Mobiliteit',
+            self::Other => 'Overig',
+        };
+    }
+
+    /**
+     * The sport of a stored training or history record; without a (known) sport it is a run.
+     *
+     * @param  array<mixed, mixed>  $record
+     */
+    public static function of(array $record): self
+    {
+        return self::fromClient($record['sport'] ?? null) ?? self::Run;
+    }
+
     /**
      * A valid sport value from a client, or null when absent or unknown.
      */
