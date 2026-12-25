@@ -105,16 +105,6 @@
             "timeout": 10
           }
         ]
-      },
-      {
-        "matcher": "Read|Glob",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/graphify-guard.sh\" read",
-            "timeout": 10
-          }
-        ]
       }
     ],
     "PostToolUse": [

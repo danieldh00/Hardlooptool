@@ -5,48 +5,66 @@ In development proxyt Vite die paden naar `php artisan serve` op poort 8000.
 
 ## Structuur
 
-- `src/api/<onderwerp>.ts`: API-client per domein. Elk antwoord heeft een Zod-schema; types komen uit
-  `z.infer`, nooit los ernaast getypt. Voorbeeld: `src/api/auth.ts`.
+- `src/api/<onderwerp>.ts`: API-client per domein. Elk antwoord heeft een schema uit `zod/mini` (niet het volledige `zod`,
+  dat past niet in het bundelbudget); het type komt uit `z.infer`. Voorbeeld: `src/api/strava.ts`. Op het opstartpad
+  (`auth.ts`) staan kleine eigen guards, zodat daar geen schemabibliotheek laadt.
 - `src/api/http.ts`: gedeelde client (`api.request(pad, { method, body, schema })`). Regelt Sanctum-CSRF
-  (`XSRF-TOKEN` → `X-XSRF-TOKEN`, één retry bij 419) en same-origin cookies. Nooit zelf `fetch` aanroepen.
-  Een 401 (zie hieronder) of een 403 `two_factor_required` meldt de client aan de handler uit
-  `src/router/index.ts` (sessie wissen en naar `/inloggen`, of naar `/instellingen/beveiliging` en de gebruiker op de achtergrond
-  opnieuw ophalen met `resyncSession()`); de fout gaat daarna gewoon door.
-  Een 401 is verwacht (geen sessieverloop) bij `/api/me`, inloggenen uitloggen.
+  (`XSRF-TOKEN` → `X-XSRF-TOKEN`, één retry bij 419) en same-origin cookies. Roep onze API alleen hierlangs
+  aan; losse `fetch` is voor statische bestanden en externe bronnen zoals het weer.
+  Een 401 meldt de client aan de handler in `src/router/index.ts`: sessie wissen en naar `/login`. De fout gaat daarna door naar
+  de aanroeper. Bij `/api/me`, inloggen en uitloggen is een 401 verwacht en gebeurt dat niet.
 - `src/api/errors.ts`: `ApiError` (met Nederlandse `userMessage`), `ApiValidationError` (422, `fieldErrors`)
   en `ApiContractError` (antwoord wijkt af van het schema).
-- `src/session.ts`: ingelogde gebruiker (`session.user`), `refreshSession()`, `resyncSession()` (achtergrond-herlaad na een
-  403, negeert antwoorden van vóór een uitlog), `signOut()`, `safeRedirect()`.
-- `src/router/guard.ts`: routes zijn standaard privé; publiek met `meta: { public: true }`. Hash-routes (`createWebHashHistory`), gelijk aan de oude app (ADR 0012).
+- `src/session.ts`: ingelogde gebruiker (`session.user`), `refreshSession()`, `resyncSession()` (herladen op de
+  achtergrond, negeert antwoorden van vóór een uitlog), `signOut()`, `safeRedirect()`.
+- `src/router/guard.ts`: routes zijn standaard privé; publiek met `meta: { public: true }`. Hash-routes (`createWebHashHistory`).
 - `src/composables/useSubmit.ts`: formulierverzending met `busy`, `error` en `fieldError(veld)` uit 422.
-- `src/views/`: schermen (één per route). `src/components/`: herbruikbare onderdelen.
-- UI: `src/assets/main.css` is de oude `style.css` 1-op-1 (ADR 0012); geen eigen stijl erbij tenzij nodig.
+- `src/composables/useAsk.ts`: `ask()` voor ja/nee-vragen, in plaats van het venster van de browser.
+- `src/domain/`: rekenregels en datamodel zonder Vue (trainingen, loop-engine, coach, statistiek, opslag). Zie de domeinregels in
+  de `CLAUDE.md` in de hoofdmap. `golden.spec.ts` vergelijkt een deel met de oude app.
+- `src/studio/`: tekenmotor voor landschappen en de 3D-atleet (ADR 0024). Gebruik van buiten alleen de Vue-componenten.
+- `src/journey/`: het jaardoel als vlucht over een echte route (ADR 0025).
+- `src/views/`: schermen (één per route). `src/components/`: herbruikbare onderdelen, `src/components/ui/` de basisbouwstenen.
 - Tests naast de code in `__tests__/`. `src/__tests__/fake-api.ts`: `fakeApi(routes)` voor een eigen
   client, `stubFetch(routes)` voor componenten die de gedeelde `api` gebruiken.
 
 ## Regels
 
 - Geen `any`; ESLint `strictTypeChecked` en `vue-tsc` moeten schoon zijn.
-- Visueel werk: eerst een mockup met 3 opties, dan pas bouwen.
 - Teksten in het Nederlands. Tijden tonen in Europe/Amsterdam.
+- Prestatiebudget: hoofdbundel hooguit 50 KB gzip, elke route lazy, zware onderdelen via `defineAsyncComponent`
+  (`docs/PRESTATIE.md`, CI-job `Perf`). Er is bewust geen service worker.
+
+## Vormgeving
+
+Daniël gebruikt de app op een iPhone, dus dat is de eerste maatstaf; daarna 375 en 1440 px. Hij wil een app die er met zorg
+gemaakt uitziet, niet als een standaard gegenereerd ontwerp. Bouw visueel werk gewoon en laat het resultaat zien; een mockup
+vooraf alleen als hij erom vraagt.
+
+- Gebruik de tokens in `src/assets/main.css` (kleur, `--sp-*`, `--page-pad`) en de bouwstenen in `src/components/ui/`. Thema's
+  verschillen alleen in tokens. Donkerblauw met groen; geen paars.
+- Eén letterfamilie, Archivo: gewone breedte om te lezen, smal (`--narrow`) voor namen en getallen.
+- Lijsten staan open met dunne lijnen. Dus geen kaders om elk blok, geen pillen, geen tegels met icoontjes en geen emoji.
+- Teksten zijn kort en gewoon, zonder uitroeptekens. Gebruik woorden en eenheden in plaats van symbolen.
+- Beweging en sport laat je zien met de atleet en de landschappen uit `src/studio/`. Bij "Beperk beweging" staat het beeld stil.
 
 ## Tests
 
 | Soort | Waar | Commando |
 |---|---|---|
 | Unit (Vitest) | `src/**/__tests__/` | `npm test` |
-| E2e, layout, axe (Playwright) | `e2e/` | `npm run test:e2e` |
+| E2e en layout (Playwright) | `e2e/` | `npm run test:e2e` |
 
-- Playwright draait tegen de productiebuild (`vite preview`) op 1440 en 375 px. De API wordt per test
+- Playwright draait tegen de productiebuild (`vite preview`). De API wordt per test
   gemockt (`e2e/support/api-mock.ts`, bezoeker `owner` of `guest`); er is geen
   backend nodig.
-- Nieuwe route? Voeg het scherm toe aan `e2e/support/screens.ts` (met `visitor` als het niet de
-  ingelogde eigenaar is). Dan krijgt het automatisch een
-  layouttest (overflow, overlap, afgekapte tekst, klikdoelen ≥ 24 px; DOM/CSS, geen screenshots) en een
-  axe-controle (WCAG 2.2 AA).
-- Op een PR draaien alleen de gewijzigde schermen; bij gedeelde code (componenten, stijlen, router,
-  testsetup) alle schermen. 's Nachts en op `master` draait de volledige suite (`.github/workflows/e2e.yml`).
+- Nieuwe route? Voeg het scherm toe aan `e2e/support/screens.ts` (met `visitor` als het niet de ingelogde eigenaar is).
+  `screens-smoke.spec.ts` opent dan elk scherm op 1440 px, 375 px en in de iPhone-engine (WebKit), en controleert op fouten,
+  zijwaarts scrollen en de navigatie.
+- Overlap, afgekapte tekst, klikdoelen (minstens 24 px) en axe (WCAG 2.2 AA) draaien **niet** vanzelf per scherm. De
+  controle bestaat wel: `findLayoutProblems` in `e2e/support/layout.ts` en `@axe-core/playwright`. Gebruik ze bij een nieuw of
+  ingrijpend gewijzigd scherm in een eigen spec (voorbeeld: `analysis-map.spec.ts`) of via de subagent `design`.
 - Bewust overlappende elementen (overlays) krijgen `data-layout-ignore`.
 - Een bewust zijwaarts scrollende container (zoals de recordtabel van een bron) krijgt `data-layout-scroll-x`; zonder dat attribuut
   meldt de controle horizontaal scrollen, ook in een verticale scrollzone.
-- Lokaal met een voorgeïnstalleerde Chromium: `PW_CHROMIUM_PATH=/pad/naar/chrome npm run test:e2e`.
+- Lokaal met een voorgeïnstalleerde Chromium: `PW_CHROMIUM_PATH=/pad/naar/chrome npm run test:e2e -- --project desktop-1440 --project mobile-375 --trace off`.

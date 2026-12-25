@@ -2,7 +2,7 @@ import type { Visitor } from './api-mock'
 
 /**
  * Every screen (route) of the SPA, with the view file that renders it and the API mocks it
- * needs. Layout and axe tests run per screen; add a screen here when adding a route.
+ * needs. The smoke test opens every screen in this list; add a screen here when adding a route.
  */
 export interface Screen {
   name: string

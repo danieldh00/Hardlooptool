@@ -1,6 +1,6 @@
 ## Wat en waarom
 
-<!-- Korte omschrijving. Verwijs naar het pakket uit docs/STAND.md (bijv. P0.2). -->
+<!-- Korte omschrijving. Noem de regel in docs/STAND.md als het daar staat. -->
 
 ## Checklist
 

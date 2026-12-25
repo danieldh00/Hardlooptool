@@ -12,7 +12,8 @@ Browser ─ Cloudflare Tunnel ─ VM (Docker)
                                └─ db: PostgreSQL (eigen rol, geen superuser)
 ```
 
-De eigen inlog is de enige poort (ADR 0004). De oude app in `hardlopen/` draait naast deze stack tot de cutover (ADR 0002).
+De eigen inlog is de enige poort (ADR 0004). De oude app in `hardlopen/` staat uit; de code blijft staan tot Daniël akkoord geeft
+op verwijderen (`docs/oude-app.md`).
 
 Docker-inrichting en deploy: `ops/README.md` en ADR 0007. Twee stacks (test volgt `master`, productie volgt releases),
 images uit GHCR, updates via servertaken en een systemd-timer.
@@ -28,7 +29,7 @@ images uit GHCR, updates via servertaken en een systemd-timer.
 
 ## Kernbestanden
 
-Alleen wijzigen na afstemming, één thread tegelijk:
+Eén thread tegelijk. Kijk eerst of een open PR ze ook wijzigt en stem dan af met die thread:
 
 - `backend/bootstrap/app.php`, `backend/bootstrap/providers.php`, `backend/routes/api.php`, `backend/config/*`
 - `backend/database/migrations/*`, `backend/database/laatste-migratie.txt`

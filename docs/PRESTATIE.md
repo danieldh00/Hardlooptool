@@ -40,5 +40,5 @@ moment op, zodat een menuklik niet op het netwerk wacht.
   versie heeft nieuwe bestandsnamen, dus bij een update is niets verouderd. Er is bewust geen service worker: die voegt hier
   niets toe (data staat al offline in `localStorage`) en maakt updates riskanter.
 - `index.html` bevat een skelet van kopbalk en tabbalk met dezelfde klassen als `App.vue`; `app-shell.spec.ts` bewaakt dat de tabs gelijk blijven.
-- Er zijn geen webfonts (systeemlettertypen), dus er valt niets te preloaden.
+- Eén eigen lettertype (Archivo), zelf gehost, met `font-display: swap`: de tekst staat er meteen in een systeemletter.
 - Publieke pagina's buiten de login bestaan niet; de SPA draait alleen achter de login (eis 6 is hier niet van toepassing).

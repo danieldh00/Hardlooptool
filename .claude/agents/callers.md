@@ -1,6 +1,6 @@
 ---
 name: callers
-description: Vindt alle aanroepers en gebruikers van een functie, klasse, route, event of veld, ook indirect (routes, container, Vue-templates). Gebruik vóór je een signatuur, veld of endpoint wijzigt.
+description: Vindt alle aanroepers en gebruikers van een functie, klasse, route, event of veld, ook indirect (routes, container, Vue-templates). Gebruik vóór een wijziging aan een veld, endpoint of functie die op veel plekken of in beide lagen gebruikt wordt; bij één of twee plekken zoek je zelf.
 tools: Read, Grep, Glob
 model: haiku
 ---

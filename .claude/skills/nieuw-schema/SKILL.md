@@ -1,51 +1,41 @@
 ---
 name: nieuw-schema
-description: Regels en werkwijze voor het toevoegen of wijzigen van voorbeeldtrainingen (PRESETS) en meerweekse schema's (PROGRAMS) in hardlopen/frontend/js/workout.js. Gebruik bij elke wijziging aan trainingen of schema's.
+description: Regels voor het toevoegen of wijzigen van voorbeeldtrainingen (PRESETS) en meerweekse schema's (PROGRAMS). Gebruik bij elke wijziging aan ingebouwde trainingen of schema's.
 ---
 
-# Trainingen en schema's in workout.js
+# Ingebouwde trainingen en schema's
 
-## Harde regels
+De bron is `frontend/src/domain/workout.ts`. De backend heeft twee afgeleide kopieën:
 
-- **Hernoem of verwijder nooit een bestaande `presetId`.** Voortgang staat in
-  de geschiedenis als `trainingId = 'preset-<presetId>'` met
-  `completed: true`; een andere id = voortgang kwijt. De test
-  `consistency.test.js` vergelijkt met `test/known-preset-ids.json`.
-- Inhoud van een bestaande training aanpassen mag (duur, notes), de id niet.
-- Nieuwe id's: voeg ze toe aan `hardlopen/backend/test/known-preset-ids.json`
-  (alleen toevoegen, nooit verwijderen).
-- Patroon voor schema-id's: `<schema>-w<week>-t<training>`, bv.
-  `c25k-w3-t1`, `sp5k-w2-t3`.
-- Elke schematraining heeft `notes` (volledige uitleg en techniektips, op het
-  startscherm). Een korte `summary` voor de lijst in de schemakaart is
-  aanbevolen; zonder valt de lijst terug op `notes`.
-- Alle teksten in het Nederlands; spraak gebruikt `stepLabel`/`formatSpoken`,
-  dus labels kort en uitspreekbaar houden.
+| Bestand | Waarvoor |
+|---|---|
+| `backend/app/Domains/Strava/presets.json` | Strava-loopjes automatisch aan een training koppelen |
+| `backend/resources/admin/programs.json` | voortgang per schema in de admin-API |
 
-## Opbouw van een training
+Die zijn ooit gemaakt uit de oude app (`backend/tests/Fixtures/generate-autolink.cjs` en `generate-admin-contract.cjs`). Werk ze
+bij een nieuwe training of een nieuw schema met de hand bij, in dezelfde vorm.
 
-- Stappen via de helpers in `workout.js` (`step(kind, seconden, label)`,
-  `min(n)`), herhaalblokken via `repeat(aantal, stappen)`. Gebruik alleen
-  soorten uit `KINDS` en blijf binnen `LIMITS`; `sanitizeTraining` gooit de
-  rest weg.
-- Elke stapovergang geeft een piep en spraak: vermijd veel stappen korter dan
-  ~30 s. Herstel van 1 min is bewust één stap.
-- Begin met een warming-up en eindig met een cooling-down (wandelen).
+## Wat niet mag
 
-## Nieuw meerweeks schema
+- **Een bestaande `presetId` hernoemen, verwijderen of naar een andere training laten wijzen.** De voortgang bestaat alleen uit
+  loopjes met `trainingId = 'preset-<presetId>'` en `completed: true`; met een ander id is die kwijt. Duur en uitleg van een
+  bestaande training aanpassen mag wel. Een vervallen training verhuist met haar oude inhoud naar `RETIRED_PRESETS`.
+- Een nieuwe indeling van een schema onder de oude id's zetten. Geef die een eigen voorvoegsel, zoals `sp5k2-` naast `sp5k-`.
 
-1. Bouwfunctie naar het voorbeeld van `c25kTraining` / de souplesse-builder.
-2. Voeg een object toe aan `PROGRAMS` met `id`, naam, beschrijving en
-   `trainings` (met `week` en `session`).
-3. Documenteer de bron en aannames (tempo's, doelloper) kort in CLAUDE.md
-   onder "Schema's (PROGRAMS)".
-4. Werk `hardlopen/CHANGELOG.md` bij voor de volgende release.
+## Vorm
+
+- Schema-id's: `<schema>-w<week>-t<training>`, bijvoorbeeld `c25k-w3-t1`.
+- Gebruik de bestaande helpers en soorten (`KINDS`) en blijf binnen `LIMITS`; de validatie weigert de rest.
+- `notes` is de volledige uitleg op het startscherm, `summary` de korte regel in de schemakaart.
+- Labels worden uitgesproken: kort en in gewoon Nederlands.
+- Elke stap geeft een piep en spraak. Vermijd daarom reeksen stappen korter dan ongeveer 30 seconden.
+- Begin met een warming-up en eindig met een cooling-down.
+- Hardloopschema's volgen de Souplessemethode: korte, ontspannen snelle stukken, herstel over dezelfde afstand
+  (`souplesseRecoverySteps`), sessies onder 1,5 uur en standaard twee per week.
+- Zet de bron en de aannames (tempo's, voor welke loper) in codecommentaar bij het schema.
 
 ## Controle
 
-```sh
-cd hardlopen/backend && npm test
-```
-
-Bekijk daarna het schema in de app (startpagina → schemakaart → "Alle
-trainingen") en loop de eerste stappen van één training door.
+`npm test` in `frontend/`. `golden.spec.ts` eist nu dat `PRESETS` en `PROGRAMS` gelijk zijn aan de oude app, dus een toevoeging
+of wijziging laat die test falen. Pas de verwachting dan zo aan dat alle oude `presetId`'s nog bestaan en alleen de bedoelde
+trainingen verschillen; haal de vergelijking niet weg. Draai ook de backend-tests voor Strava en Admin, of volg ze in CI.

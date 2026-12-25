@@ -17,7 +17,7 @@ servertaak die Daniël op de server draait vanaf een vaste commit-SHA.
    - logt elke stap leesbaar
 3. **Geen hostnamen, IP-adressen, gebruikersnamen of geheimen** in het script: de repo is publiek.
    Lees ze uit de serveromgeving (`/etc/...`-bestand of omgevingsvariabelen) en documenteer welke.
-4. Voeg de taak toe aan de afvinklijst in `ops/servertaken/README.md` (en later in de app) met:
+4. Voeg de taak toe aan de afvinklijst in `ops/README.md` met:
    nummer, doel, commit-SHA om te draaien, en de controle achteraf.
 5. Geef Daniël in de PR de exacte aanroep, bijvoorbeeld:
    `git -C /opt/<project> fetch && git -C /opt/<project> checkout <sha> && ops/servertaken/NNNN-....sh`
