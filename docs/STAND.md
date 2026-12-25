@@ -35,7 +35,8 @@ Bijgewerkt: 2026-12-10.
 | 9b | Nieuwe stijl: Coach, Progressie, Geschiedenis, analyse, dagboek, routeplanner, Garmin, toegang, inloggen, vraagvensters | PR 142 |
 | 8b | Calorieën per training: waarde van Strava, anders schatting met gewicht, tijd en snelheid | gemerged (PR 143) |
 | 8c | Geschiedenis: hele rij opent de training, detailscherm voor elke sport | gemerged (PR 144) |
-| 8d | Natuurlijke wandelcyclus voor het lichaam op het Dashboard en de wandelscènes; Pas: voet op de afdruk, meetlijn en leesbare cijfers | deze PR |
+| 8d | Natuurlijke wandelcyclus voor het lichaam op het Dashboard en de wandelscènes; Pas: voet op de afdruk, meetlijn en leesbare cijfers | gemerged (PR 145) |
+| 8e | Gemodelleerde hardloopschoenen voor de atleet | deze PR |
 
 ## Kaart bij een loopje
 
