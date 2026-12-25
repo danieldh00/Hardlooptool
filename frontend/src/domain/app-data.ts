@@ -157,6 +157,9 @@ export function visiblePrograms(selected?: string): Program[] {
   return Workout.PROGRAMS.filter((program) => program.id === active || (selected !== undefined && program.trainings.some((training) => `preset:${training.presetId}` === selected)))
 }
 
+/** Planned days stay this long after they passed, for the week overview (planned vs. done). */
+export const PLANNED_DAYS_KEPT = 56
+
 /**
  * Plans a training (own id, or `preset:<presetId>` which first becomes an own copy) on a day, optionally with a time.
  * Returns the saved record, or null when the training is unknown.
@@ -174,8 +177,7 @@ export function planTraining(ref: string, date: string, time?: string): Training
     }
   } else record = Store.trainings.get(ref)
   if (!record) return null
-  // Days older than 8 weeks are dropped; recent ones stay for the week overview (planned vs. done).
-  const keepFrom = Stats.addDays(isoDay(), -56)
+  const keepFrom = Stats.addDays(isoDay(), -PLANNED_DAYS_KEPT)
   const dates = [...new Set([...(record.plannedDates ?? []).filter((day) => day >= keepFrom), date])].sort()
   // The time (for the shared calendar) only stays for the days that stay.
   const times = Object.fromEntries(Object.entries(record.plannedTimes ?? {}).filter(([day]) => dates.includes(day) && day !== date))

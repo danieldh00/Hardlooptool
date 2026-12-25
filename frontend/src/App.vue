@@ -4,10 +4,10 @@ import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, watch } fro
 import { RouterView, useRoute } from 'vue-router'
 
 import TabBar from '@/components/ui/TabBar.vue'
-import { earlySyncBusy, online, statusText, syncNow, toast, updateStatus } from '@/composables/useAppState'
+import { earlySyncBusy, online, showToast, statusText, syncNow, toast, updateStatus } from '@/composables/useAppState'
 import { athleteUnknown, heightUnknown } from '@/composables/useAthlete'
 import { refreshWhenOutdated } from '@/composables/useFreshBuild'
-import { Store } from '@/domain/storage'
+import { storageFull, Store } from '@/domain/storage'
 import { session } from '@/session'
 
 /**
@@ -48,6 +48,10 @@ watch(
   },
   { immediate: true },
 )
+
+watch(storageFull, (full) => {
+  if (full) showToast('De opslag op dit toestel is vol. Je laatste wijziging is niet bewaard.')
+})
 
 let minuteTimer: ReturnType<typeof setInterval> | undefined
 let buildTimer: ReturnType<typeof setInterval> | undefined

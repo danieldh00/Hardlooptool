@@ -1,4 +1,4 @@
-import type { SportKind } from './sport'
+import { isSport, type SportKind } from './sport'
 import { SPORT_SESSIONS } from './sport-sessions'
 
 // Trainingsmodel: gedeeld tussen de browser (als gewoon <script>, zet
@@ -260,6 +260,7 @@ function sanitizeTraining(raw: unknown): Training {
   // Hoort bij een gegenereerd schema op maat (coach.js): zo kan het schema
   // als geheel worden getoond en verwijderd.
   if (typeof input.planId === 'string' && /^[A-Za-z0-9-]{1,40}$/.test(input.planId)) training.planId = input.planId;
+  if (isSport(input.sport)) training.sport = input.sport;
   const plannedDates = cleanDates(input.plannedDates);
   if (plannedDates.length) training.plannedDates = plannedDates;
   const plannedTimes = cleanTimes(input.plannedTimes, plannedDates);
