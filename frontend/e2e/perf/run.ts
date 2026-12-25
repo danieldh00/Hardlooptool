@@ -89,10 +89,7 @@ const screens = [
   { name: "settings", hash: "#/settings" },
 ];
 /** Screens reachable from the tab bar; these get a menu-click measurement. */
-const menuScreens = [
-  { name: "plan", heading: "Planning" },
-  { name: "settings", heading: "Instellingen" },
-];
+const menuScreens = ["plan", "settings"];
 
 type Metric = "first" | "reload" | "menu";
 interface Sample {
@@ -177,20 +174,24 @@ async function newPage(
   return { page, context, counters };
 }
 
-/** The screen shows its heading (both apps render a heading in `#app`). `expected` is the heading of the target screen; without it `previous` must differ. */
+/**
+ * The screen shows its heading (both apps render a heading in `#app`). After a menu click the address must be `hash`
+ * and the heading must differ from `previous`. The text itself is not checked: it differs per app and may be renamed.
+ */
 async function waitForScreen(
   page: Page,
-  previous: string | null,
-  expected: string | null = null,
+  target: { hash: string; previous: string } | null = null,
 ): Promise<string> {
   const handle = await page.waitForFunction(
-    ({ prev, want }) => {
+    (want) => {
       const heading = document.querySelector<HTMLElement>("#app h1, #app h2");
       const text = (heading?.textContent ?? "").trim();
-      if (want !== null) return text === want ? text : false;
-      return text !== "" && text !== prev ? text : false;
+      if (text === "") return false;
+      if (want === null) return text;
+      const hash = location.hash === "" ? "#/" : location.hash;
+      return hash === want.hash && text !== want.previous ? text : false;
     },
-    { prev: previous, want: expected },
+    target,
     { timeout: 60_000, polling: "raf" },
   );
   return (await handle.jsonValue()) as string;
@@ -213,7 +214,7 @@ async function measure(
       const { page, context, counters } = await newPage(browser, profile);
       let t0 = performance.now();
       await page.goto(`${baseUrl}/${screen.hash}`, { waitUntil: "commit" });
-      await waitForScreen(page, null);
+      await waitForScreen(page);
       push(screen.name, "first", {
         ms: performance.now() - t0,
         requests: counters.requests,
@@ -224,7 +225,7 @@ async function measure(
       counters.bytes = 0;
       t0 = performance.now();
       await page.reload({ waitUntil: "commit" });
-      await waitForScreen(page, null);
+      await waitForScreen(page);
       push(screen.name, "reload", {
         ms: performance.now() - t0,
         requests: counters.requests,
@@ -236,29 +237,26 @@ async function measure(
   for (let run = 0; run < RUNS; run++) {
     const { page, context, counters } = await newPage(browser, profile);
     await page.goto(`${baseUrl}/#/`, { waitUntil: "commit" });
-    let heading = await waitForScreen(page, null);
+    let heading = await waitForScreen(page);
     await page.waitForLoadState("networkidle");
-    for (const { name, heading: expected } of menuScreens) {
+    for (const name of menuScreens) {
       counters.requests = 0;
       counters.bytes = 0;
       const t0 = performance.now();
       await page.locator(`a[href="#/${name}"]:visible`).first().click();
-      const next = await waitForScreen(page, heading, expected);
+      const next = await waitForScreen(page, {
+        hash: `#/${name}`,
+        previous: heading,
+      });
       push(name, "menu", {
         ms: performance.now() - t0,
         requests: counters.requests,
         kb: counters.bytes / 1024,
       });
       await page.waitForLoadState("networkidle");
-      heading = next;
       // Back home for the next click (not measured).
       await page.locator('a[href="#/"]:visible').first().click();
-      await page.waitForFunction(
-        () => location.hash === "#/" || location.hash === "",
-        undefined,
-        { polling: "raf" },
-      );
-      heading = await waitForScreen(page, heading);
+      heading = await waitForScreen(page, { hash: "#/", previous: next });
       await page.waitForLoadState("networkidle");
     }
     await context.close();

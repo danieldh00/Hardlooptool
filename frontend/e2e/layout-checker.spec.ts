@@ -24,6 +24,22 @@ test.describe('layout checker', () => {
     expect((await findLayoutProblems(p)).join('\n')).toContain('overlap:')
   })
 
+  test('compares only text inside a drawing, not shapes drawn over each other', async ({ page: p }) => {
+    const svg = (shapes: string) => page(`<svg width="200" height="100">${shapes}</svg>`)
+    await p.setContent(svg('<rect width="200" height="100"/><path d="M0 0L200 100"/><text x="10" y="40">120</text>'))
+    expect(await findLayoutProblems(p)).toEqual([])
+    await p.setContent(svg('<text x="10" y="40">120 bpm</text><text x="20" y="42">130 bpm</text>'))
+    expect((await findLayoutProblems(p)).join('\n')).toContain('overlap:')
+  })
+
+  test('measures a small link with its stretched click area', async ({ page: p }) => {
+    const row = (css: string) => page(`<style>a { display: block; height: 20px } ${css}</style><div style="position:relative;height:48px"><a href="#x">rij</a></div>`)
+    await p.setContent(row('a::after { content: ""; position: absolute; inset: 0 }'))
+    expect(await findLayoutProblems(p)).toEqual([])
+    await p.setContent(row(''))
+    expect((await findLayoutProblems(p)).join('\n')).toContain('target smaller than 24px')
+  })
+
   test('detects clipped text', async ({ page: p }) => {
     await p.setContent(page('<div style="width:40px;overflow:hidden;white-space:nowrap">een veel te lange tekst</div>'))
     expect((await findLayoutProblems(p)).join('\n')).toContain('clipped content')

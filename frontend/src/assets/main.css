@@ -79,6 +79,8 @@ body {
 }
 
 a { color: var(--accent); }
+/* Only for screen readers. The parent needs a position, or the text ends up at the top of the page. */
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 h2 { font-family: var(--font-display); font-stretch: var(--narrow); font-weight: 640; font-size: 1.7rem; line-height: 1.1; margin: 2.4rem 0 .7rem; text-wrap: balance; }
 h3 { font-family: var(--font-display); font-stretch: var(--narrow); font-weight: 640; font-size: 1.28rem; line-height: 1.2; margin: 0; }
@@ -686,7 +688,7 @@ section > h2:first-child, .list-head h2 { margin-top: 0; }
 .streak { margin: 0; color: var(--muted); }
 .streak strong { font-weight: 600; color: var(--text); }
 .week-columns { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; height: 170px; margin-top: 12px; }
-.week-columns button { display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; gap: 6px; min-width: 0; height: 100%; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: .92rem; font-weight: 600; text-align: center; cursor: pointer; }
+.week-columns button { position: relative; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; gap: 6px; min-width: 0; height: 100%; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: .92rem; font-weight: 600; text-align: center; cursor: pointer; }
 .week-columns b { min-height: 1.3em; font-size: .85rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .week-columns i { flex: 0 1 auto; min-height: 1px; background: color-mix(in srgb, var(--text) 24%, var(--bg)); transform-origin: bottom; animation: bar-in .5s cubic-bezier(.2, .8, .3, 1) backwards; transition: background .2s; }
 .week-columns button[aria-pressed='true'] { color: var(--text); }
@@ -803,7 +805,7 @@ form.card.log-form, .coach form.card { padding: 0; background: none; }
 .route-map { border-radius: var(--radius); }
 main.stage-top > .login:not(.scene) { width: 100%; max-width: 460px; margin: 0 auto; gap: 14px; }
 .scene.login-scene { height: 48vh; height: 48svh; }
-.period { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--sp-5); }
+.period { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; justify-content: space-between; margin-bottom: var(--sp-5); }
 .period .sport-filter { margin: 0; padding: 0; box-shadow: none; }
 .ask { z-index: 60; }
 .ask p { margin: 0 0 20px; font-size: 1.08rem; line-height: 1.45; }
