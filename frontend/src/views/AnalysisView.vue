@@ -145,7 +145,8 @@ async function load(): Promise<void> {
     loading.value = false
   }
 }
-watch(id, () => void load(), { immediate: true })
+// Also when the training itself arrives later: on a first start the screen can be ahead of the sync.
+watch([id, () => run.value?.activity?.id], () => void load(), { immediate: true })
 
 // ---- analysis ----
 const own = computed(() => (run.value ? plannedStepsFor(run.value) : null))

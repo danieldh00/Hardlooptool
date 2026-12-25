@@ -18,7 +18,8 @@ for (const screen of screens) {
     await page.waitForLoadState('networkidle')
 
     expect(errors).toEqual([])
-    const sideways = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    // `#app` cuts off what is too wide, so look inside it as well.
+    const sideways = await page.evaluate(() => Math.max(...[document.documentElement, document.getElementById('app')].map((el) => (el ? el.scrollWidth - el.clientWidth : 0))))
     expect(sideways, 'page scrolls sideways').toBeLessThanOrEqual(1)
 
     const nav = page.getByRole('navigation').first()

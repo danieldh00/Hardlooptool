@@ -40,7 +40,8 @@ export async function findLayoutProblems(page: Page): Promise<string[]> {
     }
     // Screen-reader-only text (`.visually-hidden`) is clipped to 1px on purpose.
     const ignored = (el: Element): boolean => el.closest('[data-layout-ignore], .visually-hidden') !== null
-    const clipsX = (node: Element): boolean => ['hidden', 'clip'].includes(getComputedStyle(node).overflowX)
+    // `#app` clips as a safety net on phones; what sticks out of it is still a mistake.
+    const clipsX = (node: Element): boolean => node.id !== 'app' && ['hidden', 'clip'].includes(getComputedStyle(node).overflowX)
     /**
      * Whether an ancestor (below body) legitimately takes over the horizontal check: an opted-in scroller, or a
      * clipping box. Computed style cannot tell an intended sideways scroller from a vertical scroll area
