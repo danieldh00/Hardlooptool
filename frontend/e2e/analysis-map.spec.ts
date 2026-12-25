@@ -14,7 +14,7 @@ const track = seconds.map((s): [number, number] => {
 for (const hasGps of [true, false]) {
   test(hasGps ? 'opens the map with the run' : 'has no map for a run without GPS', async ({ page }) => {
     const startedAt = Date.now() - 86_400_000
-    const activity = { id: 'strava-1', updatedAt: 1, name: 'Avondloop', sport: 'Run', source: 'strava', startedAt, distance: 4500, movingTime: 1500, elapsedTime: 1500, detail: 'ok' }
+    const activity = { id: 'strava-1', updatedAt: 1, name: 'Avondloop', sport: hasGps ? 'Ride' : 'Run', source: 'strava', startedAt, distance: 4500, movingTime: 1500, elapsedTime: 1500, detail: 'ok' }
     await mockApi(page)
     await page.route('**/tile.openstreetmap.org/**', (route) => route.abort())
     await page.route('**/api/sync', (route) => route.fulfill({ json: { trainings: [], history: [], profile: [], activities: [activity] } }))
@@ -23,7 +23,9 @@ for (const hasGps of [true, false]) {
     )
     await page.goto('/#/history')
     await page.getByText('Avondloop').first().waitFor()
-    await page.goto('/#/analyse/strava-1')
+    // One tap anywhere on the row opens the training.
+    await page.locator('.history li').first().click({ position: { x: 12, y: 12 } })
+    await expect(page).toHaveURL(/\/analyse\/strava-1/)
 
     await expect(page.getByText('Laatste kilometer versneld.')).toBeVisible()
     await expect(page.locator('.route-map polyline')).toHaveCount(hasGps ? 1 : 0)
@@ -36,3 +38,17 @@ for (const hasGps of [true, false]) {
     }
   })
 }
+
+test('returns to the same spot in the history', async ({ page }) => {
+  const activities = Array.from({ length: 40 }, (_, i) => ({ id: `strava-${String(i)}`, updatedAt: 1, name: `Rit ${String(i)}`, sport: 'Ride', source: 'strava', startedAt: Date.now() - i * 86_400_000, distance: 20_000, movingTime: 3000, elapsedTime: 3000, detail: 'none' }))
+  await mockApi(page)
+  await page.route('**/api/sync', (route) => route.fulfill({ json: { trainings: [], history: [], profile: [], activities } }))
+  await page.route('**/api/activities/*/detail', (route) => route.fulfill({ json: { activity: activities[30], streams: null } }))
+  await page.goto('/#/history')
+  const row = page.locator('.history li').nth(30)
+  await row.click()
+  const title = page.getByRole('heading', { name: 'Rit 30' })
+  await expect(title).toBeInViewport()
+  await page.getByRole('link', { name: 'Geschiedenis' }).first().click()
+  await expect(row).toBeInViewport()
+})
