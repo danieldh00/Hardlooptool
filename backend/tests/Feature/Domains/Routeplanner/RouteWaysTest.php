@@ -130,12 +130,12 @@ final class RouteWaysTest extends TestCase
         $this->assertSame(7, $response->json('ways.0.id'));
     }
 
-    public function test_without_cache_and_without_overpass_the_answer_is_502(): void
+    public function test_without_cache_and_without_overpass_the_answer_is_424(): void
     {
         $this->signIn();
         Http::fake(['*' => Http::response('down', 503)]);
 
-        $this->getJson(self::QUERY)->assertStatus(502)->assertJson(['error' => 'overpass_unavailable']);
+        $this->getJson(self::QUERY)->assertStatus(424)->assertJson(['error' => 'overpass_unavailable']);
     }
 
     public function test_an_old_tile_is_refreshed_and_kept_when_overpass_is_down(): void
@@ -163,8 +163,8 @@ final class RouteWaysTest extends TestCase
         config(['routeplanner.budget_seconds' => 0.001]);
         Http::fake(['*' => Http::response($this->overpass())]);
 
-        // Budget gone before the first tile: nothing fetched, so a plain 502.
-        $this->getJson(self::QUERY)->assertStatus(502);
+        // Budget gone before the first tile: nothing fetched, so a plain 424.
+        $this->getJson(self::QUERY)->assertStatus(424);
 
         // Enough budget for tiles to be fetched, but Overpass fails after the first one: 202 with what is still missing.
         config(['routeplanner.budget_seconds' => 35]);

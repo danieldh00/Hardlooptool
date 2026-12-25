@@ -75,6 +75,8 @@ pass "previous images are tagged locally for rollback"
 
 touch "$FAKE_STATE/fail"; if run --force; then fail "forced broken must fail"; fi
 grep -q 'sha256:aaa' "$STACK_DIR/images.prev.env" || fail "prev kept";
+grep -q 'sha256:bbb' "$STACK_DIR/images.env" || fail "a failure without new images must not go back to an older version"
+if run; then fail "the failure must stay visible"; fi
 rm "$FAKE_STATE/fail"; pass "--force on the same digests keeps the previous good version"
 
 # A previous image that is already gone locally must not break or even warn the update; it is only logged.

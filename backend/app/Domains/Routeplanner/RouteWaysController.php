@@ -28,7 +28,8 @@ final class RouteWaysController
         try {
             $result = $tiles->ways($covering);
         } catch (RuntimeException) {
-            return new JsonResponse(['error' => 'overpass_unavailable', 'message' => 'Wegenkaart tijdelijk niet beschikbaar, probeer het zo opnieuw.'], 502);
+            // Not 502: a proxy in front of the app replaces the body of that, and with it the message.
+            return new JsonResponse(['error' => 'overpass_unavailable', 'message' => 'Wegenkaart tijdelijk niet beschikbaar, probeer het zo opnieuw.'], 424);
         }
 
         if ($result['missing'] > 0) {

@@ -23,8 +23,8 @@ final class ActivityCleaner
             return $meta + ['deleted' => true];
         }
 
-        $startedAt = JsCompat::number($input['startedAt'] ?? null);
-        if (! is_finite($startedAt) || $startedAt <= 0) {
+        $startedAt = RecordMeta::moment($input['startedAt'] ?? null);
+        if ($startedAt === null) {
             throw new InvalidRecord('Ongeldige starttijd');
         }
         $gearId = $input['gearId'] ?? null;
@@ -36,7 +36,7 @@ final class ActivityCleaner
             'source' => ($input['source'] ?? null) === 'health' ? 'health' : 'strava',
             'name' => JsCompat::text(JsCompat::truthy($input['name'] ?? null) ? $input['name'] : 'Loopje', 120) ?: 'Loopje',
             'sport' => JsCompat::text($input['sport'] ?? null, 30) ?: 'Run',
-            'startedAt' => (int) floor($startedAt + 0.5),
+            'startedAt' => $startedAt,
             'distance' => self::whole($input['distance'] ?? null),
             'movingTime' => self::whole($input['movingTime'] ?? null),
             'elapsedTime' => self::whole($input['elapsedTime'] ?? null),
