@@ -15,7 +15,7 @@ import FormField from '@/components/ui/FormField.vue'
 import HintText from '@/components/ui/HintText.vue'
 import SelectField from '@/components/ui/SelectField.vue'
 import SheetPanel from '@/components/ui/SheetPanel.vue'
-import ScreenScene from '@/components/ScreenScene.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
 import StatTile from '@/components/ui/StatTile.vue'
 import { isOnline, showToast, syncNow } from '@/composables/useAppState'
 import { useSetting } from '@/composables/useSetting'
@@ -184,7 +184,7 @@ function submitPlan(mode: 'preview' | 'create'): void {
   weeks.value = generated
 }
 
-const weekRest = (week: Coach.PlanWeek): string => ` · ${Coach.PHASE_LABELS[week.phase]}${week.recovery ? ' · herstelweek' : ''} · ${String(week.minutes)} min`
+const weekRest = (week: Coach.PlanWeek): string => `, ${Coach.PHASE_LABELS[week.phase]}${week.recovery ? ', herstelweek' : ''}, ${String(week.minutes)} min`
 const sessionName = (name: string): string => name.split(': ').slice(1).join(': ')
 const sessionTargets = (session: Workout.Training): string[] => [...new Set(Workout.flatten(session as never).map((step) => step.target).filter(Boolean))] as string[]
 const sessionCount = computed(() => (weeks.value ?? []).reduce((total, week) => total + week.sessions.length, 0))
@@ -199,14 +199,15 @@ async function removePlan(id: string): Promise<void> {
 
 <template>
   <section class="coach">
-    <ScreenScene
-      sport="run"
-      :title="predicted5k ? Workout.formatDuration(predicted5k) : 'Coach'"
-      :effort="0.8"
-    >
-      {{ predicted5k ? `Jouw 5 km, VDOT ${vdotText(data.vdot ?? 0)}` : 'Vul een wedstrijd of tijdrit in voor je tempo\'s' }}
-      <strong>Coach</strong>
-    </ScreenScene>
+    <PageHeader title="Coach" />
+    <p class="figure">
+      <template v-if="predicted5k">
+        <strong>{{ Workout.formatDuration(predicted5k) }}</strong> op 5 km, VDOT {{ vdotText(data.vdot ?? 0) }}
+      </template>
+      <template v-else>
+        Vul een wedstrijd of tijdrit in voor je tempo's.
+      </template>
+    </p>
     <div class="plan-open">
       <AppButton
         variant="primary"
@@ -314,7 +315,7 @@ async function removePlan(id: string): Promise<void> {
         </li>
       </ul>
       <HintText>
-        Souplesse: snel maar ontspannen, herstel over dezelfde afstand (200 m snel, 200 m herstel: eerst ~20 s wandelen, dan dribbelen). Verzuren is niet de bedoeling. Een stap met een doeltempo toont en noemt dit tempo tijdens het lopen.
+        Loop snel maar ontspannen en herstel over dezelfde afstand: 20 seconden wandelen, dan dribbelen.
       </HintText>
       <details class="more">
         <summary>Klassieke zones (Daniels)</summary>
@@ -420,7 +421,7 @@ async function removePlan(id: string): Promise<void> {
       <h2>Belasting</h2>
       <LoadLine />
       <HintText>
-        Zwaarte × minuten per loopje. De verhouding vergelijkt de afgelopen week met je gemiddelde van 4 weken: tussen 0,8 en 1,3 is veilig opbouwen, boven 1,5 neemt de kans op blessures duidelijk toe.
+        Zwaarte maal minuten, deze week tegen je gemiddelde van vier weken. Tussen 0,8 en 1,3 bouw je veilig op, boven 1,5 wordt de kans op blessures groter.
       </HintText>
     </section>
 
@@ -431,7 +432,7 @@ async function removePlan(id: string): Promise<void> {
       @submit.prevent
     >
       <HintText>
-        Een schema naar je wedstrijd volgens de Souplessemethode: korte intervallen (~200/400 m) en om de week een wisselduurloop of ~800-1000 m, elke 4e week rustiger en afbouwen voor de wedstrijd. Geen lange langzame duurlopen. De trainingen komen in je planning, met doeltempo's uit je niveau.
+        Korte intervallen van 200 en 400 m, om de week een wisselduurloop of 800 tot 1000 m. Elke vierde week is rustiger. De trainingen komen met jouw tempo's in je planning.
       </HintText>
       <SelectField
         v-model="plan.goalDistance"
@@ -504,7 +505,7 @@ async function removePlan(id: string): Promise<void> {
             </div>
           </details>
           <HintText>
-            {{ sessionCount }} trainingen. Tevreden? Tik op Inplannen.
+            {{ sessionCount }} trainingen.
           </HintText>
         </template>
       </div>
@@ -521,7 +522,7 @@ async function removePlan(id: string): Promise<void> {
       >
         <div>
           <strong>{{ item.name }}</strong>
-          <HintText as="span">{{ item.finished }}/{{ item.count }} gedaan · {{ formatDay(item.first ?? '') }} – {{ formatDay(item.last ?? '') }}<template v-if="item.next"> · volgende: {{ formatDay(item.next.d) }}</template></HintText>
+          <HintText as="span">{{ item.finished }}/{{ item.count }} gedaan, {{ formatDay(item.first ?? '') }} – {{ formatDay(item.last ?? '') }}<template v-if="item.next">, volgende: {{ formatDay(item.next.d) }}</template></HintText>
         </div>
         <AppButton
           variant="danger"

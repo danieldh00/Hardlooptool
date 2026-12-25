@@ -83,13 +83,13 @@ export function lowCadence(tall: number | null): number {
 export function stepAdvice(stats: StepStats, walking: boolean, tall: number | null = null): StepAdvice {
   const { cadence, length, speed, perKm } = stats
   if (walking) {
-    if (cadence >= WALKING_GOAL) return { cadence, length, title: 'Flink tempo.', text: `Met ${String(cadence)} stappen per minuut wandel je stevig door. Houd dit vast.` }
+    if (cadence >= WALKING_GOAL) return { cadence, length, title: 'Stevig doorgewandeld', text: `Met ${String(cadence)} stappen per minuut wandel je stevig door. Houd dit vast.` }
     // Same step, quicker: that is how walking gets faster.
     const goal = Math.min(WALKING_GOAL, cadence + 8)
-    return { cadence: goal, length, title: 'Lekker tempo.', text: `Je zet ${String(cadence)} stappen per minuut. Wil je er meer uithalen? Ga naar ${String(goal)} en houd je pas even lang. Je armen geven het ritme aan.` }
+    return { cadence: goal, length, title: 'Het kan iets vlugger', text: `Je zet ${String(cadence)} stappen per minuut. Ga naar ${String(goal)} en houd je pas even lang. Je armen geven het ritme aan.` }
   }
   if (cadence >= lowCadence(tall)) {
-    return { cadence, length, title: 'Zo houden.', text: `${String(cadence)} stappen per minuut past goed bij dit tempo${tall === null ? '' : ' en je lengte'}. Sneller worden komt nu uit kracht in je afzet; je pas wordt dan vanzelf langer.` }
+    return { cadence, length, title: `${String(cadence)} is een goede maat`, text: `${String(cadence)} stappen per minuut past bij dit tempo${tall === null ? '' : ' en je lengte'}. Sneller worden komt nu uit kracht in je afzet; je pas wordt dan vanzelf langer.` }
   }
   const goal = Math.round(cadence * 1.05)
   const shorter = Math.round((length - (speed * 60) / goal) * 100)
@@ -99,7 +99,7 @@ export function stepAdvice(stats: StepStats, walking: boolean, tall: number | nu
   return {
     cadence: goal,
     length: (speed * 60) / goal,
-    title: 'Iets vlugger, iets korter.',
+    title: 'Iets vlugger, iets korter',
     text: `Ga naar ${String(goal)} stappen per minuut in hetzelfde tempo. Je pas wordt ${String(shorter)} cm korter en je voet landt dichter onder je lichaam. Dat scheelt belasting op je knieën en heupen.${fade}`,
   }
 }

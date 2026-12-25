@@ -46,7 +46,7 @@ const plan = computed(() => {
         </div>
       </div>
       <p v-else>
-        <strong>Schema afgerond!</strong>
+        Je hebt het hele schema gedaan.
       </p>
     </template>
     <p

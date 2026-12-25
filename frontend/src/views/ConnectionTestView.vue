@@ -140,11 +140,11 @@ async function testToken(): Promise<void> {
       </AppCard>
       <AppCard>
         <p class="small">
-          App-versie <strong>{{ info.appVersion }}</strong> · contract <strong>{{ info.contractVersion }}</strong>
+          App-versie <strong>{{ info.appVersion }}</strong>, contract <strong>{{ info.contractVersion }}</strong>
         </p>
         <p class="small">
           Dashboard laatst gesynct: <strong>{{ when(info.lastSyncAt) }}</strong><br>
-          API laatst gebruikt: {{ when(info.lastUsedAt) }} · actieve tokens: {{ info.activeTokens }}<template v-if="info.envTokens.length"> (+ {{ info.envTokens.length }} uit serverconfiguratie)</template>
+          API laatst gebruikt: {{ when(info.lastUsedAt) }}, actieve tokens: {{ info.activeTokens }}<template v-if="info.envTokens.length"> (+ {{ info.envTokens.length }} uit serverconfiguratie)</template>
         </p>
       </AppCard>
       <h3>Gepubliceerde collecties</h3>

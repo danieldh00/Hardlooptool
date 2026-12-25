@@ -1,12 +1,9 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
 
-import AppIcon from './AppIcon.vue'
-
 /** Bottom navigation: the active tab is highlighted. */
 export interface TabItem {
   to: string
-  icon: string
   label: string
   name: string
 }
@@ -25,7 +22,7 @@ defineProps<{ tabs: readonly TabItem[]; active: string }>()
       :class="{ active: active === tab.name }"
       :aria-current="active === tab.name ? 'page' : undefined"
     >
-      <span aria-hidden="true"><AppIcon :name="tab.icon" /></span>{{ tab.label }}
+      {{ tab.label }}
     </RouterLink>
   </nav>
 </template>

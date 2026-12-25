@@ -11,7 +11,7 @@ import { computed, ref } from 'vue'
 
 import AppButton from '@/components/ui/AppButton.vue'
 import SheetPanel from '@/components/ui/SheetPanel.vue'
-import ScreenScene from '@/components/ScreenScene.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
 import SportFilter from '@/components/SportFilter.vue'
 import WeekOverview from '@/components/WeekOverview.vue'
 import { calories, caloriesText } from '@/composables/useAthlete'
@@ -32,7 +32,6 @@ const items = computed(() => {
 const shown = computed(() => (sport.value ? items.value.filter((run) => run.sport === sport.value) : items.value))
 const sports = computed(() => SPORTS.filter((kind) => items.value.some((run) => run.sport === kind)))
 
-const latest = computed<SportKind>(() => (items.value[0] ? sportOf(items.value[0]) : 'run'))
 const yearText = computed(() => {
   const own = shown.value.filter((run) => new Date(run.startedAt).getFullYear() === new Date().getFullYear())
   const km = own.reduce((sum, run) => sum + (run.distance ?? 0), 0) / 1000
@@ -63,13 +62,10 @@ async function remove(id: string): Promise<void> {
 
 <template>
   <section>
-    <ScreenScene
-      :sport="sport ?? latest"
-      title="Geschiedenis"
-    >
-      Dit jaar
-      <strong>{{ yearText }}</strong>
-    </ScreenScene>
+    <PageHeader title="Geschiedenis" />
+    <p class="lead">
+      {{ yearText }} dit jaar
+    </p>
     <div class="head-actions">
       <AppButton
         variant="primary"
@@ -130,11 +126,11 @@ async function remove(id: string): Promise<void> {
               <span
                 v-if="run.rpe"
                 :class="['chip', 'rpe-chip', `rpe-${String(run.rpe)}`]"
-              >Zwaarte {{ run.rpe }}</span>
+              >zwaarte {{ run.rpe }}</span>
               <ChipTag
                 v-if="run.painArea"
                 class="pain-chip"
-              >{{ painLabel(run.painArea) }} {{ run.painLevel }}/10</ChipTag>
+              >{{ painLabel(run.painArea).toLowerCase() }} {{ run.painLevel }}/10</ChipTag>
             </span>
             <span
               v-if="run.note"

@@ -82,7 +82,7 @@ const story = computed(() => {
   return `Je ${MUSCLES[heaviest.value].name} zijn het zwaarst belast. ${advice(top)}`.replace('Je romp zijn', 'Je romp is')
 })
 function advice(load: number): string {
-  return load > 0.7 ? 'Spaar die vandaag.' : load > 0.4 ? 'Neem de tijd om warm te worden.' : 'Klaar voor een nieuwe prikkel.'
+  return load > 0.7 ? 'Spaar die vandaag.' : load > 0.4 ? 'Neem de tijd om warm te worden.' : 'Die kan weer wat hebben.'
 }
 
 const start = weekStart(today)
@@ -125,7 +125,7 @@ const form = computed(() => {
     fitness: path((i) => days[i]?.fitness ?? 0),
     fatigue: path((i) => days[i]?.fatigue ?? 0),
     end: H - (last.fitness / high) * (H - 8),
-    title: first.fitness < 4 ? 'Je bouwt conditie op' : change > 4 ? `Je conditie is ${change}% hoger dan 12 weken terug` : change < -4 ? `Je conditie is ${-change}% lager dan 12 weken terug` : 'Je conditie is stabiel',
+    title: first.fitness < 4 ? 'Conditie, 12 weken' : change > 4 ? `Je conditie is ${change}% hoger dan 12 weken terug` : change < -4 ? `Je conditie is ${-change}% lager dan 12 weken terug` : 'Je conditie is stabiel',
   }
 })
 const fiveKm = computed(() => {
@@ -134,10 +134,10 @@ const fiveKm = computed(() => {
 })
 
 const STAGES = [
-  { key: 'deep', name: 'Diep', color: '#3f74e8' },
-  { key: 'rem', name: 'Rem', color: '#4fc3e8' },
-  { key: 'light', name: 'Licht', color: '#b8c4d2' },
-  { key: 'awake', name: 'Wakker', color: '#ff9a7a' },
+  { key: 'deep', name: 'Diep', color: '#4d7bb5' },
+  { key: 'rem', name: 'Rem', color: '#8bb9cf' },
+  { key: 'light', name: 'Licht', color: '#c9d3d4' },
+  { key: 'awake', name: 'Wakker', color: '#ee8d5b' },
 ] as const
 const hours = (value: number): string => `${Math.floor(value)}:${String(Math.round((value % 1) * 60)).padStart(2, '0')}`
 </script>
@@ -269,29 +269,23 @@ const hours = (value: number): string => `${Math.floor(value)}:${String(Math.rou
       </section>
 
       <section class="dash-more">
-        <h2>Verder kijken</h2>
         <ListRow
           to="/progress"
-          icon="chart"
-          title="Progressie"
-          hint="Records en tempo bij gelijke hartslag"
+          title="Records en progressie"
         />
         <ListRow
           to="/history"
-          icon="history"
-          title="Geschiedenis"
-          hint="Alle trainingen en je dagboek"
+          title="Alle trainingen"
         />
         <ListRow
           to="/garmin"
-          icon="activity"
           title="Garmin"
-          :hint="garmin ? 'Slaap, HRV en stress per dag' : 'Koppel je horloge voor slaap en hartslag'"
+          :hint="garmin ? 'slaap, HRV, stress' : 'horloge koppelen'"
         />
       </section>
     </div>
     <p class="dash-note">
-      Belasting, frisheid en conditie zijn een schatting uit de duur en zwaarte van je trainingen.
+      Geschat uit de duur en zwaarte van je trainingen.
     </p>
   </div>
 </template>

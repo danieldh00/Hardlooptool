@@ -34,6 +34,7 @@ const steps = computed(() => (choice.value ? flatten(choice.value.training) : []
     :sport="sport"
     :title="title"
   >
+    <SportPicker v-model="sport" />
     <div
       v-if="choice"
       class="today-plan"
@@ -70,6 +71,5 @@ const steps = computed(() => (choice.value ? flatten(choice.value.training) : []
     >
       Start
     </RouterLink>
-    <SportPicker v-model="sport" />
   </SceneStage>
 </template>

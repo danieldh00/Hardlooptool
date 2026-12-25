@@ -1,4 +1,5 @@
-import { athlete, clamp, hash, hex, lerp, one, palette, POSES, smooth, TAU, walkReach, type SceneState } from './engine.js'
+import { athlete, clamp, lerp, one, palette, POSES, smooth, TAU, walkReach, type SceneState } from './engine.js'
+import { drawHeath, MORNING } from './heath'
 import { newScene } from './scene'
 import { applyStature, type Stature } from './stature'
 
@@ -34,7 +35,7 @@ export function createStride(first: StrideGoal): Stride {
   scene.scroll = 0
   scene.yaw = 0.26
   scene.nopack = true
-  scene.pal = { ...palette(one(0)), s1: hex('#ff9d7a'), s2: hex('#7ab4ff'), sun: hex('#ffd9a8') }
+  scene.pal = palette(one(0))
   const reachOf = (goal: StrideGoal): number => (goal.walking ? 0.3 : goal.overstride ? 0.34 : 0.27)
   const now = { cadence: first.cadence, length: first.length, reach: reachOf(first) }
   let prints: Print[] = []
@@ -42,52 +43,14 @@ export function createStride(first: StrideGoal): Stride {
   const shift = { near: 0, far: 0 }
   const stride: Stride = { now, pulse: 0, scene, draw, stature: { tall: null, inseam: null } }
 
-  function stadium(c: CanvasRenderingContext2D, width: number, height: number, gy: number, u: number, still: boolean): void {
-    const sky = c.createLinearGradient(0, 0, 0, gy)
-    sky.addColorStop(0, '#0b1d3f')
-    sky.addColorStop(0.55, '#2d5a94')
-    sky.addColorStop(0.86, '#f2a187')
-    sky.addColorStop(1, '#ffd3a1')
-    c.fillStyle = sky
-    c.fillRect(0, 0, width, gy)
-    const horizon = gy - 0.34 * u
-    c.fillStyle = '#13264c'
-    c.fillRect(0, horizon - 0.62 * u, width, 0.66 * u)
-    // The crowd: rows of heads that hop now and then.
-    const far = scene.scroll * 0.3 * u
-    const gap = 0.15 * u
-    for (let row = 0; row < 4; row += 1) {
-      for (let i = Math.floor(far / gap) - 1; i * gap - far < width + gap; i += 1) {
-        const z = hash(i * 7 + row * 131)
-        if (z < 0.3) continue
-        const hop = still ? 0 : Math.max(0, Math.sin(scene.t * 5 + z * 40)) * (z > 0.8 ? 0.03 : 0.008) * u
-        c.fillStyle = z > 0.86 ? '#ff6b4a' : z > 0.74 ? '#ffd23f' : z > 0.6 ? '#8fb8e8' : '#33538a'
-        c.beginPath()
-        c.arc(i * gap - far + ((row % 2) * gap) / 2, horizon - 0.53 * u + row * 0.15 * u - hop, 0.042 * u, 0, TAU)
-        c.fill()
-      }
-    }
-    // The numbers stand on the left: keep the crowd quiet there.
-    const calm = c.createLinearGradient(0, 0, width * 0.62, 0)
-    calm.addColorStop(0, '#0f2248')
-    calm.addColorStop(0.62, '#0f2248e0')
-    calm.addColorStop(1, '#0f224800')
-    c.fillStyle = calm
-    c.fillRect(0, horizon - 0.62 * u, width * 0.62, 0.66 * u)
-    c.fillStyle = '#0a1630'
-    c.fillRect(0, horizon + 0.02 * u, width, 0.34 * u)
-    const board = 2.6 * u
-    const near = scene.scroll * u * 0.8
-    for (let i = Math.floor(near / board) - 1; i * board - near < width + board; i += 1) {
-      c.fillStyle = ['#1f7a63', '#e9a23b', '#255c9e'][((i % 3) + 3) % 3] ?? '#1f7a63'
-      c.fillRect(i * board - near, horizon + 0.1 * u, board - 0.04 * u, 0.2 * u)
-    }
+  function track(c: CanvasRenderingContext2D, width: number, height: number, gy: number, u: number): void {
+    drawHeath(c, { width, foot: gy - 0.1 * u, metre: u, run: scene.scroll }, MORNING)
     const top = gy - 0.1 * u
-    const track = c.createLinearGradient(0, top, 0, height)
-    track.addColorStop(0, '#c94532')
-    track.addColorStop(0.3, '#e0523a')
-    track.addColorStop(1, '#8c2526')
-    c.fillStyle = track
+    const lanes = c.createLinearGradient(0, top, 0, height)
+    lanes.addColorStop(0, '#a34a38')
+    lanes.addColorStop(0.3, '#b45742')
+    lanes.addColorStop(1, '#7c3229')
+    c.fillStyle = lanes
     c.fillRect(0, top, width, height - top)
     c.fillStyle = '#fff2df'
     for (const [y, h] of [
@@ -104,13 +67,13 @@ export function createStride(first: StrideGoal): Stride {
       const y = gy + (print.near ? 0.04 : -0.035) * u
       const age = scene.t - print.t
       if (age >= 0 && age < 0.7) {
-        c.strokeStyle = `rgba(255,226,140,${(1 - age / 0.7) * 0.9})`
+        c.strokeStyle = `rgba(244,234,210,${(1 - age / 0.7) * 0.9})`
         c.lineWidth = 0.02 * u
         c.beginPath()
         c.ellipse(x, y, (0.1 + age * 0.5) * u, (0.03 + age * 0.15) * u, 0, 0, TAU)
         c.stroke()
       }
-      c.fillStyle = print.near ? '#ffd23f' : '#ffe9ad'
+      c.fillStyle = print.near ? '#f4ead2' : '#e2cfb0'
       c.beginPath()
       c.ellipse(x + 0.045 * u, y, 0.085 * u, 0.026 * u, 0, 0, TAU)
       c.fill()
@@ -130,7 +93,7 @@ export function createStride(first: StrideGoal): Stride {
       c.fillStyle = metre ? '#fff' : '#ffffff80'
       c.fillRect(x - (metre ? 0.009 : 0.004) * u, gy + 0.224 * u, (metre ? 0.018 : 0.008) * u, (metre ? 0.07 : 0.035) * u)
       if (!metre) continue
-      c.font = `800 ${0.1 * u}px Anybody,sans-serif`
+      c.font = `600 ${0.1 * u}px Archivo,sans-serif`
       c.fillText(`${(((i / 10) % 100) + 100) % 100} m`, x, gy + 0.36 * u)
     }
     const last = prints[prints.length - 1]
@@ -155,7 +118,7 @@ export function createStride(first: StrideGoal): Stride {
       c.moveTo(to, y - 0.05 * u)
       c.lineTo(to, y + 0.05 * u)
       c.stroke()
-      c.font = `900 ${0.17 * u}px Anybody,sans-serif`
+      c.font = `640 ${0.17 * u}px Archivo,sans-serif`
       c.fillStyle = '#fff'
       c.fillText(`${number(now.length)} m`, (from + to) / 2, y + 0.165 * u)
     }
@@ -197,7 +160,7 @@ export function createStride(first: StrideGoal): Stride {
     if (still) prints = [-2, -1, 0].map((i) => ({ x: scene.scroll + landing + i * now.length, near: i % 2 === 0, t: -9 }))
     stride.pulse *= Math.exp(-dt * 7)
     const X = (x: number): number => cx + (x - scene.scroll) * u
-    stadium(c, width, height, gy, u, still)
+    track(c, width, height, gy, u)
     measure(c, X, width, cx, gy, u)
     footprints(c, X, gy, u)
     c.fillStyle = '#4a0f1a55'

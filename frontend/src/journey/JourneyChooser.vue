@@ -59,7 +59,7 @@ const duration = computed(() => {
   if (!picked.value || perWeek < 0.5) return ''
   const weeks = picked.value.km / perWeek
   const span = weeks < 9 ? `${Math.max(1, Math.round(weeks))} weken` : weeks < 100 ? `${Math.round(weeks / 4.35)} maanden` : `${Math.round(weeks / 52)} jaar`
-  return `Met jouw ${perWeek.toFixed(perWeek < 10 ? 1 : 0).replace('.', ',')} km per week doe je hier ${span.replace(/^1 weken/, '1 week')} over.`
+  return `Met ${perWeek.toFixed(perWeek < 10 ? 1 : 0).replace('.', ',')} km per week duurt dit ${span.replace(/^1 weken/, '1 week')}.`
 })
 const number = (value: number): string => Math.round(value).toLocaleString('nl-NL')
 
@@ -256,7 +256,7 @@ onBeforeUnmount(() => {
         :disabled="!picked"
         @click="take"
       >
-        Ga op reis
+        Deze route kiezen
       </button>
     </div>
   </div>

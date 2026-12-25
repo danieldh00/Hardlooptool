@@ -31,7 +31,7 @@ export interface SceneState {
   /** Size of the athlete against the scene, from the ground up. */
   size?: number
 }
-export interface Layout { gy: number; u: number; cx: number }
+export interface Layout { gy: number; u: number; cx: number; low?: boolean }
 export interface Sport {
   id: string
   name: string

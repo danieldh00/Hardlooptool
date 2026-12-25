@@ -136,7 +136,7 @@ export function daysUntil(iso: string): number {
 export function targetText(target: Step['target'], vdot: number | null): string {
   if (!target || !(target in Workout.TARGETS)) return ''
   const range = vdot ? Zones.trainingPaces(vdot)?.[target] : undefined
-  return range ? `${Workout.TARGETS[target].short} · ${Zones.formatRange(range)}` : Workout.TARGETS[target].label
+  return range ? `${Workout.TARGETS[target].short}, ${Zones.formatRange(range)}` : Workout.TARGETS[target].label
 }
 
 export type { Program }
@@ -254,25 +254,25 @@ export function skipMissed(today: string = isoDay()): number {
   return missed.length
 }
 
-/** "5.2 km · 5:31 /km · ♥ 152" from a matched or imported activity. */
+/** "5,2 km, 5:31 /km, 152 bpm" from a matched or imported activity. */
 export function activityLine(activity: { distance: number; movingTime: number; avgHr?: number | null; elevation?: number | null }): string {
   const parts: string[] = []
   if (activity.distance) parts.push(Workout.formatDistance(Math.round(activity.distance)))
   const pace = Stats.paceOf(activity.distance, activity.movingTime)
   if (pace) parts.push(`${Zones.formatPace(pace)} /km`)
-  if (activity.avgHr) parts.push(`♥ ${String(Math.round(activity.avgHr))}`)
-  if (activity.elevation && activity.elevation >= 20) parts.push(`↗ ${String(Math.round(activity.elevation))} m`)
-  return parts.join(' · ')
+  if (activity.avgHr) parts.push(`${String(Math.round(activity.avgHr))} bpm`)
+  if (activity.elevation && activity.elevation >= 20) parts.push(`${String(Math.round(activity.elevation))} m omhoog`)
+  return parts.join(', ')
 }
 
-/** "5.2 km · 5:31 /km · ♥ 148" from the manually entered data of a run. */
+/** "5,2 km, 5:31 /km, 148 bpm" from the manually entered data of a run. */
 export function runLine(run: { distance?: number | null; elapsed: number; avgHr?: number | null }): string {
   const parts: string[] = []
   if (run.distance) parts.push(Workout.formatDistance(run.distance))
   const pace = Stats.paceOf(run.distance, run.elapsed)
   if (pace) parts.push(`${Zones.formatPace(pace)} /km`)
-  if (run.avgHr) parts.push(`♥ ${String(run.avgHr)}`)
-  return parts.join(' · ')
+  if (run.avgHr) parts.push(`${String(run.avgHr)} bpm`)
+  return parts.join(', ')
 }
 
 /** Speed in the unit of the sport, from metres per second. */
@@ -296,9 +296,9 @@ export function workoutLine(run: Run): string {
     const kg = volume(run.sets)
     parts.push(`${String(run.sets.length)} set${run.sets.length === 1 ? '' : 's'}${kg > 0 ? `, ${Math.round(kg).toLocaleString('nl-NL')} kg verzet` : ''}`)
   }
-  if (run.avgHr) parts.push(`♥ ${String(Math.round(run.avgHr))}`)
-  if (run.activity?.elevation && run.activity.elevation >= 20) parts.push(`↗ ${String(Math.round(run.activity.elevation))} m`)
-  return parts.join(' · ')
+  if (run.avgHr) parts.push(`${String(Math.round(run.avgHr))} bpm`)
+  if (run.activity?.elevation && run.activity.elevation >= 20) parts.push(`${String(Math.round(run.activity.elevation))} m omhoog`)
+  return parts.join(', ')
 }
 
 /** Week to plan: the coming week on Sunday, otherwise the current one. */
@@ -347,7 +347,7 @@ const KIND_SHORT: Record<StepKind, string> = {
   warmup: 'warming-up', run: 'hardlopen', fast: 'snel', easy: 'dribbel', walk: 'wandelen', rest: 'rust', cooldown: 'cooldown', drill: 'oefening',
 }
 
-/** Readable build-up for lists: "6 × (400 m snel + 0:20 rust + 1:40 dribbel) · ≈ 37 min". Warm-up and cool-down are left out (the total covers them). */
+/** Readable build-up for lists: "6 × (400 m snel + 0:20 rust + 1:40 dribbel), 37 min". Warm-up and cool-down are left out (the total covers them). */
 export function describeTraining(training: Pick<Workout.Training, 'items'>): string {
   const amount = (step: Workout.Step): string => (step.distance ? Workout.formatDistance(step.distance) : Workout.formatDuration(step.duration))
   const parts: string[] = []
@@ -355,8 +355,8 @@ export function describeTraining(training: Pick<Workout.Training, 'items'>): str
     if (item.type === 'repeat') parts.push(`${String(item.times)} × (${item.steps.map((step) => `${amount(step)} ${KIND_SHORT[step.kind]}`).join(' + ')})`)
     else if (item.kind !== 'warmup' && item.kind !== 'cooldown') parts.push(`${amount(item)} ${KIND_SHORT[item.kind]}`)
   }
-  parts.push(`≈ ${String(Math.round(Workout.totalDuration(training) / 60))} min`)
-  return parts.join(' · ')
+  parts.push(`${String(Math.round(Workout.totalDuration(training) / 60))} min`)
+  return parts.join(', ')
 }
 
 /** Runs, kilometres and time of the current week (Monday up to and including today). */

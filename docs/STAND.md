@@ -40,7 +40,8 @@ Bijgewerkt: 2026-12-10.
 | 8f | Dashboard: lichaam in volle loop, rechte benen, nieuw gezicht en haar | gemerged (PR 147) |
 | 8g | Persoonlijke records: marathon erbij, tik opent de training; nieuwe broeken voor de atleet per sport | gemerged (PR 148) |
 | 8h | App blijft op iPhone even breed als het scherm; uitzoomen en opzij schuiven kan niet meer | gemerged (PR 149) |
-| 8i | Trainingsgrafiek: hartslag, tempo, tijd en afstand aflezen op elk punt, met stip op de kaart | deze PR |
+| 8i | Trainingsgrafiek: hartslag, tempo, tijd en afstand aflezen op elk punt, met stip op de kaart | gemerged (PR 150) |
+| 8j | Nieuwe vormtaal voor de hele app: één letterfamilie, open lijsten met dunne lijnen, geschilderde landschappen, gewone teksten | deze PR |
 
 ## Kaart bij een loopje
 

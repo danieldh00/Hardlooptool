@@ -88,16 +88,22 @@ const fmt = (value: number | null, unit = ''): string => (value === null ? '–'
       </AppButton>
     </AppCard>
     <template v-else-if="status && series">
-      <div class="pills">
-        <AppButton
-          v-for="option in ['7', '30', '90']"
-          :key="option"
-          size="small"
-          :variant="range === option ? 'primary' : undefined"
-          @click="range = option"
+      <div class="period">
+        <div
+          class="sport-filter"
+          role="group"
+          aria-label="Periode"
         >
-          {{ option }} dagen
-        </AppButton>
+          <button
+            v-for="option in ['7', '30', '90']"
+            :key="option"
+            type="button"
+            :aria-pressed="range === option"
+            @click="range = option"
+          >
+            {{ option }} dagen
+          </button>
+        </div>
         <AppButton
           size="small"
           :disabled="busy"

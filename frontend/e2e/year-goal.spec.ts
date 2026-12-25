@@ -20,7 +20,7 @@ test('chooses a route on the globe and travels along it', async ({ page }) => {
   await page.getByRole('slider', { name: 'Lengte van de route' }).fill('0.34')
   await page.getByRole('button', { name: /^Tour du Mont Blanc/ }).click()
   await page.getByRole('button', { name: 'Vanaf vandaag' }).click()
-  await page.getByRole('button', { name: 'Ga op reis' }).click()
+  await page.getByRole('button', { name: 'Deze route kiezen' }).click()
 
   await expect(page.getByRole('heading', { name: 'Tour du Mont Blanc' })).toBeVisible()
   await expect(page.locator('.journey-head strong')).toHaveText('12', { timeout: 15_000 })

@@ -310,8 +310,8 @@ async function copyToken(): Promise<void> {
             <ChipTag>{{ SCOPE_LABEL[token.scope] ?? token.scope }}</ChipTag>
           </div>
           <p class="small muted">
-            Token <code>{{ token.hint }}</code> · aangemaakt {{ when(token.createdAt) }}<br>
-            Laatst gebruikt: {{ when(token.lastUsedAt) }} · laatst gesynct: {{ when(token.lastSyncAt) }}
+            Token <code>{{ token.hint }}</code>, aangemaakt {{ when(token.createdAt) }}<br>
+            Laatst gebruikt: {{ when(token.lastUsedAt) }}, laatst gesynct: {{ when(token.lastSyncAt) }}
           </p>
           <ActionRow>
             <AppButton
@@ -345,7 +345,7 @@ async function copyToken(): Promise<void> {
             :key="token.id"
             class="small muted"
           >
-            {{ token.name }} <code>{{ token.hint }}</code> · ingetrokken {{ when(token.revokedAt) }}<template v-if="token.rotatedTo"> (geroteerd)</template>
+            {{ token.name }} <code>{{ token.hint }}</code>, ingetrokken {{ when(token.revokedAt) }}<template v-if="token.rotatedTo"> (geroteerd)</template>
           </p>
         </details>
         <ActionRow>
@@ -363,7 +363,7 @@ async function copyToken(): Promise<void> {
             :key="index"
             class="small"
           >
-            <span class="muted">{{ when(entry.ts) }}</span> · {{ ACTION_LABEL[entry.action] ?? entry.action }}<template v-if="entry.target"> · {{ entry.target }}</template><template v-if="entry.status"> · {{ entry.status }}</template><br><span class="muted">{{ entry.actor ?? '' }}</span>
+            <span class="muted">{{ when(entry.ts) }}</span>, {{ ACTION_LABEL[entry.action] ?? entry.action }}<template v-if="entry.target">, {{ entry.target }}</template><template v-if="entry.status">, {{ entry.status }}</template><br><span class="muted">{{ entry.actor ?? '' }}</span>
           </p>
         </details>
         <PasswordCards

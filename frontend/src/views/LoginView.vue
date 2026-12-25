@@ -33,12 +33,9 @@ async function submit(): Promise<void> {
   <ScreenScene
     class="login-scene"
     sport="run"
-    title="Inloggen"
+    title="Workout tracker"
     :effort="0.6"
-  >
-    Workout tracker
-    <strong>Klaar om te beginnen?</strong>
-  </ScreenScene>
+  />
   <form
     class="login"
     novalidate

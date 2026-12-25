@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import AlertNote from '@/components/ui/AlertNote.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import DayStrip from '@/components/ui/DayStrip.vue'
 import StatTile from '@/components/ui/StatTile.vue'
@@ -18,7 +17,7 @@ import * as Coach from '@/domain/coach'
 import { prediction } from '@/domain/progress'
 import { formatDuration } from '@/domain/workout'
 import * as Stats from '@/domain/stats'
-import { Store, track } from '@/domain/storage'
+import { track } from '@/domain/storage'
 import { PRESETS, PROGRAMS } from '@/domain/workout'
 
 /** "Vandaag": the scene with the training of today, the week, the goal, the followed schema and the own trainings. */
@@ -28,7 +27,6 @@ const followedProgram = computed(() => PROGRAMS.find((program) => program.id ===
 const showCustomOther = computed(() => plansList().length > 0 && followed.value !== CUSTOM_PROGRAM)
 const others = computed(() => PROGRAMS.filter((program) => program.id !== followed.value))
 const otherCount = computed(() => others.value.length + (showCustomOther.value ? 1 : 0))
-const warnings = computed(() => Coach.warnings({ history: allRuns(), trainings: Store.trainings.all(), today: isoDay() }))
 
 const week = computed(() => thisWeek())
 /** Desktop dashboard tiles: predicted 5 km, VDOT, load status, runs in the last 4 weeks. */
@@ -77,12 +75,6 @@ function hide(which: 'showSchemas' | 'showTrainings'): void {
     />
   </div>
   <GoalCard />
-  <AlertNote
-    v-for="warning in warnings"
-    :key="warning.code"
-  >
-    {{ warning.text }}
-  </AlertNote>
   <div class="home-cols">
     <div
       v-if="showSchemas && followed"
@@ -105,7 +97,6 @@ function hide(which: 'showSchemas' | 'showTrainings'): void {
       <div class="list-head">
         <h2>Mijn trainingen</h2>
         <AppButton
-          variant="primary"
           size="small"
           to="/edit/new"
         >
@@ -146,7 +137,7 @@ function hide(which: 'showSchemas' | 'showTrainings'): void {
       class="more"
       :open="!followed"
     >
-      <summary>{{ followed ? `${String(otherCount)} andere schema's` : "Schema's om te volgen" }}</summary>
+      <summary>{{ followed ? otherCount === 1 ? 'Nog een schema' : `Nog ${String(otherCount)} schema's` : "Schema's om te volgen" }}</summary>
       <ProgramCard
         v-for="program in others"
         :key="program.id"

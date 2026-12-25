@@ -55,7 +55,7 @@ const height = computed(() => (line.value ? Math.round(along(line.value.points.h
 const story = computed(() => {
   const state = progress.value
   if (!state || !route.value) return ''
-  if (state.finished && state.arrival) return `Gehaald op ${longDay(state.arrival)}. Tijd voor een nieuwe route.`
+  if (state.finished && state.arrival) return `Gehaald op ${longDay(state.arrival)}.`
   if (!state.last) return `Je staat aan de start. Je eerste training telt vanaf ${longDay(goal.value?.start ?? today)}.`
   const last = `Je laatste training bracht je ${fine(state.last.km)} km verder (${formatDay(state.last.day)}).`
   return state.arrival ? `${last} In dit tempo kom je aan op ${longDay(state.arrival)}.` : last

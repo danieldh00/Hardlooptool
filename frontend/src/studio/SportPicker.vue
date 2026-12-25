@@ -1,38 +1,21 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue'
+import { onMounted, useTemplateRef, watch } from 'vue'
 
 import type { SportKind } from '@/domain/sport'
 
 import { SPORTS } from './engine.js'
-import { drawMini, miniScene } from './mini'
-import { reducedMotion, runLoop } from './scene'
+import { reducedMotion } from './scene'
 
-/** Six small living scenes, one per sport. */
+/** The sports as one line of words; the landscape behind it changes along. */
 const model = defineModel<SportKind>({ required: true })
 const list = useTemplateRef<HTMLElement>('list')
-const items = SPORTS.map((sport, index) => ({ id: sport.id as SportKind, name: sport.name, mini: miniScene(sport.id as SportKind, index * 0.17), wait: 0 }))
-let stop: (() => void) | undefined
-let turn = 0
-
-// The chosen one moves smoothly, the others take turns: six athletes per frame would be too much for a phone.
-function draw(dt: number, _quality: number, still: boolean): void {
-  turn += 1
-  const canvases = list.value?.querySelectorAll('canvas') ?? []
-  canvases.forEach((canvas, index) => {
-    const item = items[index]
-    if (!item) return
-    item.wait += dt
-    if (!still && turn > 8 && item.id !== model.value && turn % items.length !== index) return
-    drawMini(canvas, item.mini, item.wait * (item.id === model.value ? 1.1 : 0.75), still)
-    item.wait = 0
-  })
-}
+const items = SPORTS.map((sport) => ({ id: sport.id as SportKind, name: sport.name }))
 
 function reveal(sport: SportKind, smooth: boolean): void {
   const box = list.value
   const button = box?.children[items.findIndex((item) => item.id === sport)] as HTMLElement | undefined
   if (box && button && box.scrollWidth > box.clientWidth && typeof box.scrollTo === 'function') {
-    box.scrollTo({ left: button.offsetLeft - box.clientWidth / 2 + button.offsetWidth / 2, behavior: smooth && !reducedMotion() ? 'smooth' : 'auto' })
+    box.scrollTo({ left: button.offsetLeft - (Number.parseFloat(getComputedStyle(box).paddingLeft) || 0), behavior: smooth && !reducedMotion() ? 'smooth' : 'auto' })
   }
 }
 watch(model, (sport) => {
@@ -40,9 +23,7 @@ watch(model, (sport) => {
 })
 onMounted(() => {
   reveal(model.value, false)
-  stop = runLoop(draw, 30)
 })
-onBeforeUnmount(() => stop?.())
 </script>
 
 <template>
@@ -58,10 +39,9 @@ onBeforeUnmount(() => stop?.())
       :key="item.id"
       type="button"
       :aria-pressed="model === item.id"
-      :style="{ background: item.mini.background, color: item.mini.ink }"
       @click="model = item.id"
     >
-      <canvas aria-hidden="true" /><span>{{ item.name }}</span>
+      {{ item.name }}
     </button>
   </div>
 </template>

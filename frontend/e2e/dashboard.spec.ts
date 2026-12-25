@@ -15,5 +15,5 @@ test('dashboard: tap a muscle for its load, and scroll past the body', async ({ 
 
   await page.mouse.move(180, 300)
   await page.mouse.wheel(0, 5000)
-  await expect(page.getByRole('heading', { name: 'Verder kijken' })).toBeInViewport()
+  await expect(page.getByRole('link', { name: 'Alle trainingen' })).toBeInViewport()
 })
