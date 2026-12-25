@@ -11,8 +11,8 @@ import AppButton from '@/components/ui/AppButton.vue'
 import LogForm from '@/components/LogForm.vue'
 import { syncNow } from '@/composables/useAppState'
 import { currentVdot, kindInfo, presetTrainingId, READY, summaryChips, targetText } from '@/domain/app-data'
-import { stepLogFromRun } from '@/domain/analysis'
 import * as Audio from '@/domain/audio'
+import { finishReplacedRun, finishRun } from '@/domain/finish-run'
 import * as Runner from '@/domain/runner'
 import type { RunStep } from '@/domain/runner'
 import { Store } from '@/domain/storage'
@@ -76,6 +76,9 @@ function go(): void {
   const current = training.value
   if (!current) return
   Audio.unlock(settings)
+  // Another training was still running: what was done goes into the history first.
+  const replaced = Store.activeRun()
+  if (replaced && finishReplacedRun(replaced).saved) void syncNow()
   const steps: RunStep[] = Workout.flatten(current)
   if (settings.leadIn > 0) steps.unshift({ kind: 'ready', label: READY.label, duration: settings.leadIn })
   // A planned copy of an example/programme counts in the history as the example itself, so programme progress counts.
@@ -186,19 +189,8 @@ function finish(completed: boolean): void {
   const run = state.value
   if (!run || finishedHandled) return
   finishedHandled = true
-  const final = Runner.pause(run)
-  // The lead-in ('Klaar voor de start') does not count as running time.
-  const raw = Math.round(Runner.elapsedMs(final) / 1000)
-  const lead = run.steps[0]?.kind === 'ready' ? run.steps[0].duration : 0
-  const elapsed = Math.max(0, raw - lead)
-  const planned = run.steps.filter((step) => step.kind !== 'ready').reduce((sum, step) => sum + step.duration, 0)
-  const sets = Object.entries(run.sets ?? {}).sort(([a], [b]) => Number(a) - Number(b)).map(([, set]) => set)
-  let saved: HistoryRecord | null = null
-  if (elapsed >= 30) {
-    saved = Store.history.put({ trainingId: run.trainingId, name: run.name, startedAt: run.startedAt, elapsed, planned, completed, stepLog: stepLogFromRun(final), ...(run.sport ? { sport: run.sport } : {}), ...(sets.length > 0 ? { sets } : {}) })
-    void syncNow()
-  }
-  Store.saveActiveRun(null)
+  const { elapsed, planned, saved } = finishRun(run, completed)
+  if (saved) void syncNow()
   stopLoop()
   if (completed) {
     Audio.speak('Training voltooid. Goed gedaan.')
@@ -320,7 +312,7 @@ async function init(id: string): Promise<void> {
     phase.value = 'missing'
     return
   }
-  if (active && !active.finished && !(await ask({ title: 'Er loopt nog een training', text: `${active.name} is nog bezig. Die stoppen en deze starten?`, yes: 'Stoppen en starten', no: 'Verder met die', danger: true }))) {
+  if (active && !active.finished && !(await ask({ title: 'Er loopt nog een training', text: `${active.name} is nog bezig. Die stoppen en deze starten? Wat je al deed komt in je geschiedenis.`, yes: 'Stoppen en starten', no: 'Verder met die', danger: true }))) {
     void router.replace('/run/active')
     return
   }

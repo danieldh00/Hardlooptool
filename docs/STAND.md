@@ -43,6 +43,14 @@ Bijgewerkt: 2026-12-25.
 | 8i | Trainingsgrafiek: hartslag, tempo, tijd en afstand aflezen op elk punt, met stip op de kaart | gemerged (PR 150) |
 | 8j | Nieuwe vormtaal voor de hele app: één letterfamilie, open lijsten met dunne lijnen, geschilderde landschappen, gewone teksten | gemerged (PR 151) |
 
+## Audit van de hele app (2026-12-25)
+
+| Deel | Inhoud | Stand |
+|---|---|---|
+| 1 | Gegevens bewaren: lopende training bij een nieuwe start, ongeldig record in de sync, volle opslag, klok die achterloopt, trainingseditor | in review |
+| 2 | Planning, sporten en tijden: gedaan-status, dag die omslaat, teksten per sport | mee bezig |
+| 3 | Koppelingen en server: Strava, agenda, meldingen, grenzen aan invoer | mee bezig |
+
 ## Kaart bij een loopje
 
 Het analysescherm toont de GPS-lijn (`ll` in de streams) en de beschrijving uit Strava. Streams van vóór deze wijziging worden bij openen één keer opnieuw opgehaald. Garmin-activiteiten worden nog niet opgehaald en hebben dus geen kaart.

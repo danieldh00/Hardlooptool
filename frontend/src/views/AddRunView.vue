@@ -22,6 +22,8 @@ import SportPicker from '@/studio/SportPicker.vue'
 const router = useRouter()
 const asked = useRoute().query.sport
 const sport = ref<SportKind>(isSport(asked) ? asked : 'run')
+/** The server refuses longer trainings. */
+const MAX_ELAPSED = 24 * 3600
 const now = new Date()
 const today = isoDay(now)
 const name = ref('')
@@ -38,6 +40,10 @@ function submit(): void {
   const elapsed = elapsedText.value.trim() ? parseDuration(elapsedText.value) : null
   if (!elapsed) {
     showToast('Vul de tijd in, bijv. 27:30')
+    return
+  }
+  if (elapsed > MAX_ELAPSED) {
+    showToast('Een training duurt maximaal 24 uur')
     return
   }
   const meters = hasDistance(sport.value) ? parseKm(distance.value) : null

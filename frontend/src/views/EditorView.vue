@@ -11,7 +11,8 @@ import AppButton from '@/components/ui/AppButton.vue'
 import StepRow from '@/components/StepRow.vue'
 import { showToast, syncNow } from '@/composables/useAppState'
 import { useSetting } from '@/composables/useSetting'
-import { formatDay, isoDay, upcoming } from '@/domain/app-data'
+import { formatDay, isoDay, PLANNED_DAYS_KEPT, upcoming } from '@/domain/app-data'
+import { addDays } from '@/domain/stats'
 import { Store } from '@/domain/storage'
 import * as Workout from '@/domain/workout'
 import type { Item, Kind, Repeat, Step } from '@/domain/workout'
@@ -113,8 +114,16 @@ async function deleteTraining(): Promise<void> {
 async function save(): Promise<void> {
   let clean: Workout.Training
   try {
-    // Drop days in the past, otherwise the planning fills up (max. 60).
-    clean = Workout.sanitizeTraining({ ...draft.value, plannedDates: draft.value.plannedDates.filter((date) => date >= today) })
+    // The editor shows the days ahead. Recent past days stay for the week overview; older ones go, so the planning does not fill up (max. 60).
+    const keepFrom = addDays(isoDay(), -PLANNED_DAYS_KEPT)
+    const past = (existing?.plannedDates ?? []).filter((date) => date >= keepFrom && date < today)
+    clean = Workout.sanitizeTraining({
+      ...draft.value,
+      plannedDates: [...past, ...draft.value.plannedDates.filter((date) => date >= today)],
+      plannedTimes: existing?.plannedTimes,
+      planId: existing?.planId,
+      sport: existing?.sport,
+    })
   } catch (error) {
     showToast(error instanceof Error ? error.message : 'Ongeldige training')
     return

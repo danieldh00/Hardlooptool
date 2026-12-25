@@ -30,13 +30,31 @@ function read<T>(key: string, fallback: T): T {
   }
 }
 
-function write(key: string, value: unknown): void {
+/** Copies of data the server or another service can give again: these make room when the storage is full. */
+const REFETCHABLE = ['activities', 'weather']
+
+/** True when the last change could not be stored on this device: the app shell warns the user. */
+export const storageFull = ref(false)
+
+function store(key: string, value: unknown): boolean {
   try {
     if (value === null || value === undefined) localStorage.removeItem(PREFIX + key)
     else localStorage.setItem(PREFIX + key, JSON.stringify(value))
+    return true
   } catch (error) {
     console.warn('Opslaan in localStorage mislukt', error)
+    return false
   }
+}
+
+function write(key: string, value: unknown): void {
+  let stored = store(key, value)
+  // Own data goes before copies: a finished training must never be lost because the storage is full.
+  if (!stored && !REFETCHABLE.includes(key)) {
+    for (const copy of REFETCHABLE) localStorage.removeItem(PREFIX + copy)
+    stored = store(key, value)
+  }
+  if (!REFETCHABLE.includes(key)) storageFull.value = !stored
   storeVersion.value += 1
 }
 
@@ -49,11 +67,12 @@ export function newId(): string {
     .slice(0, 20)
 }
 
-// Strictly increasing, even when two changes fall in the same millisecond.
+// Strictly increasing, even when two changes fall in the same millisecond. Also newer than the version being replaced:
+// with a clock that runs behind, the server would otherwise see the change as older and throw it away.
 let lastStamp = 0
-function stamp(): number {
+function stamp(replaced: SyncMeta | undefined): number {
   lastStamp = Math.max(Date.now(), lastStamp + 1)
-  return lastStamp
+  return Math.max(lastStamp, (replaced?.updatedAt ?? 0) + 1)
 }
 
 export interface Collection<T extends SyncMeta> {
@@ -80,14 +99,15 @@ function collection<T extends SyncMeta>(key: string): Collection<T> {
     },
     put(record) {
       const all = read<Record<string, T>>(key, {})
-      const saved = { ...record, id: record.id ?? newId(), updatedAt: stamp(), dirty: true } as unknown as T
+      const id = record.id ?? newId()
+      const saved = { ...record, id, updatedAt: stamp(all[id]), dirty: true } as unknown as T
       all[saved.id] = saved
       write(key, all)
       return saved
     },
     remove(id) {
       const all = read<Record<string, T>>(key, {})
-      all[id] = { id, deleted: true, updatedAt: stamp(), dirty: true } as unknown as T
+      all[id] = { id, deleted: true, updatedAt: stamp(all[id]), dirty: true } as unknown as T
       write(key, all)
     },
     dirty: () => Object.values(map()).filter((record) => record.dirty === true),

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { fakeApi } from '@/__tests__/fake-api'
 import { Store } from '@/domain/storage'
 
+import { createApiClient } from '../http'
 import { pendingChanges, sync } from '../sync'
 
 describe('sync', () => {
@@ -38,5 +39,53 @@ describe('sync', () => {
     }) as typeof client.request
     await Promise.all([sync(client), sync(client)])
     expect(calls).toHaveLength(1)
+  })
+
+  /** A server that refuses a batch with a run longer than a day, like the real one. */
+  function strictServer(bodies: { history: { id: string; elapsed: number }[] }[]) {
+    return createApiClient({
+      readCookies: () => 'XSRF-TOKEN=test',
+      fetcher: (_input, init) => {
+        const body = JSON.parse(init?.body as string) as (typeof bodies)[number]
+        bodies.push(body)
+        const bad = body.history.some((run) => run.elapsed > 86_400)
+        const accepted = bodies.flatMap((sent) => (sent.history.some((run) => run.elapsed > 86_400) ? [] : sent.history))
+        return Promise.resolve(
+          bad
+            ? new Response(JSON.stringify({ error: 'invalid_request', message: 'Ongeldige duur' }), { status: 400 })
+            : new Response(JSON.stringify({ trainings: [], history: accepted }), { status: 200 }),
+        )
+      },
+    })
+  }
+  const run = (name: string, elapsed: number) => Store.history.put({ name, elapsed, planned: elapsed, trainingId: null, startedAt: 1, completed: true })
+
+  it('sends the other changes when the server refuses one record, and reports it once', async () => {
+    const good = [run('A', 600), run('B', 700)]
+    const bad = run('Te lang', 90_000)
+    const last = run('C', 800)
+    const bodies: Parameters<typeof strictServer>[0] = []
+    const client = strictServer(bodies)
+    expect(await sync(client)).toEqual([{ name: 'Te lang', reason: 'Ongeldige duur' }])
+    expect(Store.history.dirty().map((record) => record.id)).toEqual([bad.id])
+    expect([...good, last].every((record) => Store.history.get(record.id)?.dirty === false)).toBe(true)
+
+    const before = bodies.length
+    expect(await sync(client)).toEqual([])
+    expect(bodies).toHaveLength(before + 1)
+
+    Store.history.put({ ...bad, elapsed: 3600 })
+    await sync(client)
+    expect(pendingChanges()).toBe(0)
+  })
+
+  it('also sends what changed while the request was on its way', async () => {
+    const bodies: Parameters<typeof strictServer>[0] = []
+    const client = strictServer(bodies)
+    const first = sync(client)
+    run('Net klaar', 600)
+    await first
+    expect(bodies).toHaveLength(2)
+    expect(pendingChanges()).toBe(0)
   })
 })

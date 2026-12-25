@@ -64,8 +64,9 @@ export async function syncNow(): Promise<void> {
   try {
     // Loaded on first use: keeps the sync client and its schemas out of the main bundle.
     const { sync } = await import('@/api/sync')
-    await sync()
+    const [refused] = await sync()
     online.value = true
+    if (refused) showToast(`${refused.name} staat alleen op dit toestel. ${refused.reason}`)
   } catch (error) {
     if (!(error instanceof ApiError) || error.status === 0) online.value = false
   }
