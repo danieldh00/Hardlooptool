@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 import { mockApi } from './support/api-mock'
+import { findLayoutProblems } from './support/layout'
 
 /**
  * "Maak routes" end to end with a mocked network: the road data comes from the server cache (`/api/roads`), in rounds when
@@ -92,4 +93,31 @@ test('makes a longer route (8 km) too', async ({ page }) => {
   await mockWorld(page, () => ({ status: 200, json: { ways: grid(), cachedAt: Date.now() } }))
   await makeRoutes(page, '8')
   await expect(found(page)).toBeVisible({ timeout: 30_000 })
+})
+
+test('makes a route for one training, keeps it and shows it when the training opens', async ({ page }) => {
+  await mockWorld(page, () => ({ status: 200, json: { ways: grid(), cachedAt: Date.now() } }))
+  await page.goto('/#/route')
+  await page.locator('input[name="start"]').fill('Testlaan 1, \'t Harde')
+  await page.locator('select[name="training"]').selectOption({ label: 'Intervallen 6 × 2 minuten' })
+  await expect(page.locator('input[name="km"]')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Maak routes' }).click()
+  await expect(found(page)).toBeVisible({ timeout: 30_000 })
+
+  await expect(page.locator('.route-legs li')).toHaveCount(6)
+  await expect(page.locator('.route-pin')).toHaveCount(6)
+  // Tiles run past the edge of both maps, and the numbers lie on the track, on purpose.
+  const problems = (await findLayoutProblems(page)).filter((p) => !p.includes('div.route-map') && !p.includes('div.warm-map') && !p.includes('<polyline>') && !/<(circle|text|g)/.test(p))
+  expect(problems).toEqual([])
+
+  await page.locator('.route-legs button').nth(2).click()
+  await page.getByRole('button', { name: 'Verlichting op de kaart' }).click()
+  await expect(page.locator('.route-pin')).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Bewaar bij je training' }).click()
+  await expect(page.getByRole('button', { name: 'Bewaard bij je training' })).toBeVisible()
+  await page.goto('/#/run/preset%3Aintervals-400')
+  await expect(page.locator('.prestart .route-pin')).toHaveCount(6)
+  await page.getByRole('link', { name: 'Andere route maken' }).click()
+  await expect(page.locator('select[name="training"]')).toHaveValue('preset:intervals-400')
 })

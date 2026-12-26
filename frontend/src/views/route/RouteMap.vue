@@ -5,8 +5,8 @@ import { computed, ref } from 'vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import { type LatLon, mapView, panCenter, type Route, type ViewState, zoomCenter } from '@/domain/routeplan'
 
-/** OSM tile map with the route drawn per lighting class; drag, wheel and buttons change the shown view. */
-const props = defineProps<{ route: Pick<Route, 'points' | 'segments' | 'doubled'>; width: number; height: number; big: boolean; color?: string; mark?: LatLon | null }>()
+/** OSM tile map with the route drawn per lighting class, or per step of a training (`parts`, with numbered `pins`); drag, wheel and buttons change the shown view. */
+const props = defineProps<{ route: Pick<Route, 'points' | 'segments' | 'doubled'>; width: number; height: number; big: boolean; color?: string; mark?: LatLon | null; parts?: { color: string; points: LatLon[] }[] | undefined; pins?: (LatLon & { text: string })[] | undefined }>()
 const view = defineModel<ViewState | null>('view', { required: true })
 const emit = defineEmits<{ toggleBig: [] }>()
 
@@ -17,12 +17,13 @@ const strokeWidth = computed(() => (shown.value.zoom >= 15 ? 7 : 5))
 const doubled = computed(() =>
   props.route.doubled.map(([from, to]) => ({ a: shown.value.project(from), b: shown.value.project(to) })),
 )
+const path = (points: LatLon[]): string => points.map((point) => { const q = shown.value.project(point); return `${q.x.toFixed(1)},${q.y.toFixed(1)}` }).join(' ')
 const lines = computed(() =>
-  props.route.segments.map((segment) => ({
-    color: props.color ?? COLORS[segment.lit],
-    points: segment.points.map((point) => { const q = shown.value.project(point); return `${q.x.toFixed(1)},${q.y.toFixed(1)}` }).join(' '),
-  })),
+  (props.parts ?? props.route.segments.map((segment) => ({ color: props.color ?? COLORS[segment.lit], points: segment.points }))).map((part) => ({ color: part.color, points: path(part.points) })),
 )
+/** Light step colours need a dark edge to stand out on the light map. */
+const edge = computed(() => (props.parts ? path(props.route.points) : ''))
+const numbers = computed(() => (props.pins ?? []).map((pin) => ({ ...shown.value.project(pin), text: pin.text })))
 const marked = computed(() => (props.mark ? shown.value.project(props.mark) : null))
 const first = computed(() => shown.value.project(props.route.points[0] ?? { lat: 0, lon: 0 }))
 
@@ -102,6 +103,15 @@ function wheel(event: WheelEvent): void {
           opacity=".85"
         />
         <polyline
+          v-if="edge"
+          fill="none"
+          stroke="#0f2036"
+          :stroke-width="strokeWidth + 4"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          :points="edge"
+        />
+        <polyline
           v-for="(line, index) in lines"
           :key="`l${String(index)}`"
           fill="none"
@@ -119,6 +129,28 @@ function wheel(event: WheelEvent): void {
           stroke="#111"
           stroke-width="3"
         />
+        <g
+          v-for="pin in numbers"
+          :key="pin.text"
+          class="route-pin"
+        >
+          <circle
+            :cx="pin.x.toFixed(1)"
+            :cy="pin.y.toFixed(1)"
+            r="9"
+            fill="#0f2036"
+            stroke="#fff"
+            stroke-width="1.5"
+          />
+          <text
+            :x="pin.x.toFixed(1)"
+            :y="(pin.y + 4).toFixed(1)"
+            fill="#fff"
+            font-size="11"
+            font-weight="700"
+            text-anchor="middle"
+          >{{ pin.text }}</text>
+        </g>
         <circle
           v-if="marked"
           class="route-mark"

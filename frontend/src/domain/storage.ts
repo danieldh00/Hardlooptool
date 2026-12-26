@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 
 import type { RunState } from './runner'
+import type { SessionRoute } from './session-route'
 import type { Activity, HistoryRecord, ProfileRecord, SyncMeta } from './types'
 import type { TrainingRecord } from './workout'
 
@@ -30,8 +31,8 @@ function read<T>(key: string, fallback: T): T {
   }
 }
 
-/** Copies of data the server or another service can give again: these make room when the storage is full. */
-const REFETCHABLE = ['activities', 'weather']
+/** What the server, another service or the route planner can give again: these make room when the storage is full. */
+const REFETCHABLE = ['activities', 'weather', 'sessionRoutes']
 
 /** True when the last change could not be stored on this device: the app shell warns the user. */
 export const storageFull = ref(false)
@@ -170,6 +171,14 @@ const DEFAULT_SETTINGS: Settings = {
   showWatch: true,
 }
 
+/** A route kept with a training. `key` tells whether the steps are still the same. */
+export interface StoredRoute {
+  key: string
+  savedAt: number
+  route: SessionRoute
+}
+const MAX_STORED_ROUTES = 12
+
 /** The run in progress (position is derived from the wall clock, see CLAUDE.md "Hoe het lopen werkt"). */
 export type ActiveRun = RunState
 
@@ -206,6 +215,16 @@ export const Store = {
   },
   markWatchSent(id: string, updatedAt: number): void {
     write('watchSent', { ...read<Record<string, number>>('watchSent', {}), [id]: updatedAt })
+  },
+  /** Routes by training (id or `preset:<id>`). Local only, like the start point: where you live stays on this device. */
+  sessionRoutes(): Record<string, StoredRoute> {
+    track()
+    return read<Record<string, StoredRoute>>('sessionRoutes', {})
+  },
+  saveSessionRoute(ref: string, stored: StoredRoute): void {
+    const { [ref]: _replaced, ...others } = read<Record<string, StoredRoute>>('sessionRoutes', {})
+    const kept = Object.entries(others).sort(([, a], [, b]) => b.savedAt - a.savedAt).slice(0, MAX_STORED_ROUTES - 1)
+    write('sessionRoutes', { [ref]: stored, ...Object.fromEntries(kept) })
   },
   lastSync(): number {
     return read<number>('lastSync', 0)
