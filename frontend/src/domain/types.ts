@@ -97,6 +97,17 @@ export interface ProfileRecord extends SyncMeta {
   activeProgram?: string | null
   /** The year goal: a real route, travelled with the kilometres of these sports since the start day. */
   journey?: JourneyGoal | null
+  goals?: TrainingGoal[] | null
+  /** Upper edges (bpm) of heart-rate zones 1 to 4; missing = from maximum and resting heart rate. */
+  hrZones?: number[] | null
+}
+
+export interface TrainingGoal {
+  period: 'week' | 'month' | 'year'
+  /** Null = all sports together. */
+  sport: SportKind | null
+  measure: 'km' | 'hours' | 'count'
+  target: number
 }
 
 export interface JourneyGoal {

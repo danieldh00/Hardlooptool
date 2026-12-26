@@ -92,3 +92,12 @@ export function freshness(curve: FormDay[], body?: { hrv: number; usualHrv: numb
   const title = score >= 75 ? 'Klaar voor tempo' : score >= 48 ? 'Klaar voor een gewone training' : score >= 28 ? 'Houd het rustig' : 'Neem een rustdag'
   return { score, title }
 }
+
+/** This training against the usual one of the six weeks before it; null with fewer than four to compare with. */
+export function loadCompared(session: Session, all: Session[], heart?: HeartLimits | null): 'much' | 'more' | 'usual' | 'less' | null {
+  const before = all.filter((item) => item.at < session.at && item.day >= addDays(session.day, -42)).map((item) => loadOf(item, heart)).sort((a, b) => a - b)
+  const usual = before[Math.floor(before.length / 2)] ?? 0
+  if (before.length < 4 || usual <= 0) return null
+  const part = loadOf(session, heart) / usual
+  return part > 2 ? 'much' : part > 1.25 ? 'more' : part < 0.75 ? 'less' : 'usual'
+}
