@@ -41,15 +41,15 @@ const readBlob = (blob: Blob): Promise<ArrayBuffer> =>
   })
 
 describe('excel export', () => {
-  it('has the same sheets, columns and rows as the export of the previous app, plus the sport in the history and with Strava', () => {
+  it('has the same sheets, columns and rows as the export of the previous app, plus the sport in the history and the sport and source of an activity', () => {
     const snapshot = { trainings, history, activities, profile: [profile] }
     const old = legacy.buildExportSheets(snapshot, { timeZone: 'Europe/Amsterdam', today })
     const next = buildExportSheets({ trainings, history, activities, profile, timeZone: 'Europe/Amsterdam', today })
-    expect(next.map((s) => s.name)).toEqual(old.map((s: { name: string }) => s.name))
+    expect(next.map((s) => s.name)).toEqual(old.map((s: { name: string }) => (s.name === 'Strava' ? 'Activiteiten' : s.name)))
     const [first, ...others] = next.map((sheet) => {
-      if (sheet.name !== 'Strava') return sheet
-      expect(sheet.columns.slice(-1)[0]?.header).toBe('Sport')
-      return { ...sheet, columns: sheet.columns.slice(0, -1), rows: sheet.rows.map((row) => row.slice(0, -1)) }
+      if (sheet.name !== 'Activiteiten') return sheet
+      expect(sheet.columns.slice(-2).map((column) => column.header)).toEqual(['Sport', 'Bron'])
+      return { ...sheet, name: 'Strava', columns: sheet.columns.slice(0, -2), rows: sheet.rows.map((row) => row.slice(0, -2)) }
     })
     expect(first?.columns.slice(-1)[0]?.header).toBe('Sport')
     expect(first?.rows.every((row) => row[row.length - 1] === 'Hardlopen')).toBe(true)

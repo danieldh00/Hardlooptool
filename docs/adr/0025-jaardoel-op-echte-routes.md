@@ -25,3 +25,11 @@ eerste kaart in het prototype vond hij "echt triest".
 - De naamsvermelding onder de kaart hoort bij de licenties en blijft staan.
 - De tegelhosts zien het IP-adres van de browser en welk stuk van de openbare route wordt bekeken, geen eigen locaties.
 - De tab Route is verhuisd naar Meer.
+
+## Aanvulling: vlucht over een eigen training
+
+- Dezelfde WebGL-code toont ook een eigen training van dichtbij. Daarvoor komt de actuele luchtfoto van Nederland erbij
+  (Beeldmateriaal Nederland via PDOK, CC BY 4.0) als derde host in de CSP. Buiten Nederland is die foto leeg; dan volgt het
+  satellietbeeld, vergroot.
+- Bij zo'n vlucht zien de tegelhosts wel om welke omgeving het gaat, net als de kaartserver van OpenStreetMap bij de gewone
+  kaart. Ze krijgen alleen tegelnummers, geen route, naam of tijd, en pas als iemand de vlucht opent.

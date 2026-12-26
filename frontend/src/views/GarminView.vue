@@ -9,7 +9,7 @@ import AppCard from '@/components/ui/AppCard.vue'
 import HintText from '@/components/ui/HintText.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import StatTile from '@/components/ui/StatTile.vue'
-import { showToast } from '@/composables/useAppState'
+import { showToast, syncNow } from '@/composables/useAppState'
 import { average, buildSeries, latest } from '@/domain/garmin'
 
 /** "Garmin": sleep, HRV, resting heart rate, stress and Body Battery per day, from the Garmin Personal API. */
@@ -40,15 +40,19 @@ async function load(): Promise<void> {
 onMounted(() => void load())
 watch(range, () => void load())
 
+const count = (value: number, one: string, more: string): string => `${String(value)} ${value === 1 ? one : more}`
+
 async function refresh(): Promise<void> {
   busy.value = true
   try {
     const result = await syncGarmin(Number(range.value))
-    showToast(`${String(result.stored)} dagen opgehaald`)
-    await load()
+    showToast(`Opgehaald: ${count(result.stored, 'dagmeting', 'dagmetingen')} en ${count(result.activities, 'training', 'trainingen')}`)
+    if (result.activities > 0) void syncNow()
   } catch (error) {
     showToast(messageOf(error, 'Ophalen lukte niet'))
   } finally {
+    // Also after a failure: one part can have succeeded.
+    await load()
     busy.value = false
   }
 }
@@ -81,7 +85,7 @@ const fmt = (value: number | null, unit = ''): string => (value === null ? '–'
     <AppCard v-else-if="status && !status.configured">
       <h3>Nog niet gekoppeld</h3>
       <p class="small">
-        Vul in Instellingen je persoonlijke Garmin API-sleutel in om slaap, HRV, stress en Body Battery te zien.
+        Vul in Instellingen je persoonlijke Garmin API-sleutel in om je trainingen, slaap, HRV, stress en Body Battery te zien.
       </p>
       <AppButton to="/settings/garmin">
         Garmin koppelen

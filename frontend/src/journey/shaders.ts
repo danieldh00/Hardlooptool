@@ -18,10 +18,10 @@ gl_FragColor=vec4(c,1.);}`
 
 export const LAND_VERTEX = `attribute vec3 g;attribute vec3 h;uniform mat4 m;uniform vec3 box;uniform float rise;varying vec2 uv;varying vec3 w;varying vec3 s;
 void main(){uv=g.xy;w=vec3(box.x+g.x*box.z,h.x*rise/1000.,box.y+g.y*box.z);w.y-=dot(w.xz,w.xz)/12742.+g.z*box.z*.05;s=vec3(-h.y*rise,h.x,-h.z*rise);gl_Position=m*vec4(w,1.);}`
-export const LAND_FRAGMENT = `precision highp float;varying vec2 uv;varying vec3 w;varying vec3 s;uniform sampler2D map;uniform vec3 eye,here;uniform float t,haze,ring;${NOISE}${SKY}
+export const LAND_FRAGMENT = `precision highp float;varying vec2 uv;varying vec3 w;varying vec3 s;uniform sampler2D map;uniform vec3 eye,here;uniform float t,haze,ring,photo;${NOISE}${SKY}
 void main(){vec3 c=texture2D(map,uv*(255./256.)+.5/256.).rgb,n=normalize(vec3(s.x,1.,s.z)),e=w-eye;float d=length(e);e/=d;
 float grey=dot(c,vec3(.3,.59,.11)),wet=(1.-smoothstep(.0,.03,length(s.xz)))*smoothstep(-.02,.05,c.b-c.r)*(1.-smoothstep(.16,.30,grey));
-c=pow(c,vec3(.72))*1.30;c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.14);
+c=mix(pow(c,vec3(.72))*1.30,pow(c,vec3(1.06))*1.12,photo);wet*=1.-photo;c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.14);
 float flat_=sun.y,l=max(dot(n,sun),0.);float cloud=smoothstep(.52,.74,fbm(w.xz*.05+vec2(t*.006,t*.003)))*.34;
 float k0=l/flat_;k0=k0/(1.+max(k0-1.,0.)*.55);vec3 lit=vec3(1.12,1.,.84)*k0*.58*(1.-cloud)+vec3(.46,.49,.60)*(.7+.3*n.y);c*=lit;c=c/(1.+max(c-.72,0.)*.55);
 if(wet>.01){vec2 q=w.xz*9.;vec3 r=normalize(vec3((noise(q+t*.8)-.5)*.05,1.,(noise(q*1.3-t*.7)-.5)*.05));vec3 f=reflect(e,r);f.y=abs(f.y);float k=.10+.75*pow(1.-max(dot(-e,r),0.),4.);c=mix(c,mix(c*.8+vec3(.0,.03,.06),sky(f),k),wet);}

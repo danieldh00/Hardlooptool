@@ -86,7 +86,7 @@ const screens: { to: string; title: string; hint: string }[] = [
   { to: '/coach', title: 'Coach', hint: 'tempo\'s, zones, schema' },
   { to: '/route', title: 'Route', hint: 'rondje maken' },
   { to: '/week', title: 'Week', hint: 'trainingsdagen kiezen' },
-  { to: '/garmin', title: 'Garmin', hint: 'slaap, HRV, stress' },
+  { to: '/garmin', title: 'Garmin', hint: 'trainingen, slaap, HRV' },
 ]
 
 const key = computed(() => (typeof route.params.page === 'string' && route.params.page in pages.value ? route.params.page : null))

@@ -40,12 +40,14 @@ export const garminDaysSchema = z.object({
 
 export type GarminDays = z.infer<typeof garminDaysSchema>
 
-const syncSchema = z.object({ stored: z.number() })
+const syncSchema = z.object({ stored: z.number(), activities: z._default(z.number(), 0) })
+
+export type GarminSyncResult = z.infer<typeof syncSchema>
 
 export function fetchGarminDays(from: string, to: string, client: ApiClient = api): Promise<GarminDays> {
   return client.request(`/api/garmin/days?from=${from}&to=${to}`, { schema: garminDaysSchema })
 }
 
-export function syncGarmin(days: number, client: ApiClient = api): Promise<{ stored: number }> {
+export function syncGarmin(days: number, client: ApiClient = api): Promise<GarminSyncResult> {
   return client.request('/api/garmin/sync', { method: 'POST', body: { days }, schema: syncSchema })
 }

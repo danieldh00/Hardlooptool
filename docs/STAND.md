@@ -51,9 +51,10 @@ Uitgangspunt: wat bij Strava en vergelijkbare apps achter een abonnement zit, ka
 | Deel | Inhoud | Stand |
 |---|---|---|
 | 1 | Per training: tijd per hartslag- en tempozone, tempo zonder heuvels, kilometers, belasting, weer; eigen hartslagzones | PR 159 |
-| 2 | Trainingslog, conditie en vorm, eigen doelen, vergelijken met vorige maanden en jaren (`/inzicht`) | deze PR |
+| 2 | Trainingslog, conditie en vorm, eigen doelen, vergelijken met vorige maanden en jaren (`/inzicht`) | PR 162 |
 | 3 | Warmtekaart, zelfde rondje vergelijken, eigen segmenten | volgt |
-| 4 | Training als 3D-vlucht, routes offline | volgt |
+| 4 | Training als 3D-vlucht over luchtfoto's | deze PR |
+| 5 | Routes offline | volgt |
 
 ## Trainingen per persoon (2026-12-26)
 
@@ -71,7 +72,15 @@ Uitgangspunt: wat bij Strava en vergelijkbare apps achter een abonnement zit, ka
 
 ## Kaart bij een loopje
 
-Het analysescherm toont de GPS-lijn (`ll` in de streams) en de beschrijving uit Strava. Streams van vóór deze wijziging worden bij openen één keer opnieuw opgehaald. Garmin-activiteiten worden nog niet opgehaald en hebben dus geen kaart.
+Het analysescherm toont de GPS-lijn (`ll` in de streams) en de beschrijving uit Strava of Garmin. Streams van vóór deze wijziging worden bij openen één keer opnieuw opgehaald. Bij Garmin komt de lijn uit het FIT-bestand van het horloge.
+
+## Garmin
+
+| Onderdeel | Stand |
+|---|---|
+| Sleutel, slaap, HRV, stress en Body Battery met grafieken | klaar (PR 122, PR 123) |
+| Trainingen ophalen, details uit het FIT-bestand, geen dubbele met Strava (ADR 0029) | klaar, nog niet getest met een echt horloge |
+| Trainingen naar het horloge sturen | wacht op toegang tot de Training API van Garmin |
 
 ## Prestatie
 

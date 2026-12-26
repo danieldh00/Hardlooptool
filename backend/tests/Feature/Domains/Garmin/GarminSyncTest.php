@@ -3,7 +3,7 @@
 namespace Tests\Feature\Domains\Garmin;
 
 use App\Domains\Garmin\GarminKey;
-use App\Domains\Garmin\GarminSync;
+use App\Domains\Garmin\GarminRefresh;
 use App\Domains\Garmin\SyncGarminJob;
 use App\Domains\Integrations\IntegrationLog;
 use App\Models\User;
@@ -34,6 +34,7 @@ final class GarminSyncTest extends TestCase
             '*/hrv-service/*' => Http::response(['hrvSummaries' => [['calendarDate' => $today, 'lastNightAvg' => 68, 'status' => 'BALANCED']]]),
             '*/stats/stress/*' => Http::response([['calendarDate' => $today, 'values' => ['overallStressLevel' => 31]]]),
             '*/bodyBattery/*' => Http::response([['date' => $today, 'charged' => 60, 'drained' => 45, 'bodyBatteryValuesArray' => [[1, 80]]]]),
+            '*/activitylist-service/*' => Http::response([]),
             '*/dailysummaries*' => Http::response(['data' => [['calendarDate' => $today, 'heartRate' => ['restingHeartRate' => 49], 'uuid' => 'u']]]),
         ]);
     }
@@ -106,12 +107,12 @@ final class GarminSyncTest extends TestCase
     public function test_job_skips_without_key_and_logs_failure(): void
     {
         Http::fake();
-        (new SyncGarminJob)->handle(app(GarminKey::class), app(GarminSync::class), app(IntegrationLog::class));
+        (new SyncGarminJob)->handle(app(GarminKey::class), app(GarminRefresh::class), app(IntegrationLog::class));
         Http::assertNothingSent();
 
         $this->connect();
         Http::fake(['*/personal-api-key/token' => Http::response('', 401)]);
-        (new SyncGarminJob)->handle(app(GarminKey::class), app(GarminSync::class), app(IntegrationLog::class));
+        (new SyncGarminJob)->handle(app(GarminKey::class), app(GarminRefresh::class), app(IntegrationLog::class));
         $this->assertDatabaseHas('integration_log', ['provider' => 'garmin', 'level' => 'error']);
     }
 
