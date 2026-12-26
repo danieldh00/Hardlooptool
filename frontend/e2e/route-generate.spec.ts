@@ -121,3 +121,38 @@ test('makes a route for one training, keeps it and shows it when the training op
   await page.getByRole('link', { name: 'Andere route maken' }).click()
   await expect(page.locator('select[name="training"]')).toHaveValue('preset:intervals-400')
 })
+
+test('saves a route with its map and opens it without internet', async ({ page, context }) => {
+  await mockWorld(page, () => ({ status: 200, json: { ways: grid(), cachedAt: Date.now() } }))
+  let fetched = 0
+  const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+  await page.route('**/service.pdok.nl/**', (route) => {
+    fetched++
+    return route.fulfill({ body: pixel, contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' } })
+  })
+  await context.grantPermissions(['geolocation'])
+  await context.setGeolocation({ latitude: start.lat, longitude: start.lon })
+  await makeRoutes(page, '5')
+  await expect(found(page)).toBeVisible({ timeout: 20_000 })
+  await page.getByRole('button', { name: 'Bewaar op dit toestel' }).click()
+  await expect(page.getByText('Route en kaart staan op dit toestel')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Bewaard op dit toestel' })).toBeDisabled()
+  expect(fetched).toBeGreaterThan(50)
+
+  await context.setOffline(true)
+  const saved = page.locator('.kept-routes')
+  await saved.getByRole('button', { name: /^Rondje/ }).click()
+  await expect(saved.getByText('Kaart: Kadaster, PDOK')).toBeVisible()
+  expect(await saved.locator('.route-map img').evaluateAll((images) => images.every((image) => (image as HTMLImageElement).src.startsWith('data:image/png')))).toBe(true)
+  await saved.getByRole('button', { name: 'Waar ben ik' }).click()
+  await expect(saved.locator('.route-mark')).toBeVisible()
+  // A map is always cut off at its edges.
+  expect((await findLayoutProblems(page)).filter((problem) => !/-map>/.test(problem))).toEqual([])
+
+  await context.setOffline(false)
+  await page.reload()
+  await saved.getByRole('button', { name: /^Rondje/ }).click()
+  await saved.getByRole('button', { name: 'Verwijderen' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Verwijderen' }).click()
+  await expect(saved).toBeHidden()
+})

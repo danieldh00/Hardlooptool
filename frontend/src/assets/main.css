@@ -802,6 +802,14 @@ form.card.log-form, .coach form.card { padding: 0; background: none; }
 /* Route, login, questions and small things. */
 .route-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 12px 0 20px; padding: 0; font-size: .95rem; }
 .route-legend i { display: inline-block; width: 22px; height: 6px; margin-right: 8px; vertical-align: middle; }
+.kept-routes { margin-bottom: var(--sp-5); }
+.kept-routes ul { list-style: none; margin: 0; padding: 0; }
+.kept-routes li { border-top: 1px solid var(--line); }
+.kept-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); width: 100%; min-height: 56px; padding: 8px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.kept-row small { display: block; color: var(--muted); font-size: .85rem; }
+.kept-row b { white-space: nowrap; font-stretch: var(--narrow); font-weight: 640; font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.kept-row b small { display: inline; margin-left: 2px; font-weight: 400; }
+.kept-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); padding-bottom: var(--sp-4); }
 .route-goal { margin: 12px 0 16px; line-height: 1.45; }
 .route-legs { list-style: none; margin: 0; padding: 0; }
 .route-legs li { border-top: 1px solid var(--line); }

@@ -35,7 +35,7 @@ import { effortOf, sceneVars } from '@/studio/scene'
 const route = useRoute()
 const router = useRouter()
 
-const SessionMap = defineAsyncComponent(() => import('@/views/route/SessionMap.vue'))
+const KeptMap = defineAsyncComponent(() => import('@/views/route/KeptMap.vue'))
 
 type Phase = 'missing' | 'prestart' | 'active' | 'done'
 const phase = ref<Phase>('missing')
@@ -376,9 +376,10 @@ onBeforeUnmount(() => {
     >
       {{ training.notes }}
     </p>
-    <SessionMap
+    <KeptMap
       v-if="prestart.route"
       :route="prestart.route"
+      :kept-as="`training:${prestart.ref}`"
     />
     <AppButton
       v-if="prestart.canHaveRoute"
