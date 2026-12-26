@@ -1,4 +1,4 @@
-# ADR 0027: trainingen per persoon uit een Apple Watch
+# ADR 0028: trainingen per persoon uit een Apple Watch
 
 Status: aanvaard (Daniël, 2026-12-26)
 

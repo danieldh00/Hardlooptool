@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Workouts per person (table person_workouts), apart from the shared training data (ADR 0027). Someone else's workouts are only
+ * Workouts per person (table person_workouts), apart from the shared training data (ADR 0028). Someone else's workouts are only
  * visible while that person shares them.
  *
  * @phpstan-import-type Found from WorkoutFinder
