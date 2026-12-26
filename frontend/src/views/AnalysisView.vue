@@ -4,7 +4,7 @@ import TrainingChart from '@/components/TrainingChart.vue'
 import TrainingEffort from '@/components/TrainingEffort.vue'
 import StatTile from '@/components/ui/StatTile.vue'
 import { ask } from '@/composables/useAsk'
-import { calories } from '@/composables/useAthlete'
+import { calories } from '@/composables/useCalories'
 import { effortOf } from '@/studio/scene'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
@@ -44,6 +44,7 @@ import * as Workout from '@/domain/workout'
 import * as Zones from '@/domain/zones'
 
 const TrainingFlight = defineAsyncComponent(() => import('@/views/flight/TrainingFlight.vue'))
+const TrainingPlaces = defineAsyncComponent(() => import('@/views/insight/TrainingPlaces.vue'))
 
 /** One training of any sport: route, chart, laps and how it felt. A run also gets plan against actual, best efforts and linking to a training. */
 const route = useRoute()
@@ -396,6 +397,14 @@ const tiles = computed(() => {
       <TrainingEffort
         :run="run"
         :streams="streams"
+      />
+      <TrainingPlaces
+        v-if="gpsTrack && streams"
+        :key="activity.id"
+        :activity-id="activity.id"
+        :sport="sport"
+        :streams="streams"
+        :track="gpsTrack"
       />
       <AppCard
         v-if="!own && groups.length"

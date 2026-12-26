@@ -6,8 +6,8 @@ import AppButton from '@/components/ui/AppButton.vue'
 import { KEPT_ZOOM, tileKey } from '@/domain/kept-routes'
 import { type LatLon, mapView, panCenter, type Route, type ViewState, zoomCenter } from '@/domain/routeplan'
 
-/** OSM tile map with the route drawn per lighting class, or per step of a training (`parts`, with numbered `pins`); drag, wheel and buttons change the shown view. */
-const props = defineProps<{ route: Pick<Route, 'points' | 'segments' | 'doubled'>; width: number; height: number; big: boolean; color?: string; mark?: LatLon | null; parts?: { color: string; points: LatLon[] }[] | undefined; pins?: (LatLon & { text: string })[] | undefined; kept?: Record<string, string> | null }>()
+/** OSM tile map with the route drawn per lighting class, or per step of a training (`parts`, with numbered `pins`), and one `part` of it highlighted; drag, wheel and buttons change the shown view. */
+const props = defineProps<{ route: Pick<Route, 'points' | 'segments' | 'doubled'>; width: number; height: number; big: boolean; color?: string; mark?: LatLon | null; parts?: { color: string; points: LatLon[] }[] | undefined; pins?: (LatLon & { text: string })[] | undefined; kept?: Record<string, string> | null; part?: LatLon[] }>()
 const view = defineModel<ViewState | null>('view', { required: true })
 const emit = defineEmits<{ toggleBig: [] }>()
 
@@ -31,6 +31,7 @@ const lines = computed(() =>
 /** Light step colours need a dark edge to stand out on the light map. */
 const edge = computed(() => (props.parts ? path(props.route.points) : ''))
 const numbers = computed(() => (props.pins ?? []).map((pin) => ({ ...shown.value.project(pin), text: pin.text })))
+const partLine = computed(() => path(props.part ?? []))
 const marked = computed(() => (props.mark ? shown.value.project(props.mark) : null))
 const first = computed(() => shown.value.project(props.route.points[0] ?? { lat: 0, lon: 0 }))
 
@@ -127,6 +128,16 @@ function wheel(event: WheelEvent): void {
           stroke-linecap="round"
           stroke-linejoin="round"
           :points="line.points"
+        />
+        <polyline
+          v-if="partLine"
+          class="route-part"
+          fill="none"
+          stroke="#e4552d"
+          :stroke-width="strokeWidth + 3"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          :points="partLine"
         />
         <circle
           :cx="first.x.toFixed(1)"

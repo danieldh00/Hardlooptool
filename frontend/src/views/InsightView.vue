@@ -17,6 +17,9 @@ const pages: Record<string, Page> = {
   log: { title: 'Trainingslog', hint: 'alles per week', component: defineAsyncComponent(() => import('./insight/TrainingLog.vue')) },
   vorm: { title: 'Conditie en vorm', hint: 'fit, moe of uitgerust', component: defineAsyncComponent(() => import('./insight/FormInsight.vue')) },
   doelen: { title: 'Doelen', hint: 'week, maand, jaar', component: defineAsyncComponent(() => import('./insight/GoalsInsight.vue')) },
+  warmtekaart: { title: 'Warmtekaart', hint: 'overal waar je was', component: defineAsyncComponent(() => import('./insight/HeatInsight.vue')) },
+  rondjes: { title: 'Vaste rondjes', hint: 'zelfde route, andere dag', component: defineAsyncComponent(() => import('./insight/RoutesInsight.vue')) },
+  segmenten: { title: 'Segmenten', hint: 'je eigen meetstukken', component: defineAsyncComponent(() => import('./insight/SegmentsInsight.vue')) },
   vergelijken: { title: 'Vergelijken', hint: 'met vorige maand of jaar', component: defineAsyncComponent(() => import('./insight/CompareInsight.vue')) },
 }
 const page = computed(() => (typeof route.params.page === 'string' ? pages[route.params.page] : undefined))

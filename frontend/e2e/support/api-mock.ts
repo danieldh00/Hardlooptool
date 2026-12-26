@@ -35,6 +35,8 @@ export async function mockApi(page: Page, visitor: Visitor = 'owner'): Promise<M
     state.visitor = 'guest'
     return route.fulfill({ status: 204 })
   })
+  await page.route('**/api/tracks*', (route) => route.fulfill({ json: { tracks: [], next: 0, more: false } }))
+  await page.route('**/api/segments', (route) => route.fulfill({ json: { segments: [] } }))
   await page.route('**/api/garmin/status', (route) => route.fulfill({ json: { configured: true, expiresOn: null, daysLeft: null } }))
   await page.route('**/api/garmin/days*', (route) => {
     const to = new Date()

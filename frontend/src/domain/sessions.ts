@@ -16,6 +16,8 @@ export interface Session {
 export interface LoggedSession extends Session {
   id: string
   name: string
+  /** The recorded activity behind it, if any. */
+  activityId: string | null
   /** Metres climbed; 0 when unknown. */
   climb: number
 }
@@ -29,6 +31,7 @@ export function sessions(history: HistoryRecord[], activities: Activity[]): Logg
       return {
         id: workout.id,
         name: workout.name,
+        activityId: activity?.id ?? null,
         climb: activity?.elevation ?? 0,
         at,
         day: dayOf(at),

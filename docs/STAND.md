@@ -53,9 +53,9 @@ Uitgangspunt: wat bij Strava en vergelijkbare apps achter een abonnement zit, ka
 |---|---|---|
 | 1 | Per training: tijd per hartslag- en tempozone, tempo zonder heuvels, kilometers, belasting, weer; eigen hartslagzones | PR 159 |
 | 2 | Trainingslog, conditie en vorm, eigen doelen, vergelijken met vorige maanden en jaren (`/inzicht`) | PR 162 |
-| 3 | Warmtekaart, zelfde rondje vergelijken, eigen segmenten | volgt |
+| 3 | Warmtekaart, vaste rondjes, zelfde route vergelijken, eigen segmenten | deze PR |
 | 4 | Training als 3D-vlucht over luchtfoto's | PR 165 |
-| 5 | Routes met kaart bewaren voor onderweg zonder internet; starten zonder internet (ADR 0030) | deze PR, PR 166 |
+| 5 | Routes met kaart bewaren voor onderweg zonder internet; starten zonder internet (ADR 0030) | PR 166 en 167 |
 
 ## Trainingen per persoon (2026-12-26)
 
