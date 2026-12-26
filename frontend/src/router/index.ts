@@ -29,6 +29,8 @@ const router = createRouter({
     { path: '/jaar', name: 'jaar', component: () => import('@/views/YearView.vue') },
     { path: '/route', name: 'route', component: () => import('@/views/RouteView.vue') },
     { path: '/garmin', name: 'garmin', component: () => import('@/views/GarminView.vue') },
+    { path: '/samen', name: 'samen', component: () => import('@/views/TogetherView.vue') },
+    { path: '/samen/:id', name: 'samen-training', component: () => import('@/views/TogetherDetailView.vue') },
     { path: '/progress', name: 'progress', component: () => import('@/views/ProgressView.vue') },
     { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue'), meta: { public: true } },
   ],

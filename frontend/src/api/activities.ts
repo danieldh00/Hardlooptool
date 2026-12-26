@@ -3,7 +3,7 @@ import { z } from 'zod/mini'
 import { api, type ApiClient } from './http'
 
 /** Per-second samples of an activity (compact form: equal-length arrays). */
-const streamsSchema = z.object({
+export const streamsSchema = z.object({
   t: z.array(z.number()),
   d: z.array(z.number()),
   hr: z.nullish(z.array(z.nullable(z.number()))),

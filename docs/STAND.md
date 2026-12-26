@@ -54,6 +54,12 @@ Uitgangspunt: wat bij Strava en vergelijkbare apps achter een abonnement zit, ka
 | 3 | Warmtekaart, zelfde rondje vergelijken, eigen segmenten | volgt |
 | 4 | Training als 3D-vlucht, routes offline | volgt |
 
+## Trainingen per persoon (2026-12-26)
+
+| Deel | Inhoud | Stand |
+|---|---|---|
+| 1 | Trainingen uit een Apple Watch via de app Opdrachten, per account met deelschakelaar, scherm Samen (ADR 0027) | klaar; nog niet met een echte Watch getest |
+
 ## Audit van de hele app (2026-12-25)
 
 | Deel | Inhoud | Stand |

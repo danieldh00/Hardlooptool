@@ -1,0 +1,117 @@
+<?php
+
+namespace App\Domains\People;
+
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/**
+ * Workouts per person (table person_workouts), apart from the shared training data (ADR 0027). Someone else's workouts are only
+ * visible while that person shares them.
+ *
+ * @phpstan-import-type Found from WorkoutFinder
+ */
+final class PersonWorkouts
+{
+    private const LIST_LIMIT = 500;
+
+    private const COLUMNS = ['person_workouts.id', 'person_workouts.user_id', 'users.name as person', 'sport', 'started_at', 'ended_at', 'distance_m', 'avg_hr', 'max_hr'];
+
+    /**
+     * Stores a workout. The phone sends the same days again and again, and the first of those can be cut off halfway a workout, so
+     * a workout that overlaps a stored one is the same one: the longest version stays. A removed workout stays removed.
+     *
+     * @param  Found  $workout
+     */
+    public function store(string $userId, array $workout): void
+    {
+        $start = CarbonImmutable::createFromTimestampUTC($workout['start']);
+        $end = CarbonImmutable::createFromTimestampUTC($workout['end']);
+        $row = [
+            'sport' => $workout['sport'],
+            'started_at' => $start,
+            'ended_at' => $end,
+            'distance_m' => $workout['distance'],
+            'avg_hr' => $workout['avgHr'],
+            'max_hr' => $workout['maxHr'],
+            'streams' => json_encode($workout['streams'], JSON_THROW_ON_ERROR),
+            'received_at' => now(),
+        ];
+        DB::transaction(function () use ($userId, $workout, $start, $end, $row): void {
+            // Two deliveries at the same time wait for each other here, so neither misses the row of the other.
+            DB::table('person_feeds')->where('user_id', $userId)->lockForUpdate()->value('id');
+            $known = DB::table('person_workouts')->where('user_id', $userId)->where('started_at', '<=', $end)->where('ended_at', '>=', $start)->first(['id', 'started_at', 'ended_at']);
+            if ($known === null) {
+                DB::table('person_workouts')->insert(['id' => (string) Str::uuid(), 'user_id' => $userId, ...$row]);
+            } elseif (is_string($known->started_at) && is_string($known->ended_at)
+                && CarbonImmutable::parse($known->ended_at)->getTimestamp() - CarbonImmutable::parse($known->started_at)->getTimestamp() <= $workout['end'] - $workout['start']) {
+                DB::table('person_workouts')->where('id', $known->id)->update($row);
+            }
+        });
+    }
+
+    /**
+     * The own workouts and those of who shares them, newest first.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function latest(string $viewerId): array
+    {
+        $rows = $this->visible($viewerId)->orderByDesc('started_at')->limit(self::LIST_LIMIT)->get(self::COLUMNS);
+
+        return array_values(array_map(static fn (\stdClass $row): array => self::present($row, $viewerId), $rows->all()));
+    }
+
+    /**
+     * One workout with its series, or null when unknown, removed or not shared.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function find(string $viewerId, string $id): ?array
+    {
+        $row = $this->visible($viewerId)->where('person_workouts.id', $id)->first([...self::COLUMNS, 'streams']);
+        if ($row === null) {
+            return null;
+        }
+
+        return [...self::present($row, $viewerId), 'streams' => is_string($row->streams) ? json_decode($row->streams, true) : null];
+    }
+
+    /** Removes an own workout; false when it is not there or belongs to someone else. */
+    public function hide(string $userId, string $id): bool
+    {
+        return DB::table('person_workouts')->where('id', $id)->where('user_id', $userId)->whereNull('hidden_at')->update(['hidden_at' => now()]) > 0;
+    }
+
+    private function visible(string $viewerId): Builder
+    {
+        return DB::table('person_workouts')
+            ->join('users', 'users.id', '=', 'person_workouts.user_id')
+            ->join('person_feeds', 'person_feeds.user_id', '=', 'person_workouts.user_id')
+            ->whereNull('hidden_at')
+            ->where(static fn (Builder $query) => $query->where('person_workouts.user_id', $viewerId)->orWhere('shared', true));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function present(\stdClass $row, string $viewerId): array
+    {
+        $start = CarbonImmutable::parse(is_string($row->started_at) ? $row->started_at : 'now')->getTimestamp();
+        $end = CarbonImmutable::parse(is_string($row->ended_at) ? $row->ended_at : 'now')->getTimestamp();
+
+        return [
+            'id' => $row->id,
+            'own' => $row->user_id === $viewerId,
+            'person' => $row->person,
+            'sport' => $row->sport,
+            'startedAt' => $start * 1000,
+            'seconds' => $end - $start,
+            'distance' => $row->distance_m,
+            'avgHr' => $row->avg_hr,
+            'maxHr' => $row->max_hr,
+        ];
+    }
+}
