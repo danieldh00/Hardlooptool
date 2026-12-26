@@ -81,6 +81,7 @@ const pages = computed<Record<string, Page>>(() => ({
 const screens: { to: string; title: string; hint: string }[] = [
   { to: '/history', title: 'Geschiedenis', hint: 'alle trainingen' },
   { to: '/samen', title: 'Samen', hint: 'trainingen naast elkaar' },
+  { to: '/inzicht', title: 'Inzicht', hint: 'log, vorm, doelen' },
   { to: '/progress', title: 'Progressie', hint: 'records, tempo' },
   { to: '/coach', title: 'Coach', hint: 'tempo\'s, zones, schema' },
   { to: '/route', title: 'Route', hint: 'rondje maken' },

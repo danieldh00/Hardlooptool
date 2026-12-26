@@ -32,6 +32,7 @@ const router = createRouter({
     { path: '/samen', name: 'samen', component: () => import('@/views/TogetherView.vue') },
     { path: '/samen/:id', name: 'samen-training', component: () => import('@/views/TogetherDetailView.vue') },
     { path: '/progress', name: 'progress', component: () => import('@/views/ProgressView.vue') },
+    { path: '/inzicht/:page?', name: 'inzicht', component: () => import('@/views/InsightView.vue') },
     { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue'), meta: { public: true } },
   ],
 })
