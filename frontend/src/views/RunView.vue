@@ -2,7 +2,7 @@
 import { caloriesText } from '@/composables/useAthlete'
 import { ask } from '@/composables/useAsk'
 import AppIcon from '@/components/ui/AppIcon.vue'
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import ChipTag from '@/components/ui/ChipTag.vue'
@@ -10,6 +10,7 @@ import FormField from '@/components/ui/FormField.vue'
 import HintText from '@/components/ui/HintText.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import LogForm from '@/components/LogForm.vue'
+import { storedRoute } from '@/composables/useSessionRoute'
 import { showToast, syncNow } from '@/composables/useAppState'
 import { useSetting } from '@/composables/useSetting'
 import { currentVdot, kindInfo, presetTrainingId, READY, summaryChips, targetText } from '@/domain/app-data'
@@ -23,6 +24,7 @@ import { lastSet, setIndexAt } from '@/domain/strength'
 import type { HistoryRecord, StrengthSet } from '@/domain/types'
 import * as Workout from '@/domain/workout'
 import * as Zones from '@/domain/zones'
+import { canHaveRoute } from '@/domain/session-route'
 import { sportOf, type SportKind } from '@/domain/sport'
 import EffortBars from '@/studio/EffortBars.vue'
 import SceneStage from '@/studio/SceneStage.vue'
@@ -35,6 +37,8 @@ import { effortOf, sceneVars } from '@/studio/scene'
  */
 const route = useRoute()
 const router = useRouter()
+
+const SessionMap = defineAsyncComponent(() => import('@/views/route/SessionMap.vue'))
 
 type Phase = 'missing' | 'prestart' | 'active' | 'done'
 const phase = ref<Phase>('missing')
@@ -91,7 +95,8 @@ const prestart = computed(() => {
   if (!current) return null
   const flat = Workout.flatten(current)
   const steps = duo.value && duoRole.value ? stepsForRole(flat, duoRole.value) : flat
-  return { steps, chips: summaryChips(current) }
+  const ref = decodeURIComponent(String(route.params.id))
+  return { steps, chips: summaryChips(current), ref, route: storedRoute(ref, current), canHaveRoute: canHaveRoute(current, vdot.value) }
 })
 
 function go(): void {
@@ -409,6 +414,17 @@ onBeforeUnmount(() => {
     >
       {{ training.notes }}
     </p>
+    <SessionMap
+      v-if="prestart.route"
+      :route="prestart.route"
+    />
+    <AppButton
+      v-if="prestart.canHaveRoute"
+      class="wide-btn route-link"
+      :to="`/route?training=${encodeURIComponent(prestart.ref)}`"
+    >
+      {{ prestart.route ? 'Andere route maken' : 'Route maken voor deze training' }}
+    </AppButton>
     <section
       v-if="duo"
       class="duo-start"

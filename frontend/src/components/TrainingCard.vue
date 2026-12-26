@@ -8,7 +8,8 @@ import SheetPanel from '@/components/ui/SheetPanel.vue'
 import { syncNow } from '@/composables/useAppState'
 import { useSetting } from '@/composables/useSetting'
 import { minutesText } from '@/composables/useWeek'
-import { copyPreset, describeTraining, formatDay, presetTrainingId, upcoming } from '@/domain/app-data'
+import { copyPreset, currentVdot, describeTraining, formatDay, presetTrainingId, upcoming } from '@/domain/app-data'
+import { canHaveRoute } from '@/domain/session-route'
 import * as Workout from '@/domain/workout'
 import type { Preset, TrainingRecord } from '@/domain/workout'
 import EffortBars from '@/studio/EffortBars.vue'
@@ -27,6 +28,8 @@ const own = computed(() => props.training as TrainingRecord)
 const id = computed(() => (props.preset ? `preset:${presetId.value}` : own.value.id))
 const planned = computed(() => upcoming(props.training as TrainingRecord))
 const line = computed(() => (planned.value[0] ? `Gepland op ${planned.value.map(formatDay).join(', ')}` : minutesText(Workout.totalDuration(props.training) / 60)))
+
+const hasRoute = computed(() => canHaveRoute(props.training, currentVdot()))
 
 /** Copies a preset to an own, editable training. */
 async function copy(): Promise<void> {
@@ -82,6 +85,12 @@ async function copy(): Promise<void> {
           :to="`/run/${encodeURIComponent(id)}`"
         >
           <AppIcon name="play" /> Start
+        </AppButton>
+        <AppButton
+          v-if="hasRoute"
+          :to="`/route?training=${encodeURIComponent(id)}`"
+        >
+          <AppIcon name="pin" /> Route maken
         </AppButton>
         <WatchLink
           v-if="showWatch"

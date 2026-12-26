@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Duo training: whose phone logged the run, 'fast' or 'steady' (ADR 0026). Null for every other training.
+ * Duo training: whose phone logged the run, 'fast' or 'steady' (ADR 0027). Null for every other training.
  */
 return new class extends Migration
 {

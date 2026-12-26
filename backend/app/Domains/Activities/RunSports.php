@@ -10,7 +10,7 @@ final class RunSports
 
     /**
      * A record without a sport counts as a run (older records and Apple Health imports). The second runner of a duo
-     * training (duo = 'steady', ADR 0026) is the same training once more, so that record never counts.
+     * training (duo = 'steady', ADR 0027) is the same training once more, so that record never counts.
      *
      * @param  array<mixed, mixed>  $activity
      */

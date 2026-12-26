@@ -801,6 +801,16 @@ form.card.log-form, .coach form.card { padding: 0; background: none; }
 /* Route, login, questions and small things. */
 .route-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 12px 0 20px; padding: 0; font-size: .95rem; }
 .route-legend i { display: inline-block; width: 22px; height: 6px; margin-right: 8px; vertical-align: middle; }
+.route-goal { margin: 12px 0 16px; line-height: 1.45; }
+.route-legs { list-style: none; margin: 0; padding: 0; }
+.route-legs li { border-top: 1px solid var(--line); }
+.route-legs button { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: center; width: 100%; min-height: 52px; padding: 8px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.route-legs b { font-family: var(--font-display); font-stretch: var(--narrow); font-weight: 640; font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.route-legs small { display: block; color: var(--muted); font-size: .85rem; }
+.route-legs em { font-style: normal; font-size: .95rem; text-align: right; max-width: 24ch; }
+.prestart .route-link { width: 100%; margin: 8px 0 14px; }
+.route-map .btn.small { width: 44px; padding: 0; background: var(--bg); color: var(--text); }
+.route-map .btn .app-icon { margin: 0; }
 .route-stats { margin-bottom: 16px; }
 .route-map { border-radius: var(--radius); }
 main.stage-top > .login:not(.scene) { width: 100%; max-width: 460px; margin: 0 auto; gap: 14px; }

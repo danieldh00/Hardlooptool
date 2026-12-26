@@ -37,7 +37,7 @@ export interface HistoryRecord extends SyncMeta {
   sport?: SportKind
   /** Strength only: the sets in the order they were done. */
   sets?: StrengthSet[] | null
-  /** Duo training: whose phone logged it. A 'steady' record is the second runner of the same training and stays out of all totals (ADR 0026). */
+  /** Duo training: whose phone logged it. A 'steady' record is the second runner of the same training and stays out of all totals (ADR 0027). */
   duo?: DuoRole
 }
 

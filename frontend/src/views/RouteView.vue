@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
 
 import { type Coverage, describeDiagnose, diagnoseRoads, fetchCoverage, fetchRoadsComplete, startWarm, warmStatus, warmStep, type WarmStatus } from '@/api/roads'
 import AppButton from '@/components/ui/AppButton.vue'
@@ -11,14 +12,20 @@ import SheetPanel from '@/components/ui/SheetPanel.vue'
 import StatTile from '@/components/ui/StatTile.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import ListRow from '@/components/ui/ListRow.vue'
+import { routeChoices, trainingByRef } from '@/composables/useSessionRoute'
 import { showToast } from '@/composables/useAppState'
+import { currentVdot } from '@/domain/app-data'
 import * as RoutePlan from '@/domain/routeplan'
+import * as SessionPlan from '@/domain/session-route'
 import { Store } from '@/domain/storage'
+import { formatDuration, totalDuration } from '@/domain/workout'
 import RouteMap from '@/views/route/RouteMap.vue'
+import SessionLegs from '@/views/route/SessionLegs.vue'
+import { sessionParts, sessionPins } from '@/views/route/session-lines'
 import WarmMap from '@/views/route/WarmMap.vue'
 import { routeState } from '@/views/route/state'
 
-/** "Route": loops from a start point with street lighting as the main criterion. */
+/** "Route": loops from a start point, for a distance or for the steps of one training. */
 const state = routeState
 
 const stored = Store.settings()
@@ -34,6 +41,21 @@ const warmCenter = ref<RoutePlan.LatLon | null>(stored.routeStart ? { lat: store
 const coverage = ref<Coverage | null>(null)
 const warmRadiusKm = computed(() => Math.min(20, Math.max(2, Number(String(warmKm.value).replace(',', '.')) || 20)))
 const sheet = ref(false)
+
+const page = useRoute()
+const asked = typeof page.query.training === 'string' ? page.query.training : ''
+if (asked) state.chosen = asked
+/** The training to make a route for, with the distance of every step; null = only a distance. */
+const plan = computed(() => {
+  const training = state.chosen ? trainingByRef(state.chosen) : null
+  if (!training || !SessionPlan.canHaveRoute(training, currentVdot())) return null
+  const legs = SessionPlan.sessionLegs(training, currentVdot())
+  return { ref: state.chosen, name: training.name, key: SessionPlan.stepsKey(training), legs, meters: SessionPlan.sessionMeters(legs), duration: totalDuration(training) }
+})
+const choices = computed(() => routeChoices(plan.value ? state.chosen : ''))
+const chosen = computed({ get: () => (plan.value ? state.chosen : ''), set: (value: string) => { state.chosen = value } })
+/** On the map: the steps of the training, or the lighting. */
+const showLight = ref(false)
 const box = ref<HTMLElement | null>(null)
 const boxWidth = ref(340)
 /** Desktop (>= 900 px): the map fills the right-hand column. */
@@ -56,6 +78,8 @@ onMounted(() => {
     if (now.state === 'running') { showWarm(now); void pollWarm() } else if (now.state === 'failed') showWarm(now)
   }).catch(() => undefined)
   measure()
+  // Coming from a training with a known start point: no need to press the button first.
+  if (asked && plan.value && startName.value && state.session?.ref !== asked) void make(false)
   window.addEventListener('resize', measure)
 })
 onBeforeUnmount(() => {
@@ -70,6 +94,16 @@ const mapHeight = computed(() =>
 )
 const km1 = (meters: number): string => String(Math.round(meters / 100) / 10).replace('.', ',')
 const pct = (value: number): string => `${String(Math.round(value * 100))}%`
+const session = computed<SessionPlan.SessionRoute | null>(() => (route.value && 'legs' in route.value ? (route.value as SessionPlan.SessionRoute) : null))
+const saved = computed(() => session.value !== null && state.session !== null && Store.sessionRoutes()[state.session.ref]?.savedAt === savedAt.value)
+const savedAt = ref(0)
+/** Keeps the shown route with the training; it opens by itself on the start screen of that training. */
+function keep(): void {
+  if (!session.value || !state.session) return
+  savedAt.value = Date.now()
+  Store.saveSessionRoute(state.session.ref, { key: state.session.key, savedAt: savedAt.value, route: session.value })
+  showToast('De route staat klaar bij je training')
+}
 const hasDoubled = computed(() => (route.value?.doubled.length ?? 0) > 0)
 const notes = computed(() => {
   const st = route.value?.stats
@@ -275,12 +309,14 @@ async function warm(): Promise<void> {
 const MESSAGES: Record<RoutePlan.RouteError, string> = {
   netwerk: 'Geen aaneengesloten wegennet met deze voorkeuren. Zet verlichting op "Liever verlicht" of sta bospaden toe.',
   start: 'Het startpunt ligt te ver van een weg of pad.',
-  geen: 'Geen passend rondje gevonden. Probeer een andere afstand of ruimere voorkeuren.',
+  geen: 'Geen passend rondje gevonden. Probeer ruimere voorkeuren, een ander startpunt of een andere afstand.',
 }
 
 async function make(again: boolean): Promise<void> {
   if (state.busy) return
   const now = readPrefs()
+  const goal = plan.value
+  const km = goal ? goal.meters / 1000 : now.km
   Store.saveSettings({ routePrefs: { ...now } })
   state.busy = true
   try {
@@ -291,7 +327,7 @@ async function make(again: boolean): Promise<void> {
       return
     }
     status.value = 'Wegen ophalen uit OpenStreetMap…'
-    const radius = Math.min(6000, Math.max(1500, now.km * 450))
+    const radius = Math.min(6000, Math.max(1500, km * 450))
     const graphKey = JSON.stringify([start.lat, start.lon, Math.round(radius / 500), now.lit, now.forestPaths, now.pavedOnly, now.avoidBusy])
     let ways: RoutePlan.Way[] | null = null
     if (state.graphKey !== graphKey) {
@@ -303,14 +339,16 @@ async function make(again: boolean): Promise<void> {
     if (!state.graph) return
     state.seed = again ? state.seed + 1 : 1
     const progress = (done: number): void => { status.value = `Routes uitrekenen… ${String(Math.round(done * 100))}%` }
+    const search = (graph: RoutePlan.Graph): Promise<{ routes: (RoutePlan.Route | SessionPlan.SessionRoute)[]; error: RoutePlan.RouteError | null }> =>
+      goal ? SessionPlan.generateForSession(graph, start, goal.legs, { seed: state.seed, onProgress: progress }) : RoutePlan.generateLoops(graph, start, km, { seed: state.seed, onProgress: progress })
     /** Loops for the roads: with "only lit" and no result, once more with unlit roads allowed but costly. */
-    const solve = async (graph: RoutePlan.Graph, roads: RoutePlan.Way[] | null): Promise<{ routes: RoutePlan.Route[]; error: RoutePlan.RouteError | null; relaxed: boolean }> => {
-      const first = await RoutePlan.generateLoops(graph, start, now.km, { seed: state.seed, onProgress: progress })
+    const solve = async (graph: RoutePlan.Graph, roads: RoutePlan.Way[] | null): Promise<{ routes: (RoutePlan.Route | SessionPlan.SessionRoute)[]; error: RoutePlan.RouteError | null; relaxed: boolean }> => {
+      const first = await search(graph)
       if (!first.error || now.lit !== 'strict') return { ...first, relaxed: false }
       // No lit loop of this length, no lit road near the start or no connected lit network.
       status.value = 'Geen verlicht rondje vanaf dit startpunt, ruimere zoekopdracht…'
       const relaxedWays = roads ?? await loadWays(start, radius)
-      const second = await RoutePlan.generateLoops(RoutePlan.buildGraph(relaxedWays, { ...now, lit: 'prefer' }), start, now.km, { seed: state.seed, onProgress: progress })
+      const second = await search(RoutePlan.buildGraph(relaxedWays, { ...now, lit: 'prefer' }))
       return { ...second, relaxed: second.routes.length > 0 }
     }
     let { routes, error, relaxed } = await solve(state.graph, ways)
@@ -323,6 +361,8 @@ async function make(again: boolean): Promise<void> {
     }
     if (relaxed) state.graphKey = ''
     state.routes = routes
+    state.session = goal ? { ref: goal.ref, name: goal.name, key: goal.key } : null
+    savedAt.value = 0
     state.index = 0
     state.view = null
     if (error === 'start') {
@@ -334,19 +374,28 @@ async function make(again: boolean): Promise<void> {
       return
     }
     status.value = relaxed
-      ? `Geen rondje van ${String(now.km)} km met alleen verlichte wegen (OpenStreetMap kent te weinig verlichte wegen rond je start). Dit zijn de beste routes met zo veel mogelijk verlichting; het rood is onverlicht.`
+      ? `Geen rondje van ${km1(km * 1000)} km met alleen verlichte wegen (OpenStreetMap kent te weinig verlichte wegen rond je start). Dit zijn de beste routes met zo veel mogelijk verlichting; het rood is onverlicht.`
       : error ? MESSAGES[error] : ''
   } catch {
     status.value = 'Wegenkaart ophalen lukte niet: de server en OpenStreetMap gaven geen volledig antwoord. Wat al binnen is blijft bewaard, dus opnieuw proberen gaat sneller.'
   } finally {
     state.busy = false
     measure()
+    // On a phone the result is below the form and the map to preload.
+    if (state.routes.length && !desktop.value) void nextTick(() => box.value?.scrollIntoView({ block: 'start' }))
   }
 }
 
 function pick(index: number): void {
   state.index = index
+  savedAt.value = 0
   state.view = null
+}
+/** Brings one step of the training into view. */
+function showLeg(leg: SessionPlan.PlacedLeg): void {
+  const { center, zoom } = RoutePlan.mapView(leg.points, mapWidth.value, mapHeight.value)
+  state.view = { center, zoom: Math.min(17, zoom) }
+  showLight.value = false
 }
 function toggleBig(): void {
   state.big = !state.big
@@ -358,8 +407,9 @@ async function downloadGpx(share: boolean): Promise<void> {
   const current = route.value
   if (!current) return
   const label = km1(current.stats.distance)
-  const name = `Rondje ${label} km`
-  const file = new File([RoutePlan.toGpx(current, name)], `rondje-${label.replace(',', '-')}km.gpx`, { type: 'application/gpx+xml' })
+  const name = state.session?.name ?? `Rondje ${label} km`
+  const waypoints = session.value ? sessionPins(session.value.legs).map((pin) => ({ lat: pin.lat, lon: pin.lon, name: pin.name })) : []
+  const file = new File([RoutePlan.toGpx(current, name, waypoints)], `rondje-${label.replace(',', '-')}km.gpx`, { type: 'application/gpx+xml' })
   if (share && canShare && navigator.canShare({ files: [file] })) {
     try {
       await navigator.share({ files: [file], title: name })
@@ -409,7 +459,28 @@ async function downloadGpx(share: boolean): Promise<void> {
           ><AppIcon name="pin" /></AppButton>
         </span>
       </label>
-      <div class="step-main">
+      <SelectField
+        v-model="chosen"
+        label="Training"
+        name="training"
+        :groups="choices"
+      >
+        <template #before>
+          <option value="">
+            Geen, alleen een afstand
+          </option>
+        </template>
+      </SelectField>
+      <p
+        v-if="plan"
+        class="route-goal"
+      >
+        <b>{{ km1(plan.meters) }} km</b> in {{ formatDuration(plan.duration) }}, {{ currentVdot() ? 'met jouw tempo\'s' : 'gerekend met 35 minuten op de 5 km. Vul bij Coach je eigen tijd in voor een route op maat' }}.
+      </p>
+      <div
+        v-else
+        class="step-main"
+      >
         <FormField
           v-model="km"
           label="Afstand (km)"
@@ -533,9 +604,27 @@ async function downloadGpx(share: boolean): Promise<void> {
           :width="mapWidth"
           :height="mapHeight"
           :big="state.big"
+          :parts="session && !showLight ? sessionParts(session.legs) : undefined"
+          :pins="session && !showLight ? sessionPins(session.legs) : undefined"
           @toggle-big="toggleBig"
         />
-        <ul class="route-legend">
+        <button
+          v-if="session"
+          type="button"
+          class="quiet"
+          @click="showLight = !showLight"
+        >
+          {{ showLight ? 'Training op de kaart' : 'Verlichting op de kaart' }}
+        </button>
+        <SessionLegs
+          v-if="session && !showLight"
+          :route="session"
+          @show="showLeg"
+        />
+        <ul
+          v-else
+          class="route-legend"
+        >
           <li><i style="background:#16a34a" />Verlicht</li>
           <li><i style="background:#f59e0b" />Woonstraat, waarschijnlijk verlicht</li>
           <li><i style="background:#ef4444" />Donker</li>
@@ -559,6 +648,15 @@ async function downloadGpx(share: boolean): Promise<void> {
           />
         </div>
         <HintText>{{ notes }}</HintText>
+        <AppButton
+          v-if="session"
+          variant="primary"
+          class="wide-btn"
+          :disabled="saved"
+          @click="keep"
+        >
+          {{ saved ? 'Bewaard bij je training' : 'Bewaar bij je training' }}
+        </AppButton>
         <div class="step-main">
           <AppButton @click="downloadGpx(false)">
             <AppIcon name="download" /> GPX
@@ -570,7 +668,7 @@ async function downloadGpx(share: boolean): Promise<void> {
             Delen
           </AppButton>
           <AppButton
-            variant="primary"
+            :variant="session ? undefined : 'primary'"
             @click="make(true)"
           >
             Andere routes

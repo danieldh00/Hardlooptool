@@ -42,7 +42,8 @@ Bijgewerkt: 2026-12-26.
 | 8h | App blijft op iPhone even breed als het scherm; uitzoomen en opzij schuiven kan niet meer | gemerged (PR 149) |
 | 8i | Trainingsgrafiek: hartslag, tempo, tijd en afstand aflezen op elk punt, met stip op de kaart | gemerged (PR 150) |
 | 8j | Nieuwe vormtaal voor de hele app: één letterfamilie, open lijsten met dunne lijnen, geschilderde landschappen, gewone teksten | gemerged (PR 151) |
-| 9c | Samen lopen (ADR 0026): vijf duotrainingen, op twee telefoons gelijk, ieder eigen stappen en tempo | klaar |
+| 8k | Route voor een precieze training: stappen op de kaart, snelle stukken op rustige wegen, bewaren bij de training (ADR 0026) | klaar |
+| 9c | Samen lopen (ADR 0027): vijf duotrainingen, op twee telefoons gelijk, ieder eigen stappen en tempo | klaar |
 
 ## Functies die elders betaald zijn (2026-12-26)
 
@@ -50,8 +51,8 @@ Uitgangspunt: wat bij Strava en vergelijkbare apps achter een abonnement zit, ka
 
 | Deel | Inhoud | Stand |
 |---|---|---|
-| 1 | Per training: tijd per hartslag- en tempozone, tempo zonder heuvels, kilometers, belasting, weer; eigen hartslagzones | deze PR |
-| 2 | Trainingslog, conditie en vorm, eigen doelen, maandvergelijking | volgt |
+| 1 | Per training: tijd per hartslag- en tempozone, tempo zonder heuvels, kilometers, belasting, weer; eigen hartslagzones | PR 159 |
+| 2 | Trainingslog, conditie en vorm, eigen doelen, vergelijken met vorige maanden en jaren (`/inzicht`) | deze PR |
 | 3 | Warmtekaart, zelfde rondje vergelijken, eigen segmenten | volgt |
 | 4 | Training als 3D-vlucht, routes offline | volgt |
 

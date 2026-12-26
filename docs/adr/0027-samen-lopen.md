@@ -1,4 +1,4 @@
-# ADR 0026: samen lopen op verschillend niveau
+# ADR 0027: samen lopen op verschillend niveau
 
 - Status: aangenomen
 - Datum: 2026-12-26
