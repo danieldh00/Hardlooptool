@@ -4,7 +4,7 @@ import App from './App.vue'
 import { startEarlySync } from './composables/useAppState'
 import { initTheme } from './composables/useTheme'
 import router from './router'
-import { prefetchTabRoutes, preloadCurrentRoute } from './router/preload'
+import { prefetchTabRoutes, preloadCurrentRoute, startServiceWorker } from './router/preload'
 import { loadSession } from './session'
 import './assets/main.css'
 import './assets/studio.css'
@@ -17,4 +17,5 @@ startEarlySync()
 createApp(App).use(router).mount('#root')
 void router.isReady().then(() => {
   prefetchTabRoutes(router)
+  startServiceWorker()
 })
