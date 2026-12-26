@@ -6,7 +6,7 @@ import type { TrainingGoal } from '../types'
 
 const TODAY = '2026-12-23' // a Wednesday
 function session(day: string, over: Partial<LoggedSession> = {}): LoggedSession {
-  return { id: `s-${day}`, name: 'Loop', at: Date.parse(`${day}T10:00:00Z`), day, sport: 'run', km: 5, minutes: 30, climb: 20, rpe: null, avgHr: null, ...over }
+  return { id: `s-${day}`, name: 'Loop', activityId: null, at: Date.parse(`${day}T10:00:00Z`), day, sport: 'run', km: 5, minutes: 30, climb: 20, rpe: null, avgHr: null, ...over }
 }
 
 describe('periods', () => {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { caloriesText } from '@/composables/useAthlete'
+import { caloriesText } from '@/composables/useCalories'
 import { ask } from '@/composables/useAsk'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch } from 'vue'
