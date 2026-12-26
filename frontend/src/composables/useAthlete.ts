@@ -2,6 +2,7 @@ import { computed } from 'vue'
 
 import { saveAthlete, savePhysique, type Athlete, type Physique } from '@/api/auth'
 import { caloriesOf, type Calories } from '@/domain/calories'
+import { isCompanion } from '@/domain/stats'
 import type { Run } from '@/domain/types'
 import { patchUser, session } from '@/session'
 import type { Stature } from '@/studio/stature'
@@ -17,8 +18,8 @@ const metres = (cm: number | null | undefined): number | null => (cm ? cm / 100 
 /** Height and inseam in metres, for the build of the athlete. */
 export const athleteStature = computed<Stature>(() => ({ tall: metres(session.user?.heightCm), inseam: metres(session.user?.inseamCm) }))
 
-/** Calories of a training for this user; null when Strava has none and the weight is unknown. */
-export const calories = (run: Run): Calories | null => caloriesOf(run, session.user?.weightKg)
+/** Calories of a training for this user; null when Strava has none and the weight is unknown, or for the second runner (not the weight of this account). */
+export const calories = (run: Run): Calories | null => isCompanion(run) ? null : caloriesOf(run, session.user?.weightKg)
 
 /** "ca. 410 kcal" for an estimate, "412 kcal" from Strava. */
 export function caloriesText(run: Run): string {

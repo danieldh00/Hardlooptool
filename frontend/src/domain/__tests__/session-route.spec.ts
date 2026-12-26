@@ -45,6 +45,8 @@ describe('sessionLegs', () => {
   it('offers no route for exercises on the spot, other sports or a tiny training', () => {
     expect(canHaveRoute(preset('tempo'), null)).toBe(true)
     expect(canHaveRoute(preset('loopscholing-abc'), null)).toBe(false)
+    expect(canHaveRoute(preset('duo-terug-1'), null)).toBe(false)
+    expect(canHaveRoute({ items: preset('tempo').items, fromPreset: 'duo-terug-1' }, null)).toBe(false)
     expect(canHaveRoute(preset('kracht-lopers'), null)).toBe(false)
     expect(canHaveRoute({ ...preset('tempo'), sport: 'ride' }, null)).toBe(false)
     expect(canHaveRoute({ items: [{ type: 'step', kind: 'run', duration: 60 }] }, null)).toBe(false)

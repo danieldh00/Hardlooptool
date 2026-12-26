@@ -17,6 +17,9 @@ final class HistoryCleaner
     /** Values are stored in saved data: never rename them. */
     public const PAIN_AREAS = ['voet', 'enkel', 'achilles', 'kuit', 'scheen', 'knie', 'hamstring', 'bovenbeen', 'heup', 'rug', 'anders'];
 
+    /** Duo training: whose phone logged it (see RunSports::isRun for 'steady'). Stored in saved data: never rename them. */
+    public const DUO_ROLES = ['fast', 'steady'];
+
     public const NOTE_LENGTH = 500;
 
     private const MAX_SETS = 200;
@@ -59,7 +62,8 @@ final class HistoryCleaner
             'stepLog' => self::cleanStepLog($input['stepLog'] ?? null),
             'activityId' => RecordMeta::idOrNull($input['activityId'] ?? null),
         ] + (($sport = Sport::fromClient($input['sport'] ?? null)) !== null ? ['sport' => $sport->value] : [])
-            + (($sets = self::cleanSets($input['sets'] ?? null)) !== [] ? ['sets' => $sets] : []);
+            + (($sets = self::cleanSets($input['sets'] ?? null)) !== [] ? ['sets' => $sets] : [])
+            + (in_array($input['duo'] ?? null, self::DUO_ROLES, true) ? ['duo' => $input['duo']] : []);
     }
 
     /**

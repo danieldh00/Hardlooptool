@@ -148,7 +148,7 @@ function pairUp(history: HistoryRecord[], activities: Activity[]): Map<string, A
   const byId = new Map(free.map((a) => [a.id, a]));
   const used = new Set();
   const out = new Map<string, Activity>();
-  const live = history.filter((x) => !x.deleted);
+  const live = history.filter((x) => !x.deleted && !isCompanion(x));
   for (const h of live) {
     const a = h.activityId ? byId.get(h.activityId) : null;
     if (a && !used.has(a.id)) {
@@ -187,7 +187,11 @@ function combinedWorkouts(history: HistoryRecord[] = [], activities: Activity[] 
   ).map((workout) => ({ ...workout, sport })));
 }
 
-function join(history: HistoryRecord[], activities: Activity[]): Run[] {
+/** The second runner of a duo training: the same training once more, so it never counts and never takes the Strava activity. */
+const isCompanion = (h: Pick<HistoryRecord, 'duo'>): boolean => h.duo === 'steady';
+
+function join(allHistory: HistoryRecord[], activities: Activity[]): Run[] {
+  const history = allHistory.filter((h) => !isCompanion(h));
   const matches = pairUp(history, activities);
   const usedIds = new Set([...matches.values()].map((a) => a.id));
   const runs: Run[] = history.filter((h) => !h.deleted).map((h) => {
@@ -312,4 +316,4 @@ function weekStreak({ history = [], today, timeZone }: { history?: Run[]; today?
 
 
 export type { WeekSummary }
-export { RPE_LABELS, PAIN_AREAS, NOTE_LENGTH, painLabel, cleanLog, matchActivities, combinedRuns, combinedWorkouts, suggestLink, paceOf, dayOf, addDays, weekStart, isoWeek, weekSummaries, weekStreak, plannedDone, isRunActivity }
+export { RPE_LABELS, PAIN_AREAS, NOTE_LENGTH, painLabel, cleanLog, matchActivities, combinedRuns, combinedWorkouts, suggestLink, paceOf, dayOf, addDays, weekStart, isoWeek, weekSummaries, weekStreak, plannedDone, isRunActivity, isCompanion }
