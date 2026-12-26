@@ -26,3 +26,11 @@ uit of je onderweg zijstraten, scherpe bochten of donkere stukken tegenkomt.
 
 - De loop-engine blijft op tijd werken. Loop je sneller of langzamer dan verwacht, dan schuiven de stukken op de weg mee.
 - De GPX bevat de starts van de genummerde stappen als waypoints. Of een horloge die toont, verschilt per merk.
+
+## Aanvulling: bewaren met kaart
+
+- Een bewaarde route krijgt de kaart eromheen mee, in IndexedDB op dit toestel (`frontend/src/domain/kept-routes.ts`): tot zoom
+  14 de hele omgeving, daarna een strook langs de route, samen hooguit 700 tegels. Ook een rondje zonder training is te bewaren.
+- Die kaart is de BRT-achtergrondkaart van het Kadaster (PDOK, CC BY 4.0). OpenStreetMap verbiedt het bewaren van zijn tegels.
+  Buiten Nederland blijft de bewaarde kaart daarom leeg; de lijn van de route staat er dan wel.
+- Bewaarde routes gaan niet naar de server en niet naar een ander toestel, net als het startpunt.
