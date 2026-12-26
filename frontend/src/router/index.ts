@@ -30,6 +30,7 @@ const router = createRouter({
     { path: '/route', name: 'route', component: () => import('@/views/RouteView.vue') },
     { path: '/garmin', name: 'garmin', component: () => import('@/views/GarminView.vue') },
     { path: '/progress', name: 'progress', component: () => import('@/views/ProgressView.vue') },
+    { path: '/inzicht/:page?', name: 'inzicht', component: () => import('@/views/InsightView.vue') },
     { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue'), meta: { public: true } },
   ],
 })
