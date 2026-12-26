@@ -57,6 +57,12 @@ Uitgangspunt: wat bij Strava en vergelijkbare apps achter een abonnement zit, ka
 | 4 | Training als 3D-vlucht over luchtfoto's | PR 165 |
 | 5 | Routes met kaart bewaren voor onderweg zonder internet; starten zonder internet (ADR 0030) | deze PR, PR 166 |
 
+## Trainingen per persoon (2026-12-26)
+
+| Deel | Inhoud | Stand |
+|---|---|---|
+| 1 | Trainingen uit een Apple Watch via de app Opdrachten, per account met deelschakelaar, scherm Samen (ADR 0028) | klaar; nog niet met een echte Watch getest |
+
 ## Audit van de hele app (2026-12-25)
 
 | Deel | Inhoud | Stand |

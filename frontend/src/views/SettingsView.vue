@@ -28,6 +28,7 @@ const loaders = {
   SignalsSettings: () => import('./settings/SignalsSettings.vue'),
   StravaSettings: () => import('./settings/StravaSettings.vue'),
   GarminSettings: () => import('./settings/GarminSettings.vue'),
+  WatchSettings: () => import('./settings/WatchSettings.vue'),
   VersionSettings: () => import('./settings/VersionSettings.vue'),
   WeatherSettings: () => import('./settings/WeatherSettings.vue'),
 }
@@ -41,6 +42,7 @@ const PushSettings = defineAsyncComponent(loaders.PushSettings)
 const SignalsSettings = defineAsyncComponent(loaders.SignalsSettings)
 const StravaSettings = defineAsyncComponent(loaders.StravaSettings)
 const GarminSettings = defineAsyncComponent(loaders.GarminSettings)
+const WatchSettings = defineAsyncComponent(loaders.WatchSettings)
 const VersionSettings = defineAsyncComponent(loaders.VersionSettings)
 const WeatherSettings = defineAsyncComponent(loaders.WeatherSettings)
 /** Fetch them once the list is on screen, so a tap does not wait for the network. */
@@ -66,6 +68,7 @@ const pages = computed<Record<string, Page>>(() => ({
   weer: { title: 'Weer', group: 'Instellingen', hint: weatherPlace.value ? weatherPlace.value.name : 'kies een plaats', component: WeatherSettings },
   strava: { title: 'Strava', group: 'Koppelingen', hint: 'trainingen ophalen', component: StravaSettings },
   garmin: { title: 'Garmin-sleutel', group: 'Koppelingen', hint: 'horloge koppelen', component: GarminSettings },
+  watch: { title: 'Apple Watch', group: 'Koppelingen', hint: 'trainingen ontvangen, delen', component: WatchSettings },
   health: { title: 'Apple Health', group: 'Koppelingen', hint: 'oude trainingen inlezen', component: HealthSettings },
   meldingen: { title: 'Meldingen', group: 'Planning', hint: 'op dit toestel', component: PushSettings },
   agenda: { title: 'Agenda', group: 'Planning', hint: 'Microsoft 365, iCal', component: AgendaSettings },
@@ -77,6 +80,7 @@ const pages = computed<Record<string, Page>>(() => ({
 /** The screens without a tab of their own. */
 const screens: { to: string; title: string; hint: string }[] = [
   { to: '/history', title: 'Geschiedenis', hint: 'alle trainingen' },
+  { to: '/samen', title: 'Samen', hint: 'trainingen naast elkaar' },
   { to: '/inzicht', title: 'Inzicht', hint: 'log, vorm, doelen' },
   { to: '/progress', title: 'Progressie', hint: 'records, tempo' },
   { to: '/coach', title: 'Coach', hint: 'tempo\'s, zones, schema' },

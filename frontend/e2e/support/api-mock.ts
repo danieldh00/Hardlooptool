@@ -50,5 +50,10 @@ export async function mockApi(page: Page, visitor: Visitor = 'owner'): Promise<M
     }
     return route.fulfill({ json: { from, to: day(0), kinds: { sleep, hrv, stress: {}, body_battery: {}, summary } } })
   })
+  const watch = { id: '0193a1c2-7d4e-7f00-8a00-0000000000aa', own: false, person: 'Partner', sport: 'run', startedAt: Date.now() - 86_400_000, seconds: 1800, distance: 4210, avgHr: 156, maxHr: 178 }
+  const t = Array.from({ length: 180 }, (_, index) => index * 10)
+  await page.route('**/api/people/workouts', (route) => route.fulfill({ json: { workouts: [watch] } }))
+  await page.route('**/api/people/workouts/*', (route) => route.fulfill({ json: { ...watch, streams: { t, d: t.map((second) => second * 2.34), hr: t.map((second) => Math.round(150 + 18 * Math.sin(second / 90))) } } }))
+  await page.route('**/api/people/feed', (route) => route.fulfill({ json: { active: true, shared: true, lastReceivedAt: new Date().toISOString(), lastResult: '1 training gevonden.' } }))
   return state
 }
