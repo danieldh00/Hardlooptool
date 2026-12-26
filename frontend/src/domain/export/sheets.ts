@@ -1,9 +1,10 @@
 /**
- * Sheets of the Excel export: history, planning, weeks, records, progress, Strava and intervals.
+ * Sheets of the Excel export: history, planning, weeks, records, progress, activities and intervals.
  * Same content and column order as the export of the previous app. Times are in the user's time zone.
  */
 import * as Analysis from '../analysis'
 import * as Progress from '../progress'
+import { sourceName } from '../source'
 import { sportFromProvider, SPORT_NAMES, sportOf } from '../sport'
 import * as Stats from '../stats'
 import type { Activity, HistoryRecord, ProfileRecord, Run } from '../types'
@@ -115,7 +116,7 @@ export function buildExportSheets(input: ExportInput): Sheet[] {
 
   const sheets = [historySheet, planSheet, weekSheet, ...progressSheets(runs, { trainings, profile, timeZone, today: day })]
   if (history.some((h) => h.sets?.length)) sheets.push(strengthSheet(history, timeZone))
-  if (activities.length) sheets.push(stravaSheet(activities, timeZone))
+  if (activities.length) sheets.push(activitySheet(activities, timeZone))
   const intervals = intervalSheet(runs, { streams: input.streams ?? new Map(), trainings, profile, timeZone })
   if (intervals) sheets.push(intervals)
   return sheets
@@ -143,9 +144,9 @@ function strengthSheet(history: HistoryRecord[], timeZone: string): Sheet {
   }
 }
 
-function stravaSheet(activities: Activity[], timeZone: string): Sheet {
+function activitySheet(activities: Activity[], timeZone: string): Sheet {
   return {
-    name: 'Strava',
+    name: 'Activiteiten',
     columns: [
       { header: 'Datum en tijd', type: 'datetime', width: 17 },
       { header: 'Naam', width: 34 },
@@ -156,10 +157,11 @@ function stravaSheet(activities: Activity[], timeZone: string): Sheet {
       { header: 'Gem. hartslag', type: 'integer', width: 13 },
       { header: 'Max. hartslag', type: 'integer', width: 13 },
       { header: 'Sport', width: 12 },
+      { header: 'Bron', width: 13 },
     ],
     rows: activities.map((a) => {
       const pace = Stats.paceOf(a.distance, a.movingTime)
-      return [wallClockMs(a.startedAt, timeZone), a.name, km(a.distance), a.movingTime, pace ? Math.round(pace) : null, a.elevation, a.avgHr, a.maxHr, SPORT_NAMES[sportFromProvider(a.sport || 'Run')]]
+      return [wallClockMs(a.startedAt, timeZone), a.name, km(a.distance), a.movingTime, pace ? Math.round(pace) : null, a.elevation, a.avgHr, a.maxHr, SPORT_NAMES[sportFromProvider(a.sport || 'Run')], sourceName(a)]
     }),
   }
 }

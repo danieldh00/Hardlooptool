@@ -2,14 +2,15 @@
 
 namespace App\Domains\Strava;
 
+use App\Domains\Garmin\GarminDetails;
 use Illuminate\Http\JsonResponse;
 
-/** Laps and per-second data of one run for the analysis screen. */
+/** Laps and per-second data of one training for the analysis screen. */
 final class ActivityDetailController
 {
-    public function __invoke(StravaSync $sync, string $id): JsonResponse
+    public function __invoke(StravaSync $strava, GarminDetails $garmin, string $id): JsonResponse
     {
-        $detail = $sync->detail($id);
+        $detail = str_starts_with($id, 'garmin-') ? $garmin->detail($id) : $strava->detail($id);
         if ($detail === null) {
             return new JsonResponse(['error' => 'not_found', 'message' => 'Loopje niet gevonden'], 404);
         }

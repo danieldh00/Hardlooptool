@@ -2,6 +2,7 @@
 
 namespace App\Domains\Strava;
 
+use App\Domains\Activities\ActivityWriter;
 use App\Domains\Integrations\IntegrationStore;
 
 /** The connection state the settings screen shows. Never includes tokens or the client secret. */
@@ -11,10 +12,12 @@ final class StravaStatus
         private readonly StravaClient $client,
         private readonly StravaConfig $config,
         private readonly IntegrationStore $store,
+        private readonly StravaSync $sync,
+        private readonly ActivityWriter $activities,
     ) {}
 
     /**
-     * @return array{configured: bool, source: string|null, clientId: string|null, connected: bool, athlete: string|null, lastSync: int|null, shoes: list<mixed>, webhook: bool}
+     * @return array{configured: bool, source: string|null, clientId: string|null, connected: bool, athlete: string|null, lastSync: int|null, shoes: list<mixed>, webhook: bool, historyDone: bool, withoutDetail: int}
      */
     public function get(): array
     {
@@ -34,6 +37,8 @@ final class StravaStatus
             'lastSync' => is_numeric($lastSync) && (int) $lastSync > 0 ? (int) $lastSync : null,
             'shoes' => is_array($shoes) ? array_values($shoes) : [],
             'webhook' => $this->store->get('strava-webhook') !== null,
+            'historyDone' => $this->sync->historyDone(),
+            'withoutDetail' => $this->activities->countWithoutDetail(),
         ];
     }
 }

@@ -2,14 +2,14 @@ import { bindAttributes, clamp, dropRibbon, ease, lerp, makeBuffer, makeCamera, 
 import globeImage from './globe.jpg'
 import { along, type JourneyLine, type JourneyRoute } from './routes'
 import * as shaders from './shaders'
-import { makeGrid, makeTileStore, type Tile } from './tiles'
+import { makeGrid, makeTileStore, SATELLITE_MAX, type Tile } from './tiles'
 
 /**
  * The year map: flies over the real landscape of a route, and shows the earth to choose one.
  * Units are kilometres around the point the camera looks at, so numbers stay small anywhere on earth.
  */
 const EARTH_KM = 40075.016
-const MAX_ZOOM = 14
+const PHOTO_MAX = 18
 const FOV = 0.82
 
 export interface WorldLabel {
@@ -19,7 +19,7 @@ export interface WorldLabel {
 }
 
 export interface World {
-  setRoute: (route: JourneyRoute, line: JourneyLine) => void
+  setRoute: (route: Pick<JourneyRoute, 'km' | 'high' | 'low'>, line: JourneyLine) => void
   setGlobeRoutes: (routes: JourneyRoute[]) => void
   resize: (width: number, height: number, scale: number) => void
   drawLand: (view: LandView, dt: number) => void
@@ -33,6 +33,8 @@ export interface World {
 export interface LandView {
   /** Where the camera looks (0..1 along the route) and how far the user got. */
   at: number
+  /** Looks here instead of at the route: mercator position (0..1). */
+  look?: { u: number; v: number }
   now: number
   yaw: number
   pitch: number
@@ -66,7 +68,9 @@ function makePrograms(gl: WebGLRenderingContext) {
   }
 }
 
-export function createWorld(canvas: HTMLCanvasElement, small: boolean): World | null {
+/** With `photos` the camera can go low: aerial photos where they exist, and hills in their real proportion. */
+export function createWorld(canvas: HTMLCanvasElement, small: boolean, photos = false): World | null {
+  const maxZoom = photos ? PHOTO_MAX : SATELLITE_MAX
   const context = canvas.getContext('webgl', { alpha: false, antialias: true, powerPreference: 'high-performance' })
   if (!context) return null
   const gl = context
@@ -76,12 +80,16 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean): World | 
   const programs = made
   const quad = makeBuffer(gl, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]))
   const mesh = makeGrid(gl)
-  let store = makeTileStore(gl, () => undefined)
+  const onHeights = (): void => {
+    settle = photos
+  }
+  let store = makeTileStore(gl, onHeights, photos)
   let width = 1
   let height = 1
   let scale = 1
   let time = 0
-  let route: JourneyRoute | null = null
+  let settle = false
+  let route: Pick<JourneyRoute, 'km' | 'high' | 'low'> | null = null
   let line: JourneyLine | null = null
   let ribbon: Ribbon | null = null
   let rise = 1.4
@@ -149,7 +157,7 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean): World | 
 
   function selectTiles(cam: Camera, haze: number): Tile[] {
     const picked: Tile[] = []
-    const sharp = (small ? 2.6 : 3) * clamp(height / 1500, 0.7, 1.2)
+    const sharp = (small ? 2.6 : 3) * (photos ? 1.5 : 1) * clamp(height / 1500, 0.7, 1.2)
     const box = (tile: Tile, low: number, high: number): { distance: number; size: number; seen: boolean } => {
       const size = (EARTH_KM * focus.km) / 2 ** tile.z
       const x = (tile.x / 2 ** tile.z - focus.u) * EARTH_KM * focus.km
@@ -186,7 +194,7 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean): World | 
       const { distance, size, seen } = box(tile, own[0], own[1])
       if (!seen || distance > haze * 3.2) return
       if (!ready) store.want(tile, tile.z * 2 + distance / size)
-      if (tile.z >= MAX_ZOOM || distance > size * sharp) {
+      if (tile.z >= maxZoom || distance > size * sharp) {
         if (draw && ready) picked.push(tile)
         return
       }
@@ -220,6 +228,7 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean): World | 
     gl.uniform1f(p.uniform('t'), time)
     gl.uniform1f(p.uniform('haze'), focus.haze)
     gl.uniform1f(p.uniform('rise'), rise)
+    gl.uniform1f(p.uniform('photo'), photos ? 1 : 0)
     gl.uniform1i(p.uniform('map'), 0)
     gl.activeTexture(gl.TEXTURE0)
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.index)
@@ -252,7 +261,7 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean): World | 
     gl.uniform1f(p.uniform('t'), time)
     gl.uniform1f(p.uniform('total'), route.km)
     gl.uniform1f(p.uniform('haze'), focus.haze)
-    gl.uniform1f(p.uniform('edge'), Math.max(0.3, distance * 0.07))
+    gl.uniform1f(p.uniform('edge'), Math.max(photos ? 0.02 : 0.3, distance * 0.07))
     gl.enable(gl.BLEND)
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
     gl.depthMask(false)
@@ -287,7 +296,14 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean): World | 
     return local(u, v, store.height(u, v) ?? along(line.h, f))
   }
 
-  loadEarth()
+  function lay(points: JourneyLine): void {
+    if (ribbon) dropRibbon(gl, ribbon)
+    // From low above the ground a watch that measures some metres off would put the line in the air or under the grass.
+    const metres = (u: number, v: number, i: number): number => (photos ? store.height(u, v) : null) ?? points.h[i] ?? 0
+    ribbon = makeRibbon(gl, Array.from(points.u, (u, i): Vec3 => [(u - middle[0]) * EARTH_KM, metres(u, points.v[i] ?? 0, i), ((points.v[i] ?? 0) - middle[1]) * EARTH_KM]))
+  }
+
+  if (!photos) loadEarth()
   gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE)
 
   return {
@@ -295,11 +311,10 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean): World | 
       route = next
       line = points
       const relief = next.high - next.low
-      rise = clamp(1.1 + 520 / (relief + 260), 1.2, 2.6)
+      rise = photos ? 1.2 : clamp(1.1 + 520 / (relief + 260), 1.2, 2.6)
       const half = points.count >> 1
       middle = [points.u[half] ?? 0, points.v[half] ?? 0]
-      if (ribbon) dropRibbon(gl, ribbon)
-      ribbon = makeRibbon(gl, Array.from(points.u, (u, i): Vec3 => [(u - middle[0]) * EARTH_KM, points.h[i] ?? 0, ((points.v[i] ?? 0) - middle[1]) * EARTH_KM]))
+      lay(points)
       ground = Number.NaN
     },
     setGlobeRoutes(routes) {
@@ -322,10 +337,14 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean): World | 
       gl.viewport(0, 0, width, height)
       gl.clear(gl.DEPTH_BUFFER_BIT)
       if (!line || !route) return
-      const u = along(line.u, view.at)
-      const v = along(line.v, view.at)
+      if (settle) {
+        settle = false
+        lay(line)
+      }
+      const u = view.look?.u ?? along(line.u, view.at)
+      const v = view.look?.v ?? along(line.v, view.at)
       const latitude = Math.atan(Math.sinh(Math.PI * (1 - 2 * v)))
-      focus = { u, v, km: Math.cos(latitude), haze: Math.max(60, view.distance * 6) }
+      focus = { u, v, km: Math.cos(latitude), haze: Math.max(photos ? 14 : 60, view.distance * 6) }
       const metres = store.height(u, v) ?? along(line.h, view.at)
       ground = Number.isNaN(ground) ? metres : lerp(ground, metres, 1 - Math.exp(-dt * 4))
       const target: Vec3 = [0, (ground * rise) / 1000, 0]
@@ -388,7 +407,7 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean): World | 
     loading: () => store.busy(),
     drop() {
       store.drop()
-      store = makeTileStore(gl, () => undefined)
+      store = makeTileStore(gl, onHeights, photos)
       gl.getExtension('WEBGL_lose_context')?.loseContext()
     },
   }

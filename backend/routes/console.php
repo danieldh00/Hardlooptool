@@ -23,8 +23,9 @@ Schedule::job(new SyncStravaJob)->hourly()->withoutOverlapping(30);
 Schedule::job(new SyncStravaJob)->everyFifteenMinutes()->when(static fn (): bool => app(StravaSync::class)->pending())->withoutOverlapping(30);
 Schedule::call(static fn (): int => app(IntegrationLog::class)->prune())->name('integration-log-prune')->dailyAt('03:40');
 
-// Garmin: hourly the last three days of health data (only with a valid key).
-Schedule::job(new SyncGarminJob)->hourly()->withoutOverlapping(30);
+// Garmin: hourly the last three days of health data and activities (only with a valid key). Between the Strava syncs,
+// so Strava usually has a new training first and both do not wait for the same lock.
+Schedule::job(new SyncGarminJob)->hourlyAt(20)->withoutOverlapping(30);
 
 // Calendar: every 15 minutes the shared calendar is brought equal to the planning (also after each change).
 Schedule::job(new SyncCalendarJob)->everyFifteenMinutes()->withoutOverlapping(10);

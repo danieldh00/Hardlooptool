@@ -73,7 +73,7 @@ const sourceText = computed(() => {
     <section v-if="data.sum.counted === 0">
       <h2>Nog geen gegevens</h2>
       <p class="small">
-        Koppel <RouterLink to="/settings/strava">Strava</RouterLink> of <RouterLink to="/log/new">voeg een training toe</RouterLink> met afstand en hartslag.
+        Koppel <RouterLink to="/settings/garmin">Garmin</RouterLink> of <RouterLink to="/settings/strava">Strava</RouterLink>, of <RouterLink to="/log/new">voeg een training toe</RouterLink> met afstand en hartslag.
       </p>
     </section>
     <section>

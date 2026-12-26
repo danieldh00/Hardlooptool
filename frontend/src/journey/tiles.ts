@@ -8,6 +8,8 @@ export const GRID = 64
 const DEM_STEP = 2
 const DEM_MAX = 12
 const PARALLEL = 12
+/** Low above the ground many small photos are needed; asking for fewer at a time keeps the servers of PDOK willing. */
+const PARALLEL_PHOTOS = 8
 
 export interface Tile {
   z: number
@@ -35,6 +37,12 @@ export interface TileStore {
   drop: () => void
 }
 
+/** The most recent aerial photo of the Netherlands: Beeldmateriaal Nederland via PDOK, CC BY 4.0. */
+const aerialUrl = (z: number, x: number, y: number): string => `https://service.pdok.nl/hwh/luchtfotorgb/wmts/v1_0/Actueel_orthoHR/EPSG:3857/${z}/${x}/${y}.jpeg`
+const AERIAL_FROM = 11
+/** Outside the country a photo is plain white, which makes a very small file. */
+const BLANK_BYTES = 2500
+export const SATELLITE_MAX = 14
 const satelliteUrl = (z: number, x: number, y: number): string => `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/${z}/${y}/${x}.jpg`
 const heightUrl = (z: number, x: number, y: number): string => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`
 
@@ -42,6 +50,25 @@ async function picture(url: string, signal: AbortSignal): Promise<ImageBitmap> {
   const response = await fetch(url, { signal })
   if (!response.ok) throw new Error(`Tile: ${response.status}`)
   return createImageBitmap(await response.blob())
+}
+
+/** An aerial photo where there is one, otherwise (abroad, far away) the satellite picture, enlarged when needed. */
+async function aerial(z: number, x: number, y: number, signal: AbortSignal): Promise<ImageBitmap> {
+  if (z >= AERIAL_FROM) {
+    const response = await fetch(aerialUrl(z, x, y), { signal })
+    // Too busy (429) or broken for a moment: that is a reason to try again later, not to settle for a coarse picture.
+    if (response.status === 429 || response.status >= 500) throw new Error(`Tile: ${response.status}`)
+    const blob = response.ok ? await response.blob() : null
+    if (blob && blob.size > BLANK_BYTES) return createImageBitmap(blob)
+  }
+  const step = Math.max(0, z - SATELLITE_MAX)
+  const whole = await picture(satelliteUrl(z - step, x >> step, y >> step), signal)
+  if (step === 0) return whole
+  const cells = 1 << step
+  const size = 256 / cells
+  const part = await createImageBitmap(whole, (x % cells) * size, (y % cells) * size, size, size, { resizeWidth: 256, resizeHeight: 256 })
+  whole.close()
+  return part
 }
 
 /** Bilinear height at a position in tile pixels. */
@@ -84,7 +111,7 @@ function edges(): number[][] {
   return [row((i) => i), row((i) => (n - 1) * n + i), row((i) => i * n), row((i) => i * n + n - 1)]
 }
 
-export function makeTileStore(gl: WebGLRenderingContext, onHeights: () => void): TileStore {
+export function makeTileStore(gl: WebGLRenderingContext, onHeights: () => void, photos = false): TileStore {
   const tiles = new Map<string, Tile>()
   const heights = new Map<string, { data: Float32Array | null; ready: Promise<Float32Array>; used: number }>()
   const abort = new AbortController()
@@ -165,7 +192,7 @@ export function makeTileStore(gl: WebGLRenderingContext, onHeights: () => void):
     try {
       const hz = clamp(tile.z - DEM_STEP, 0, DEM_MAX)
       const step = tile.z - hz
-      const [image, data] = await Promise.all([picture(satelliteUrl(tile.z, tile.x, tile.y), abort.signal), loadHeights(hz, tile.x >> step, tile.y >> step)])
+      const [image, data] = await Promise.all([photos ? aerial(tile.z, tile.x, tile.y, abort.signal) : picture(satelliteUrl(tile.z, tile.x, tile.y), abort.signal), loadHeights(hz, tile.x >> step, tile.y >> step)])
       if (abort.signal.aborted) return
       const texture = gl.createTexture()
       gl.bindTexture(gl.TEXTURE_2D, texture)
@@ -214,7 +241,7 @@ export function makeTileStore(gl: WebGLRenderingContext, onHeights: () => void):
       clock = now
       queue.sort((a, b) => a.priority - b.priority)
       for (const { tile } of queue) {
-        if (running >= PARALLEL) break
+        if (running >= (photos ? PARALLEL_PHOTOS : PARALLEL)) break
         if (tile.state === 'new' || tile.state === 'failed') void load(tile)
       }
       queue = []

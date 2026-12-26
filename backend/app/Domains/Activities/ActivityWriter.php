@@ -94,30 +94,38 @@ final class ActivityWriter
     }
 
     /**
-     * Started-at (ms) of the live Apple Health imports: a Strava run that starts within 3 minutes replaces them.
+     * Every live activity with what is needed to recognise the same training from another source.
      *
-     * @return array<string, int>
+     * @return list<array{id: string, source: 'strava'|'garmin'|'health', sport: string, startedAt: int, elapsed: int, detailed: bool}>
      */
-    public function healthStarts(): array
+    public function starts(): array
     {
-        $rows = DB::table('activities')->where('source', 'health')->where('deleted', false)
-            ->selectRaw('legacy_id, (extract(epoch from started_at) * 1000)::bigint as started_ms')->get();
+        $rows = DB::table('activities')->where('deleted', false)->whereNotNull('started_at')
+            ->selectRaw('legacy_id, source, sport, detail, coalesce(nullif(elapsed_s, 0), moving_s, 0) as elapsed, (extract(epoch from started_at) * 1000)::bigint as started_ms')->get();
         $out = [];
         foreach ($rows as $row) {
-            $out[self::text($row->legacy_id)] = is_numeric($row->started_ms) ? (int) $row->started_ms : 0;
+            $out[] = [
+                'id' => self::text($row->legacy_id),
+                'source' => $row->source === 'garmin' || $row->source === 'health' ? $row->source : 'strava',
+                'sport' => self::text($row->sport) ?: 'Run',
+                'startedAt' => is_numeric($row->started_ms) ? (int) $row->started_ms : 0,
+                'elapsed' => is_numeric($row->elapsed) ? (int) $row->elapsed : 0,
+                'detailed' => $row->detail !== null,
+            ];
         }
 
         return $out;
     }
 
     /**
-     * Strava activities that still need laps and streams, newest first.
+     * Activities of one source that still need laps and streams, newest first.
      *
+     * @param  'strava'|'garmin'  $source
      * @return list<string> client ids
      */
-    public function withoutDetail(int $limit): array
+    public function withoutDetail(int $limit, string $source = 'strava'): array
     {
-        $ids = DB::table('activities')->where('deleted', false)->where('source', '!=', 'health')->whereNull('detail')
+        $ids = DB::table('activities')->where('deleted', false)->where('source', $source)->whereNull('detail')
             ->orderByDesc('started_at')->limit($limit)->pluck('legacy_id')->all();
 
         return array_values(array_map(static fn (mixed $id): string => self::text($id), $ids));
@@ -130,10 +138,16 @@ final class ActivityWriter
      */
     public function withoutCalories(int $limit): array
     {
-        $ids = DB::table('activities')->where('deleted', false)->where('source', '!=', 'health')->whereNotNull('detail')->whereNull('calories')
+        $ids = DB::table('activities')->where('deleted', false)->where('source', 'strava')->whereNotNull('detail')->whereNull('calories')
             ->orderByDesc('started_at')->limit($limit)->pluck('legacy_id')->all();
 
         return array_values(array_map(static fn (mixed $id): string => self::text($id), $ids));
+    }
+
+    /** Number of Strava activities whose details are still to be fetched. */
+    public function countWithoutDetail(): int
+    {
+        return DB::table('activities')->where('deleted', false)->where('source', 'strava')->whereNull('detail')->count();
     }
 
     /**

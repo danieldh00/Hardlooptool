@@ -413,7 +413,7 @@
      "label": "Bron",
      "type": "text",
      "editable": false,
-     "description": "'strava' of 'health' (import uit Apple Health)",
+     "description": "'strava', 'garmin' of 'health' (import uit Apple Health)",
      "required": false
     },
     {
@@ -3384,7 +3384,7 @@
         "string",
         "null"
        ],
-       "description": "'strava' of 'health' (import uit Apple Health)",
+       "description": "'strava', 'garmin' of 'health' (import uit Apple Health)",
        "readOnly": true,
        "title": "Bron",
        "x-field-type": "text",
