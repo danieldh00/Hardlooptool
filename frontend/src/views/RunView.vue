@@ -2,13 +2,14 @@
 import { caloriesText } from '@/composables/useAthlete'
 import { ask } from '@/composables/useAsk'
 import AppIcon from '@/components/ui/AppIcon.vue'
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import ChipTag from '@/components/ui/ChipTag.vue'
 import HintText from '@/components/ui/HintText.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import LogForm from '@/components/LogForm.vue'
+import { storedRoute } from '@/composables/useSessionRoute'
 import { syncNow } from '@/composables/useAppState'
 import { currentVdot, kindInfo, presetTrainingId, READY, summaryChips, targetText } from '@/domain/app-data'
 import * as Audio from '@/domain/audio'
@@ -20,6 +21,7 @@ import { lastSet, setIndexAt } from '@/domain/strength'
 import type { HistoryRecord, StrengthSet } from '@/domain/types'
 import * as Workout from '@/domain/workout'
 import * as Zones from '@/domain/zones'
+import { canHaveRoute } from '@/domain/session-route'
 import { sportOf, type SportKind } from '@/domain/sport'
 import EffortBars from '@/studio/EffortBars.vue'
 import SceneStage from '@/studio/SceneStage.vue'
@@ -32,6 +34,8 @@ import { effortOf, sceneVars } from '@/studio/scene'
  */
 const route = useRoute()
 const router = useRouter()
+
+const SessionMap = defineAsyncComponent(() => import('@/views/route/SessionMap.vue'))
 
 type Phase = 'missing' | 'prestart' | 'active' | 'done'
 const phase = ref<Phase>('missing')
@@ -69,7 +73,8 @@ const prestart = computed(() => {
   const current = training.value
   if (!current) return null
   const steps = Workout.flatten(current)
-  return { steps, chips: summaryChips(current) }
+  const ref = decodeURIComponent(String(route.params.id))
+  return { steps, chips: summaryChips(current), ref, route: storedRoute(ref, current), canHaveRoute: canHaveRoute(current, vdot) }
 })
 
 function go(): void {
@@ -371,6 +376,17 @@ onBeforeUnmount(() => {
     >
       {{ training.notes }}
     </p>
+    <SessionMap
+      v-if="prestart.route"
+      :route="prestart.route"
+    />
+    <AppButton
+      v-if="prestart.canHaveRoute"
+      class="wide-btn route-link"
+      :to="`/route?training=${encodeURIComponent(prestart.ref)}`"
+    >
+      {{ prestart.route ? 'Andere route maken' : 'Route maken voor deze training' }}
+    </AppButton>
     <AppButton
       variant="primary" class="huge"
       data-act="go"
