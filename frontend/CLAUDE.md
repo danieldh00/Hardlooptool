@@ -23,6 +23,7 @@ In development proxyt Vite die paden naar `php artisan serve` op poort 8000.
 - `src/domain/`: rekenregels en datamodel zonder Vue (trainingen, loop-engine, coach, statistiek, opslag). Zie de domeinregels in
   de `CLAUDE.md` in de hoofdmap. `golden.spec.ts` vergelijkt een deel met de oude app.
 - `src/studio/`: tekenmotor voor landschappen en de 3D-atleet (ADR 0024). Gebruik van buiten alleen de Vue-componenten.
+- `src/domain/session-route.ts`: legt de stappen van een training op een rondje (ADR 0026).
 - `src/journey/`: het jaardoel als vlucht over een echte route (ADR 0025).
 - `src/views/`: schermen (één per route). `src/components/`: herbruikbare onderdelen, `src/components/ui/` de basisbouwstenen.
 - Tests naast de code in `__tests__/`. `src/__tests__/fake-api.ts`: `fakeApi(routes)` voor een eigen

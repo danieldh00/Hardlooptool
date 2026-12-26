@@ -35,12 +35,14 @@ export interface WayInfo {
   highway: string
 }
 
-interface Edge {
+export interface Edge {
   len: number
   cost: number
   lit: Lit
   paved: boolean
   busy: boolean
+  /** Cars drive here, so a junction with it costs attention. */
+  car: boolean
   key: number
   to: number
 }
@@ -88,6 +90,7 @@ const CACHE_DAYS = 7
 export const HIGHWAYS = ['footway', 'path', 'pedestrian', 'cycleway', 'track', 'residential', 'living_street', 'service', 'unclassified', 'tertiary', 'secondary', 'primary', 'tertiary_link', 'secondary_link', 'primary_link', 'road']
 // Streets without a lit tag that we assume are lit in the Netherlands.
 const ASSUMED_LIT_ROADS = new Set(['residential', 'living_street', 'tertiary', 'secondary', 'primary', 'tertiary_link', 'secondary_link', 'primary_link'])
+const CAR_ROADS = new Set([...ASSUMED_LIT_ROADS, 'unclassified', 'road'])
 const BUSY_ROADS = new Set(['primary', 'secondary', 'primary_link', 'secondary_link'])
 const LIT_YES = new Set(['yes', 'automatic', '24/7', 'sunset-sunrise'])
 const PAVED = new Set(['asphalt', 'paved', 'concrete', 'paving_stones', 'sett', 'concrete:plates', 'concrete:lanes', 'metal', 'cobblestone', 'bricks', 'brick'])
@@ -206,7 +209,7 @@ export function buildGraph(ways: Way[], prefsIn: Partial<RoutePrefs> = {}): Grap
       if (next === prev) continue
       const len = distance(at(lat, prev), at(lon, prev), at(lat, next), at(lon, next))
       const key = prev < next ? prev * 4194304 + next : next * 4194304 + prev
-      const edge = { len, cost: len * factor, lit: info.lit, paved: info.paved, busy: info.busy, key }
+      const edge = { len, cost: len * factor, lit: info.lit, paved: info.paved, busy: info.busy, car: CAR_ROADS.has(info.highway), key }
       at(adj, prev).push({ ...edge, to: next })
       at(adj, next).push({ ...edge, to: prev })
       prev = next
@@ -331,7 +334,7 @@ export function shortestPath(graph: Graph, from: number, to: number, used?: Set<
 // ---------- making routes ----------
 
 /** Deterministic random generator, so "other routes" is a new seed. */
-function mulberry32(seed: number): () => number {
+export function mulberry32(seed: number): () => number {
   let a = seed >>> 0
   return () => {
     a = (a + 0x6d2b79f5) >>> 0
@@ -396,25 +399,25 @@ export function routeStats(edges: Pick<Edge, 'len' | 'lit' | 'paved' | 'busy' | 
 }
 
 /** Highest share a route may walk a piece twice (back and forth, detours). */
-const MAX_OVERLAP = 0.02
+export const MAX_OVERLAP = 0.02
 
-interface Shapes {
+export interface Shapes {
   f1: number
   f2: number
   turn: number
 }
-interface Loop {
+export interface Loop {
   nodes: number[]
   edges: Edge[]
   off: number
   rank: number
 }
 
-/** One candidate: start → point 1 → point 2 → start, adjusting the radius until the distance fits. */
-function tryLoop(graph: Graph, startNode: number, start: LatLon, targetM: number, theta: number, shapes: Shapes, minComponent: number): Loop | null {
+/** One candidate: start → point 1 → point 2 → start, adjusting the radius until the distance is within `tolerance`. */
+export function tryLoop(graph: Graph, startNode: number, start: LatLon, targetM: number, theta: number, shapes: Shapes, minComponent: number, tolerance = 0.05, rounds = 4): Loop | null {
   let radius = targetM / 4
   let best: Loop | null = null
-  for (let iter = 0; iter < 4; iter++) {
+  for (let iter = 0; iter < rounds; iter++) {
     const p1 = nearestNode(graph, pointAt(start, theta, radius * shapes.f1), minComponent).node
     const p2 = nearestNode(graph, pointAt(start, theta + shapes.turn, radius * shapes.f2), minComponent).node
     if (p1 < 0 || p2 < 0 || p1 === startNode || p2 === startNode || p1 === p2) return best
@@ -438,7 +441,7 @@ function tryLoop(graph: Graph, startNode: number, start: LatLon, targetM: number
     const doubled = routeStats(edges).overlap
     const rank = off + doubled * 2
     if (!best || rank < best.rank) best = { nodes, edges, off, rank }
-    if (off < 0.05 && doubled <= MAX_OVERLAP) break
+    if (off < tolerance && doubled <= MAX_OVERLAP) break
     radius *= Math.min(1.6, Math.max(0.6, targetM / length))
   }
   return best
@@ -476,7 +479,7 @@ function doubledOf(graph: Graph, nodes: number[], edges: Edge[]): [LatLon, LatLo
   return doubled
 }
 
-interface Candidate {
+export interface Candidate {
   loop: Loop
   stats: RouteStats
   score: number
@@ -490,36 +493,28 @@ export interface LoopOptions {
   onProgress?: (fraction: number) => void
 }
 
-/** Makes routes: `routes` sorted from best to worse. Async so the page can draw in between. */
-export async function generateLoops(graph: Graph, start: LatLon, km: number, options: LoopOptions = {}): Promise<{ routes: Route[]; error: RouteError | null }> {
-  const targetM = km * 1000
-  const count = options.count ?? 12
-  const keep = options.keep ?? 3
-  const rng = mulberry32(options.seed ?? 1)
-  const minComponent = Math.min(targetM * 0.8, 3000)
-  const startHit = nearestNode(graph, start, minComponent)
-  if (startHit.node < 0) return { routes: [], error: 'netwerk' }
-  if (startHit.distance > 600) return { routes: [], error: 'start' }
-  const startNode = startHit.node
-  const startPoint = { lat: at(graph.lat, startNode), lon: at(graph.lon, startNode) }
+export interface LoopStart {
+  node: number
+  point: LatLon
+  minComponent: number
+}
 
-  const candidates: Candidate[] = []
-  for (let k = 0; k < count; k++) {
-    const theta = (k / count) * 2 * Math.PI + rng() * 0.4
-    const turn = (rng() < 0.5 ? -1 : 1) * (1 + rng() * 0.5)
-    const shapes = { f1: 0.9 + rng() * 0.3, f2: 0.9 + rng() * 0.3, turn }
-    const loop = tryLoop(graph, startNode, startPoint, targetM, theta, shapes, minComponent)
-    if (loop && loop.off < 0.2) {
-      const stats = routeStats(loop.edges)
-      const score = loop.off * 4 + stats.overlap * 3 + stats.litDark * 4 + stats.litAssumed * 0.3 + stats.busy + stats.unpaved * 0.3
-      if (stats.overlap <= MAX_OVERLAP) candidates.push({ loop, stats, score, keys: new Set(loop.edges.map((e) => e.key)) })
-    }
-    options.onProgress?.((k + 1) / count)
-    await new Promise((resolve) => setTimeout(resolve, 0))
-  }
-  candidates.sort((a, b) => a.score - b.score)
-  const picked: Candidate[] = []
-  for (const c of candidates) {
+/** The node to start from, or why there is none. */
+export function findStart(graph: Graph, start: LatLon, targetM: number): LoopStart | RouteError {
+  const minComponent = Math.min(targetM * 0.8, 3000)
+  const hit = nearestNode(graph, start, minComponent)
+  if (hit.node < 0) return 'netwerk'
+  if (hit.distance > 600) return 'start'
+  return { node: hit.node, point: { lat: at(graph.lat, hit.node), lon: at(graph.lon, hit.node) }, minComponent }
+}
+
+/** How pleasant a loop is, whatever the training: lower is better. The distance is judged by the caller. */
+export const loopScore = (stats: RouteStats): number => stats.overlap * 3 + stats.litDark * 4 + stats.litAssumed * 0.3 + stats.busy + stats.unpaved * 0.3
+
+/** The best candidates that differ enough from each other. */
+export function pickDistinct<T extends Candidate>(candidates: T[], keep: number): T[] {
+  const picked: T[] = []
+  for (const c of [...candidates].sort((a, b) => a.score - b.score)) {
     const similar = picked.some((p) => {
       let shared = 0
       for (const key of c.keys) if (p.keys.has(key)) shared++
@@ -528,13 +523,43 @@ export async function generateLoops(graph: Graph, start: LatLon, km: number, opt
     if (!similar) picked.push(c)
     if (picked.length >= keep) break
   }
-  const routes = picked.map((c) => ({
+  return picked
+}
+
+export function toRoute(graph: Graph, c: Candidate): Route {
+  return {
     stats: c.stats,
     score: c.score,
     points: c.loop.nodes.map((n) => ({ lat: at(graph.lat, n), lon: at(graph.lon, n) })),
     segments: segmentsOf(graph, c.loop.nodes, c.loop.edges),
     doubled: doubledOf(graph, c.loop.nodes, c.loop.edges),
-  }))
+  }
+}
+
+/** Makes routes: `routes` sorted from best to worse. Async so the page can draw in between. */
+export async function generateLoops(graph: Graph, start: LatLon, km: number, options: LoopOptions = {}): Promise<{ routes: Route[]; error: RouteError | null }> {
+  const targetM = km * 1000
+  const count = options.count ?? 12
+  const keep = options.keep ?? 3
+  const rng = mulberry32(options.seed ?? 1)
+  const from = findStart(graph, start, targetM)
+  if (typeof from === 'string') return { routes: [], error: from }
+
+  const candidates: Candidate[] = []
+  for (let k = 0; k < count; k++) {
+    const theta = (k / count) * 2 * Math.PI + rng() * 0.4
+    const turn = (rng() < 0.5 ? -1 : 1) * (1 + rng() * 0.5)
+    const shapes = { f1: 0.9 + rng() * 0.3, f2: 0.9 + rng() * 0.3, turn }
+    const loop = tryLoop(graph, from.node, from.point, targetM, theta, shapes, from.minComponent)
+    if (loop && loop.off < 0.2) {
+      const stats = routeStats(loop.edges)
+      const score = loop.off * 4 + loopScore(stats)
+      if (stats.overlap <= MAX_OVERLAP) candidates.push({ loop, stats, score, keys: new Set(loop.edges.map((e) => e.key)) })
+    }
+    options.onProgress?.((k + 1) / count)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  }
+  const routes = pickDistinct(candidates, keep).map((c) => toRoute(graph, c))
   return { routes, error: routes.length ? null : 'geen' }
 }
 
@@ -543,12 +568,13 @@ export async function generateLoops(graph: Graph, start: LatLon, km: number, opt
 const xml = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c] ?? c)
 
 /** GPX 1.1 with one track; loads in Garmin Connect, Strava, Komoot and most watch apps. */
-export function toGpx(route: Pick<Route, 'points'>, name: string): string {
+export function toGpx(route: Pick<Route, 'points'>, name: string, waypoints: (LatLon & { name: string })[] = []): string {
+  const wpts = waypoints.map((p) => `  <wpt lat="${p.lat.toFixed(6)}" lon="${p.lon.toFixed(6)}"><name>${xml(p.name)}</name></wpt>\n`).join('')
   const pts = route.points.map((p) => `      <trkpt lat="${p.lat.toFixed(6)}" lon="${p.lon.toFixed(6)}"></trkpt>`).join('\n')
   return `<?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" creator="Workout tracker" xmlns="http://www.topografix.com/GPX/1/1">
   <metadata><name>${xml(name)}</name></metadata>
-  <trk>
+${wpts}  <trk>
     <name>${xml(name)}</name>
     <trkseg>
 ${pts}
