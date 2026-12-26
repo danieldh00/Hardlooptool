@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { type Coverage, describeDiagnose, diagnoseRoads, fetchCoverage, fetchRoadsComplete, startWarm, warmStatus, warmStep, type WarmStatus } from '@/api/roads'
@@ -19,6 +19,8 @@ import * as RoutePlan from '@/domain/routeplan'
 import * as SessionPlan from '@/domain/session-route'
 import { Store } from '@/domain/storage'
 import { formatDuration, totalDuration } from '@/domain/workout'
+import { keepOnDevice, keeping, kept, keptId } from '@/views/route/kept'
+import KeptRoutes from '@/views/route/KeptRoutes.vue'
 import RouteMap from '@/views/route/RouteMap.vue'
 import SessionLegs from '@/views/route/SessionLegs.vue'
 import { sessionParts, sessionPins } from '@/views/route/session-lines'
@@ -103,6 +105,17 @@ function keep(): void {
   savedAt.value = Date.now()
   Store.saveSessionRoute(state.session.ref, { key: state.session.key, savedAt: savedAt.value, route: session.value })
   showToast('De route staat klaar bij je training')
+  void keepOnDevice(keptId(state.session.ref), state.session.name, session.value)
+}
+/** The plain loop that was saved last, to tell that the shown one is already on this device. */
+const keptLoop = shallowRef<{ id: string; route: unknown } | null>(null)
+const loopKept = computed(() => keptLoop.value !== null && keptLoop.value.route === route.value && (keeping.id === keptLoop.value.id || kept.value.some((item) => item.id === keptLoop.value?.id)))
+function keepLoop(): void {
+  const current = route.value
+  if (!current) return
+  const id = `loop:${String(Date.now())}`
+  keptLoop.value = { id, route: current }
+  void keepOnDevice(id, `Rondje ${km1(current.stats.distance)} km`, current)
 }
 const hasDoubled = computed(() => (route.value?.doubled.length ?? 0) > 0)
 const notes = computed(() => {
@@ -434,6 +447,7 @@ async function downloadGpx(share: boolean): Promise<void> {
     <PageHeader title="Route" />
     <div class="route-layout">
     <div class="route-side">
+    <KeptRoutes />
     <form
       class="route-form"
       @submit.prevent="make(false)"
@@ -657,6 +671,17 @@ async function downloadGpx(share: boolean): Promise<void> {
         >
           {{ saved ? 'Bewaard bij je training' : 'Bewaar bij je training' }}
         </AppButton>
+        <AppButton
+          v-else
+          class="wide-btn"
+          :disabled="loopKept || keeping.id !== ''"
+          @click="keepLoop"
+        >
+          {{ loopKept ? 'Bewaard op dit toestel' : 'Bewaar op dit toestel' }}
+        </AppButton>
+        <HintText role="status">
+          {{ keeping.id ? `Kaart bewaren, ${String(keeping.done)} van ${String(keeping.total)}` : 'Een bewaarde route opent ook zonder internet, met de kaart erbij.' }}
+        </HintText>
         <div class="step-main">
           <AppButton @click="downloadGpx(false)">
             <AppIcon name="download" /> GPX

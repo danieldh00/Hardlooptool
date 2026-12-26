@@ -585,7 +585,7 @@ ${pts}
 }
 
 /** World pixel (Web Mercator, 256 px tiles) for a coordinate and zoom level. */
-function worldPx(lat: number, lon: number, z: number): { x: number; y: number } {
+export function worldPx(lat: number, lon: number, z: number): { x: number; y: number } {
   const size = 256 * 2 ** z
   return { x: ((lon + 180) / 360) * size, y: ((1 - Math.log(Math.tan(rad(lat)) + 1 / Math.cos(rad(lat))) / Math.PI) / 2) * size }
 }

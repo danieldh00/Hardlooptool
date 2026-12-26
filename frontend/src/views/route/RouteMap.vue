@@ -3,16 +3,23 @@ import AppIcon from '@/components/ui/AppIcon.vue'
 import { computed, ref } from 'vue'
 
 import AppButton from '@/components/ui/AppButton.vue'
+import { KEPT_ZOOM, tileKey } from '@/domain/kept-routes'
 import { type LatLon, mapView, panCenter, type Route, type ViewState, zoomCenter } from '@/domain/routeplan'
 
 /** OSM tile map with the route drawn per lighting class, or per step of a training (`parts`, with numbered `pins`); drag, wheel and buttons change the shown view. */
-const props = defineProps<{ route: Pick<Route, 'points' | 'segments' | 'doubled'>; width: number; height: number; big: boolean; color?: string; mark?: LatLon | null; parts?: { color: string; points: LatLon[] }[] | undefined; pins?: (LatLon & { text: string })[] | undefined }>()
+const props = defineProps<{ route: Pick<Route, 'points' | 'segments' | 'doubled'>; width: number; height: number; big: boolean; color?: string; mark?: LatLon | null; parts?: { color: string; points: LatLon[] }[] | undefined; pins?: (LatLon & { text: string })[] | undefined; kept?: Record<string, string> | null }>()
 const view = defineModel<ViewState | null>('view', { required: true })
 const emit = defineEmits<{ toggleBig: [] }>()
 
 const COLORS = { yes: '#16a34a', assumed: '#f59e0b', dark: '#ef4444' } as const
 
 const shown = computed(() => mapView(props.route.points, props.width, props.height, view.value))
+/** The kept map when it covers the view, or when there is no internet; otherwise OpenStreetMap. Never a mix of the two. */
+const useKept = computed(() => {
+  const { kept } = props
+  return Boolean(kept) && (!navigator.onLine || shown.value.tiles.every((tile) => kept?.[tileKey(tile.url)]))
+})
+const tiles = computed(() => (useKept.value ? shown.value.tiles.flatMap((tile) => { const own = props.kept?.[tileKey(tile.url)]; return own ? [{ ...tile, own }] : [] }) : shown.value.tiles.map((tile) => ({ ...tile, own: tile.url }))))
 const strokeWidth = computed(() => (shown.value.zoom >= 15 ? 7 : 5))
 const doubled = computed(() =>
   props.route.doubled.map(([from, to]) => ({ a: shown.value.project(from), b: shown.value.project(to) })),
@@ -33,7 +40,7 @@ function zoom(step: number, focus?: { x: number; y: number }): void {
     return
   }
   const current = shown.value
-  const next = Math.min(19, Math.max(3, current.zoom + step))
+  const next = Math.min(props.kept && !navigator.onLine ? KEPT_ZOOM : 19, Math.max(3, current.zoom + step))
   view.value = {
     zoom: next,
     center: zoomCenter(current.center, current.zoom, next, focus?.x ?? props.width / 2, focus?.y ?? props.height / 2, props.width, props.height),
@@ -78,9 +85,9 @@ function wheel(event: WheelEvent): void {
   >
     <div :style="{ position: 'absolute', inset: 0, transform: shift }">
       <img
-        v-for="tile in shown.tiles"
+        v-for="tile in tiles"
         :key="tile.url"
-        :src="tile.url"
+        :src="tile.own"
         alt=""
         referrerpolicy="origin"
         :style="{ position: 'absolute', left: `${tile.left.toFixed(1)}px`, top: `${tile.top.toFixed(1)}px`, width: '256px', height: '256px' }"
@@ -193,6 +200,6 @@ function wheel(event: WheelEvent): void {
         <AppIcon :name="big ? 'shrink' : 'expand'" />
       </AppButton>
     </div>
-    <span style="position:absolute;right:4px;bottom:2px;font-size:10px;background:rgba(255,255,255,.8);color:#111;padding:0 4px;border-radius:4px">© OpenStreetMap</span>
+    <span style="position:absolute;right:4px;bottom:2px;font-size:10px;background:rgba(255,255,255,.8);color:#111;padding:0 4px;border-radius:4px">{{ useKept ? 'Kaart: Kadaster, PDOK (CC BY 4.0)' : '© OpenStreetMap' }}</span>
   </div>
 </template>
