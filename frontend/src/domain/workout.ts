@@ -1,4 +1,5 @@
 import { isSport, type SportKind } from './sport'
+import { DUO_SESSIONS } from './duo'
 import { SPORT_SESSIONS } from './sport-sessions'
 
 // Trainingsmodel: gedeeld tussen de browser (als gewoon <script>, zet
@@ -730,7 +731,7 @@ const PROGRAMS: Program[] = [
 
 // Voorbeeld of schematraining opzoeken op presetId.
 function findPreset(presetId: string): Preset | null {
-  return PRESETS.find((p) => p.presetId === presetId) || PROGRAMS.flatMap((p) => p.trainings).find((p) => p.presetId === presetId) || RETIRED_PRESETS.find((p) => p.presetId === presetId) || SPORT_SESSIONS.find((p) => p.presetId === presetId) || null;
+  return PRESETS.find((p) => p.presetId === presetId) || PROGRAMS.flatMap((p) => p.trainings).find((p) => p.presetId === presetId) || RETIRED_PRESETS.find((p) => p.presetId === presetId) || SPORT_SESSIONS.find((p) => p.presetId === presetId) || DUO_SESSIONS.find((p) => p.presetId === presetId) || null;
 }
 
 

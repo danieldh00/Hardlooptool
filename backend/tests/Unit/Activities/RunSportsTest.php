@@ -16,6 +16,8 @@ final class RunSportsTest extends TestCase
         $this->assertFalse(RunSports::isRun(['sport' => 'strength']));
         $this->assertFalse(RunSports::isRun(['sport' => 'Ride']));
         $this->assertFalse(RunSports::isRun(['sport' => 'Walk']));
+        $this->assertTrue(RunSports::isRun(['duo' => 'fast']));
+        $this->assertFalse(RunSports::isRun(['duo' => 'steady']));
         $this->assertSame([['sport' => 'Run']], RunSports::onlyRuns([['sport' => 'Run'], ['sport' => 'Ride']]));
     }
 }

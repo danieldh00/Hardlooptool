@@ -1,3 +1,4 @@
+import { isDuo } from './duo'
 import { type Candidate, distance, type Edge, findStart, type Graph, type LatLon, type Loop, loopScore, MAX_OVERLAP, mulberry32, pickDistinct, type Route, type RouteError, routeStats, type Shapes, toRoute, tryLoop } from './routeplan'
 import { sportOf } from './sport'
 import { flatten, type FlatStep, type Kind, type Training } from './workout'
@@ -80,7 +81,9 @@ export function sessionLegs(training: Pick<Training, 'items' | 'sport'>, vdot: n
 export const sessionMeters = (legs: Pick<SessionLeg, 'meters'>[]): number => legs.reduce((sum, leg) => sum + leg.meters, 0)
 
 /** A loop makes sense for running, walking and hiking, without exercises on the spot. */
-export function canHaveRoute(training: Pick<Training, 'items' | 'sport'>, vdot: number | null): boolean {
+export function canHaveRoute(training: Pick<Training, 'items' | 'sport' | 'fromPreset'> & { presetId?: string }, vdot: number | null): boolean {
+  // A duo training turns around on the way: laying its steps one after the other gives the wrong route.
+  if (isDuo(training)) return false
   if (!['run', 'walk', 'hike'].includes(sportOf(training))) return false
   const legs = sessionLegs(training, vdot)
   const meters = sessionMeters(legs)

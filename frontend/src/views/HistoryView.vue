@@ -17,10 +17,10 @@ import WeekOverview from '@/components/WeekOverview.vue'
 import { calories, caloriesText } from '@/composables/useAthlete'
 import { syncNow } from '@/composables/useAppState'
 import { exportExcel } from '@/composables/useExport'
-import { allWorkouts, formatDate, formatTime, workoutLine } from '@/domain/app-data'
+import { allWorkouts, companionRuns, formatDate, formatTime, workoutLine } from '@/domain/app-data'
 import { sourceName } from '@/domain/source'
 import { SPORT_COLORS, SPORT_NAMES, SPORTS, sportOf, type SportKind } from '@/domain/sport'
-import { painLabel } from '@/domain/stats'
+import { isCompanion, painLabel } from '@/domain/stats'
 import { Store, track } from '@/domain/storage'
 import type { Run } from '@/domain/types'
 import { formatDuration } from '@/domain/workout'
@@ -38,10 +38,16 @@ const yearText = computed(() => {
   const km = own.reduce((sum, run) => sum + (run.distance ?? 0), 0) / 1000
   return `${String(own.length)} ${own.length === 1 ? 'training' : 'trainingen'}${km >= 1 ? `, ${Math.round(km).toLocaleString('nl-NL')} km` : ''}`
 })
+/** The list also holds what the second runner of a duo training logged; the totals above do not. */
+const listed = computed(() => {
+  track()
+  const companions = companionRuns().filter((run) => !sport.value || run.sport === sport.value)
+  return [...shown.value, ...companions].sort((a, b) => b.startedAt - a.startedAt)
+})
 /** The list per calendar month, newest first. */
 const months = computed(() => {
   const list: { name: string; items: Run[] }[] = []
-  for (const run of shown.value) {
+  for (const run of listed.value) {
     const name = new Date(run.startedAt).toLocaleDateString('nl-NL', { month: 'long', year: 'numeric' })
     const last = list[list.length - 1]
     if (last?.name === name) last.items.push(run)
@@ -88,7 +94,7 @@ async function remove(id: string): Promise<void> {
       :sport="sport ?? (sports.length === 1 ? sports[0] : null)"
     />
     <p
-      v-if="items.length === 0"
+      v-if="listed.length === 0"
       class="muted"
     >
       Nog geen trainingen.
@@ -119,7 +125,7 @@ async function remove(id: string): Promise<void> {
             >
               {{ run.name }}
             </RouterLink>
-            <span>{{ workoutLine(run) || `${SPORT_NAMES[sportOf(run)]}, ${formatTime(run.startedAt)}` }}</span>
+            <span>{{ workoutLine(run) || `${SPORT_NAMES[sportOf(run)]}, ${formatTime(run.startedAt)}` }}{{ isCompanion(run) ? ', tweede loper' : '' }}</span>
             <span
               v-if="run.rpe || run.painArea"
               class="log-chips"
@@ -162,7 +168,10 @@ async function remove(id: string): Promise<void> {
         <p class="session-about muted">
           {{ SPORT_NAMES[sportOf(menu)] }}, {{ formatDate(menu.startedAt) }} om {{ formatTime(menu.startedAt) }}{{ menu.activity ? `, via ${sourceName(menu.activity)}` : '' }}{{ menu.completed ? '' : `. Gestopt na ${formatDuration(menu.elapsed)} van ${formatDuration(menu.planned ?? 0)}` }}
         </p>
-        <p class="session-about">
+        <p
+          v-if="!isCompanion(menu)"
+          class="session-about"
+        >
           <template v-if="calories(menu)">
             <strong>{{ caloriesText(menu) }}</strong>, {{ calories(menu)?.estimated ? 'geschat met je gewicht, de tijd en je snelheid' : `volgens ${menu.activity ? sourceName(menu.activity) : 'Strava'}` }}.
           </template>

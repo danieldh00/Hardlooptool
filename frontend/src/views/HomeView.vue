@@ -14,6 +14,7 @@ import { showToast } from '@/composables/useAppState'
 import { useSetting } from '@/composables/useSetting'
 import { minutesText, thisWeek } from '@/composables/useWeek'
 import * as Coach from '@/domain/coach'
+import { DUO_SESSIONS } from '@/domain/duo'
 import { prediction } from '@/domain/progress'
 import { formatDuration } from '@/domain/workout'
 import * as Stats from '@/domain/stats'
@@ -75,6 +76,17 @@ function hide(which: 'showSchemas' | 'showTrainings'): void {
     />
   </div>
   <GoalCard />
+  <section>
+    <details class="more">
+      <summary>Samen lopen, ieder op eigen niveau</summary>
+      <TrainingCard
+        v-for="session in DUO_SESSIONS"
+        :key="session.presetId"
+        :training="session"
+        preset
+      />
+    </details>
+  </section>
   <div class="home-cols">
     <div
       v-if="showSchemas && followed"

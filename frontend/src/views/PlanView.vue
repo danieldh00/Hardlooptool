@@ -17,6 +17,7 @@ import { useSetting } from '@/composables/useSetting'
 import { minutesText, thisWeek } from '@/composables/useWeek'
 import { currentDay } from '@/composables/useDay'
 import { allRuns, trainedDays, describeTraining, formatDay, missedTrainings, planTraining, shiftPlanning, shiftWeeksNeeded, skipMissed, unplanTraining, upcoming, visiblePrograms } from '@/domain/app-data'
+import { DUO_SESSIONS } from '@/domain/duo'
 import * as Coach from '@/domain/coach'
 import * as Stats from '@/domain/stats'
 import { Store, track } from '@/domain/storage'
@@ -246,6 +247,15 @@ onMounted(() => void showWeather())
         >
           <option
             v-for="item in program.trainings"
+            :key="item.presetId"
+            :value="`preset:${item.presetId}`"
+          >
+            {{ item.name }}
+          </option>
+        </optgroup>
+        <optgroup label="Samen lopen">
+          <option
+            v-for="item in DUO_SESSIONS"
             :key="item.presetId"
             :value="`preset:${item.presetId}`"
           >

@@ -9,13 +9,18 @@ final class RunSports
     public const TYPES = ['Run', 'TrailRun', 'VirtualRun', 'run'];
 
     /**
-     * A record without a sport counts as a run (older records and Apple Health imports).
+     * A record without a sport counts as a run (older records and Apple Health imports). The second runner of a duo
+     * training (duo = 'steady', ADR 0027) is the same training once more, so that record never counts.
      *
      * @param  array<mixed, mixed>  $activity
      */
     public static function isRun(array $activity): bool
     {
         $sport = $activity['sport'] ?? null;
+
+        if (($activity['duo'] ?? null) === 'steady') {
+            return false;
+        }
 
         return ! is_string($sport) || $sport === '' || in_array($sport, self::TYPES, true);
     }

@@ -17,6 +17,7 @@ import { showToast, syncNow } from '@/composables/useAppState'
 import {
   activeProgramId,
   allWorkouts,
+  companionRuns,
   completedPresetIds,
   currentVdot,
   formatDate,
@@ -51,7 +52,7 @@ const router = useRouter()
 const id = computed(() => (typeof route.params.id === 'string' ? route.params.id : ''))
 const run = computed<Run | undefined>(() => {
   track()
-  return allWorkouts().find((candidate) => candidate.id === id.value)
+  return [...allWorkouts(), ...companionRuns()].find((candidate) => candidate.id === id.value)
 })
 const activity = computed(() => run.value?.activity ?? null)
 const sport = computed<SportKind>(() => (run.value ? sportOf(run.value) : 'run'))

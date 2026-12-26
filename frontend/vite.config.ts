@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath, URL } from 'node:url'
 
 import { defineConfig, type Plugin, type Rollup } from 'vite'
@@ -58,13 +60,33 @@ function preloadStartScreen(): Plugin {
   }
 }
 
+/** Everything the screens need to start without internet; pictures, routes and the export follow when they are first used. */
+const inShell = (file: string): boolean => /\.(js|css|woff2)$/.test(file) && !/\/xlsx-/.test(file)
+
+/** Writes /sw.js from service-worker.js, with the files of this build in it. */
+function serviceWorker(): Plugin {
+  return {
+    name: 'service-worker',
+    apply: 'build',
+    generateBundle: {
+      order: 'post',
+      handler(_options, bundle) {
+        const files = Object.keys(bundle).filter(inShell).sort().map((file) => `/${file}`)
+        const source = readFileSync(new URL('./service-worker.js', import.meta.url), 'utf8')
+        const version = createHash('sha256').update(source).update(files.join()).digest('hex').slice(0, 12)
+        this.emitFile({ type: 'asset', fileName: 'sw.js', source: source.replace('__FILES__', JSON.stringify(files)).replace('__VERSION__', version) })
+      },
+    },
+  }
+}
+
 // https://vite.dev/config/
 // In development /api and /sanctum are proxied to the Laravel backend so the SPA and the API
 // share one origin. That keeps Sanctum's cookie-based SPA authentication working (see ADR 0002).
 const backendUrl = process.env.VITE_BACKEND_URL ?? 'http://localhost:8000'
 
 export default defineConfig({
-  plugins: [vue(), preloadStartScreen()],
+  plugins: [vue(), preloadStartScreen(), serviceWorker()],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
