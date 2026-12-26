@@ -29,3 +29,8 @@ export function prefetchTabRoutes(router: Router): void {
     for (const name of TAB_ROUTES) load(router.getRoutes().find((record) => record.name === name))
   })
 }
+
+/** From then on the app also starts without internet, and push messages can arrive (service-worker.js). */
+export function startServiceWorker(): void {
+  if (import.meta.env.PROD && 'serviceWorker' in navigator) whenIdle(() => void navigator.serviceWorker.register('/sw.js').catch(() => undefined))
+}

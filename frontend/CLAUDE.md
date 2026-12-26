@@ -34,7 +34,8 @@ In development proxyt Vite die paden naar `php artisan serve` op poort 8000.
 - Geen `any`; ESLint `strictTypeChecked` en `vue-tsc` moeten schoon zijn.
 - Teksten in het Nederlands. Tijden tonen in Europe/Amsterdam.
 - Prestatiebudget: hoofdbundel hooguit 50 KB gzip, elke route lazy, zware onderdelen via `defineAsyncComponent`
-  (`docs/PRESTATIE.md`, CI-job `Perf`). Er is bewust geen service worker.
+  (`docs/PRESTATIE.md`, CI-job `Perf`). De service worker (`service-worker.js`, ADR 0030)
+  bewaart alleen de bestanden van de app en nooit gegevens; Playwright blokkeert hem, behalve in `offline.spec.ts`.
 
 ## Vormgeving
 
