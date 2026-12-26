@@ -11,6 +11,7 @@ import { fetchAgendaWeek, type AgendaWeek } from '@/api/agenda'
 import { isOnline, showToast, syncNow } from '@/composables/useAppState'
 import { currentDay } from '@/composables/useDay'
 import { formatDay, planningWeekStart, planTraining, refOf, suggestionQueue, unplanTraining, visiblePrograms } from '@/domain/app-data'
+import { DUO_SESSIONS } from '@/domain/duo'
 import * as Stats from '@/domain/stats'
 import { Store, track } from '@/domain/storage'
 import * as Workout from '@/domain/workout'
@@ -233,6 +234,15 @@ onMounted(() => void showAgenda())
                 >
                   <option
                     v-for="item in program.trainings"
+                    :key="item.presetId"
+                    :value="`preset:${item.presetId}`"
+                  >
+                    {{ item.name }}
+                  </option>
+                </optgroup>
+                <optgroup label="Samen lopen">
+                  <option
+                    v-for="item in DUO_SESSIONS"
                     :key="item.presetId"
                     :value="`preset:${item.presetId}`"
                   >

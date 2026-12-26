@@ -217,6 +217,26 @@
     "sp5k2-w8-t2": {
       "name": "Week 8 – Training 2: 5 km testloop",
       "duration": 3300
+    },
+    "duo-terug-1": {
+      "name": "Samen 8 × 1 minuut",
+      "duration": 2220
+    },
+    "duo-terug-2": {
+      "name": "Samen 6 × 2 minuten",
+      "duration": 2880
+    },
+    "duo-heen-terug-1": {
+      "name": "Samen 6 × heen en terug, kort",
+      "duration": 2880
+    },
+    "duo-heen-terug-2": {
+      "name": "Samen 4 × heen en terug, lang",
+      "duration": 3540
+    },
+    "duo-duurloop-1": {
+      "name": "Samen rustig, daarna een extra stuk",
+      "duration": 2700
     }
   }
 }

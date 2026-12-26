@@ -64,7 +64,7 @@ export function buildExportSheets(input: ExportInput): Sheet[] {
       const pace = Stats.paceOf(h.distance, h.elapsed)
       return [
         wallClockMs(h.startedAt, timeZone),
-        h.name,
+        Stats.isCompanion(h) ? `${h.name} (tweede loper)` : h.name,
         h.elapsed,
         h.planned,
         h.completed,

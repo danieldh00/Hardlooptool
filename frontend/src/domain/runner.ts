@@ -1,9 +1,10 @@
+import type { DuoRole } from './duo'
 import type { SportKind } from './sport'
 import type { StrengthSet } from './types'
 import type { FlatStep } from './workout'
 
 /** A step of a run: a flattened training step, or the lead-in ('ready'). */
-export type RunStep = Omit<FlatStep, 'kind'> & { kind: FlatStep['kind'] | 'ready' }
+export type RunStep = Omit<FlatStep, 'kind'> & { kind: FlatStep['kind'] | 'ready'; /** Turn around at the start of this step (duo training). */ turn?: true }
 
 /** Moment the clock started, stopped or jumped: [wall clock ms, elapsed ms, 1 = running / 0 = stopped]. */
 export type Mark = [number, number, number]
@@ -23,6 +24,8 @@ export interface RunState {
   sport?: SportKind
   /** Strength: what was lifted, by index of the exercise step. */
   sets?: Record<number, StrengthSet>
+  /** Duo training: which of the two runners this phone belongs to. */
+  duo?: DuoRole
 }
 
 export interface Position {
@@ -34,7 +37,7 @@ export interface Position {
   elapsedMs: number
 }
 
-export type CueType = 'go' | 'tick' | 'half' | 'done'
+export type CueType = 'go' | 'turn' | 'tick' | 'half' | 'done'
 export interface Cue {
   at: number
   type: CueType
@@ -50,9 +53,9 @@ const mark = (state: RunState, now: number, elapsed: number, running: boolean): 
   state.marks.length >= MAX_MARKS ? state.marks : [...state.marks, [now, Math.round(elapsed), running ? 1 : 0]]
 
 /** Starts a run now. `steps` is the flat list from `Workout.flatten()` (optionally with a 'ready' step first). */
-export function create({ steps, trainingId, name, sport }: { steps: RunStep[]; trainingId: string; name: string; sport?: SportKind }): RunState {
+export function create({ steps, trainingId, name, sport, duo }: { steps: RunStep[]; trainingId: string; name: string; sport?: SportKind; duo?: DuoRole }): RunState {
   const now = Date.now()
-  return { steps, trainingId, name, accumulatedMs: 0, runningSince: now, startedAt: now, finished: false, marks: [[now, 0, 1]], ...(sport ? { sport } : {}) }
+  return { steps, trainingId, name, accumulatedMs: 0, runningSince: now, startedAt: now, finished: false, marks: [[now, 0, 1]], ...(sport ? { sport } : {}), ...(duo ? { duo } : {}) }
 }
 
 export function totalMs(state: Pick<RunState, 'steps'>): number {
@@ -122,7 +125,7 @@ export function cues(state: RunState, now: number = Date.now()): Cue[] {
   for (const [index, step] of state.steps.entries()) {
     const duration = step.duration * 1000
     const end = start + duration
-    if (index > 0) out.push({ at: base + start, type: 'go' })
+    if (index > 0) out.push({ at: base + start, type: step.turn ? 'turn' : 'go' })
     // Count down the last three seconds, only when the step is long enough not to make a beep concert of it.
     if (step.duration >= 10) for (const second of [3, 2, 1]) out.push({ at: base + end - second * 1000, type: 'tick' })
     if (step.duration >= 60 && step.kind !== 'ready') out.push({ at: base + start + duration / 2, type: 'half' })

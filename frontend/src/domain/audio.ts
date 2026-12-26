@@ -126,11 +126,12 @@ export function resumeIfNeeded(): void {
   if (keepAlive && settings?.audioMode === 'background' && keepAlive.paused) void keepAlive.play().catch(() => undefined)
 }
 
-// Signal types: 'tick' (countdown), 'go' (new step), 'half' (halfway), 'done' (training finished).
+// Signal types: 'tick' (countdown), 'go' (new step), 'turn' (new step, turn around), 'half' (halfway), 'done' (training finished).
 function sound(type: CueType, when: number): OscillatorNode[] {
   const nodes: (OscillatorNode | null)[] = []
   if (type === 'tick') nodes.push(beep(880, 0.12, when, 0.6))
   else if (type === 'half') nodes.push(beep(660, 0.1, when, 0.5), beep(660, 0.1, when + 0.18, 0.5))
+  else if (type === 'turn') nodes.push(...[0, 0.24, 0.48].flatMap((delay) => [beep(1320, 0.11, when + delay, 0.9), beep(880, 0.11, when + delay + 0.12, 0.9)]))
   else if (type === 'go') nodes.push(beep(1320, 0.45, when, 0.9))
   else nodes.push(beep(988, 0.18, when, 0.9), beep(1175, 0.18, when + 0.22, 0.9), beep(1568, 0.6, when + 0.44, 0.9))
   return nodes.filter((node): node is OscillatorNode => node !== null)

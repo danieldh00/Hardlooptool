@@ -43,6 +43,7 @@ Bijgewerkt: 2026-12-26.
 | 8i | Trainingsgrafiek: hartslag, tempo, tijd en afstand aflezen op elk punt, met stip op de kaart | gemerged (PR 150) |
 | 8j | Nieuwe vormtaal voor de hele app: één letterfamilie, open lijsten met dunne lijnen, geschilderde landschappen, gewone teksten | gemerged (PR 151) |
 | 8k | Route voor een precieze training: stappen op de kaart, snelle stukken op rustige wegen, bewaren bij de training (ADR 0026) | klaar |
+| 9c | Samen lopen (ADR 0027): vijf duotrainingen, op twee telefoons gelijk, ieder eigen stappen en tempo | klaar |
 
 ## Functies die elders betaald zijn (2026-12-26)
 

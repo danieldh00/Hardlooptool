@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 
+import type { DuoRole } from './duo'
 import type { RunState } from './runner'
 import type { SessionRoute } from './session-route'
 import type { Activity, HistoryRecord, ProfileRecord, SyncMeta } from './types'
@@ -148,6 +149,9 @@ export interface Settings {
   showSchemas: boolean
   showTrainings: boolean
   showWatch: boolean
+  /** Duo training: who carries this phone, and (steady only) their own 5 km time in seconds. The profile holds the race of one runner. */
+  duoRole: DuoRole | null
+  duoRaceTime: number | null
 }
 
 const DEFAULT_SETTINGS: Settings = {
@@ -169,6 +173,8 @@ const DEFAULT_SETTINGS: Settings = {
   showSchemas: true,
   showTrainings: true,
   showWatch: true,
+  duoRole: null,
+  duoRaceTime: null,
 }
 
 /** A route kept with a training. `key` tells whether the steps are still the same. */

@@ -18,12 +18,12 @@ export function finishRun(run: Runner.RunState, completed: boolean): FinishedRun
   const final = Runner.pause(run)
   // The lead-in ('Klaar voor de start') does not count as running time.
   const lead = run.steps[0]?.kind === 'ready' ? run.steps[0].duration : 0
-  const elapsed = Math.max(0, Math.round(Runner.elapsedMs(final) / 1000) - lead)
+  const elapsed = Math.max(0, Math.round(Runner.elapsedMs(final) / 1000 - lead))
   const planned = run.steps.filter((step) => step.kind !== 'ready').reduce((sum, step) => sum + step.duration, 0)
   const sets = Object.entries(run.sets ?? {}).sort(([a], [b]) => Number(a) - Number(b)).map(([, set]) => set)
   const saved =
     elapsed >= MIN_SECONDS
-      ? Store.history.put({ trainingId: run.trainingId, name: run.name, startedAt: run.startedAt, elapsed, planned, completed, stepLog: stepLogFromRun(final), ...(run.sport ? { sport: run.sport } : {}), ...(sets.length > 0 ? { sets } : {}) })
+      ? Store.history.put({ trainingId: run.trainingId, name: run.name, startedAt: run.startedAt, elapsed, planned, completed, stepLog: stepLogFromRun(final), ...(run.sport ? { sport: run.sport } : {}), ...(sets.length > 0 ? { sets } : {}), ...(run.duo ? { duo: run.duo } : {}) })
       : null
   Store.saveActiveRun(null)
   return { elapsed, planned, saved }
