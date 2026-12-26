@@ -25,15 +25,31 @@ final class GarminClient
     ) {}
 
     /**
-     * GET on the Garmin API. A 401 gets one retry with a fresh token.
+     * GET on the Garmin API; null when there is nothing.
      *
      * @param  array<string, scalar>  $query
      */
     public function get(string $path, array $query = []): mixed
     {
-        $response = $this->request($path, $query, $this->token());
+        return $this->fetch($path, $query)?->json();
+    }
+
+    /** The bytes of a file; null when Garmin has none. */
+    public function download(string $path): ?string
+    {
+        return $this->fetch($path, [], '*/*')?->body();
+    }
+
+    /**
+     * A 401 gets one retry with a fresh token.
+     *
+     * @param  array<string, scalar>  $query
+     */
+    private function fetch(string $path, array $query, string $accept = 'application/json'): ?Response
+    {
+        $response = $this->request($path, $query, $this->token(), $accept);
         if ($response->status() === 401) {
-            $response = $this->request($path, $query, $this->token(fresh: true));
+            $response = $this->request($path, $query, $this->token(fresh: true), $accept);
         }
         if ($response->status() === 401 || $response->status() === 403) {
             throw new GarminException('Garmin weigert de sleutel: maak in Garmin Connect een nieuwe aan.', 409, 'key_rejected');
@@ -48,15 +64,15 @@ final class GarminClient
             throw new GarminException('Garmin gaf een fout ('.$response->status().').', 424, 'garmin_error');
         }
 
-        return $response->json();
+        return $response;
     }
 
     /**
      * @param  array<string, scalar>  $query
      */
-    private function request(string $path, array $query, string $token): Response
+    private function request(string $path, array $query, string $token, string $accept): Response
     {
-        return $this->send(fn () => Http::timeout(20)->withToken($token)->acceptJson()->get(self::BASE.$path, $query));
+        return $this->send(fn () => Http::timeout(20)->withToken($token)->accept($accept)->get(self::BASE.$path, $query));
     }
 
     private function token(bool $fresh = false): string

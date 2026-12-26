@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { owner } from '@/__tests__/fake-api'
+import { toast } from '@/composables/useAppState'
 import { refreshSession, resetSessionForTests } from '@/session'
 
 import GarminView from '../GarminView.vue'
@@ -20,7 +21,7 @@ function stub({ status, days, syncStatus = 200 }: Handler): string[] {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.pathname + input.search : input.url
     calls.push(`${init?.method ?? 'GET'} ${url}`)
     const path = url.split('?')[0] ?? ''
-    const body = path === '/api/me' ? owner : path === '/api/garmin/status' ? status : path === '/api/garmin/days' ? days : path === '/api/garmin/sync' ? { stored: 7 } : null
+    const body = path === '/api/me' ? owner : path === '/api/garmin/status' ? status : path === '/api/garmin/days' ? days : path === '/api/garmin/sync' ? { stored: 7, activities: 1 } : null
     const code = path === '/api/garmin/sync' ? syncStatus : 200
     return Promise.resolve(new Response(JSON.stringify(code === 200 ? body : { message: 'Garmin weigert de sleutel' }), { status: code }))
   })
@@ -69,6 +70,7 @@ describe('GarminView', () => {
     await sync?.trigger('click')
     await flushPromises()
     expect(calls).toContain('POST /api/garmin/sync')
+    expect(toast.text.value).toBe('Opgehaald: 7 dagmetingen en 1 training')
     const week = wrapper.findAll('button').find((button) => button.text() === '7 dagen')
     await week?.trigger('click')
     await flushPromises()

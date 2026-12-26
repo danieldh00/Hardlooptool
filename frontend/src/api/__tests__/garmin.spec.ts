@@ -28,7 +28,7 @@ describe('garmin days api', () => {
   })
 
   it('posts the number of days to sync', async () => {
-    const client = fakeApi({ 'POST /api/garmin/sync': [200, { stored: 12 }] })
-    expect(await syncGarmin(30, client)).toEqual({ stored: 12 })
+    const client = fakeApi({ 'POST /api/garmin/sync': [200, { stored: 12, activities: 2 }] })
+    expect(await syncGarmin(30, client)).toEqual({ stored: 12, activities: 2 })
   })
 })

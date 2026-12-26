@@ -36,7 +36,7 @@ const canvas = useTemplateRef('canvas')
 const beat = useTemplateRef<HTMLElement>('beat')
 
 /**
- * The latest runs and walks with steps. Not every watch sends its steps to Strava, so the last ones with an average
+ * The latest runs and walks with steps. Not every watch sends its steps along, so the last ones with an average
  * cadence are used, however old. Before the server has filled that field: simply the latest ones.
  */
 const walks = computed(() => {
@@ -182,7 +182,7 @@ function toggleBeat(): void {
         v-if="outdated"
         class="stride-outdated"
       >
-        Laatst gemeten op {{ outdated }}. Je trainingen daarna staan zonder stappen in Strava.
+        Laatst gemeten op {{ outdated }}. Je trainingen daarna kwamen binnen zonder stappen.
       </p>
       <h1>{{ advice.title }}</h1>
       <p>{{ advice.text }}</p>
@@ -245,9 +245,9 @@ function toggleBeat(): void {
         De stappen van je trainingen zijn nu niet op te halen. Probeer het straks opnieuw.
       </p>
       <template v-else>
-        <p>Je trainingen staan zonder stappen in Strava: niet elk horloge stuurt die mee. Zodra er een training met stappen binnenkomt, zie je hier je stappen per minuut, je staplengte en advies.</p>
-        <AppButton to="/settings/strava">
-          Strava bekijken
+        <p>Je trainingen kwamen binnen zonder stappen: niet elk horloge stuurt die mee. Zodra er een training met stappen binnenkomt, zie je hier je stappen per minuut, je staplengte en advies.</p>
+        <AppButton to="/settings/garmin">
+          Garmin bekijken
         </AppButton>
       </template>
     </div>

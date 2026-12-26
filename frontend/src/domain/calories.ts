@@ -2,7 +2,7 @@ import { sportOf, type SportKind } from './sport'
 import type { Run } from './types'
 
 /**
- * Calories of a training. What Strava reports goes first; otherwise an estimate from body weight, time and speed with
+ * Calories of a training. What Garmin or Strava reports goes first; otherwise an estimate from body weight, time and speed with
  * the MET values of the 2024 Adult Compendium of Physical Activities (1 MET = 1 kcal per kg per hour).
  */
 export interface Calories {
@@ -32,7 +32,7 @@ export function metOf(sport: SportKind, kmh: number | null): number {
   return before[1]
 }
 
-/** Null when Strava has nothing and the weight is unknown. */
+/** Null when the source has nothing and the weight is unknown. */
 export function caloriesOf(run: Run, weightKg: number | null | undefined): Calories | null {
   const measured = run.activity?.calories
   if (measured) return { kcal: measured, estimated: false }

@@ -43,6 +43,7 @@ final class GarminKey
     {
         $this->store->forget(self::PROVIDER);
         $this->store->forget(self::TOKEN);
+        $this->store->forget(GarminActivities::STORE);
     }
 
     /** Whole days until expiry (negative when expired), null when no date is known. */

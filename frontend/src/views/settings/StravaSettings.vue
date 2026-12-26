@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ask } from '@/composables/useAsk'
 import AppIcon from '@/components/ui/AppIcon.vue'
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 import { messageOf } from '@/api/errors'
 import { disconnectStrava, fetchStravaStatus, removeStravaConfig, saveStravaConfig, setStravaWebhook, STRAVA_CONNECT_URL, syncStrava, type StravaStatus } from '@/api/strava'
@@ -23,6 +23,14 @@ const clientSecret = ref('')
 const hook = ref(false)
 const busy = ref(false)
 const domain = location.hostname
+
+/** Whether everything old is in: before that the Strava subscription is still needed. */
+const progressText = computed(() => {
+  const left = status.value?.withoutDetail ?? 0
+  if (status.value?.historyDone === false) return 'Je oude trainingen worden nog opgehaald.'
+  if (left > 0) return `Al je trainingen zijn binnen. Bij ${String(left)} daarvan ontbreken nog de details (hartslag, route, rondes).`
+  return 'Al je trainingen zijn binnen, met details.'
+})
 
 async function load(): Promise<void> {
   if (!session.user) return
@@ -123,6 +131,7 @@ async function toggleHook(on: boolean): Promise<void> {
               Laatst opgehaald: {{ formatDate(status.lastSync) }} {{ formatTime(status.lastSync) }}.
             </template>
           </p>
+          <HintText>{{ progressText }}</HintText>
           <ShoeList :shoes="status.shoes" />
           <ActionRow>
             <AppButton @click="syncNowFromStrava">

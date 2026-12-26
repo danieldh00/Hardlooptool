@@ -9,7 +9,7 @@ use App\Domains\Sync\SyncService;
 use App\Support\Sync\InvalidRecord;
 use App\Support\Sync\RecordMeta;
 
-/** After a Strava sync: links new runs to the suggested training (history record `auto-<activity>`). */
+/** After a Strava or Garmin sync: links new runs to the suggested training (history record `auto-<activity>`). */
 final class AutoLinkService
 {
     private const TIME_ZONE = 'Europe/Amsterdam';

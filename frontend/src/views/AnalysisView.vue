@@ -33,6 +33,7 @@ import ActivityMap from '@/views/route/ActivityMap.vue'
 import HintText from '@/components/ui/HintText.vue'
 import SelectField from '@/components/ui/SelectField.vue'
 import * as Analysis from '@/domain/analysis'
+import { sourceName } from '@/domain/source'
 import { hasDistance, sportOf, type SportKind } from '@/domain/sport'
 import * as Stats from '@/domain/stats'
 import { Store, track } from '@/domain/storage'
@@ -80,7 +81,7 @@ function plannedStepsFor(candidate: Run): Plan | null {
 
 const trainingsPlannedOn = (day: string) => Store.trainings.all().filter((training) => sportOf(training) === 'run' && (training.plannedDates ?? []).includes(day))
 
-/** Choices to link a Strava run to a training: planned that day, the followed programme and own trainings. */
+/** Choices to link a run of the watch to a training: planned that day, the followed programme and own trainings. */
 function linkChoices(day: string): Group[] {
   const groups: Group[] = []
   const planned = trainingsPlannedOn(day)
@@ -143,7 +144,7 @@ async function load(): Promise<void> {
   } catch (error) {
     if (loadedFor !== current.id) return
     const status = error instanceof ApiError ? error.status : 0
-    failure.value = status === 409 ? 'Strava is niet (meer) gekoppeld; koppel opnieuw in Instellingen.' : status === 429 ? 'Strava-limiet bereikt; probeer het over een kwartier opnieuw.' : 'Ophalen lukte niet (offline?).'
+    failure.value = status === 409 ? `${sourceName(act)} is niet (meer) gekoppeld; koppel opnieuw in Instellingen.` : status === 429 ? `${sourceName(act)}-limiet bereikt; probeer het over een kwartier opnieuw.` : 'Ophalen lukte niet (offline?).'
   } finally {
     // An older request that ends later says nothing about the training on the screen now.
     if (loadedFor === current.id) loading.value = false
@@ -243,7 +244,7 @@ async function unlink(): Promise<void> {
   const current = run.value
   const act = activity.value
   if (!current || !act) return
-  if (!(await ask({ title: 'Koppeling weghalen?', text: 'Het Strava-loopje blijft gewoon staan.', yes: 'Ontkoppelen', danger: true }))) return
+  if (!(await ask({ title: 'Koppeling weghalen?', text: 'Het loopje van je horloge blijft gewoon staan.', yes: 'Ontkoppelen', danger: true }))) return
   Store.history.remove(current.id)
   void syncNow()
   showToast('Ontkoppeld')
@@ -279,7 +280,7 @@ const tiles = computed(() => {
   if (hr) list.push({ value: String(Math.round(hr)), unit: 'bpm', label: 'Hartslag' })
   if (act?.elevation && act.elevation >= 20) list.push({ value: String(Math.round(act.elevation)), unit: 'm', label: 'Hoogtemeters' })
   const burnt = calories(current)
-  if (burnt) list.push({ value: burnt.kcal.toLocaleString('nl-NL'), unit: 'kcal', label: burnt.estimated ? 'Calorieën, geschat' : 'Calorieën, via Strava' })
+  if (burnt) list.push({ value: burnt.kcal.toLocaleString('nl-NL'), unit: 'kcal', label: burnt.estimated ? 'Calorieën, geschat' : `Calorieën, via ${act ? sourceName(act) : 'Strava'}` })
   return list
 })
 </script>
@@ -331,7 +332,7 @@ const tiles = computed(() => {
     </AppCard>
     <AppCard v-if="!activity && isRun">
       <p class="small">
-        Voor de analyse per stap is per-seconde data nodig. Koppel Strava (Instellingen) en loop met je horloge mee; dit loopje heeft nog geen Strava-activiteit gevonden binnen 20 minuten van de start.
+        Voor de analyse per stap is per-seconde data nodig. Koppel Garmin of Strava (Instellingen) en loop met je horloge mee; bij dit loopje is nog geen activiteit gevonden binnen 20 minuten van de start.
       </p>
     </AppCard>
     <p
