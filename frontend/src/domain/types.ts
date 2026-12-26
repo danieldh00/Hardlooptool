@@ -45,11 +45,11 @@ export interface StrengthSet {
   kg: number | null
 }
 
-/** A server-only activity (Strava or Apple Health). */
+/** A server-only activity (Garmin, Strava or Apple Health). */
 export interface Activity extends SyncMeta {
   name: string
   sport?: string
-  source?: 'strava' | 'health'
+  source?: 'strava' | 'garmin' | 'health'
   startedAt: number
   distance: number
   movingTime: number
@@ -62,11 +62,11 @@ export interface Activity extends SyncMeta {
   /** Fastest time in seconds per distance in metres (keys are strings), from the per-second streams. */
   bestEfforts?: Record<string, number> | null
   detail?: 'ok' | 'none' | null
-  /** Free text written in Strava. */
-  /** As Strava lists it: one leg per minute for runs and walks. Missing when the watch sent no steps. */
+  /** As Strava counts, also for Garmin: one leg per minute for runs and walks. Missing when the watch sent no steps. */
   avgCadence?: number | null
+  /** Free text written in Strava or Garmin Connect. */
   description?: string | null
-  /** As Strava shows them; 0 = Strava has none, missing = not looked up yet. */
+  /** As the source shows them; 0 = it has none, missing = not looked up yet. */
   calories?: number | null
 }
 

@@ -64,7 +64,15 @@ Uitgangspunt: wat bij Strava en vergelijkbare apps achter een abonnement zit, ka
 
 ## Kaart bij een loopje
 
-Het analysescherm toont de GPS-lijn (`ll` in de streams) en de beschrijving uit Strava. Streams van vóór deze wijziging worden bij openen één keer opnieuw opgehaald. Garmin-activiteiten worden nog niet opgehaald en hebben dus geen kaart.
+Het analysescherm toont de GPS-lijn (`ll` in de streams) en de beschrijving uit Strava of Garmin. Streams van vóór deze wijziging worden bij openen één keer opnieuw opgehaald. Bij Garmin komt de lijn uit het FIT-bestand van het horloge.
+
+## Garmin
+
+| Onderdeel | Stand |
+|---|---|
+| Sleutel, slaap, HRV, stress en Body Battery met grafieken | klaar (PR 122, PR 123) |
+| Trainingen ophalen, details uit het FIT-bestand, geen dubbele met Strava (ADR 0029) | klaar, nog niet getest met een echt horloge |
+| Trainingen naar het horloge sturen | wacht op toegang tot de Training API van Garmin |
 
 ## Prestatie
 

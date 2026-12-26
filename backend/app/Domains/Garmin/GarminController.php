@@ -20,11 +20,9 @@ final class GarminController
         return $this->respond($key);
     }
 
-    public function sync(GarminSyncRequest $request, GarminSync $sync): JsonResponse
+    public function sync(GarminSyncRequest $request, GarminRefresh $refresh): JsonResponse
     {
-        $days = $request->integer('days', 30);
-
-        return new JsonResponse(['stored' => $sync->sync($days)]);
+        return new JsonResponse($refresh->run($request->integer('days', 30)));
     }
 
     public function days(GarminRangeRequest $request, GarminSeries $series): JsonResponse

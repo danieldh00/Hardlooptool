@@ -18,6 +18,7 @@ import { calories, caloriesText } from '@/composables/useAthlete'
 import { syncNow } from '@/composables/useAppState'
 import { exportExcel } from '@/composables/useExport'
 import { allWorkouts, formatDate, formatTime, workoutLine } from '@/domain/app-data'
+import { sourceName } from '@/domain/source'
 import { SPORT_COLORS, SPORT_NAMES, SPORTS, sportOf, type SportKind } from '@/domain/sport'
 import { painLabel } from '@/domain/stats'
 import { Store, track } from '@/domain/storage'
@@ -159,11 +160,11 @@ async function remove(id: string): Promise<void> {
     >
       <template v-if="menu">
         <p class="session-about muted">
-          {{ SPORT_NAMES[sportOf(menu)] }}, {{ formatDate(menu.startedAt) }} om {{ formatTime(menu.startedAt) }}{{ menu.activity ? `, via ${menu.activity.source === 'health' ? 'Apple Health' : 'Strava'}` : '' }}{{ menu.completed ? '' : `. Gestopt na ${formatDuration(menu.elapsed)} van ${formatDuration(menu.planned ?? 0)}` }}
+          {{ SPORT_NAMES[sportOf(menu)] }}, {{ formatDate(menu.startedAt) }} om {{ formatTime(menu.startedAt) }}{{ menu.activity ? `, via ${sourceName(menu.activity)}` : '' }}{{ menu.completed ? '' : `. Gestopt na ${formatDuration(menu.elapsed)} van ${formatDuration(menu.planned ?? 0)}` }}
         </p>
         <p class="session-about">
           <template v-if="calories(menu)">
-            <strong>{{ caloriesText(menu) }}</strong>, {{ calories(menu)?.estimated ? 'geschat met je gewicht, de tijd en je snelheid' : 'volgens Strava' }}.
+            <strong>{{ caloriesText(menu) }}</strong>, {{ calories(menu)?.estimated ? 'geschat met je gewicht, de tijd en je snelheid' : `volgens ${menu.activity ? sourceName(menu.activity) : 'Strava'}` }}.
           </template>
           <RouterLink
             v-else

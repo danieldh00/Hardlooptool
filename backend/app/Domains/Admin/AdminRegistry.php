@@ -117,7 +117,7 @@ final class AdminRegistry
             new AdminField('avgHr', 'Gem. hartslag', 'integer'),
             new AdminField('maxHr', 'Max. hartslag', 'integer'),
             new AdminField('gearId', 'Schoen (Strava-id)', 'text'),
-            new AdminField('source', 'Bron', 'text', description: "'strava' of 'health' (import uit Apple Health)"),
+            new AdminField('source', 'Bron', 'text', description: "'strava', 'garmin' of 'health' (import uit Apple Health)"),
             new AdminField('bestEfforts', 'Snelste stukken', 'json', schemaRef: '#/components/schemas/BestEfforts', description: 'Snelste tijd (s) per afstand in meters, uit de per-seconde data; of null'),
         ], writable: false, creatable: false, deletable: false);
     }

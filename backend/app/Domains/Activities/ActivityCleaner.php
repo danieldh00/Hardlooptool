@@ -7,7 +7,7 @@ use App\Support\Sync\JsCompat;
 use App\Support\Sync\RecordMeta;
 
 /**
- * Validation of an activity from Strava or Apple Health, ported 1-to-1 from cleanActivity in the previous
+ * Validation of an activity from Strava, Garmin or Apple Health, ported 1-to-1 from cleanActivity in the previous
  * implementation. Only the server writes activities; clients receive them read-only in the snapshot.
  */
 final class ActivityCleaner
@@ -33,7 +33,7 @@ final class ActivityCleaner
         $description = JsCompat::truthy($input['description'] ?? null) ? JsCompat::multiline($input['description'], 2000) : '';
 
         return $meta + [
-            'source' => ($input['source'] ?? null) === 'health' ? 'health' : 'strava',
+            'source' => in_array($input['source'] ?? null, ['health', 'garmin'], true) ? $input['source'] : 'strava',
             'name' => JsCompat::text(JsCompat::truthy($input['name'] ?? null) ? $input['name'] : 'Loopje', 120) ?: 'Loopje',
             'sport' => JsCompat::text($input['sport'] ?? null, 30) ?: 'Run',
             'startedAt' => $startedAt,

@@ -3,7 +3,7 @@
 namespace App\Domains\Strava;
 
 use App\Domains\Activities\ActivityWriter;
-use App\Domains\Activities\RunSports;
+use App\Domains\Activities\DuplicateActivities;
 use App\Domains\Integrations\IntegrationLog;
 use App\Support\Sync\RecordMeta;
 use Illuminate\Support\Facades\Cache;
@@ -14,6 +14,9 @@ use Illuminate\Support\Facades\Cache;
  */
 final class StravaSync
 {
+    /** Held by everything that stores and links activities, the Garmin import included. */
+    public const LOCK = 'strava-action';
+
     /** A first connection fetches this many recent days first; the rest of the history follows through the backfill. */
     private const FIRST_IMPORT_DAYS = 30;
 
@@ -35,13 +38,12 @@ final class StravaSync
 
     private const STREAM_KEYS = 'time,distance,heartrate,altitude,cadence,latlng';
 
-    private const SAME_RUN_MS = 3 * 60 * 1000;
-
     public function __construct(
         private readonly StravaClient $client,
         private readonly ActivityWriter $writer,
         private readonly IntegrationLog $log,
         private readonly AutoLinkService $autoLink,
+        private readonly DuplicateActivities $duplicates,
     ) {}
 
     /**
@@ -121,6 +123,12 @@ final class StravaSync
         }
 
         return ! self::backfillDone($tokens) || $this->writer->withoutDetail(1) !== [] || $this->writer->withoutCalories(1) !== [];
+    }
+
+    /** Whether the whole Strava history was read, so nothing old is missing. */
+    public function historyDone(): bool
+    {
+        return self::backfillDone($this->client->tokens() ?? []);
     }
 
     /**
@@ -203,7 +211,7 @@ final class StravaSync
         $stream = $this->writer->stream($id);
         // Streams stored before GPS was kept have no `ll` key: fetch them once more (null = fetched, no GPS).
         $needsGps = $stream !== null && ! array_key_exists('ll', $stream);
-        if (($stream !== null && ! $needsGps) || $existing['detail'] === 'none' || $existing['source'] === 'health') {
+        if (($stream !== null && ! $needsGps) || $existing['detail'] === 'none' || in_array($existing['source'], ['health', 'garmin'], true)) {
             return ['activity' => $this->activity($id), 'streams' => $stream];
         }
 
@@ -232,6 +240,7 @@ final class StravaSync
         }
         $ids = array_map(static fn (array $a): string => 'strava-'.(is_scalar($a['id'] ?? null) ? (string) $a['id'] : ''), $runs);
         $existing = $this->writer->existing($ids);
+        $stored = $this->writer->starts();
         $records = [];
         foreach ($runs as $index => $a) {
             $id = $ids[$index];
@@ -257,34 +266,16 @@ final class StravaSync
                     $record += ['laps' => $known['laps'], 'bestEfforts' => $known['bestEfforts'], 'detail' => $known['detail'], 'description' => $known['description'], 'calories' => $known['calories']];
                 }
             }
+            // The Garmin recording of this training is already there and stays.
+            if (($known === null || $known['deleted']) && DuplicateActivities::isHeldBy('garmin', DuplicateActivities::start($record), $stored)) {
+                continue;
+            }
             $records[] = $record;
         }
         $this->writer->write($records);
-        $this->dropHealthDuplicates($records, $stamp);
+        $this->duplicates->resolve();
 
         return count($records);
-    }
-
-    /**
-     * An Apple Health import of the same run becomes a tombstone as soon as Strava has it.
-     *
-     * @param  list<array<mixed, mixed>>  $runs
-     */
-    private function dropHealthDuplicates(array $runs, int $stamp): void
-    {
-        $gone = [];
-        $runs = array_values(array_filter($runs, RunSports::isRun(...)));
-        foreach ($this->writer->healthStarts() as $id => $startedAt) {
-            foreach ($runs as $run) {
-                $runStart = $run['startedAt'] ?? 0;
-                if (is_int($runStart) && abs($runStart - $startedAt) <= self::SAME_RUN_MS) {
-                    $known = $this->writer->existing([$id])[$id] ?? null;
-                    $gone[] = ['id' => $id, 'updatedAt' => max($stamp, ($known['updatedAt'] ?? 0) + 1), 'deleted' => true];
-                    break;
-                }
-            }
-        }
-        $this->writer->write($gone);
     }
 
     /**
@@ -401,7 +392,7 @@ final class StravaSync
      */
     private function exclusive(callable $work): mixed
     {
-        $lock = Cache::lock('strava-action', 120);
+        $lock = Cache::lock(self::LOCK, 120);
         if (! $lock->block(10)) {
             throw new StravaException('Er loopt al een Strava-actie', 409, 'busy');
         }

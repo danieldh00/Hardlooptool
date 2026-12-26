@@ -77,7 +77,7 @@ const story = computed(() => {
   if (selected.value === 2) return hrv.value ? `Rusthartslag ${String(restingHr.value)}. Je HRV is ${String(Math.round(hrv.value.hrv))} ms, gemiddeld ${String(Math.round(hrv.value.usualHrv))}.` : `Rusthartslag ${String(restingHr.value)} slagen per minuut.`
   const picked = ZONES.find((zone) => MUSCLES[zone].zone === selected.value)
   if (picked) return `${capital(MUSCLES[picked].name)}: ${percent(muscles.value[picked])} belast. ${advice(muscles.value[picked])}`
-  if (all.value.length === 0) return 'Nog geen trainingen. Loop je eerste, of koppel Strava bij Meer.'
+  if (all.value.length === 0) return 'Nog geen trainingen. Loop je eerste, of koppel Garmin of Strava bij Meer.'
   const top = muscles.value[heaviest.value]
   if (top < 0.15) return 'Je spieren zijn uitgerust.'
   return `Je ${MUSCLES[heaviest.value].name} zijn het zwaarst belast. ${advice(top)}`.replace('Je romp zijn', 'Je romp is')

@@ -20,6 +20,8 @@ export const stravaStatusSchema = z.object({
   lastSync: z.optional(z.nullable(z.number())),
   shoes: z._default(z.array(shoeSchema), []),
   webhook: z.optional(z.boolean()),
+  historyDone: z.optional(z.boolean()),
+  withoutDetail: z.optional(z.number()),
 })
 
 const okSchema = z.looseObject({})
