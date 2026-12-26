@@ -23,7 +23,7 @@ const mapKey = (id: string): string => `map:${id}`
 const tileUrl = (key: string): string => `https://service.pdok.nl/brt/achtergrondkaart/wmts/v2_0/standaard/EPSG:3857/${key}.png`
 
 /** The `zoom/x/y` in the address of an OpenStreetMap tile. */
-export const tileKey = (url: string): string => url.replace(/^.*\.org\/|\.png$/g, '')
+export const tileKey = (url: string): string => url.slice(0, -'.png'.length).split('/').slice(-3).join('/')
 
 const FROM_ZOOM = 10
 export const KEPT_ZOOM = 16
