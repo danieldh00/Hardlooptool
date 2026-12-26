@@ -14,7 +14,7 @@
 - Wie de telefoon draagt (`duoRole`) en de 5 km-tijd van de rustigste loper staan alleen op dat toestel. De wedstrijdtijd in het
   gedeelde profiel is van één loper en geldt voor de snelste.
 - Omkeren heeft een eigen geluid, omdat gesproken tekst niet vooraf in te plannen is en met het scherm uit kan wegvallen.
-- `history.duo` (`fast` of `steady`, migratie 0027) bewaart wiens telefoon het loopje vastlegde. De gegevens zijn gedeeld
+- `history.duo` (`fast` of `steady`, migratie 0028) bewaart wiens telefoon het loopje vastlegde. De gegevens zijn gedeeld
   (ADR 0011) en het is dezelfde training. Een record met `steady` staat daarom wel in de geschiedenis, maar telt niet mee in
   totalen, belasting en records en koppelt niet aan een Strava-activiteit.
 
