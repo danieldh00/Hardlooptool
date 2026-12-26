@@ -7,7 +7,7 @@ import { ask } from '@/composables/useAsk'
 import { calories } from '@/composables/useAthlete'
 import { effortOf } from '@/studio/scene'
 import AppIcon from '@/components/ui/AppIcon.vue'
-import { computed, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import AppButton from '@/components/ui/AppButton.vue'
@@ -40,6 +40,8 @@ import { formatSet } from '@/domain/strength'
 import type { Run } from '@/domain/types'
 import * as Workout from '@/domain/workout'
 import * as Zones from '@/domain/zones'
+
+const TrainingFlight = defineAsyncComponent(() => import('@/views/flight/TrainingFlight.vue'))
 
 /** One training of any sport: route, chart, laps and how it felt. A run also gets plan against actual, best efforts and linking to a training. */
 const route = useRoute()
@@ -156,6 +158,9 @@ watch([id, () => run.value?.activity?.id], () => void load(), { immediate: true 
 const own = computed(() => (run.value ? plannedStepsFor(run.value) : null))
 const streams = computed(() => detail.value?.streams ?? null)
 const gpsTrack = computed(() => (streams.value?.ll && streams.value.ll.length > 1 ? streams.value.ll : null))
+/** The flight needs enough of a line to look at. */
+const canFly = computed(() => gpsTrack.value !== null && (activity.value?.distance ?? 0) >= 200)
+const flying = ref(false)
 const description = computed(() => detail.value?.activity?.description ?? null)
 const laps = computed(() => detail.value?.activity?.laps ?? null)
 const vdot = currentVdot()
@@ -347,6 +352,13 @@ const tiles = computed(() => {
           :track="gpsTrack"
           :mark="place"
         />
+        <AppButton
+          v-if="canFly"
+          class="an-fly"
+          @click="flying = true"
+        >
+          Vlieg over deze training
+        </AppButton>
         <p
           v-if="description"
           class="small an-description"
@@ -372,6 +384,13 @@ const tiles = computed(() => {
           :pace-text="paceText"
         />
       </AppCard>
+      <TrainingFlight
+        v-if="flying && streams"
+        :name="run.name"
+        :streams="streams"
+        :pace-text="paceText"
+        @close="flying = false"
+      />
       <TrainingEffort
         :run="run"
         :streams="streams"
