@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import PageHeader from '@/components/ui/PageHeader.vue'
 import TrainingChart from '@/components/TrainingChart.vue'
+import TrainingEffort from '@/components/TrainingEffort.vue'
 import StatTile from '@/components/ui/StatTile.vue'
 import { ask } from '@/composables/useAsk'
 import { calories } from '@/composables/useAthlete'
@@ -188,7 +189,9 @@ const efforts = computed(() => {
   return Object.entries(map).sort((a, b) => Number(a[0]) - Number(b[0]))
 })
 const sourceText = computed(() => ({ laps: 'rondes van je horloge', app: 'de stappen zoals je ze in de app liep', plan: 'het plan, vanaf de start (geschat)' })[result.value?.source ?? 'plan'])
-const lapRows = computed(() => (!result.value && laps.value ? laps.value : null))
+/** Laps of exactly a kilometre are the automatic ones of the watch: the table per kilometre already shows those. */
+const autoLaps = computed(() => (laps.value ?? []).slice(0, -1).every((lap) => Math.abs(lap.distance - 1000) <= 20))
+const lapRows = computed(() => (!result.value && laps.value && !(streams.value && autoLaps.value) ? laps.value : null))
 const decoupling = computed(() => (isRun.value && !result.value && streams.value ? Analysis.aerobicDecoupling(streams.value) : null))
 const linkedByHand = computed(() => Boolean(run.value && !run.value.fromStrava && run.value.activityId && !run.value.stepLog))
 
@@ -370,6 +373,10 @@ const tiles = computed(() => {
           :pace-text="paceText"
         />
       </AppCard>
+      <TrainingEffort
+        :run="run"
+        :streams="streams"
+      />
       <AppCard
         v-if="!own && groups.length"
         class="an-link"

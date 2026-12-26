@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 
 import ChipTag from '@/components/ui/ChipTag.vue'
 import { fetchStravaStatus, type Shoe } from '@/api/strava'
+import HeartZones from '@/components/HeartZones.vue'
 import LoadLine from '@/components/LoadLine.vue'
 import ShoeList from '@/components/ShoeList.vue'
 import AlertNote from '@/components/ui/AlertNote.vue'
@@ -42,7 +43,6 @@ const data = computed(() => {
     athlete,
     vdot,
     paces: vdot ? Zones.trainingPaces(vdot) : null,
-    hr: Zones.hrZones(athlete.maxHr ?? null, athlete.restHr ?? null),
     plans: plansList(),
     warnings: Coach.warnings({ history: allRuns(), trainings: Store.trainings.all(), today: today.value }),
   }
@@ -340,18 +340,7 @@ async function removePlan(id: string): Promise<void> {
         />
       </div>
     </section>
-    <section v-if="data.hr">
-      <h2>Hartslagzones</h2>
-      <ol class="hr-zones">
-        <li
-          v-for="(zone, index) in data.hr"
-          :key="zone.label"
-          :style="{ width: `${String(60 + index * 10)}%` }"
-        >
-          <span>{{ zone.label }}</span><b>{{ zone.bpm[0] }}–{{ zone.bpm[1] }}</b>
-        </li>
-      </ol>
-    </section>
+    <HeartZones />
 
     <div class="coach-shoes">
       <AppCard

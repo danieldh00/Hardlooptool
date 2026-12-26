@@ -2,6 +2,7 @@
 
 namespace App\Domains\Profile;
 
+use App\Support\Sport;
 use App\Support\Sync\InvalidRecord;
 use App\Support\Sync\JsCompat;
 use App\Support\Sync\RecordMeta;
@@ -17,6 +18,8 @@ final class ProfileCleaner
 
     /** Sports that cover distance on foot or by bike. */
     public const JOURNEY_SPORTS = ['walk', 'hike', 'run', 'ride'];
+
+    private const MAX_GOALS = 12;
 
     /** Key => [min, max]. */
     public const INTS = [
@@ -80,6 +83,60 @@ final class ProfileCleaner
 
         if (($input['journey'] ?? null) !== null) {
             $out['journey'] = self::journey($input['journey']);
+        }
+        foreach (['goals' => self::goals(...), 'hrZones' => self::hrZones(...)] as $key => $check) {
+            $value = $input[$key] ?? null;
+            if ($value !== null && $value !== []) {
+                $out[$key] = $check($value);
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Goals per week, month or year: kilometres, hours or number of trainings, for one sport or all (null).
+     *
+     * @return list<array{period: string, sport: string|null, measure: string, target: int}>
+     */
+    private static function goals(mixed $value): array
+    {
+        if (! is_array($value) || count($value) > self::MAX_GOALS) {
+            throw new InvalidRecord('Ongeldige waarde voor goals');
+        }
+        $out = [];
+        foreach ($value as $goal) {
+            $period = is_array($goal) ? ($goal['period'] ?? null) : null;
+            $measure = is_array($goal) ? ($goal['measure'] ?? null) : null;
+            $sport = is_array($goal) ? ($goal['sport'] ?? null) : null;
+            $target = is_array($goal) ? JsCompat::wholeNumber($goal['target'] ?? null) : null;
+            if (! in_array($period, ['week', 'month', 'year'], true) || ! in_array($measure, ['km', 'hours', 'count'], true)
+                || ($sport !== null && (! is_string($sport) || Sport::tryFrom($sport) === null)) || $target === null || $target < 1 || $target > 100000) {
+                throw new InvalidRecord('Ongeldige waarde voor goals');
+            }
+            $out[] = ['period' => $period, 'sport' => $sport, 'measure' => $measure, 'target' => $target];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Upper edges in bpm of heart-rate zones 1 to 4, rising; zone 5 is everything above.
+     *
+     * @return list<int>
+     */
+    private static function hrZones(mixed $value): array
+    {
+        $edges = is_array($value) ? array_map(JsCompat::wholeNumber(...), array_values($value)) : [];
+        $out = [];
+        foreach ($edges as $edge) {
+            if ($edge === null || $edge < 60 || $edge > 230 || ($out !== [] && $edge <= $out[count($out) - 1])) {
+                throw new InvalidRecord('Ongeldige waarde voor hrZones');
+            }
+            $out[] = $edge;
+        }
+        if (count($out) !== 4) {
+            throw new InvalidRecord('Ongeldige waarde voor hrZones');
         }
 
         return $out;

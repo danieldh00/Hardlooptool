@@ -27,6 +27,8 @@ final class ProfileCollection implements SyncCollection
             'goalName' => ['goal_name', 'text'],
             'activeProgram' => ['active_program', 'text'],
             'journey' => ['journey', 'json', true],
+            'goals' => ['goals', 'json', true],
+            'hrZones' => ['hr_zones', 'json', true],
         ]);
     }
 

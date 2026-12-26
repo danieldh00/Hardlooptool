@@ -149,4 +149,4 @@ function targetPace(vdot: number | null, target: TargetKey): { slow: number; fas
 }
 
 
-export { PACE_ZONES, SOUPLESSE_ZONES, souplessePaces, RACE_DISTANCES, HR_ZONES, vdotFromRace, trainingPaces, predictTime, hrZones, formatPace, formatRange, spokenPace, targetPace }
+export { paceAt, PACE_ZONES, SOUPLESSE_ZONES, souplessePaces, RACE_DISTANCES, HR_ZONES, vdotFromRace, trainingPaces, predictTime, hrZones, formatPace, formatRange, spokenPace, targetPace }
