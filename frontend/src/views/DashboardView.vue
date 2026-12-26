@@ -7,9 +7,10 @@ import ListRow from '@/components/ui/ListRow.vue'
 import { currentDay } from '@/composables/useDay'
 import { allRuns, profile } from '@/domain/app-data'
 import { formCurve, freshness, muscleLoad, ZONES, type Zone } from '@/domain/condition'
+import { goalProgress } from '@/domain/insight'
 import { average, buildSeries, latest } from '@/domain/garmin'
 import { prediction } from '@/domain/progress'
-import { sessions, type Session } from '@/domain/sessions'
+import { sessions, type LoggedSession } from '@/domain/sessions'
 import { SPORT_COLORS as COLORS, SPORT_NAMES as NAMES, type SportKind } from '@/domain/sport'
 import { addDays, weekStart } from '@/domain/stats'
 import { Store, track } from '@/domain/storage'
@@ -51,7 +52,7 @@ const night = computed(() => {
   return last && last.day >= addDays(today.value, -1) ? last : null
 })
 
-const all = computed<Session[]>(() => {
+const all = computed<LoggedSession[]>(() => {
   track()
   return sessions(Store.history.all(), Store.activities.all())
 })
@@ -131,6 +132,14 @@ const form = computed(() => {
 const fiveKm = computed(() => {
   track()
   return prediction(allRuns(), { profile: profile() })?.time ?? null
+})
+
+const goalHint = computed(() => {
+  track()
+  const goals = profile().goals ?? []
+  if (goals.length === 0) return 'zelf stellen'
+  const met = goals.filter((goal) => goalProgress(goal, all.value, today.value).part >= 1).length
+  return `${String(met)} van ${String(goals.length)} gehaald`
 })
 
 const STAGES = [
@@ -269,6 +278,19 @@ const hours = (value: number): string => `${Math.floor(Math.round(value * 60) / 
       </section>
 
       <section class="dash-more">
+        <ListRow
+          to="/inzicht/vorm"
+          title="Conditie en vorm"
+        />
+        <ListRow
+          to="/inzicht/doelen"
+          title="Doelen"
+          :hint="goalHint"
+        />
+        <ListRow
+          to="/inzicht/log"
+          title="Trainingslog"
+        />
         <ListRow
           to="/progress"
           title="Records en progressie"

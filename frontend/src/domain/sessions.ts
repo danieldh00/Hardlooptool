@@ -13,13 +13,23 @@ export interface Session {
   avgHr: number | null
 }
 
+export interface LoggedSession extends Session {
+  id: string
+  name: string
+  /** Metres climbed; 0 when unknown. */
+  climb: number
+}
+
 /** All trainings, oldest first. A training in the app and its Strava activity count once: Strava measures, the app knows how it felt. */
-export function sessions(history: HistoryRecord[], activities: Activity[]): Session[] {
+export function sessions(history: HistoryRecord[], activities: Activity[]): LoggedSession[] {
   return combinedWorkouts(history, activities)
     .map((workout) => {
       const { activity } = workout
       const at = activity?.startedAt ?? workout.startedAt
       return {
+        id: workout.id,
+        name: workout.name,
+        climb: activity?.elevation ?? 0,
         at,
         day: dayOf(at),
         sport: sportOf(workout),
