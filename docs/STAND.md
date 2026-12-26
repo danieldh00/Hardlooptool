@@ -51,9 +51,10 @@ Uitgangspunt: wat bij Strava en vergelijkbare apps achter een abonnement zit, ka
 | Deel | Inhoud | Stand |
 |---|---|---|
 | 1 | Per training: tijd per hartslag- en tempozone, tempo zonder heuvels, kilometers, belasting, weer; eigen hartslagzones | PR 159 |
-| 2 | Trainingslog, conditie en vorm, eigen doelen, vergelijken met vorige maanden en jaren (`/inzicht`) | deze PR |
+| 2 | Trainingslog, conditie en vorm, eigen doelen, vergelijken met vorige maanden en jaren (`/inzicht`) | PR 162 |
 | 3 | Warmtekaart, zelfde rondje vergelijken, eigen segmenten | volgt |
-| 4 | Training als 3D-vlucht, routes offline | volgt |
+| 4 | Training als 3D-vlucht over luchtfoto's | deze PR |
+| 5 | Routes offline | volgt |
 
 ## Audit van de hele app (2026-12-25)
 
