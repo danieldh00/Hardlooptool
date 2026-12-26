@@ -294,6 +294,16 @@ final class SyncTest extends TestCase
         $this->assertArrayNotHasKey('sets', $this->recordAt($plain, 'history.0'));
     }
 
+    public function test_duo_role_survives_the_round_trip_and_is_left_out_when_unknown(): void
+    {
+        $this->signIn();
+        $response = $this->postJson('/api/sync', ['history' => [$this->runRecord(over: ['duo' => 'steady'])]])->assertOk();
+        $this->assertSame('steady', $this->recordAt($response, 'history.0')['duo'] ?? null);
+
+        $unknown = $this->postJson('/api/sync', ['history' => [$this->runRecord(over: ['updatedAt' => self::T + 5, 'duo' => ['x']])]])->assertOk();
+        $this->assertArrayNotHasKey('duo', $this->recordAt($unknown, 'history.0'));
+    }
+
     public function test_year_goal_is_stored_with_the_profile_and_checked(): void
     {
         $this->actingAs(User::factory()->create());

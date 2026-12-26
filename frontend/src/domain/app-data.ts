@@ -51,6 +51,9 @@ export const allRuns = (): Run[] => Stats.combinedRuns(Store.history.all(), Stor
 /** Every training of every sport, own and imported. */
 export const allWorkouts = (): Run[] => Stats.combinedWorkouts(Store.history.all(), Store.activities.all())
 
+/** What the second runner of a duo training logged: shown in the history, never counted. */
+export const companionRuns = (): Run[] => Store.history.all().filter(Stats.isCompanion).map((run) => ({ ...run, sport: sportOf(run) }))
+
 /** Days that count as trained in the planning: a run, or any training started from the app. A loose walk does not tick off a planned run. */
 export const trainedDays = (): Set<string> =>
   new Set([...allRuns(), ...Store.history.all().filter((record) => record.trainingId)].map((run) => Stats.dayOf(run.startedAt)))

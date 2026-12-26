@@ -56,6 +56,8 @@ main.stage-top, body.running main { padding-top: 0; }
 .prestart.has-scene .chips { justify-content: flex-start; }
 .prestart .huge { position: sticky; bottom: calc(env(safe-area-inset-bottom) + 14px); z-index: 1; border-radius: var(--radius); font-family: var(--font-display); font-stretch: var(--narrow); font-weight: 640; }
 .prestart .effort-bars { --bar-on: var(--accent); --bar-off: var(--line); height: 56px; margin-bottom: var(--sp-3); }
+.duo-start { margin-top: var(--sp-5); display: grid; gap: var(--sp-3); }
+.duo-start h3, .duo-start p { margin: 0; }
 body.running .topbar { display: none; }
 
 /* During the training: the landscape fills the screen */

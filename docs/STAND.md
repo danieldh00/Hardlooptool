@@ -42,6 +42,7 @@ Bijgewerkt: 2026-12-25.
 | 8h | App blijft op iPhone even breed als het scherm; uitzoomen en opzij schuiven kan niet meer | gemerged (PR 149) |
 | 8i | Trainingsgrafiek: hartslag, tempo, tijd en afstand aflezen op elk punt, met stip op de kaart | gemerged (PR 150) |
 | 8j | Nieuwe vormtaal voor de hele app: één letterfamilie, open lijsten met dunne lijnen, geschilderde landschappen, gewone teksten | gemerged (PR 151) |
+| 9c | Samen lopen (ADR 0026): vijf duotrainingen, op twee telefoons gelijk, ieder eigen stappen en tempo | klaar |
 
 ## Audit van de hele app (2026-12-25)
 

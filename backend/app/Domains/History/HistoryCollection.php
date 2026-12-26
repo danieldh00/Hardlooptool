@@ -33,6 +33,7 @@ final class HistoryCollection implements SyncCollection
             'activityId' => ['activity_ref', 'text'],
             'sport' => ['sport', 'text', true],
             'sets' => ['strength_sets', 'json', true],
+            'duo' => ['duo', 'text', true],
         ]);
     }
 

@@ -6,12 +6,15 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import ChipTag from '@/components/ui/ChipTag.vue'
+import FormField from '@/components/ui/FormField.vue'
 import HintText from '@/components/ui/HintText.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import LogForm from '@/components/LogForm.vue'
-import { syncNow } from '@/composables/useAppState'
+import { showToast, syncNow } from '@/composables/useAppState'
+import { useSetting } from '@/composables/useSetting'
 import { currentVdot, kindInfo, presetTrainingId, READY, summaryChips, targetText } from '@/domain/app-data'
 import * as Audio from '@/domain/audio'
+import { isDuo, sharedStart, stepsForRole } from '@/domain/duo'
 import { finishReplacedRun, finishRun } from '@/domain/finish-run'
 import * as Runner from '@/domain/runner'
 import type { RunStep } from '@/domain/runner'
@@ -42,7 +45,25 @@ const showUnlockHint = ref(false)
 const done = ref<{ sport: SportKind; completed: boolean; elapsed: number; planned: number; name: string; saved: HistoryRecord | null } | null>(null)
 
 const settings = Store.settings()
-const vdot = currentVdot()
+
+// ---- duo training ----
+
+const duo = computed(() => training.value !== null && isDuo(training.value))
+const duoRole = useSetting('duoRole')
+const duoRaceTime = useSetting('duoRaceTime')
+const raceText = ref(duoRaceTime.value ? Workout.formatDuration(duoRaceTime.value) : '')
+const raceError = ref('')
+/** The time of the steady runner stays on this phone; empty is fine, a nonsense time is not. */
+function saveRaceTime(): boolean {
+  const text = raceText.value.trim()
+  const seconds = text ? Workout.parseDuration(text) : null
+  const valid = seconds === null || (seconds >= 12 * 60 && seconds <= 75 * 60)
+  raceError.value = valid ? '' : 'Vul een tijd in als 32:30'
+  if (valid) duoRaceTime.value = seconds
+  return valid
+}
+/** The profile holds the race of the fastest runner, so the other trains on their own time. */
+const vdot = computed(() => (state.value?.duo === 'steady' ? (duoRaceTime.value ? Zones.vdotFromRace(5000, duoRaceTime.value) : null) : currentVdot()))
 
 let timer: ReturnType<typeof setInterval> | undefined
 let wakeLock: WakeLockSentinel | null = null
@@ -68,27 +89,44 @@ function resolveTraining(id: string): (Workout.Training & { id: string; fromPres
 const prestart = computed(() => {
   const current = training.value
   if (!current) return null
-  const steps = Workout.flatten(current)
+  const flat = Workout.flatten(current)
+  const steps = duo.value && duoRole.value ? stepsForRole(flat, duoRole.value) : flat
   return { steps, chips: summaryChips(current) }
 })
 
 function go(): void {
   const current = training.value
   if (!current) return
+  const role = duo.value ? duoRole.value : null
+  if (duo.value && !role) {
+    showToast('Kies eerst wie jij bent')
+    return
+  }
+  if (role === 'steady' && !saveRaceTime()) return
   Audio.unlock(settings)
   // Another training was still running: what was done goes into the history first.
   const replaced = Store.activeRun()
   if (replaced && finishReplacedRun(replaced).saved) void syncNow()
-  const steps: RunStep[] = Workout.flatten(current)
-  if (settings.leadIn > 0) steps.unshift({ kind: 'ready', label: READY.label, duration: settings.leadIn })
+  const flat = Workout.flatten(current)
+  const steps: RunStep[] = role ? stepsForRole(flat, role) : flat
+  if (role) {
+    const now = Date.now()
+    steps.unshift({ kind: 'ready', label: 'Samen klaar voor de start', duration: (sharedStart(now) - now) / 1000 })
+  } else if (settings.leadIn > 0) steps.unshift({ kind: 'ready', label: READY.label, duration: settings.leadIn })
   // A planned copy of an example/programme counts in the history as the example itself, so programme progress counts.
   const trainingId = current.fromPreset ? presetTrainingId(current.fromPreset) : (current.id ?? '')
   const kind = sportOf(current)
-  Store.saveActiveRun(Runner.create({ steps, trainingId, name: current.name, ...(kind === 'run' ? {} : { sport: kind }) }))
+  Store.saveActiveRun(Runner.create({ steps, trainingId, name: current.name, ...(kind === 'run' ? {} : { sport: kind }), ...(role ? { duo: role } : {}) }))
   void router.push('/run/active')
 }
 
 // ---- active run ----
+
+/** Duo: the moment both phones start, to compare before you leave. */
+function startText(run: Runner.RunState): string {
+  const at = Date.now() + (run.steps[0]?.duration ?? 0) * 1000 - Runner.elapsedMs(run)
+  return `Start om ${new Date(at).toLocaleTimeString('nl-NL')}`
+}
 
 const position = computed(() => (state.value ? Runner.position(state.value, now.value) : null))
 const current = computed(() => {
@@ -100,10 +138,10 @@ const current = computed(() => {
   const realIndex = run.steps.slice(0, pos.index + 1).filter((candidate) => candidate.kind !== 'ready').length
   const next = run.steps[pos.index + 1]
   const total = Runner.totalMs(run)
-  const target = step.target ? targetText(step.target, vdot) : ''
+  const target = step.target ? targetText(step.target, vdot.value) : ''
   return {
     label: step.label,
-    rep: step.rep ? `Ronde ${String(step.rep)} van ${String(step.reps)}` : '',
+    rep: step.rep ? `Ronde ${String(step.rep)} van ${String(step.reps)}` : step.kind === 'ready' && run.duo ? startText(run) : '',
     target: target || '',
     time: Workout.formatDuration(Math.ceil(pos.stepRemainingMs / 1000)),
     next: next ? { color: kindInfo(next.kind).color, label: next.label, duration: Workout.formatDuration(next.duration) } : null,
@@ -150,7 +188,7 @@ function announce(pos: Runner.Position, run: Runner.RunState): void {
   }
   const rep = step.rep ? `, ronde ${String(step.rep)} van ${String(step.reps)}` : ''
   const seconds = Math.round(pos.stepRemainingMs / 1000)
-  const pace = step.target ? Zones.targetPace(vdot, step.target) : null
+  const pace = step.target ? Zones.targetPace(vdot.value, step.target) : null
   Audio.speak(`${step.label}, ${Workout.formatSpoken(seconds)}${rep}${pace ? `, tempo ${Zones.spokenPace(pace.mid)}` : ''}`)
 }
 
@@ -166,7 +204,7 @@ function tick(): void {
   if (pos.index !== lastIndex) {
     if (lastIndex !== -1 && Runner.isRunning(run)) {
       announce(pos, run)
-      Audio.vibrate([300, 100, 300])
+      Audio.vibrate(pos.step?.turn ? [150, 80, 150, 80, 600] : [300, 100, 300])
     } else if (lastIndex === -1 && Runner.isRunning(run) && pos.stepElapsedMs < 1500) {
       announce(pos, run)
     }
@@ -371,12 +409,51 @@ onBeforeUnmount(() => {
     >
       {{ training.notes }}
     </p>
+    <section
+      v-if="duo"
+      class="duo-start"
+    >
+      <h3>Wie ben jij?</h3>
+      <div class="stride-switch">
+        <button
+          type="button"
+          :aria-pressed="duoRole === 'fast'"
+          @click="duoRole = 'fast'"
+        >
+          Ik ben de snelste
+        </button>
+        <button
+          type="button"
+          :aria-pressed="duoRole === 'steady'"
+          @click="duoRole = 'steady'"
+        >
+          Ik loop rustiger
+        </button>
+      </div>
+      <FormField
+        v-if="duoRole === 'steady'"
+        v-model="raceText"
+        label="Jouw tijd op 5 km (mag leeg)"
+        name="duoRaceTime"
+        inputmode="text"
+        placeholder="32:30"
+        :error="raceError"
+        @change="saveRaceTime"
+      />
+      <HintText v-if="duoRole === 'steady'">
+        Daarmee hoor en zie je je eigen tempo. De tijd blijft op deze telefoon.
+      </HintText>
+      <p>
+        Open deze training op allebei de telefoons en tik tegelijk op Samen starten. Jullie beginnen op dezelfde halve minuut. Pauzeert een van jullie, pauzeer dan allebei.
+      </p>
+    </section>
     <AppButton
       variant="primary" class="huge"
       data-act="go"
+      data-layout-ignore
       @click="go"
     >
-      Start
+      {{ duo ? 'Samen starten' : 'Start' }}
     </AppButton>
     <HintText>
       {{ settings.audioMode === 'background'

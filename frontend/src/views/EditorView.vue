@@ -12,6 +12,7 @@ import StepRow from '@/components/StepRow.vue'
 import { showToast, syncNow } from '@/composables/useAppState'
 import { useSetting } from '@/composables/useSetting'
 import { formatDay, isoDay, PLANNED_DAYS_KEPT, upcoming } from '@/domain/app-data'
+import { isDuo } from '@/domain/duo'
 import { addDays } from '@/domain/stats'
 import { Store } from '@/domain/storage'
 import * as Workout from '@/domain/workout'
@@ -176,6 +177,9 @@ async function save(): Promise<void> {
       />
     </div>
     <h2>Stappen</h2>
+    <HintText v-if="isDuo(draft)">
+      Dit zijn de stappen van de snelste. Laat de namen van de stappen staan, dan krijgt de ander vanzelf een eigen versie.
+    </HintText>
     <div class="items">
       <template
         v-for="(item, index) in draft.items"
