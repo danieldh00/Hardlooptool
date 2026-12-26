@@ -1,6 +1,6 @@
 # Stand van zaken
 
-Bijgewerkt: 2026-12-25.
+Bijgewerkt: 2026-12-26.
 
 ## Omzetting naar Laravel en Vue (ADR 0002)
 
@@ -42,6 +42,17 @@ Bijgewerkt: 2026-12-25.
 | 8h | App blijft op iPhone even breed als het scherm; uitzoomen en opzij schuiven kan niet meer | gemerged (PR 149) |
 | 8i | Trainingsgrafiek: hartslag, tempo, tijd en afstand aflezen op elk punt, met stip op de kaart | gemerged (PR 150) |
 | 8j | Nieuwe vormtaal voor de hele app: één letterfamilie, open lijsten met dunne lijnen, geschilderde landschappen, gewone teksten | gemerged (PR 151) |
+
+## Functies die elders betaald zijn (2026-12-26)
+
+Uitgangspunt: wat bij Strava en vergelijkbare apps achter een abonnement zit, kan hier zelf. Sociale functies vallen af.
+
+| Deel | Inhoud | Stand |
+|---|---|---|
+| 1 | Per training: tijd per hartslag- en tempozone, tempo zonder heuvels, kilometers, belasting, weer; eigen hartslagzones | deze PR |
+| 2 | Trainingslog, conditie en vorm, eigen doelen, maandvergelijking | volgt |
+| 3 | Warmtekaart, zelfde rondje vergelijken, eigen segmenten | volgt |
+| 4 | Training als 3D-vlucht, routes offline | volgt |
 
 ## Audit van de hele app (2026-12-25)
 

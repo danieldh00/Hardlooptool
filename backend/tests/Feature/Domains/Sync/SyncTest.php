@@ -309,4 +309,27 @@ final class SyncTest extends TestCase
         $cleared = $this->postJson('/api/sync', ['profile' => [['id' => 'athlete', 'updatedAt' => self::T + 2, 'journey' => null]]])->assertOk();
         $this->assertArrayNotHasKey('journey', $this->recordAt($cleared, 'profile.0'));
     }
+
+    public function test_goals_and_heart_rate_zones_are_stored_with_the_profile_and_checked(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $goal = ['period' => 'week', 'sport' => 'run', 'measure' => 'km', 'target' => 20];
+        $record = ['id' => 'athlete', 'updatedAt' => self::T, 'goals' => [$goal, ['period' => 'year', 'sport' => null, 'measure' => 'count', 'target' => 150]], 'hrZones' => [130, 145, 160, 175]];
+
+        $stored = $this->recordAt($this->postJson('/api/sync', ['profile' => [$record]])->assertOk(), 'profile.0');
+        $this->assertEquals($record['goals'], $stored['goals'] ?? null);
+        $this->assertSame($record['hrZones'], $stored['hrZones'] ?? null);
+
+        $wrong = [
+            ['goals' => 'x'], ['goals' => [['period' => 'day'] + $goal]], ['goals' => [['sport' => 'chess'] + $goal]], ['goals' => [['target' => 0] + $goal]], ['goals' => array_fill(0, 13, $goal)],
+            ['hrZones' => [130, 145, 160]], ['hrZones' => [130, 145, 145, 175]], ['hrZones' => [130, 145, 160, 400]], ['hrZones' => 'x'],
+        ];
+        foreach ($wrong as $fields) {
+            $this->postJson('/api/sync', ['profile' => [['updatedAt' => self::T + 1] + $fields + $record]])->assertStatus(400);
+        }
+
+        $cleared = $this->recordAt($this->postJson('/api/sync', ['profile' => [['id' => 'athlete', 'updatedAt' => self::T + 2, 'goals' => [], 'hrZones' => null]]])->assertOk(), 'profile.0');
+        $this->assertArrayNotHasKey('goals', $cleared);
+        $this->assertArrayNotHasKey('hrZones', $cleared);
+    }
 }
