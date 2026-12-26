@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Workouts from the Apple Watch of one account, kept apart from the shared training data (ADR 0027), and the feed that receives
+ * Workouts from the Apple Watch of one account, kept apart from the shared training data (ADR 0028), and the feed that receives
  * them. Outside the sync contract on purpose: nothing here counts in statistics, programmes or records.
  */
 return new class extends Migration
