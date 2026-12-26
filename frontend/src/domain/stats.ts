@@ -3,6 +3,7 @@
 // (`require()` vanuit store.js voor validatie en exportXlsx.js). Geen DOM,
 // alleen pure functies.
 
+import { isCompanion } from './companion'
 import { SPORTS, sportFromProvider, sportOf } from './sport'
 import type { Activity, HistoryRecord, Run } from './types'
 import type { Program, TrainingRecord } from './workout'
@@ -186,9 +187,6 @@ function combinedWorkouts(history: HistoryRecord[] = [], activities: Activity[] 
     activities.filter((a) => sportFromProvider(a.sport || 'Run') === sport),
   ).map((workout) => ({ ...workout, sport })));
 }
-
-/** The second runner of a duo training: the same training once more, so it never counts and never takes the Strava activity. */
-const isCompanion = (h: Pick<HistoryRecord, 'duo'>): boolean => h.duo === 'steady';
 
 function join(allHistory: HistoryRecord[], activities: Activity[]): Run[] {
   const history = allHistory.filter((h) => !isCompanion(h));

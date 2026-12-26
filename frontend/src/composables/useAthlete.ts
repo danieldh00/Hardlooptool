@@ -2,7 +2,7 @@ import { computed } from 'vue'
 
 import { saveAthlete, savePhysique, type Athlete, type Physique } from '@/api/auth'
 import { caloriesOf, type Calories } from '@/domain/calories'
-import { isCompanion } from '@/domain/stats'
+import { isCompanion } from '@/domain/companion'
 import type { Run } from '@/domain/types'
 import { patchUser, session } from '@/session'
 import type { Stature } from '@/studio/stature'
