@@ -18,7 +18,7 @@
   --font-body: 'Archivo', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-display: var(--font-body);
   --narrow: 76%;
-  --tabs-h: 52px;
+  --tabs-h: 56px;
   /* Spacing scale (8-point grid) and layout margins. */
   --sp-1: 4px;
   --sp-2: 8px;
@@ -104,9 +104,11 @@ main { max-width: 640px; margin: 0 auto; padding: 0 var(--page-pad); }
   background: var(--tabbar); border-top: 1px solid var(--line);
 }
 .tabs a.active::before { content: ''; position: absolute; left: 25%; right: 25%; top: -1px; height: 3px; background: var(--accent); }
-.tabs a { flex: 1 1 auto; position: relative; display: flex; align-items: center; justify-content: center; font-size: .9rem; font-stretch: 88%; font-weight: 500; color: var(--muted); text-decoration: none; }
+.tabs a { --tone: color-mix(in srgb, currentColor 55%, transparent); --pulse: var(--tabbar); flex: 1 1 0; position: relative; display: flex; align-items: center; justify-content: center; font-size: .9rem; font-stretch: 88%; font-weight: 500; color: var(--muted); text-decoration: none; }
 
-.tabs a.active { color: var(--text); font-weight: 640; }
+.tabs a.active { --tone: var(--accent); --pulse: var(--accent); color: var(--text); font-weight: 640; }
+.tab-icons { position: absolute; }
+.tabs svg { width: 30px; height: 30px; fill: currentColor; }
 
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom) + 12px); background: var(--text); color: var(--bg); padding: 11px 16px; border-radius: var(--radius); font-weight: 500; z-index: 10; }
 
@@ -427,7 +429,6 @@ body.locked .tabs { display: none; }
 .route-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-3); }
 .route-stats .num { font-size: 1.5rem; }
 .route-prefs-open { width: 100%; margin-top: var(--sp-3); }
-@media (max-width: 400px) { .tabs a { font-size: .84rem; font-stretch: 82%; } }
 
 /* Redesign components: StatTile, DayStrip, SegmentBar, SheetPanel, hero card. */
 .stat-tile { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -459,6 +460,7 @@ body.locked .tabs { display: none; }
   }
   .tabs::before { content: 'Workout tracker'; font-stretch: var(--narrow); font-weight: 640; font-size: 1.4rem; padding: 0 var(--sp-3) var(--sp-4); }
   .tabs a { flex: none; flex-direction: row; justify-content: flex-start; gap: var(--sp-3); height: 48px; padding: 0 var(--sp-3); border-radius: var(--radius); font-size: .95rem; }
+  .tabs .visually-hidden { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
   .tabs a:hover { color: var(--text); }
   .tabs a.active::before { left: 0; right: auto; top: 8px; bottom: 8px; width: 3px; height: auto; }
   main.wide { max-width: 1200px; }

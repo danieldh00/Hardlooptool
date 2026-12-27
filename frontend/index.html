@@ -14,6 +14,42 @@
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   </head>
   <body>
+    <!-- The icons of the menu, drawn once for this shell and for TabBar.vue. `--tone` is the second colour of the drawing. -->
+    <svg class="tab-icons" width="0" height="0" aria-hidden="true">
+      <symbol id="tab-home" viewBox="0 0 32 32">
+        <path fill="var(--tone)" d="M19 4a7.5 7.5 0 0 1 7.3 9.2c-4.8-.6-8.5 1.3-12.3 3.9a7.5 7.5 0 0 1 5-13.1z"/>
+        <path d="M2 18.5c3.5-1.7 7-1.2 10.3.9C17.5 15.5 23 13.7 30 15.7v5.1c-7.5-1.8-12.5.4-17 3.5C9.7 22 6 21.3 2 22.5z"/>
+        <path d="M2 24.9c4.2-1.1 8 0 11.5 2.3 4.7-3.3 9.5-5.5 16.5-3.9V28H2z"/>
+      </symbol>
+      <symbol id="tab-dashboard" viewBox="0 0 32 32">
+        <path d="M16 2.5c2.3 0 3.9 1.7 3.9 4.2 0 2.7-1.7 4.9-3.9 4.9s-3.9-2.2-3.9-4.9c0-2.5 1.6-4.2 3.9-4.2z"/>
+        <path d="M12.7 12.4c1 .7 2.1 1.1 3.3 1.1s2.3-.4 3.3-1.1c4.6.7 7.2 2.6 7.7 6.6l1.2 10h-4l-1.3-7.5-.6 7.5H9.7l-.6-7.5L7.8 29h-4L5 19c.5-4 3.1-5.9 7.7-6.6z"/>
+        <path fill="none" stroke="var(--pulse)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M10.5 21h2.7l1.6-3.7 2.4 6.7 1.5-3h2.8"/>
+      </symbol>
+      <symbol id="tab-plan" viewBox="0 0 32 32">
+        <path d="M9 3.5h3V6h8V3.5h3V6h1.5A3.5 3.5 0 0 1 28 9.5V12H4V9.5A3.5 3.5 0 0 1 7.5 6H9z"/>
+        <path fill-rule="evenodd" d="M4 14h24v10.5a3.5 3.5 0 0 1-3.5 3.5h-17A3.5 3.5 0 0 1 4 24.5zm3.5 3v3h3.7v-3zm6.6 0v3h3.8v-3zm6.7 0v3h3.7v-3zM7.5 22v3h3.7v-3zm6.6 0v3h3.8v-3z"/>
+        <path fill="var(--tone)" d="M14.1 17h3.8v3h-3.8z"/>
+      </symbol>
+      <symbol id="tab-history" viewBox="0 0 32 32">
+        <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <path stroke="var(--tone)" stroke-width="2.6" d="M16.5 11.3l-5.5 1.2-1.8 4.7"/>
+          <path stroke="var(--tone)" stroke-width="3.2" d="M14.6 18.2l-3.8 5.6-7.3 2.2"/>
+          <path stroke="currentColor" stroke-width="4.8" d="M17.2 12l-1.5 5.7"/>
+          <path stroke="currentColor" stroke-width="3.4" d="M15.8 18.3l6.4 2.5 2.3 6.7 2.7-.8"/>
+          <path stroke="currentColor" stroke-width="2.6" d="M18 11.5l3.5 4.3 4.7-1.8"/>
+        </g>
+        <path d="M19.5 2.3c1.7 0 2.9 1 3.2 2.4l3.3.5v1.2h-3.3c-.2 1.9-1.5 3.2-3.3 3.2-1.9 0-3.3-1.6-3.3-3.6 0-2.2 1.4-3.7 3.4-3.7z"/>
+      </symbol>
+      <symbol id="tab-jaar" viewBox="0 0 32 32">
+        <path fill="var(--tone)" d="M18.5 2.5l7 2.6-7 2.9z"/>
+        <path d="M17 2.5h1.6v7.2L30 28h-8.6c.3-2.6-1.2-3.9-4.2-4.9-2.2-.7-2.4-1.8-.6-3 2.2-1.5 2.7-3.2 1.3-5.6-.1 2.2-1.2 3.5-3.2 4.7-3.2 1.9-2.8 4.4.7 5.6 2 .7 2.8 1.6 2.6 3.2H2l7.3-11.7 2.7 2.8L17 9.7z"/>
+      </symbol>
+      <symbol id="tab-settings" viewBox="0 0 32 32">
+        <path d="M4 7.2c5-.9 11-.9 16 0v3c-5-.8-11-.8-16 0zM4 14.7c8-.9 16-.9 24 0v3c-8-.8-16-.8-24 0zM4 22.2c4-.8 8-.8 12 0v3c-4-.7-8-.7-12 0z"/>
+        <path fill="var(--tone)" d="M25.7 6a2.7 2.7 0 1 1 0 5.4 2.7 2.7 0 0 1 0-5.4zM21.7 21a2.7 2.7 0 1 1 0 5.4 2.7 2.7 0 0 1 0-5.4z"/>
+      </symbol>
+    </svg>
     <!-- App shell: same markup and classes as App.vue, so the menu is on screen as soon as the CSS has loaded.
          Vue replaces everything inside #root when it mounts (src/__tests__/app-shell.spec.ts keeps both in step). -->
     <div id="root">
@@ -21,12 +57,12 @@
       <div id="status" class="status" hidden></div>
       <main id="app"></main>
       <nav class="tabs" aria-label="Hoofdmenu">
-        <a href="#/">Vandaag</a>
-        <a href="#/dashboard">Dashboard</a>
-        <a href="#/plan">Plan</a>
-        <a href="#/history">Trainingen</a>
-        <a href="#/jaar">Jaar</a>
-        <a href="#/settings">Meer</a>
+        <a href="#/"><svg><use href="#tab-home" /></svg><span class="visually-hidden">Vandaag</span></a>
+        <a href="#/dashboard"><svg><use href="#tab-dashboard" /></svg><span class="visually-hidden">Dashboard</span></a>
+        <a href="#/plan"><svg><use href="#tab-plan" /></svg><span class="visually-hidden">Plan</span></a>
+        <a href="#/history"><svg><use href="#tab-history" /></svg><span class="visually-hidden">Trainingen</span></a>
+        <a href="#/jaar"><svg><use href="#tab-jaar" /></svg><span class="visually-hidden">Jaar</span></a>
+        <a href="#/settings"><svg><use href="#tab-settings" /></svg><span class="visually-hidden">Meer</span></a>
       </nav>
     </div>
     <script type="module" src="/src/main.ts"></script>

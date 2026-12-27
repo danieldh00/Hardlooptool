@@ -47,6 +47,8 @@ vooraf alleen als hij erom vraagt.
   verschillen alleen in tokens. Donkerblauw met groen; geen paars.
 - Eén letterfamilie, Archivo: gewone breedte om te lezen, smal (`--narrow`) voor namen en getallen.
 - Lijsten staan open met dunne lijnen. Dus geen kaders om elk blok, geen pillen, geen tegels met icoontjes en geen emoji.
+- De balk onderin toont op de telefoon alleen icoontjes, omdat Daniël die liever ziet dan woorden. Ze zijn eigen tekeningen in twee kleuren
+  en staan in `index.html`, zodat ze er al zijn voordat Vue start. De naam blijft in de link staan voor schermlezers.
 - Teksten zijn kort en gewoon, zonder uitroeptekens. Gebruik woorden en eenheden in plaats van symbolen.
 - Beweging en sport laat je zien met de atleet en de landschappen uit `src/studio/`. Bij "Beperk beweging" staat het beeld stil.
 

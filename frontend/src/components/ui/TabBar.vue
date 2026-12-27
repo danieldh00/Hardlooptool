@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
 
-/** Bottom navigation: the active tab is highlighted. */
+/** Bottom navigation with drawn icons (`#tab-<name>` in index.html); the sidebar on a desktop shows the names as well. */
 export interface TabItem {
   to: string
   label: string
@@ -22,7 +22,8 @@ defineProps<{ tabs: readonly TabItem[]; active: string }>()
       :class="{ active: active === tab.name }"
       :aria-current="active === tab.name ? 'page' : undefined"
     >
-      {{ tab.label }}
+      <svg aria-hidden="true"><use :href="`#tab-${tab.name}`" /></svg>
+      <span class="visually-hidden">{{ tab.label }}</span>
     </RouterLink>
   </nav>
 </template>
