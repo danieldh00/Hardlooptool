@@ -194,7 +194,7 @@ async function copy(text: string, done: string): Promise<void> {
           </li>
           <li>Maak in de app Opdrachten een nieuwe opdracht met de naam Watch naar app. Voeg als eerste de taak van WorkoutGPX toe: <b>Exporteer laatste training van het type</b>. Laat het trainingstype leeg.</li>
           <li>
-            Voeg <b>Haal inhoud van URL op</b> toe. Vul dit adres in, kies bij Toon meer de methode <b>POST</b> en zet <b>Vraag om hoofdtekst</b> van JSON op <b>Vorm</b> (soms Formulier). Pas daarna kun je een bestand als veld kiezen.
+            Voeg <b>Haal inhoud van URL op</b> toe. Vul dit adres in, kies bij Toon meer de methode <b>POST</b> en zet <b>Vraag om hoofdtekst</b> van JSON op <b>Vorm</b> (soms Formulier). Pas daarna kun je een bestand als veld kiezen. Laat <b>Kopteksten</b> leeg: een regel daar geeft de fout dat de netwerkverbinding is verbroken.
             <code class="watch-address">{{ address }}</code>
             <AppButton
               size="small"
