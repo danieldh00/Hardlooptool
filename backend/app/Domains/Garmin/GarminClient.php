@@ -87,22 +87,34 @@ final class GarminClient
         if (! $fresh && is_string($token) && is_numeric($expiresAt) && (int) $expiresAt - 300 > time()) {
             return $token;
         }
-        $response = $this->send(fn () => Http::timeout(20)->withHeaders(['Authorization' => 'ApiKey '.$apiKey])->acceptJson()->post(self::BASE.self::TOKEN_PATH));
+        // Garmin answers with the bare token as text/plain and refuses a request that only accepts JSON (406).
+        $response = $this->send(fn () => Http::timeout(20)->withHeaders(['Authorization' => 'ApiKey '.$apiKey])->accept('*/*')->send('POST', self::BASE.self::TOKEN_PATH));
         if ($response->status() === 401 || $response->status() === 403) {
             throw new GarminException('Garmin weigert de sleutel: maak in Garmin Connect een nieuwe aan.', 409, 'key_rejected');
         }
         if (! $response->successful()) {
             throw new GarminException('Garmin gaf geen token ('.$response->status().').', 424, 'garmin_error');
         }
-        // The documentation shows no response body; accept the usual OAuth names.
-        $access = $response->json('access_token') ?? $response->json('accessToken') ?? $response->json('token');
-        if (! is_string($access) || $access === '') {
+        $access = trim($response->body());
+        $expiresAt = self::expiry($access);
+        if ($expiresAt === null) {
             throw new GarminException('Garmin gaf een onverwacht antwoord op de tokenaanvraag.', 424, 'garmin_error');
         }
-        $lifetime = $response->json('expires_in') ?? $response->json('expiresIn');
-        $this->store->put(self::TOKEN_STORE, ['token' => $access, 'expiresAt' => time() + (is_numeric($lifetime) ? min((int) $lifetime, 86_400) : 82_800)]);
+        $this->store->put(self::TOKEN_STORE, ['token' => $access, 'expiresAt' => $expiresAt]);
 
         return $access;
+    }
+
+    /** The end time (epoch seconds) inside a JWT; null when the text is not a JWT with an end time. */
+    private static function expiry(string $token): ?int
+    {
+        if (preg_match('/^[\w-]+\.([\w-]+)\.[\w-]+$/D', $token, $parts) !== 1) {
+            return null;
+        }
+        $claims = json_decode((string) base64_decode(strtr($parts[1], '-_', '+/'), true), true);
+        $end = is_array($claims) ? ($claims['exp'] ?? null) : null;
+
+        return is_numeric($end) ? (int) $end : null;
     }
 
     /**

@@ -55,7 +55,7 @@ final class GarminActivitiesTest extends TestCase
             $url = $request->url();
 
             return match (true) {
-                str_contains($url, 'personal-api-key/token') => Http::response(['access_token' => 'tok-1', 'expires_in' => 86400]),
+                str_contains($url, 'personal-api-key/token') => Http::response('e30.'.rtrim(base64_encode('{"exp":'.(time() + 86_400).'}'), '=').'.sig', 200, ['Content-Type' => 'text/plain']),
                 str_contains($url, 'activitylist-service') => Http::response(array_slice($this->garmin, self::number($request->data()['start'] ?? 0), self::number($request->data()['limit'] ?? 99))),
                 str_contains($url, 'download-service') => $this->file === null ? Http::response(null, 404) : Http::response($this->file),
                 str_contains($url, '/streams') && $this->stravaStreams !== null => Http::response($this->stravaStreams),

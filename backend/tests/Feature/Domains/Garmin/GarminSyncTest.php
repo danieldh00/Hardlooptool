@@ -7,10 +7,12 @@ use App\Domains\Garmin\GarminRefresh;
 use App\Domains\Garmin\SyncGarminJob;
 use App\Domains\Integrations\IntegrationLog;
 use App\Models\User;
+use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 final class GarminSyncTest extends TestCase
@@ -22,6 +24,22 @@ final class GarminSyncTest extends TestCase
         app(GarminKey::class)->save(str_repeat('ab', 12), null);
     }
 
+    /** A token as Garmin gives it, valid until 2100. */
+    private static function jwt(): string
+    {
+        $part = static fn (string $json): string => rtrim(strtr(base64_encode($json), '+/', '-_'), '=');
+
+        return $part('{"alg":"none"}').'.'.$part('{"exp":4102444800}').'.'.$part('signature');
+    }
+
+    /** Garmin's answer: the bare token as text, and 406 for a request that only accepts JSON. */
+    private static function tokenAnswer(Request $request): PromiseInterface
+    {
+        return $request->hasHeader('Accept', 'application/json')
+            ? Http::response('', 406)
+            : Http::response(self::jwt()."\n", 200, ['Content-Type' => 'text/plain']);
+    }
+
     /**
      * @param  array<string, mixed>  $overrides
      */
@@ -29,7 +47,7 @@ final class GarminSyncTest extends TestCase
     {
         $today = now('Europe/Amsterdam')->format('Y-m-d');
         Http::fake($overrides + [
-            '*/personal-api-key/token' => Http::response(['access_token' => 'tok-1', 'expires_in' => 86400]),
+            '*/personal-api-key/token' => self::tokenAnswer(...),
             '*/sleep-service/*' => Http::response([['calendarDate' => $today, 'sleepTimeSeconds' => 27000, 'deepSleepSeconds' => 5000, 'secret' => 'x']]),
             '*/hrv-service/*' => Http::response(['hrvSummaries' => [['calendarDate' => $today, 'lastNightAvg' => 68, 'status' => 'BALANCED']]]),
             '*/stats/stress/*' => Http::response([['calendarDate' => $today, 'values' => ['overallStressLevel' => 31]]]),
@@ -68,6 +86,21 @@ final class GarminSyncTest extends TestCase
             ->assertJsonPath("kinds.summary.{$today}.heartRate.restingHeartRate", 49)
             ->assertJsonMissingPath("kinds.sleep.{$today}.secret")
             ->assertJsonMissingPath("kinds.summary.{$today}.uuid");
+    }
+
+    public function test_kinds_without_data_are_empty_objects(): void
+    {
+        DB::table('garmin_days')->insert(['id' => (string) Str::uuid(), 'kind' => 'sleep', 'day' => '2026-12-01', 'payload' => '{"secret":1}', 'fetched_at' => now()]);
+        $body = $this->actingAs(User::factory()->create())->getJson('/api/garmin/days?from=2026-12-01&to=2026-12-02')->assertOk()->getContent();
+        $this->assertSame('{"from":"2026-12-01","to":"2026-12-02","kinds":{"sleep":{"2026-12-01":{}},"hrv":{},"stress":{},"body_battery":{},"summary":{}}}', $body);
+    }
+
+    public function test_answer_that_is_not_a_token_is_refused(): void
+    {
+        $this->connect();
+        Http::fake(['*/personal-api-key/token' => Http::response('<html>Maintenance</html>')]);
+        $this->actingAs(User::factory()->create())->postJson('/api/garmin/sync')->assertStatus(424)->assertJsonPath('error', 'garmin_error');
+        Http::assertNotSent(fn (Request $request) => ! str_contains($request->url(), 'personal-api-key/token'));
     }
 
     public function test_second_sync_replaces_instead_of_duplicating(): void
@@ -123,5 +156,6 @@ final class GarminSyncTest extends TestCase
         $this->actingAs(User::factory()->create())->postJson('/api/garmin/sync', ['days' => 1])->assertOk();
         $tokenCalls = Http::recorded(fn (Request $request) => str_contains($request->url(), 'personal-api-key/token'));
         $this->assertCount(1, $tokenCalls);
+        Http::assertSent(fn (Request $request) => $request->hasHeader('Authorization', 'Bearer '.self::jwt()));
     }
 }
