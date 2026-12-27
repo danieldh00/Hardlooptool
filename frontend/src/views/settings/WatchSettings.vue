@@ -204,7 +204,7 @@ async function copy(text: string, done: string): Promise<void> {
             </AppButton>
           </li>
           <li>Voeg een veld toe van het soort <b>Tekst</b>: naam <code>token</code>, waarde je sleutel.</li>
-          <li>Voeg een veld toe van het soort <b>Bestand</b>: naam <code>gpx</code>, waarde de uitkomst van WorkoutGPX.</li>
+          <li>Voeg een veld toe van het soort <b>Bestand</b>: naam <code>gpx</code>, waarde de uitkomst van WorkoutGPX. Het veld kan leeg lijken, ook als het gevuld is.</li>
           <li>Voer de opdracht één keer uit en geef toestemming voor het adres. Hierboven staat daarna wat er is ontvangen. Een training van voor het aanzetten, of van voor je keuze bij wie ze horen, telt niet mee.</li>
           <li>Maak bij Automatisering een nieuwe: <b>Apple Watch-work-out</b>, willekeurige work-out, bij <b>Einde</b>, <b>Voer direct uit</b>, en laat die de opdracht uitvoeren.</li>
           <li>Maak er nog een: <b>App</b>, kies een app die je elke dag opent, bij <b>Wordt geopend</b>, <b>Voer direct uit</b>, met dezelfde opdracht. Een vergrendelde iPhone kan Gezondheid niet lezen; dit haalt de laatste training dan alsnog op. Dubbel sturen kan geen kwaad.</li>

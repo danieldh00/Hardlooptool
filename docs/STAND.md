@@ -64,7 +64,7 @@ Uitgangspunt: wat bij Strava en vergelijkbare apps achter een abonnement zit, ka
 | Deel | Inhoud | Stand |
 |---|---|---|
 | 1 | Trainingen uit een Apple Watch via de app Opdrachten, per account met deelschakelaar, scherm Samen (ADR 0028) | klaar; nog niet met een echte Watch getest |
-| 1b | Route, hoogte en hartslag van de Watch via WorkoutGPX: kaart, vlucht en GPX-bestand | klaar; nog niet met een echte Watch getest |
+| 1b | Route, hoogte en hartslag van de Watch via WorkoutGPX: kaart, vlucht en GPX-bestand | klaar; een echt bestand vanaf de iPhone komt aan, een nieuwe training moet nog |
 | 1c | De koppeling voor een ander account maken: ontvanger kiezen, delen gaat aan, man of vrouw en geboortejaar invullen | klaar; nog niet met een echte Watch getest |
 | 2 | Samen in beeld: beide lopers met eigen tempo en hartslag, prikkel per persoon, hartslag per vlot stuk, samen op de kaart met onderlinge afstand (ADR 0031) | klaar; nog niet met echte toestellen getest |
 
