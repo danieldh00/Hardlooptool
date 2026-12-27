@@ -134,11 +134,12 @@ final class PersonWorkoutsTest extends TestCase
         $this->getJson($url)->assertOk()->assertJsonPath('person', 'Partner')->assertJsonPath('own', false);
         $this->deleteJson($url)->assertNotFound();
 
-        // The partner sees where it comes from and can stop sharing. Choosing the same person again does not undo that.
+        // The partner sees where it comes from and can stop sharing. Choosing that person again does not undo it.
         $this->actingAs($partner)->getJson('/api/people/feed')->assertJsonPath('active', false)->assertJsonPath('senders', ['Maker'])->assertJsonPath('shared', true);
         $this->getJson('/api/people/workouts')->assertJsonPath('workouts.0.own', true);
         $this->putJson('/api/people/feed/shared', ['shared' => false])->assertOk();
-        $this->actingAs($maker)->putJson('/api/people/feed/receiver', ['receiver' => $partner->id])->assertOk()->assertJsonPath('other.shared', false);
+        $this->actingAs($maker)->putJson('/api/people/feed/receiver', ['receiver' => $maker->id])->assertOk();
+        $this->putJson('/api/people/feed/receiver', ['receiver' => $partner->id])->assertOk()->assertJsonPath('other.shared', false);
         $this->getJson($url)->assertNotFound();
     }
 

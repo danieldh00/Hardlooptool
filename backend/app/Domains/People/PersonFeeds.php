@@ -64,7 +64,8 @@ final class PersonFeeds
 
     /**
      * Chooses whose workouts come in from now on. The phone keeps sending its latest workout, so what was done before stays out.
-     * The other person starts sharing with this choice, so nobody has to sign in as that person; switching it off stays possible.
+     * A person without workouts starts sharing with this choice, so nobody has to sign in as that person. Whoever already has
+     * workouts keeps the own choice, so private ones do not become visible and switching it off is final.
      */
     public function deliverTo(string $userId, string $receiverId): void
     {
@@ -72,7 +73,7 @@ final class PersonFeeds
         DB::transaction(function () use ($userId, $receiver): void {
             DB::table('person_feeds')->insertOrIgnore(['id' => (string) Str::uuid(), 'user_id' => $userId, 'starts_at' => now()]);
             $changed = DB::table('person_feeds')->where('user_id', $userId)->whereRaw('receiver_id is distinct from ?::uuid', [$receiver])->update(['receiver_id' => $receiver, 'starts_at' => now()]);
-            if ($changed > 0 && $receiver !== null) {
+            if ($changed > 0 && $receiver !== null && DB::table('person_workouts')->where('user_id', $receiver)->doesntExist()) {
                 $this->share($receiver, true);
             }
         });

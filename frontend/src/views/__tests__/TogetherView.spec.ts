@@ -119,7 +119,7 @@ describe('Apple Watch settings', () => {
 
   it('says so when the other person stopped sharing', async () => {
     const { view } = await settings({ 'GET /api/people/feed': [200, { ...feed, receiver: partner.id, other: { name: 'Partner', shared: false, athlete: 'female', birthYear: 1986 } }] })
-    expect(view.text()).toContain('Partner heeft delen uitgezet')
+    expect(view.text()).toContain('Partner deelt nu niet')
   })
 
   it('shows the key once and keeps it on screen when sharing is switched on', async () => {

@@ -116,7 +116,7 @@ async function copy(text: string, done: string): Promise<void> {
         <HintText v-if="receivers.length > 1">
           Geldt voor trainingen die hierna beginnen. De sleutel en de opdracht blijven hetzelfde.
           <template v-if="feed.other">
-            {{ feed.other.shared ? `Jij ziet de trainingen van ${feed.other.name} bij Samen.` : `${feed.other.name} heeft delen uitgezet, dus jij ziet de trainingen niet.` }}
+            {{ feed.other.shared ? `Jij ziet de trainingen van ${feed.other.name} bij Samen.` : `${feed.other.name} deelt nu niet, dus jij ziet de trainingen niet. Delen gaat aan in het account van ${feed.other.name}, op deze pagina.` }}
           </template>
         </HintText>
         <HintText v-else>

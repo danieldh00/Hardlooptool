@@ -21,8 +21,9 @@ Een webapp mag Apple Gezondheid niet lezen, en voor een eigen iPhone-app is een 
 - **Eigen tabellen met een eigenaar.** `person_feeds` en `person_workouts` hebben een `user_id`. Dit is een uitzondering op ADR 0011:
   de gedeelde geschiedenis voedt het schema, de records en de statistiek van één loper, en daar horen trainingen van een ander niet in.
 - **Eén account regelt alles.** Wie de koppeling maakt, kiest bij welk account de trainingen horen. Daniël wil dat Janita niets
-  technisch hoeft te doen (2026-12-27). Kiezen voor een ander zet delen voor die persoon aan, en man of vrouw en geboortejaar zijn dan
-  ook in te vullen door wie de koppeling maakte. Alleen dan: een account waar de koppeling niet naartoe gaat, blijft dicht.
+  technisch hoeft te doen (2026-12-27). Kiezen voor een ander zet delen voor die persoon aan, zolang die nog geen trainingen heeft.
+  Daarna geldt de eigen keuze: wat privé binnenkwam blijft privé, en uitgezet blijft uitgezet. Man of vrouw en geboortejaar zijn dan
+  ook in te vullen door wie de koppeling maakte, alleen voor het gekozen account (uitzondering op ADR 0024).
 - **Een andere keuze geldt vanaf dat moment.** De iPhone stuurt steeds de laatste training, dus zonder die grens kwam een training van
   de een ook bij de ander terecht.
 - **Delen is per account uit te zetten.** Wie een eigen koppeling maakt, deelt pas na het aanzetten van "Mijn trainingen delen". Wie
