@@ -328,7 +328,7 @@ export async function generateForSession(graph: Graph, start: LatLon, legs: Sess
         const best = [loop, back]
           .map((way) => {
             const placed = placeLegs(trackOf(graph, way), legs)
-            return { loop: way, stats, keys, theta, shapes, legs: placed, length: stats.distance, score: loop.off * 8 + loopScore(stats) + beside * 6 + hindrance(placed, darkMatters) }
+            return { loop: way, stats, keys, theta, shapes, legs: placed, length: stats.distance, score: loop.off * 8 + loopScore(stats, graph.prefs) + beside * 6 + hindrance(placed, darkMatters) }
           })
           .sort((a, b) => a.score - b.score)[0]
         if (best) found.push(best)

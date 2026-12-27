@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 
 import ChoiceRow from '@/components/ChoiceRow.vue'
 import SportFilter from '@/components/SportFilter.vue'
-import { loadTracks, tracked, tracksOnline } from '@/composables/useTracks'
+import { home, loadTracks, tracked, tracksOnline } from '@/composables/useTracks'
 import { SPORTS, type SportKind } from '@/domain/sport'
 import HeatMap from '@/views/insight/HeatMap.vue'
 import TracksState from '@/views/insight/TracksState.vue'
@@ -21,11 +21,9 @@ const km = computed(() => Math.round(chosen.value.reduce((sum, { session }) => s
 
 /** The area where most trainings start; a holiday run elsewhere is a matter of zooming out. */
 const fit = computed(() => {
-  const starts = tracked.value.map(({ line }) => ({ lat: line.lat[0] ?? 0, lon: line.lon[0] ?? 0 }))
-  if (starts.length === 0) return []
-  const middle = (list: number[]): number => list.sort((a, b) => a - b)[list.length >> 1] ?? 0
-  const home = { lat: middle(starts.map((point) => point.lat)), lon: middle(starts.map((point) => point.lon)) }
-  return [{ lat: home.lat + 0.035, lon: home.lon - 0.045 }, { lat: home.lat - 0.035, lon: home.lon + 0.045 }]
+  if (!home.value) return []
+  const { lat, lon } = home.value
+  return [{ lat: lat + 0.035, lon: lon - 0.045 }, { lat: lat - 0.035, lon: lon + 0.045 }]
 })
 </script>
 

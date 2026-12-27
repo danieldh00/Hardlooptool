@@ -129,3 +129,43 @@ test('a segment is made from a training, times every run on it, and can be remov
   await page.getByRole('dialog').getByRole('button', { name: 'Verwijderen' }).click()
   await expect(page.getByText('Een segment is een vast stuk weg')).toBeVisible()
 })
+
+/** Streets through the loops: every loop itself is a path, plus two paths where nobody ever was, and one that is closed. */
+const roads = [
+  ...[0, 1].map((turn, i) => ({ id: i + 1, tags: { highway: 'path' }, geometry: every(loop(turn)).map(([lat, lon]) => ({ lat, lon })) })),
+  { id: 3, tags: { highway: 'track' }, geometry: [{ lat: 52.413, lon: 5.82 }, { lat: 52.43, lon: 5.84 }] },
+  { id: 4, tags: { highway: 'track' }, geometry: [{ lat: 52.43, lon: 5.82 }, { lat: 52.413, lon: 5.84 }] },
+  { id: 5, tags: { highway: 'track', access: 'military' }, geometry: [{ lat: 52.42, lon: 5.8 }, { lat: 52.42, lon: 5.86 }] },
+]
+
+test('the map of new paths tells how much is known, goes back in time and leads to a route', async ({ page }) => {
+  await open(page, '/#/inzicht')
+  await page.route('**/api/roads?**', (route) => route.fulfill({ json: { ways: roads, cachedAt: Date.now() } }))
+  await page.getByRole('link', { name: /Ontdek je omgeving/ }).click()
+  // Two loops of about 5 km known, two tracks of over 2 km not.
+  await expect(page.locator('.known')).toContainText(/70%\s*van alle paden binnen 4 km/)
+  await expect(page.locator('.finds li')).toHaveCount(2)
+  expect(await findLayoutProblems(page)).toEqual([])
+  const slider = page.getByRole('slider')
+  await slider.focus()
+  await page.keyboard.press('Home')
+  await expect(page.locator('.known')).toContainText('0%')
+  await page.getByRole('button', { name: 'Afspelen' }).click()
+  await expect(page.locator('.known')).toContainText('70%')
+  await expect(page.getByRole('button', { name: 'Afspelen' })).toBeVisible()
+  await page.getByRole('link', { name: 'Maak een route langs nieuwe paden' }).click()
+  await expect(page.getByRole('checkbox', { name: /Langs nieuwe paden/ })).toBeChecked()
+  await expect(page.getByRole('button', { name: /^Voorkeuren: Maakt niet uit, bospaden/ })).toBeVisible()
+})
+
+test('the map of new paths says so when the roads cannot be fetched, and tries again', async ({ page }) => {
+  await open(page, '/#/inzicht')
+  await page.route('**/overpass*/**', (route) => route.abort())
+  await page.route('**/maps.mail.ru/**', (route) => route.abort())
+  await page.route('**/api/roads?**', (route) => route.fulfill({ status: 424, json: { error: 'overpass_unavailable', message: 'x' } }))
+  await page.getByRole('link', { name: /Ontdek je omgeving/ }).click()
+  await expect(page.getByText('De paden ophalen lukte niet.')).toBeVisible()
+  await page.route('**/api/roads?**', (route) => route.fulfill({ json: { ways: roads, cachedAt: Date.now() } }))
+  await page.getByRole('button', { name: 'Opnieuw proberen' }).click()
+  await expect(page.locator('.known')).toBeVisible()
+})

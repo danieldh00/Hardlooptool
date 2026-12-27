@@ -40,6 +40,7 @@ export const screens: Screen[] = [
   { name: 'inzicht-doelen', path: '/#/inzicht/doelen', view: 'src/views/insight/GoalsInsight.vue' },
   { name: 'inzicht-vergelijken', path: '/#/inzicht/vergelijken', view: 'src/views/insight/CompareInsight.vue' },
   { name: 'inzicht-warmtekaart', path: '/#/inzicht/warmtekaart', view: 'src/views/insight/HeatInsight.vue' },
+  { name: 'inzicht-ontdekken', path: '/#/inzicht/ontdekken', view: 'src/views/insight/ExploreInsight.vue' },
   { name: 'inzicht-rondjes', path: '/#/inzicht/rondjes', view: 'src/views/insight/RoutesInsight.vue' },
   { name: 'inzicht-segmenten', path: '/#/inzicht/segmenten', view: 'src/views/insight/SegmentsInsight.vue' },
   { name: 'garmin', path: '/#/garmin', view: 'src/views/GarminView.vue' },

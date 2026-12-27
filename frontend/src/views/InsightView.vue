@@ -18,6 +18,7 @@ const pages: Record<string, Page> = {
   vorm: { title: 'Conditie en vorm', hint: 'fit, moe of uitgerust', component: defineAsyncComponent(() => import('./insight/FormInsight.vue')) },
   doelen: { title: 'Doelen', hint: 'week, maand, jaar', component: defineAsyncComponent(() => import('./insight/GoalsInsight.vue')) },
   warmtekaart: { title: 'Warmtekaart', hint: 'overal waar je was', component: defineAsyncComponent(() => import('./insight/HeatInsight.vue')) },
+  ontdekken: { title: 'Ontdek je omgeving', hint: 'paden waar je nooit was', component: defineAsyncComponent(() => import('./insight/ExploreInsight.vue')) },
   rondjes: { title: 'Vaste rondjes', hint: 'zelfde route, andere dag', component: defineAsyncComponent(() => import('./insight/RoutesInsight.vue')) },
   segmenten: { title: 'Segmenten', hint: 'je eigen meetstukken', component: defineAsyncComponent(() => import('./insight/SegmentsInsight.vue')) },
   vergelijken: { title: 'Vergelijken', hint: 'met vorige maand of jaar', component: defineAsyncComponent(() => import('./insight/CompareInsight.vue')) },

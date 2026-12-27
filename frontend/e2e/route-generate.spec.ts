@@ -122,6 +122,23 @@ test('makes a route for one training, keeps it and shows it when the training op
   await expect(page.locator('select[name="training"]')).toHaveValue('preset:intervals-400')
 })
 
+test('makes a route along new paths, with its own preferences', async ({ page }) => {
+  await mockWorld(page, () => ({ status: 200, json: { ways: grid(), cachedAt: Date.now() } }))
+  await page.goto('/#/route')
+  await page.locator('input[name="start"]').fill('Testlaan 1, \'t Harde')
+  await page.locator('input[name="km"]').fill('5')
+  await page.getByRole('checkbox', { name: /Langs nieuwe paden/ }).check()
+  await page.getByRole('button', { name: 'Maak routes' }).click()
+  await expect(found(page)).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText('nieuw voor jou', { exact: true })).toBeVisible()
+  await expect(page.getByText('Al eens geweest')).toBeVisible()
+  await page.getByRole('button', { name: 'Verlichting op de kaart' }).click()
+  await expect(page.getByText('Al eens geweest')).toHaveCount(0)
+  // The usual preferences are untouched.
+  await page.getByRole('checkbox', { name: /Langs nieuwe paden/ }).uncheck()
+  await expect(page.getByRole('button', { name: /^Voorkeuren: Alleen verlicht/ })).toBeVisible()
+})
+
 test('saves a route with its map and opens it without internet', async ({ page, context }) => {
   await mockWorld(page, () => ({ status: 200, json: { ways: grid(), cachedAt: Date.now() } }))
   let fetched = 0
