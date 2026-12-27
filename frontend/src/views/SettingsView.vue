@@ -82,7 +82,7 @@ const pages = computed<Record<string, Page>>(() => ({
 
 /** The screens without a tab of their own. */
 const screens: { to: string; title: string; hint: string }[] = [
-  { to: '/history', title: 'Geschiedenis', hint: 'alle trainingen' },
+  { to: '/pas', title: 'Pas', hint: 'stappen per minuut' },
   { to: '/samen', title: 'Samen', hint: 'trainingen naast elkaar' },
   { to: '/inzicht', title: 'Inzicht', hint: 'log, vorm, doelen' },
   { to: '/progress', title: 'Progressie', hint: 'records, tempo' },

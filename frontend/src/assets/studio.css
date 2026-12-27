@@ -125,6 +125,11 @@ body.running .topbar { display: none; }
 .stride-switch button[aria-pressed='true'] { color: var(--text); font-weight: 640; box-shadow: inset 0 -3px 0 var(--accent); }
 .stride-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .stride-actions .primary { flex: 1; }
+.stride-info .more { margin-top: var(--sp-5); border-top: 1px solid var(--line); }
+.stride-facts { margin: 0; }
+.stride-facts div { display: flex; align-items: baseline; justify-content: space-between; padding: 12px 0; }
+.stride-facts dt { color: var(--muted); }
+.stride-facts dd { margin: 0; font-family: var(--font-display); font-stretch: var(--narrow); font-weight: 640; font-size: 1.5rem; line-height: 1; }
 .stride-info section { margin-top: var(--sp-6); }
 .stride-info h2 { margin-top: 0; }
 .stride-actions [aria-pressed='true'] { background: var(--text); color: var(--bg); }

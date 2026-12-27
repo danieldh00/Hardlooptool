@@ -49,7 +49,7 @@ test('returns to the same spot in the history', async ({ page }) => {
   await row.click()
   const title = page.getByRole('heading', { name: 'Rit 30' })
   await expect(title).toBeInViewport()
-  await page.getByRole('link', { name: 'Geschiedenis' }).first().click()
+  await page.locator('#app').getByRole('link', { name: 'Trainingen' }).first().click()
   await expect(row).toBeInViewport()
 })
 

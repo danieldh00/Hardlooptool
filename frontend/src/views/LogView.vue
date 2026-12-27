@@ -25,7 +25,7 @@ const run = computed(() => {
     <section :key="id">
       <PageHeader
         :title="run.name"
-        back="Geschiedenis"
+        back="Trainingen"
         back-to="/history"
       />
       <p class="muted">

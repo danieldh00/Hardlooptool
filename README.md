@@ -30,7 +30,7 @@ leiden door piepjes, een stem en trillingen — zonder stopwatch.
   bediening via vergrendelscherm en oordopjes (Media Session).
 - **Robuust**: de klok is gebaseerd op de echte tijd en de toestand wordt
   bewaard — een gesloten of herladen app loopt gewoon verder.
-- **Geschiedenis** met weekoverzicht.
+- **Trainingen**: alles wat je deed, met zoeken en weekoverzicht.
 - **Offline-first** met synchronisatie tussen toestellen via de add-on.
 
 ## Installatie in Home Assistant

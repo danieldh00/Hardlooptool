@@ -90,7 +90,7 @@ function submit(): void {
   <section>
     <PageHeader
       title="Training toevoegen"
-      back="Geschiedenis"
+      back="Trainingen"
       back-to="/history"
     />
     <HintText>

@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from
 
 import { fetchActivityDetail } from '@/api/activities'
 import AppButton from '@/components/ui/AppButton.vue'
+import ListRow from '@/components/ui/ListRow.vue'
 import { athleteSex, athleteStature } from '@/composables/useAthlete'
 import { useMetronome } from '@/composables/useMetronome'
 import { formatDate } from '@/domain/app-data'
@@ -149,8 +150,6 @@ function toggleBeat(): void {
           <strong>{{ shown.cadence }}</strong>
           <span><i ref="beat" />stappen per minuut</span>
         </p>
-        <p><strong>{{ shown.length.toFixed(2).replace('.', ',') }} m</strong><span>per stap</span></p>
-        <p><strong>{{ shown.pace }}</strong><span>per kilometer</span></p>
       </div>
     </div>
     <div
@@ -182,7 +181,7 @@ function toggleBeat(): void {
         v-if="outdated"
         class="stride-outdated"
       >
-        Laatst gemeten op {{ outdated }}. Je trainingen daarna kwamen binnen zonder stappen.
+        Gemeten op {{ outdated }}. Daarna kwamen er geen stappen meer mee.
       </p>
       <h1>{{ advice.title }}</h1>
       <p>{{ advice.text }}</p>
@@ -193,13 +192,21 @@ function toggleBeat(): void {
         >
           {{ metronome.playing.value ? 'Stop de maat' : `Maat van ${String(advice.cadence)}` }}
         </AppButton>
-        <AppButton
-          :aria-pressed="slow"
-          @click="slow = !slow"
-        >
-          Vertraagd
-        </AppButton>
       </div>
+      <details class="more">
+        <summary>Meer over je pas</summary>
+        <dl
+          v-if="shown"
+          class="stride-facts"
+        >
+          <div><dt>Per stap</dt><dd>{{ shown.length.toFixed(2).replace('.', ',') }} m</dd></div>
+          <div><dt>Per kilometer</dt><dd>{{ shown.pace }}</dd></div>
+        </dl>
+        <ListRow
+          v-model="slow"
+          type="checkbox"
+          label="Vertraagd bekijken"
+        />
       <section v-if="bars">
         <h2>Per kilometer</h2>
         <div
@@ -232,6 +239,7 @@ function toggleBeat(): void {
           </button>
         </div>
       </section>
+      </details>
     </div>
     <div
       v-else

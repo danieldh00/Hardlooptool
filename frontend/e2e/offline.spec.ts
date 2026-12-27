@@ -17,7 +17,7 @@ test('starts without internet and opens screens that were not opened before', as
   await page.goto('/#/route')
   await expect(page.getByRole('heading', { name: 'Route' })).toBeVisible()
   await page.goto('/#/history')
-  await expect(page.getByRole('heading', { name: 'Geschiedenis' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Trainingen' })).toBeVisible()
 })
 
 test('a new page from the server goes before the kept one', async ({ page }) => {
