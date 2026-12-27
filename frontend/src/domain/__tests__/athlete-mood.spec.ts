@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { moodOf, moodText, outfitFor, skyOf } from '../athlete-mood'
+import { headwear, moodOf, moodText, outfitFor, skyOf } from '../athlete-mood'
 import type { Outside } from '../outside'
 
 const outside = (patch: Partial<Outside> = {}): Outside => ({ temperature: 10, feels: 10, code: 0, wind: 5, snow: false, ...patch })
@@ -39,6 +39,15 @@ describe('clothes and sky', () => {
     expect(skyOf(outside({ code: 75, temperature: -1, snow: true }))).toMatchObject({ falling: 'snow', heavy: 1, ground: 'snow', breath: true })
     expect(skyOf(outside({ code: 61 }))).toMatchObject({ falling: 'rain', ground: 'green', breath: false })
     expect(skyOf(outside({ code: 0, temperature: -3 }))).toMatchObject({ falling: null, cover: 0, ground: 'frost' })
+  })
+
+  it('keeps his cap on in every weather', () => {
+    const frost = outside({ temperature: -4, feels: -8 })
+    expect(headwear('m', outfitFor(frost))).toBe('cap')
+    expect(headwear('m', outfitFor(outside({ feels: 25 })))).toBe('cap')
+    expect(headwear('f', outfitFor(frost))).toBe('knit')
+    expect(headwear('f', outfitFor(outside()))).toBeNull()
+    expect(moodText(moodOf(null), null, frost, null, 'm')).toBe('Het voelt als min 8 graden: handschoenen en lange tight.')
   })
 
   it('tells what it feels like', () => {

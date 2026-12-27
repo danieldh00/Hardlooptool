@@ -3,7 +3,7 @@ import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 
 import { athleteSex } from '@/composables/useAthlete'
 
-import type { AthleteMood, Outfit, Sky } from '@/domain/athlete-mood'
+import { headwear, type AthleteMood, type Outfit, type Sky } from '@/domain/athlete-mood'
 
 import { Breath, drawFall, type AirView } from './air'
 import { TIRED_STRIDE, type Body, type BodyState } from './body.js'
@@ -114,7 +114,7 @@ function draw(dt: number, quality: number, still: boolean): void {
   state.kit = KIT[sex]
   state.mood = mood
   state.wear = outfit.tights ? 6 : 0
-  state.warm = outfit
+  state.warm = { ...outfit, hat: headwear(athleteSex.value, outfit) }
   state.look = [mood.sleepy, mood.smile, outfit.gloves ? 1 : 0]
   state.asp = width / height
   state.dpr = scale
