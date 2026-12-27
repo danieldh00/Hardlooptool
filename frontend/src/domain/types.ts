@@ -103,6 +103,15 @@ export interface ProfileRecord extends SyncMeta {
   goals?: TrainingGoal[] | null
   /** Upper edges (bpm) of heart-rate zones 1 to 4; missing = from maximum and resting heart rate. */
   hrZones?: number[] | null
+  /** Who run the schema together; the race time above is the one of the fastest. */
+  runners?: Runners | null
+}
+
+export interface Runners {
+  fast: string | null
+  steady: string
+  /** 5 km time in seconds. */
+  steadyTime: number | null
 }
 
 export interface TrainingGoal {

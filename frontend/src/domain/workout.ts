@@ -724,7 +724,7 @@ const PROGRAMS: Program[] = [
   {
     id: 'souplesse5k',
     name: '5 km sneller (Souplessemethode)',
-    description: '8 weken, 2 trainingen per week, naar de Souplessemethode van Klaas Lok (Het duurloopmisverstand): korte intervallen snel maar ontspannen met herstel over dezelfde afstand (200 m snel, 200 m wandelen en dribbelen), in plaats van lange langzame duurlopen. Duur van de intervallen is afgestemd op ongeveer 35 minuten op de 5 km; kopieer en pas aan (✎) als je sneller of langzamer bent. Houd minstens één rustdag tussen de trainingen.',
+    description: '8 weken, 2 trainingen per week, naar de Souplessemethode van Klaas Lok: korte stukken snel maar ontspannen, met herstel over dezelfde afstand. Jullie lopen elke training samen, ieder in het eigen tempo. Houd minstens één rustdag tussen de trainingen.',
     trainings: SOUPLESSE_TRAININGS,
   },
 ];

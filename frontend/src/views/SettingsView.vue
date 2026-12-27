@@ -30,6 +30,7 @@ const loaders = {
   StravaSettings: () => import('./settings/StravaSettings.vue'),
   GarminSettings: () => import('./settings/GarminSettings.vue'),
   WatchSettings: () => import('./settings/WatchSettings.vue'),
+  TogetherSettings: () => import('./settings/TogetherSettings.vue'),
   VersionSettings: () => import('./settings/VersionSettings.vue'),
   WeatherSettings: () => import('./settings/WeatherSettings.vue'),
 }
@@ -45,6 +46,7 @@ const SignalsSettings = defineAsyncComponent(loaders.SignalsSettings)
 const StravaSettings = defineAsyncComponent(loaders.StravaSettings)
 const GarminSettings = defineAsyncComponent(loaders.GarminSettings)
 const WatchSettings = defineAsyncComponent(loaders.WatchSettings)
+const TogetherSettings = defineAsyncComponent(loaders.TogetherSettings)
 const VersionSettings = defineAsyncComponent(loaders.VersionSettings)
 const WeatherSettings = defineAsyncComponent(loaders.WeatherSettings)
 /** Fetch them once the list is on screen, so a tap does not wait for the network. */
@@ -65,6 +67,7 @@ interface Page {
 }
 const pages = computed<Record<string, Page>>(() => ({
   atleet: { title: 'Jouw atleet', group: 'Instellingen', hint: 'lengte, gewicht, leeftijd', component: AthleteSettings },
+  samen: { title: 'Samen lopen', group: 'Instellingen', hint: 'wie loopt mee, welk tempo', component: TogetherSettings },
   weergave: { title: 'Weergave', group: 'Instellingen', hint: 'kleuren, verbergen', component: DisplaySettings },
   signalen: { title: 'Signalen en geluid', group: 'Instellingen', hint: 'piepjes, spraak, trillen', component: SignalsSettings },
   weer: { title: 'Weer', group: 'Instellingen', hint: weatherPlace.value ? weatherPlace.value.name : 'kies een plaats', component: WeatherSettings },

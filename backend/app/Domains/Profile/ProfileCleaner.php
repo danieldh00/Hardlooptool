@@ -84,7 +84,7 @@ final class ProfileCleaner
         if (($input['journey'] ?? null) !== null) {
             $out['journey'] = self::journey($input['journey']);
         }
-        foreach (['goals' => self::goals(...), 'hrZones' => self::hrZones(...)] as $key => $check) {
+        foreach (['goals' => self::goals(...), 'hrZones' => self::hrZones(...), 'runners' => self::runners(...)] as $key => $check) {
             $value = $input[$key] ?? null;
             if ($value !== null && $value !== []) {
                 $out[$key] = $check($value);
@@ -118,6 +118,25 @@ final class ProfileCleaner
         }
 
         return $out;
+    }
+
+    /**
+     * Who run the schema together (ADR 0032): the names, and the 5 km time of the steadier one. The race time of the profile
+     * is the one of the fastest.
+     *
+     * @return array{fast: string|null, steady: string, steadyTime: int|null}
+     */
+    private static function runners(mixed $value): array
+    {
+        $fast = is_array($value) ? JsCompat::text($value['fast'] ?? null, 40) : '';
+        $steady = is_array($value) ? JsCompat::text($value['steady'] ?? null, 40) : '';
+        $time = is_array($value) ? ($value['steadyTime'] ?? null) : null;
+        $seconds = $time === null ? null : JsCompat::wholeNumber($time);
+        if ($steady === '' || ($time !== null && ($seconds === null || $seconds < 12 * 60 || $seconds > 75 * 60))) {
+            throw new InvalidRecord('Ongeldige waarde voor runners');
+        }
+
+        return ['fast' => $fast === '' ? null : $fast, 'steady' => $steady, 'steadyTime' => $seconds];
     }
 
     /**
