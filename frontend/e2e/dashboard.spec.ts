@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 import { mockApi } from './support/api-mock'
 
-test('dashboard: the athlete is tired after a heavy week and wears a hat in the frost', async ({ page }) => {
+test('dashboard: the athlete is tired after a heavy week and dresses for the frost', async ({ page }) => {
   await mockApi(page)
   await page.addInitScript(() => { localStorage.setItem('hl:settings', JSON.stringify({ weatherPlace: { name: 'Zwolle', lat: 52.51, lon: 6.09 } })) })
   const run = (back: number, minutes: number): Record<string, unknown> => ({ id: `strava-${String(back)}`, updatedAt: 1, name: 'Duurloop', sport: 'Run', source: 'strava', startedAt: Date.now() - back * 86_400_000 - 3_600_000, distance: minutes * 170, movingTime: minutes * 60, elapsedTime: minutes * 60, detail: 'none' })
@@ -10,7 +10,7 @@ test('dashboard: the athlete is tired after a heavy week and wears a hat in the 
   await page.route('**/api/sync', (route) => route.fulfill({ json: { trainings: [], history: [], profile: [], activities } }))
   await page.goto('/#/dashboard')
   await expect(page.getByRole('heading', { name: 'Neem een rustdag' })).toBeVisible({ timeout: 20_000 })
-  await expect(page.getByText('Je atleet is moe en wandelt. Het voelt als min 5 graden: muts en handschoenen.')).toBeVisible()
+  await expect(page.getByText('Je atleet is moe en wandelt. Het voelt als min 5 graden: handschoenen en lange tight.')).toBeVisible()
   await expect(page.getByRole('img', { name: /^Draaibare wandelaar/ })).toBeVisible()
 })
 

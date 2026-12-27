@@ -21,8 +21,8 @@ export interface BodyState {
   fist?: boolean
   /** 0 = shirt and shorts; 6 = long running tights. Other values belong to the other sports (engine.js). */
   wear?: number
-  /** Warm clothes on top of that. */
-  warm?: { hat: boolean; gloves: boolean; sleeves: boolean }
+  /** What comes on top of that: a knitted hat or a black running cap, gloves and long sleeves. */
+  warm?: { hat: 'knit' | 'cap' | null; gloves: boolean; sleeves: boolean }
   /** How the body moves: walking or running, effort 0..1, and how much torso and head hang (0..1). */
   mood?: { walk: boolean; effort: number; slump: number }
   /** The face: heavy eyelids 0..1, corners of the mouth -1..1, red cheeks and nose 0..1. */

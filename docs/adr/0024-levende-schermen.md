@@ -62,4 +62,6 @@ Het half realistische gezicht viel af. Hoofd, haar, helm en badmuts zijn nu eige
 - Kleding en landschap volgen het weer van dit moment (Open-Meteo), met dezelfde grenzen als het kledingadvies bij Plan. De
   plaats is die bij Weer, anders het startpunt van de routeplanner, anders de start van de laatste training met GPS. Er gaat een
   op twee decimalen afgeronde plaats naar buiten. Zonder weer loopt de atleet in korte broek.
-- De muts is een eigen vorm in `athlete.bin`, op dezelfde plek als de helm. Mouwen, tight en handschoenen tekent de shader.
+- De mannelijke atleet is Daniël en loopt altijd met een zwart petje, ook bij vorst en ook in beeld op de telefoon van een ander.
+  Daarom is het een vaste regel in de tekenmotor en geen instelling. De vrouwelijke atleet krijgt bij vorst een muts.
+- Muts en petje zijn eigen vormen in `athlete.bin`, op dezelfde plek als de helm. Mouwen, tight en handschoenen tekent de shader.
