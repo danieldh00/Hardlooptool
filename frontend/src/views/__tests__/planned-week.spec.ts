@@ -1,8 +1,9 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import WatchLink from '@/components/WatchLink.vue'
+import { refreshDay } from '@/composables/useDay'
 import { isoDay } from '@/domain/app-data'
 import { Store } from '@/domain/storage'
 
@@ -12,7 +13,14 @@ const items = [{ type: 'step' as const, kind: 'run' as const, duration: 600 }]
 
 beforeEach(() => {
   localStorage.clear()
+  // A Wednesday: on a Sunday the planner opens on the week that starts tomorrow, without today.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 23, 12) })
+  refreshDay()
   vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('offline'))))
+})
+afterEach(() => {
+  vi.useRealTimers()
+  refreshDay()
 })
 
 describe('the week planner', () => {

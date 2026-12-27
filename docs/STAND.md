@@ -1,6 +1,6 @@
 # Stand van zaken
 
-Bijgewerkt: 2026-12-26.
+Bijgewerkt: 2026-12-27.
 
 ## Omzetting naar Laravel en Vue (ADR 0002)
 
@@ -43,6 +43,7 @@ Bijgewerkt: 2026-12-26.
 | 8i | Trainingsgrafiek: hartslag, tempo, tijd en afstand aflezen op elk punt, met stip op de kaart | gemerged (PR 150) |
 | 8j | Nieuwe vormtaal voor de hele app: één letterfamilie, open lijsten met dunne lijnen, geschilderde landschappen, gewone teksten | gemerged (PR 151) |
 | 8k | Route voor een precieze training: stappen op de kaart, snelle stukken op rustige wegen, bewaren bij de training (ADR 0026) | klaar |
+| 8l | De atleet op het Dashboard leeft mee: tempo, houding en gezicht volgen je vorm en je nacht, kleding en landschap het weer | klaar; slaap nog niet met een echt horloge getest |
 | 9c | Samen lopen (ADR 0027): vijf duotrainingen, op twee telefoons gelijk, ieder eigen stappen en tempo | klaar |
 
 ## Functies die elders betaald zijn (2026-12-26)

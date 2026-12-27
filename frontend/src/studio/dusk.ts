@@ -1,4 +1,6 @@
-import { drawHeath, EVENING } from './heath'
+import type { Sky } from '@/domain/athlete-mood'
+
+import { drawHeath, EVENING, FROST, SNOW } from './heath'
 
 /** The running track on an evening on the heath behind the body on the Dashboard. */
 export interface DuskView {
@@ -10,13 +12,20 @@ export interface DuskView {
   run: number
   /** Where the feet land, in pixels from the top. */
   ground: number
+  sky: Sky
 }
 
 export function drawDusk(c: CanvasRenderingContext2D, view: DuskView): void {
-  const { width, height, metre, run, ground } = view
+  const { width, height, metre, run, ground, sky } = view
   const track = ground - metre * 0.16
   const near = ground + metre * 0.2
-  drawHeath(c, { width, foot: track, metre, run }, EVENING)
+  const land = { green: EVENING, frost: FROST, snow: SNOW }[sky.ground]
+  drawHeath(c, { width, foot: track, metre, run }, { ...land, clouds: land.clouds + sky.cover * 0.5, glow: 1 - sky.cover * 0.8 })
+  if (sky.cover > 0) {
+    // A grey lid over the evening: the more clouds, the less colour is left.
+    c.fillStyle = `rgb(38 56 76 / ${String(sky.cover * 0.36)})`
+    c.fillRect(0, 0, width, track)
+  }
 
   const line = Math.max(1, metre * 0.014)
   c.fillStyle = '#0f2036'
