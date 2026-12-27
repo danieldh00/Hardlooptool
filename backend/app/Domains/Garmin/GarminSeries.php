@@ -16,16 +16,19 @@ final class GarminSeries
     public function __construct(private readonly GarminDays $days) {}
 
     /**
-     * @return array{from: string, to: string, kinds: array<string, array<string, array<string, mixed>>>}
+     * Every kind and day is an object, so that an empty one becomes {} in JSON and not [], which the app refuses.
+     *
+     * @return array{from: string, to: string, kinds: array<string, object>}
      */
     public function range(string $from, string $to): array
     {
         $kinds = [];
         foreach ($this->days->range($from, $to) as $kind => $byDay) {
-            $kinds[$kind] = [];
+            $days = [];
             foreach ($byDay as $day => $payload) {
-                $kinds[$kind][$day] = is_array($payload) ? array_intersect_key($payload, array_flip(self::FIELDS[$kind])) : [];
+                $days[$day] = (object) (is_array($payload) ? array_intersect_key($payload, array_flip(self::FIELDS[$kind])) : []);
             }
+            $kinds[$kind] = (object) $days;
         }
 
         return ['from' => $from, 'to' => $to, 'kinds' => $kinds];

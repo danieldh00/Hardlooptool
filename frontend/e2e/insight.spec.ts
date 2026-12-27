@@ -6,15 +6,18 @@ import { findLayoutProblems } from './support/layout'
 /** The screens that look across all trainings: log, form, goals and comparing. */
 
 const DAY = 86_400_000
+/** A fixed day: the log starts on a Monday, so the number of days with a training depends on the weekday. */
+const NOW = Date.UTC(2026, 11, 26, 11)
 const activities = Array.from({ length: 60 }, (_, i) => ({
   id: `strava-${String(i)}`, updatedAt: 1, name: 'Duurloop', sport: i % 4 === 0 ? 'Ride' : 'Run', source: 'strava',
-  startedAt: Date.now() - i * 5 * DAY, distance: i % 4 === 0 ? 40_000 : 8_000, movingTime: i % 4 === 0 ? 5400 : 2700, elapsedTime: 5400, avgHr: 145, elevation: 60, detail: 'ok',
+  startedAt: NOW - i * 5 * DAY, distance: i % 4 === 0 ? 40_000 : 8_000, movingTime: i % 4 === 0 ? 5400 : 2700, elapsedTime: 5400, avgHr: 145, elevation: 60, detail: 'ok',
 }))
 
-const inDays = (days: number): string => new Date(Date.now() + days * DAY).toISOString().slice(0, 10)
+const inDays = (days: number): string => new Date(NOW + days * DAY).toISOString().slice(0, 10)
 const trainings = [{ id: 't-1', updatedAt: 1, name: 'Duurloop', notes: '', items: [{ type: 'step', kind: 'run', duration: 2700 }], plannedDates: [3, 10, 17].map(inDays) }]
 
 async function open(page: Page, path: string): Promise<{ profile: () => Record<string, unknown> }> {
+  await page.clock.setFixedTime(NOW)
   await mockApi(page)
   let profile: Record<string, unknown> = { id: 'athlete', updatedAt: 1, raceDistance: 5000, raceTime: 1500, maxHr: 190, restHr: 50 }
   await page.route('**/api/sync', (route) => {
