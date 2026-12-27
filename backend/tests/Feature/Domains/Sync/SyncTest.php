@@ -320,6 +320,21 @@ final class SyncTest extends TestCase
         $this->assertArrayNotHasKey('journey', $this->recordAt($cleared, 'profile.0'));
     }
 
+    public function test_the_runners_of_the_schema_are_stored_with_the_profile_and_checked(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $runners = ['fast' => 'Loper', 'steady' => 'Partner', 'steadyTime' => 1950];
+        $record = ['id' => 'athlete', 'updatedAt' => self::T, 'runners' => $runners];
+        $this->assertEquals($runners, $this->recordAt($this->postJson('/api/sync', ['profile' => [$record]])->assertOk(), 'profile.0')['runners'] ?? null);
+
+        foreach (['x', ['fast' => 'Loper'], ['steadyTime' => 60] + $runners, ['steadyTime' => 'snel'] + $runners] as $wrong) {
+            $this->postJson('/api/sync', ['profile' => [['updatedAt' => self::T + 1, 'runners' => $wrong] + $record]])->assertStatus(400);
+        }
+
+        $cleared = $this->recordAt($this->postJson('/api/sync', ['profile' => [['id' => 'athlete', 'updatedAt' => self::T + 2, 'runners' => null]]])->assertOk(), 'profile.0');
+        $this->assertArrayNotHasKey('runners', $cleared);
+    }
+
     public function test_goals_and_heart_rate_zones_are_stored_with_the_profile_and_checked(): void
     {
         $this->actingAs(User::factory()->create());

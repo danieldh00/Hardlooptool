@@ -5,8 +5,6 @@ import { RouterLink } from 'vue-router'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { CUSTOM_PROGRAM, formatDay, isoDay, plansList } from '@/domain/app-data'
-import * as Workout from '@/domain/workout'
-import EffortBars from '@/studio/EffortBars.vue'
 
 import FollowButton from './FollowButton.vue'
 
@@ -34,7 +32,6 @@ const plan = computed(() => {
       >
         <h3>{{ plan.next.t.name }}</h3>
         <p>{{ plan.next.d === isoDay() ? 'Vandaag' : formatDay(plan.next.d) }}</p>
-        <EffortBars :steps="Workout.flatten(plan.next.t)" />
         <div class="session-actions">
           <RouterLink
             class="round go"

@@ -1,7 +1,8 @@
 import type { FlatStep, Item, Kind, Preset, Step, TargetKey, Training } from './workout'
 
 /**
- * Trainings for two runners of a different level. Every step lasts equally long for both, so the phones stay in step
+ * Running together at a different level. Every training of the Souplesse schemas is one, and so are the older loose duo
+ * trainings (`DUO_SESSIONS`), which are no longer offered. Every step lasts equally long for both, so the phones stay in step
  * without a connection; only what you do in a step differs. The training holds the steps of the fastest runner
  * (`fast`), the other (`steady`) gets their own version of some steps, see `OWN_STEPS`.
  *
@@ -21,13 +22,53 @@ const OUT_AND_BACK = 'Keer om, vlot terug'
 const ALONE_OUT = 'In je eigen tempo heen'
 const ALONE_BACK = 'Keer om, eigen tempo terug'
 
+// The trainings of the Souplesse schemas are stored as one runner does them. When two run together, `STEP_VERSIONS` and
+// `stepsForRole` give the steps below; their labels are in the log of a finished run, so they never change either.
+const WALK_BACK = 'Keer om en wandel terug'
+const JOG_BACK = 'Dribbel terug, dan samen verder'
+const FETCH = 'Keer om naar de ander, dan samen rustig'
+const TOGETHER_EASY = 'Samen rustig, praten lukt'
+
 /** Steps where the other runner does something else. */
 const OWN_STEPS: Record<string, { kind: Kind; label: string }> = {
   [BACK]: { kind: 'easy', label: 'Herstel: wandel en dribbel door' },
   [ALONE_OUT]: { kind: 'cooldown', label: 'Rustig uitlopen' },
   [ALONE_BACK]: { kind: 'walk', label: 'Wandelen of rekken' },
+  [WALK_BACK]: { kind: 'walk', label: 'Herstel: wandel rustig door' },
+  [JOG_BACK]: { kind: 'easy', label: 'Herstel: dribbel rustig door' },
+  [FETCH]: { kind: 'easy', label: TOGETHER_EASY },
 }
-const TURNS: Record<DuoRole, string[]> = { fast: [BACK, OUT_AND_BACK, ALONE_BACK], steady: [OUT_AND_BACK] }
+const TURNS: Record<DuoRole, string[]> = { fast: [BACK, OUT_AND_BACK, ALONE_BACK, WALK_BACK, FETCH], steady: [OUT_AND_BACK] }
+
+/** Stored label of a Souplesse step => what the fastest runner does when running together. */
+const STEP_VERSIONS: Record<string, string> = {
+  'Rustig inlopen': 'Samen inlopen',
+  'Rustig uitlopen': 'Samen uitlopen',
+  'Herstel: eerst wandelen, dan dribbelen': BACK,
+  Wandelen: WALK_BACK,
+  Dribbelen: JOG_BACK,
+  'Rustig lopen': TOGETHER_EASY,
+}
+const INTERVAL = /^Snel & ontspannen \(~(\d+) m\)$/
+const SHORT_BURST = 'Versnelling (geen sprint)'
+const intervalTarget = (meters: number): TargetKey => (meters <= 200 ? 'sp200' : meters <= 400 ? 'sp400' : 'sp800')
+
+/**
+ * A Souplesse step as the fastest runner does it next to the other. Distances go: the step lasts equally long for both, so
+ * they cover a different distance. A quiet part has no target for the fastest: the other sets the pace.
+ */
+function together(step: FlatStep, previous: FlatStep | undefined): FlatStep {
+  const interval = INTERVAL.exec(step.label)?.[1]
+  const { distance: _distance, target, ...rest } = step
+  if (interval) return { ...rest, label: 'Snel & ontspannen, eigen tempo', target: target ?? intervalTarget(Number(interval)) }
+  if (step.label === SHORT_BURST) return { ...rest, target: 'sp200' }
+  // After a fast part there is a gap to close; without one (race day) it is a plain walk.
+  const afterFast = previous?.kind === 'fast' || previous?.label === 'Wandelen'
+  if ((step.label === 'Wandelen' || step.label === 'Dribbelen') && !afterFast) return step
+  if (step.label === 'Rustig lopen' && afterFast) return { ...rest, label: FETCH }
+  const label = STEP_VERSIONS[step.label]
+  return label ? { ...rest, label } : step
+}
 
 const step = (kind: Kind, duration: number, label: string, target?: TargetKey): Step => ({ type: 'step', kind, duration, label, ...(target ? { target } : {}) })
 const repeat = (times: number, ...steps: Step[]): Item => ({ type: 'repeat', times, steps })
@@ -85,16 +126,23 @@ export const DUO_SESSIONS: Preset[] = [
   },
 ]
 
-/** True for a duo training and for an own copy of one. */
-export function isDuo(training: Pick<Training, 'fromPreset'> & { presetId?: string }): boolean {
-  return (training.presetId ?? training.fromPreset ?? '').startsWith(DUO_PREFIX)
-}
+type Origin = Pick<Training, 'fromPreset' | 'planId'> & { presetId?: string }
+
+/** One of the older loose duo trainings, or an own copy of one. */
+export const isLooseDuo = (training: Origin): boolean => (training.presetId ?? training.fromPreset ?? '').startsWith(DUO_PREFIX)
+
+/** True for a training that two run together: all of the Souplesse schemas, the Coach's own plan and the loose ones. */
+export const isDuo = (training: Origin): boolean =>
+  isLooseDuo(training) || /^sp5k2?-/.test(training.presetId ?? training.fromPreset ?? '') || training.planId !== undefined
 
 /** The steps as this runner does them; `turn` marks a turn, which gets its own signal. */
 export function stepsForRole(steps: FlatStep[], role: DuoRole): (FlatStep & { turn?: true })[] {
-  return steps.map((item) => {
+  return steps.map((stored, index) => {
+    const item = together(stored, steps[index - 1])
     const turn = TURNS[role].includes(item.label) ? { turn: true as const } : {}
     const own = role === 'steady' ? OWN_STEPS[item.label] : undefined
+    // The quiet parts go at the pace of this runner.
+    if (role === 'steady' && (item.label === TOGETHER_EASY || item.label === FETCH)) return { ...item, ...own, target: 'easy' }
     if (!own) return { ...item, ...turn }
     const { target: _target, ...rest } = item
     return { ...rest, ...own, ...turn }

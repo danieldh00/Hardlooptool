@@ -11,13 +11,14 @@ import AppIcon from '@/components/ui/AppIcon.vue'
 import MonthGrid, { type MonthEvent } from '@/components/ui/MonthGrid.vue'
 import StatTile from '@/components/ui/StatTile.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
+import RunnerLines from '@/components/RunnerLines.vue'
+import { isDuo } from '@/domain/duo'
 import WatchLink from '@/components/WatchLink.vue'
 import { showToast, syncNow } from '@/composables/useAppState'
 import { useSetting } from '@/composables/useSetting'
 import { minutesText, thisWeek } from '@/composables/useWeek'
 import { currentDay } from '@/composables/useDay'
-import { allRuns, trainedDays, describeTraining, formatDay, missedTrainings, planTraining, shiftPlanning, shiftWeeksNeeded, skipMissed, unplanTraining, upcoming, visiblePrograms } from '@/domain/app-data'
-import { DUO_SESSIONS } from '@/domain/duo'
+import { allRuns, trainedDays, formatDay, missedTrainings, nameParts, planTraining, shiftPlanning, shiftWeeksNeeded, skipMissed, unplanTraining, upcoming, visiblePrograms } from '@/domain/app-data'
 import * as Coach from '@/domain/coach'
 import * as Stats from '@/domain/stats'
 import { Store, track } from '@/domain/storage'
@@ -38,12 +39,20 @@ const all = computed(() => {
   return Store.trainings.all().sort((a, b) => a.name.localeCompare(b.name, 'nl'))
 })
 const showWatch = useSetting('showWatch')
-const own = computed(() => all.value.filter((record) => !record.planId))
+const programs = computed(() => visiblePrograms())
+/** A copy of a schema training is already in the list of that schema. */
+const own = computed(() => all.value.filter((record) => !record.planId && !programs.value.some((program) => program.trainings.some((item) => item.presetId === record.fromPreset))))
 const rows = computed(() =>
   all.value
     .flatMap((record) => upcoming(record).map((day) => ({ day, record })))
     .sort((a, b) => a.day.localeCompare(b.day) || a.record.name.localeCompare(b.record.name, 'nl')),
 )
+/** First what is near; a whole schema at once is too much to look at. */
+const everything = ref(false)
+const shownRows = computed(() => {
+  const soon = rows.value.filter(({ day }) => day <= Stats.addDays(today.value, 13)).length
+  return everything.value ? rows.value : rows.value.slice(0, Math.max(3, soon))
+})
 /** Desktop: the row shown in the detail panel (first row until one is picked). */
 const selectedKey = ref('')
 const rowKey = (day: string, id: string): string => `${id}|${day}`
@@ -66,7 +75,6 @@ const warnings = computed(() => {
   return Coach.warnings({ history: allRuns(), trainings: Store.trainings.all(), today: today.value })
 })
 const week = computed(() => thisWeek())
-const programs = computed(() => visiblePrograms())
 const hasPlace = computed(() => {
   track()
   return Boolean(Store.settings().weatherPlace)
@@ -253,15 +261,6 @@ onMounted(() => void showWeather())
             {{ item.name }}
           </option>
         </optgroup>
-        <optgroup label="Samen lopen">
-          <option
-            v-for="item in DUO_SESSIONS"
-            :key="item.presetId"
-            :value="`preset:${item.presetId}`"
-          >
-            {{ item.name }}
-          </option>
-        </optgroup>
         <optgroup label="Voorbeelden">
           <option
             v-for="item in Workout.PRESETS"
@@ -298,7 +297,7 @@ onMounted(() => void showWeather())
     </SheetPanel>
     <ul class="plan pd-list">
       <li
-        v-for="{ day, record } in rows"
+        v-for="{ day, record } in shownRows"
         :key="rowKey(day, record.id)"
         :class="{ selected: current !== null && rowKey(current.day, current.record.id) === rowKey(day, record.id), 'is-today': day === today }"
         @click="selectedKey = rowKey(day, record.id)"
@@ -309,9 +308,9 @@ onMounted(() => void showWeather())
         </div>
         <div class="plan-info">
           <span class="plan-day">{{ day === today ? 'Vandaag' : formatDay(day) }}{{ record.plannedTimes?.[day] ? `, ${record.plannedTimes[day]}` : '' }}</span>
-          <strong>{{ record.name }}</strong>
+          <strong>{{ nameParts(record.name).where ? nameParts(record.name).what : record.name }}</strong>
           <span class="plan-time small muted">{{ record.plannedTimes?.[day] ?? '' }}</span>
-          <HintText as="span">{{ describeTraining(record) }}</HintText>
+          <HintText as="span">{{ [nameParts(record.name).where, minutesText(Workout.totalDuration(record) / 60)].filter(Boolean).join(', ') }}</HintText>
           <EffortBars :steps="Workout.flatten(record)" />
           <span
             class="plan-weather small"
@@ -336,6 +335,18 @@ onMounted(() => void showWeather())
             <AppIcon name="more" />
           </button>
         </div>
+      </li>
+      <li
+        v-if="shownRows.length < rows.length"
+        class="plan-rest"
+      >
+        <button
+          type="button"
+          class="quiet"
+          @click="everything = true"
+        >
+          Nog {{ rows.length - shownRows.length }} later gepland
+        </button>
       </li>
     </ul>
     <SheetPanel
@@ -382,6 +393,10 @@ onMounted(() => void showWeather())
     >
       <span class="kicker">{{ current.day === today ? 'Vandaag' : formatDay(current.day) }}{{ current.record.plannedTimes?.[current.day] ? `, ${current.record.plannedTimes[current.day]}` : '' }}</span>
       <h2>{{ current.record.name }}</h2>
+      <RunnerLines
+        v-if="isDuo(current.record)"
+        :training="current.record"
+      />
       <EffortBars
         :key="current.record.id"
         :steps="Workout.flatten(current.record)"

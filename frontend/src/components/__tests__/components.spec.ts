@@ -116,14 +116,20 @@ describe('TrainingCard', () => {
 })
 
 describe('ProgramCard and CustomPlanCard', () => {
-  it('renders a programme with progress and copies a training', async () => {
+  it('renders a programme with progress and the trainings of this week', async () => {
     const program = PROGRAMS[0]
     if (!program) throw new Error('no program')
     const wrapper = mount(ProgramCard, { ...options(), props: { program, followed: true } })
     expect(wrapper.text()).toContain(program.name)
-    const copy = wrapper.findAll('button').filter((candidate) => /kopie|bewerk/i.test(candidate.text()))
-    await copy[0]?.trigger('click')
+    expect(wrapper.text()).toContain(`Week 1 van 10`)
+    expect(wrapper.findAll('.schema > .schema-row')).toHaveLength(2)
+    // A planned copy may have been adjusted, so that one opens.
+    const first = program.trainings[0]
+    const copy = Store.trainings.put({ name: 'x', items: first?.items ?? [], fromPreset: first?.presetId })
     await flushPromises()
+    expect(wrapper.find('.schema-row').attributes('href')).toContain(copy.id)
+    wrapper.unmount()
+    Store.trainings.remove(copy.id)
   })
 
   it('renders the custom plan card without a plan', () => {

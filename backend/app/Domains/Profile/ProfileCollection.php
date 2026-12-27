@@ -29,6 +29,7 @@ final class ProfileCollection implements SyncCollection
             'journey' => ['journey', 'json', true],
             'goals' => ['goals', 'json', true],
             'hrZones' => ['hr_zones', 'json', true],
+            'runners' => ['runners', 'json', true],
         ]);
     }
 

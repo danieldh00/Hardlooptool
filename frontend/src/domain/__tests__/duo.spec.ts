@@ -2,9 +2,11 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 import { DUO_SESSIONS, isDuo, sharedStart, stepsForRole } from '../duo'
+import { generatePlan, planToTrainings } from '../coach'
+import { lineFor, roleOf } from '../duo-plan'
 import * as Runner from '../runner'
 import { combinedRuns } from '../stats'
-import { findPreset, flatten, LIMITS, sanitizeTraining, totalDuration } from '../workout'
+import { findPreset, flatten, LIMITS, PROGRAMS, RETIRED_PRESETS, sanitizeTraining, totalDuration, type Preset } from '../workout'
 
 const presets = (JSON.parse(readFileSync('../backend/app/Domains/Strava/presets.json', 'utf8')) as { presets: Record<string, unknown> }).presets
 
@@ -35,6 +37,7 @@ describe('duo trainings', () => {
     expect(isDuo({ fromPreset: 'duo-terug-1' })).toBe(true)
     expect(isDuo({ fromPreset: 'tempo' })).toBe(false)
     expect(isDuo({})).toBe(false)
+    expect(isDuo({ presetId: 'c25k-w1-t1' })).toBe(false)
   })
 
   it('starts on a shared half minute with time to put the phone away', () => {
@@ -48,6 +51,54 @@ describe('duo trainings', () => {
   it('gives a turn its own signal', () => {
     const run = Runner.create({ steps: [{ kind: 'fast', label: 'a', duration: 60 }, { kind: 'easy', label: 'b', duration: 60, turn: true }], trainingId: 'x', name: 'x' })
     expect(Runner.cues(run, run.startedAt).filter((cue) => cue.type === 'turn')).toEqual([{ at: run.startedAt + 60_000, type: 'turn' }])
+  })
+})
+
+describe('the Souplesse schema, run together', () => {
+  const schema = PROGRAMS.find((program) => program.id === 'souplesse5k')?.trainings ?? []
+  const coach = planToTrainings(generatePlan({ goalDistance: 10000, goalDate: '2027-03-28', startDate: '2027-01-04', vdot: 45, planId: 'plan-1' }))
+  const labels = (id: string, role: 'fast' | 'steady') => stepsForRole(flatten(findPreset(id) as Preset), role).slice(1, 5).map((step) => step.label)
+
+  it.each([...schema, ...RETIRED_PRESETS, ...coach])('$name keeps both runners on the same clock', (training) => {
+    expect(isDuo(training)).toBe(true)
+    const steps = flatten(training)
+    const fast = stepsForRole(steps, 'fast')
+    const steady = stepsForRole(steps, 'steady')
+    for (const own of [fast, steady]) {
+      expect(own.map((step) => step.duration)).toEqual(steps.map((step) => step.duration))
+      expect(own.every((step) => step.label.length <= LIMITS.labelLength && step.distance === undefined)).toBe(true)
+      expect(own.filter((step) => step.kind === 'fast' && step.duration >= 30).every((step) => step.target)).toBe(true)
+    }
+    expect(steady.some((step) => step.turn)).toBe(false)
+    // The picture of a finished training makes the other's steps from the log of the fastest.
+    expect(stepsForRole(fast, 'steady').map((step) => step.label)).toEqual(steady.map((step) => step.label))
+  })
+
+  it('sends the fastest back after every fast part', () => {
+    expect(labels('sp5k2-w1-t1', 'fast')).toEqual(['Snel & ontspannen, eigen tempo', 'Keer om, dribbel terug', 'Snel & ontspannen, eigen tempo', 'Keer om, dribbel terug'])
+    expect(labels('sp5k2-w2-t1', 'fast').slice(1, 3)).toEqual(['Keer om en wandel terug', 'Dribbel terug, dan samen verder'])
+    expect(labels('sp5k2-w2-t1', 'steady').slice(1, 3)).toEqual(['Herstel: wandel rustig door', 'Herstel: dribbel rustig door'])
+    expect(labels('sp5k2-w1-t2', 'fast')).toEqual(['Samen rustig, praten lukt', 'Versnelling (geen sprint)', 'Keer om naar de ander, dan samen rustig', 'Versnelling (geen sprint)'])
+  })
+
+  it('leaves the race itself to each runner', () => {
+    const race = coach.at(-1)
+    const steps = stepsForRole(flatten(race ?? { items: [] }), 'fast')
+    expect(steps.some((step) => step.label === 'Wedstrijd')).toBe(true)
+  })
+
+  it('says in one line what each does', () => {
+    const line = (id: string, role: 'fast' | 'steady', vdot: number | null) => lineFor(findPreset(id) as Preset, role, vdot)
+    expect(line('sp5k2-w2-t1', 'fast', null)).toEqual({ does: '6 × 2 min in je eigen tempo', then: 'Daarna terug naar de ander' })
+    expect(line('sp5k2-w2-t1', 'steady', 30).does).toMatch(/^6 × 2 min op \d:\d\d–\d:\d\d \/km$/)
+    expect(line('sp5k2-w1-t2', 'fast', 45)).toEqual({ does: 'Rustig mee met de ander', then: 'Met 3 versnellingen, daarna terug naar de ander' })
+    expect(line('sp5k2-w1-t2', 'steady', 30).does).toMatch(/^Rustig op/)
+    expect(line('sp5k2-w8-t2', 'fast', 45).does).toBe('De hele afstand in je eigen tempo')
+  })
+
+  it('knows whose phone it is by the name of the account', () => {
+    const runners = { fast: 'Loper', steady: 'Partner', steadyTime: null }
+    expect([roleOf('partner ', runners), roleOf('Loper', runners), roleOf('Loper', null), roleOf(undefined, runners)]).toEqual(['steady', 'fast', null, null])
   })
 })
 

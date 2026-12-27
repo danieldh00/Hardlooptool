@@ -178,7 +178,7 @@ async function save(): Promise<void> {
     </div>
     <h2>Stappen</h2>
     <HintText v-if="isDuo(draft)">
-      Dit zijn de stappen van de snelste. Laat de namen van de stappen staan, dan krijgt de ander vanzelf een eigen versie.
+      Laat de namen van de stappen staan. Lopen jullie samen, dan krijgt ieder vanzelf de eigen versie.
     </HintText>
     <div class="items">
       <template

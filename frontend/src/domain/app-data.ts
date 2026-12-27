@@ -45,6 +45,16 @@ export function currentVdot(): number | null {
 /** Own trainings: plan copies of the Coach are not listed under "Mijn trainingen". */
 export const ownTrainings = (): TrainingRecord[] => Store.trainings.all().filter((training) => !training.planId)
 
+/** A planned copy of a schema training: that one shows in the schema and the planning, so the lists stay short. */
+export const isSchemaCopy = (training: Pick<TrainingRecord, 'fromPreset'>): boolean =>
+  Workout.PROGRAMS.some((program) => program.trainings.some((item) => item.presetId === training.fromPreset))
+
+/** "Week 2 – Training 1: 6 × 400 m" is too long to read at a glance: what you do, and apart from that where it belongs. */
+export function nameParts(name: string): { what: string; where: string } {
+  const [, where = '', what = ''] = /^((?:Week \d+ – Training \d+)|(?:.+ wk \d+)): (.+)$/.exec(name) ?? []
+  return what ? { what, where: where.replace(' – T', ', t') } : { what: name.replace(/^Week \d+ – (?=Training \d+$)/, ''), where: '' }
+}
+
 /** Runs from the app plus Strava runs (see `Stats.combinedRuns`). */
 export const allRuns = (): Run[] => Stats.combinedRuns(Store.history.all(), Store.activities.all())
 

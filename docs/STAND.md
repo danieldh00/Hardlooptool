@@ -44,7 +44,7 @@ Bijgewerkt: 2026-12-27.
 | 8j | Nieuwe vormtaal voor de hele app: één letterfamilie, open lijsten met dunne lijnen, geschilderde landschappen, gewone teksten | gemerged (PR 151) |
 | 8k | Route voor een precieze training: stappen op de kaart, snelle stukken op rustige wegen, bewaren bij de training (ADR 0026) | klaar |
 | 8l | De atleet op het Dashboard leeft mee: tempo, houding en gezicht volgen je vorm en je nacht, kleding en landschap het weer | klaar; slaap nog niet met een echt horloge getest |
-| 9c | Samen lopen (ADR 0027): vijf duotrainingen, op twee telefoons gelijk, ieder eigen stappen en tempo | klaar |
+| 9c | Samen lopen (ADR 0027 en 0032): het Souplesse-schema op twee telefoons gelijk, ieder eigen stappen en tempo | klaar |
 | 9d | Trainingen als tab met zoeken, laatste drie op Vandaag; Pas rustiger en onder Meer | klaar |
 
 ## Functies die elders betaald zijn (2026-12-26)
