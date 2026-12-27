@@ -2,16 +2,14 @@
 
 namespace App\Domains\Auth\Console;
 
-use App\Domains\Audit\AuditLog;
+use App\Domains\Auth\AccountCreator;
 use App\Models\User;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rules\Password;
 
 /**
- * Creates an account. Registration is off (ADR 0009), so this server CLI command is the only way in.
+ * Creates an account. Registration is off (ADR 0004); this is the way to the first account. Later ones can also be made in the app.
  */
 final class CreateUserCommand extends Command
 {
@@ -22,7 +20,7 @@ final class CreateUserCommand extends Command
 
     protected $description = 'Maak een account aan; daarna kan de gebruiker inloggen';
 
-    public function handle(AuditLog $audit): int
+    public function handle(AccountCreator $accounts): int
     {
         $email = Str::lower(trim((string) $this->argument('email')));
         $name = trim((string) $this->option('name'));
@@ -31,15 +29,7 @@ final class CreateUserCommand extends Command
             return self::FAILURE;
         }
 
-        // Same password rule as a password change (UpdateUserPassword), plus a valid address.
-        $validator = Validator::make(
-            ['email' => $email, 'name' => $name, 'password' => $password],
-            [
-                'email' => ['required', 'string', 'email:rfc', 'max:255'],
-                'name' => ['required', 'string', 'max:255'],
-                'password' => ['required', 'string', Password::min(12)->max(72)->uncompromised()],
-            ],
-        );
+        $validator = Validator::make(['email' => $email, 'name' => $name, 'password' => $password], AccountCreator::rules());
         if ($validator->fails()) {
             foreach ($validator->errors()->all() as $message) {
                 $this->error($message);
@@ -54,13 +44,7 @@ final class CreateUserCommand extends Command
             return self::FAILURE;
         }
 
-        $user = DB::transaction(function () use ($email, $name, $password, $audit): User {
-            $user = (new User)->forceFill(['name' => $name, 'email' => $email, 'password' => $password]);
-            $user->save();
-            $audit->record('user.created', $user->id, ['via' => 'cli']);
-
-            return $user;
-        });
+        $user = $accounts->create($email, $name, $password, ['via' => 'cli']);
 
         $this->info("Account {$user->email} aangemaakt.");
 
