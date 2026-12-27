@@ -65,6 +65,6 @@ export async function mockApi(page: Page, visitor: Visitor = 'owner'): Promise<M
   const t = Array.from({ length: 180 }, (_, index) => index * 10)
   await page.route('**/api/people/workouts', (route) => route.fulfill({ json: { workouts: [watch] } }))
   await page.route('**/api/people/workouts/*', (route) => route.fulfill({ json: { ...watch, streams: { t, d: t.map((second) => second * 2.34), hr: t.map((second) => Math.round(150 + 18 * Math.sin(second / 90))) } } }))
-  await page.route('**/api/people/feed', (route) => route.fulfill({ json: { active: true, shared: true, lastReceivedAt: new Date().toISOString(), lastResult: '1 training gevonden.' } }))
+  await page.route('**/api/people/feed', (route) => route.fulfill({ json: { active: true, shared: false, receiver: '0193a1c2-7d4e-7f00-8a00-0000000000b2', people: [{ id: '0193a1c2-7d4e-7f00-8a00-0000000000b1', name: 'Jij' }, { id: '0193a1c2-7d4e-7f00-8a00-0000000000b2', name: 'Partner' }], other: { name: 'Partner', shared: true, athlete: 'female', birthYear: 1986 }, senders: [], lastReceivedAt: new Date().toISOString(), lastResult: '1 training gevonden.' } }))
   return state
 }

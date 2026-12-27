@@ -77,8 +77,53 @@ describe('Samen', () => {
 })
 
 describe('Apple Watch settings', () => {
+  const partner = { id: '0193a1c2-7d4e-7f00-8a00-000000000002', name: 'Partner' }
+  const feed = { active: true, shared: false, receiver: owner.id, people: [{ id: owner.id, name: owner.name }, partner], other: null, senders: [], lastReceivedAt: null, lastResult: null }
+
+  async function settings(routes: Routes) {
+    const calls = stubFetch({ 'GET /api/me': [200, owner], ...routes })
+    await refreshSession()
+    const view = mount(WatchSettings, { global: { stubs: { RouterLink: true } } })
+    await flushPromises()
+    return { view, calls }
+  }
+
+  it('sets everything up for the other account from the own one', async () => {
+    const other = { name: 'Partner', shared: true, athlete: null, birthYear: null }
+    const chosen = { ...feed, receiver: partner.id, other }
+    const { view, calls } = await settings({
+      'GET /api/people/feed': [200, feed],
+      'PUT /api/people/feed/receiver': [200, chosen],
+      'PUT /api/people/feed/person': [200, { ...chosen, other: { ...other, athlete: 'female', birthYear: 1986 } }],
+    })
+    expect(view.find('input[type=checkbox]').exists()).toBe(true)
+    await view.find('select[name=receiver]').setValue(partner.id)
+    await flushPromises()
+    expect(calls).toContain('PUT /api/people/feed/receiver')
+    expect(view.text()).toContain('Jij ziet de trainingen van Partner bij Samen.')
+    expect(view.find('input[type=checkbox]').exists()).toBe(false)
+    await view.find('select[name=athlete]').setValue('female')
+    await view.find('input[name=birthYear]').setValue('1986')
+    await view.find('form').trigger('submit')
+    await flushPromises()
+    expect(calls).toContain('PUT /api/people/feed/person')
+  })
+
+  it('leaves nothing technical for who gets the trainings', async () => {
+    const { view } = await settings({ 'GET /api/people/feed': [200, { ...feed, active: false, shared: true, senders: ['Trainer'] }] })
+    expect(view.text()).toContain('Trainer stuurt trainingen van de Apple Watch naar jouw account.')
+    expect(view.find('input[type=checkbox]').exists()).toBe(true)
+    expect(view.find('.watch-steps').exists()).toBe(false)
+    expect(view.find('select').exists()).toBe(false)
+  })
+
+  it('says so when the other person stopped sharing', async () => {
+    const { view } = await settings({ 'GET /api/people/feed': [200, { ...feed, receiver: partner.id, other: { name: 'Partner', shared: false, athlete: 'female', birthYear: 1986 } }] })
+    expect(view.text()).toContain('Partner heeft delen uitgezet')
+  })
+
   it('shows the key once and keeps it on screen when sharing is switched on', async () => {
-    const off = { active: false, shared: false, lastReceivedAt: null, lastResult: null }
+    const off = { ...feed, active: false }
     const calls = stubFetch({
       'GET /api/me': [200, owner],
       'GET /api/people/feed': [200, off],

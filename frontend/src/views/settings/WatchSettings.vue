@@ -1,18 +1,21 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 import { messageOf } from '@/api/errors'
-import { fetchWatchFeed, shareWatchFeed, startWatchFeed, stopWatchFeed, type WatchFeed } from '@/api/people'
+import { chooseWatchReceiver, describeWatchReceiver, fetchWatchFeed, shareWatchFeed, startWatchFeed, stopWatchFeed, type WatchFeed } from '@/api/people'
 import ActionRow from '@/components/ui/ActionRow.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import HintText from '@/components/ui/HintText.vue'
 import ListRow from '@/components/ui/ListRow.vue'
+import SelectField from '@/components/ui/SelectField.vue'
 import { showToast } from '@/composables/useAppState'
 import { ask } from '@/composables/useAsk'
 import { formatDate, formatTime } from '@/domain/app-data'
 import { session } from '@/session'
 
-/** Settings > "Apple Watch": receive the own trainings through Apple's Shortcuts app on the iPhone, and share them or not. */
+import WatchPerson from './WatchPerson.vue'
+
+/** Settings > "Apple Watch": receive trainings through Apple's Shortcuts app on the iPhone, for yourself or another account, and share your own or not. */
 const feed = ref<WatchFeed | null>(null)
 const failed = ref(false)
 const busy = ref(false)
@@ -50,11 +53,17 @@ async function stop(): Promise<void> {
   if (!(await ask({ title: 'Ontvangen uitzetten?', text: 'Trainingen die al binnen zijn blijven staan.', yes: 'Uitzetten', danger: true }))) return
   await change(stopWatchFeed, 'Uitzetten lukte niet')
 }
-async function share(shared: boolean): Promise<void> {
-  const secret = token.value
-  await change(() => shareWatchFeed(shared), 'Wijzigen lukte niet')
+/** The key stays on screen: it is shown only once. */
+async function adjust(action: () => Promise<WatchFeed>, done = ''): Promise<void> {
+  const [secret, before] = [token.value, feed.value]
+  await change(action, 'Wijzigen lukte niet')
   token.value = secret
+  if (done && feed.value !== before) showToast(done)
 }
+
+const receivers = computed(() => (feed.value?.people ?? []).map(({ id, name }) => ({ value: id, label: id === session.user?.id ? `${name} (jij)` : name })))
+/** Someone else set up the Watch for this account: then there is nothing to do here. */
+const arranged = computed(() => Boolean(feed.value?.senders.length) && !feed.value?.active)
 
 async function copy(text: string, done: string): Promise<void> {
   try {
@@ -78,25 +87,56 @@ async function copy(text: string, done: string): Promise<void> {
       Status ophalen…
     </HintText>
     <template v-else>
-      <p>Voor wie de Apple Watch draagt. Na een training stuurt de iPhone waar de Watch bij hoort de route, hartslag en afstand naar dit account. Ze tellen niet mee in de gedeelde cijfers en schema's.</p>
-      <p
-        v-if="feed.lastReceivedAt"
-        class="watch-last"
-      >
-        Laatst ontvangen: {{ formatDate(Date.parse(feed.lastReceivedAt)) }} om {{ formatTime(Date.parse(feed.lastReceivedAt)) }}. {{ feed.lastResult }}
+      <p v-if="arranged">
+        {{ feed.senders.join(' en ') }} stuurt trainingen van de Apple Watch naar jouw account. Je hoeft hier niets voor te doen.
       </p>
-      <p
-        v-else-if="feed.active"
-        class="watch-last"
-      >
-        Staat aan. Er is nog niets ontvangen.
-      </p>
+      <template v-else>
+        <p>Na een training met de Apple Watch stuurt de iPhone waar hij bij hoort de route, hartslag en afstand hierheen. Kies zelf van wie ze zijn. Ze tellen niet mee in de gedeelde cijfers en schema's.</p>
+        <p
+          v-if="feed.lastReceivedAt"
+          class="watch-last"
+        >
+          Laatst ontvangen: {{ formatDate(Date.parse(feed.lastReceivedAt)) }} om {{ formatTime(Date.parse(feed.lastReceivedAt)) }}. {{ feed.lastResult }}
+        </p>
+        <p
+          v-else-if="feed.active"
+          class="watch-last"
+        >
+          Staat aan. Er is nog niets ontvangen.
+        </p>
+        <SelectField
+          v-if="receivers.length > 1"
+          :model-value="feed.receiver"
+          label="De trainingen zijn van"
+          name="receiver"
+          :options="receivers"
+          :disabled="busy"
+          @update:model-value="(id) => adjust(() => chooseWatchReceiver(String(id)))"
+        />
+        <HintText v-if="receivers.length > 1">
+          Geldt voor trainingen die hierna beginnen. De sleutel en de opdracht blijven hetzelfde.
+          <template v-if="feed.other">
+            {{ feed.other.shared ? `Jij ziet de trainingen van ${feed.other.name} bij Samen.` : `${feed.other.name} heeft delen uitgezet, dus jij ziet de trainingen niet.` }}
+          </template>
+        </HintText>
+        <HintText v-else>
+          Zijn de trainingen van iemand anders? Maak dan eerst een account voor diegene bij Meer, Accounts.
+        </HintText>
+      </template>
       <ListRow
+        v-if="!feed.other || feed.shared"
         type="checkbox"
         :model-value="feed.shared"
         label="Mijn trainingen delen"
         hint="Het andere account ziet dan je trainingen, met route, hartslag, geschatte maximale hartslag en een getekende man of vrouw, naast die van zichzelf. Uitzetten kan altijd."
-        @update:model-value="(value) => share(Boolean(value))"
+        @update:model-value="(value) => adjust(() => shareWatchFeed(Boolean(value)))"
+      />
+      <WatchPerson
+        v-if="feed.other"
+        :key="feed.receiver"
+        :person="feed.other"
+        :busy="busy"
+        @save="(details) => adjust(() => describeWatchReceiver(details), 'Opgeslagen')"
       />
       <div
         v-if="token"
@@ -114,55 +154,63 @@ async function copy(text: string, done: string): Promise<void> {
           </AppButton>
         </ActionRow>
       </div>
-      <ActionRow>
-        <AppButton
-          :variant="feed.active ? undefined : 'primary'"
-          :disabled="busy"
-          @click="start"
-        >
-          {{ feed.active ? 'Nieuwe sleutel' : 'Aanzetten' }}
-        </AppButton>
-        <AppButton
-          v-if="feed.active"
-          :disabled="busy"
-          @click="stop"
-        >
-          Uitzetten
-        </AppButton>
-        <AppButton to="/samen">
-          Trainingen bekijken
-        </AppButton>
-      </ActionRow>
+      <AppButton
+        v-if="arranged"
+        to="/samen"
+      >
+        Trainingen bekijken
+      </AppButton>
+      <template v-else>
+        <ActionRow>
+          <AppButton
+            :variant="feed.active ? undefined : 'primary'"
+            :disabled="busy"
+            @click="start"
+          >
+            {{ feed.active ? 'Nieuwe sleutel' : 'Aanzetten' }}
+          </AppButton>
+          <AppButton
+            v-if="feed.active"
+            :disabled="busy"
+            @click="stop"
+          >
+            Uitzetten
+          </AppButton>
+          <AppButton to="/samen">
+            Trainingen bekijken
+          </AppButton>
+        </ActionRow>
 
-      <h2>Eén keer instellen op de iPhone</h2>
-      <ol class="watch-steps">
-        <li>
-          Installeer de gratis app WorkoutGPX. Open hem één keer en geef toegang tot work-outs, routes en hartslag. Hij maakt van een training een bestand met de route.
-          <AppButton
-            size="small"
-            href="https://apps.apple.com/nl/app/workoutgpx/id6743941036"
-          >
-            WorkoutGPX in de App Store
-          </AppButton>
-        </li>
-        <li>Maak in de app Opdrachten een nieuwe opdracht met de naam Watch naar app. Voeg als eerste de taak van WorkoutGPX toe die de laatste training exporteert (<em>Export Latest Workout</em>). Laat het soort training leeg.</li>
-        <li>
-          Voeg <b>Haal inhoud van URL op</b> toe. Vul dit adres in, kies bij Toon meer de methode <b>POST</b> en als aanvraagtekst <b>Formulier</b>.
-          <code class="watch-address">{{ address }}</code>
-          <AppButton
-            size="small"
-            @click="copy(address, 'Adres gekopieerd')"
-          >
-            Adres kopiëren
-          </AppButton>
-        </li>
-        <li>Voeg een veld toe van het soort <b>Tekst</b>: naam <code>token</code>, waarde je sleutel.</li>
-        <li>Voeg een veld toe van het soort <b>Bestand</b>: naam <code>gpx</code>, waarde de uitkomst van WorkoutGPX.</li>
-        <li>Voer de opdracht één keer uit en geef toestemming voor het adres. Hierboven staat daarna wat er is ontvangen. Een training van voor het aanzetten telt niet mee.</li>
-        <li>Maak bij Automatisering een nieuwe: <b>Apple Watch-work-out</b>, willekeurige work-out, bij <b>Einde</b>, <b>Voer direct uit</b>, en laat die de opdracht uitvoeren.</li>
-        <li>Maak er nog een: <b>App</b>, kies een app die je elke dag opent, bij <b>Wordt geopend</b>, <b>Voer direct uit</b>, met dezelfde opdracht. Een vergrendelde iPhone kan Gezondheid niet lezen; dit haalt de laatste training dan alsnog op. Dubbel sturen kan geen kwaad.</li>
-      </ol>
-      <HintText>Neem trainingen op met Apple's eigen app Work-out op de Watch, buiten. Zonder GPS is er geen route en komt de training niet binnen. De namen in Opdrachten kunnen per iOS-versie iets verschillen.</HintText>
+        <h2>Eén keer instellen op de iPhone</h2>
+        <ol class="watch-steps">
+          <li>
+            Installeer de gratis app WorkoutGPX. Open hem één keer en geef toegang tot work-outs, routes en hartslag. Hij maakt van een training een bestand met de route.
+            <AppButton
+              size="small"
+              href="https://apps.apple.com/nl/app/workoutgpx/id6743941036"
+            >
+              WorkoutGPX in de App Store
+            </AppButton>
+          </li>
+          <li>Maak in de app Opdrachten een nieuwe opdracht met de naam Watch naar app. Voeg als eerste de taak van WorkoutGPX toe die de laatste training exporteert (<em>Export Latest Workout</em>). Laat het soort training leeg.</li>
+          <li>
+            Voeg <b>Haal inhoud van URL op</b> toe. Vul dit adres in, kies bij Toon meer de methode <b>POST</b> en als aanvraagtekst <b>Formulier</b>.
+            <code class="watch-address">{{ address }}</code>
+            <AppButton
+              size="small"
+              @click="copy(address, 'Adres gekopieerd')"
+            >
+              Adres kopiëren
+            </AppButton>
+          </li>
+          <li>Voeg een veld toe van het soort <b>Tekst</b>: naam <code>token</code>, waarde je sleutel.</li>
+          <li>Voeg een veld toe van het soort <b>Bestand</b>: naam <code>gpx</code>, waarde de uitkomst van WorkoutGPX.</li>
+          <li>Voer de opdracht één keer uit en geef toestemming voor het adres. Hierboven staat daarna wat er is ontvangen. Een training van voor het aanzetten, of van voor je keuze bij wie ze horen, telt niet mee.</li>
+          <li>Maak bij Automatisering een nieuwe: <b>Apple Watch-work-out</b>, willekeurige work-out, bij <b>Einde</b>, <b>Voer direct uit</b>, en laat die de opdracht uitvoeren.</li>
+          <li>Maak er nog een: <b>App</b>, kies een app die je elke dag opent, bij <b>Wordt geopend</b>, <b>Voer direct uit</b>, met dezelfde opdracht. Een vergrendelde iPhone kan Gezondheid niet lezen; dit haalt de laatste training dan alsnog op. Dubbel sturen kan geen kwaad.</li>
+        </ol>
+        <HintText>Neem trainingen op met Apple's eigen app Work-out op de Watch, buiten. Zonder GPS is er geen route en komt de training niet binnen. De namen in Opdrachten kunnen per iOS-versie iets verschillen.</HintText>
+      </template>
     </template>
   </div>
 </template>

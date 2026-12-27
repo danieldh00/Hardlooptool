@@ -21,7 +21,7 @@ final class ReceiveSamplesController
         $feed = $feeds->authenticate($request->input('token')) ?? throw new AuthenticationException;
         $file = $request->hasFile('gpx') || $request->has('gpx');
         try {
-            [$sent, $nothing] = $file ? [[WorkoutFile::read(self::gpx($request))], 'Route ontvangen, maar die training is van voor het aanzetten.'] : self::samples($request);
+            [$sent, $nothing] = $file ? [[WorkoutFile::read(self::gpx($request))], 'Route ontvangen, maar die training is van voor deze instelling.'] : self::samples($request);
         } catch (UnreadableSamples $e) {
             $feeds->received($feed['userId'], $e->getMessage());
 
@@ -33,7 +33,7 @@ final class ReceiveSamplesController
             static fn (array $workout): bool => $workout['start'] >= $feed['startsAt']->getTimestamp() && $workout['end'] <= now()->getTimestamp() + 300,
         ));
         foreach ($found as $workout) {
-            $workouts->store($feed['userId'], $workout);
+            $workouts->store($feed['receiverId'], $workout);
         }
         $result = match (true) {
             $found === [] => $nothing,

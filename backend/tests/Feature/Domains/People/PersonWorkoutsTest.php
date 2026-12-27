@@ -64,6 +64,8 @@ final class PersonWorkoutsTest extends TestCase
         $this->getJson('/api/people/feed')->assertUnauthorized();
         $this->postJson('/api/people/feed')->assertUnauthorized();
         $this->putJson('/api/people/feed/shared', ['shared' => true])->assertUnauthorized();
+        $this->putJson('/api/people/feed/receiver', ['receiver' => (string) Str::uuid()])->assertUnauthorized();
+        $this->putJson('/api/people/feed/person', ['athlete' => null, 'birthYear' => null])->assertUnauthorized();
         $this->deleteJson('/api/people/feed')->assertUnauthorized();
     }
 
@@ -114,6 +116,83 @@ final class PersonWorkoutsTest extends TestCase
         }
         $this->assertDatabaseCount('person_workouts', 1);
         $this->assertDatabaseHas('person_workouts', ['distance_m' => 4513]);
+    }
+
+    public function test_a_feed_delivers_to_the_chosen_account_which_then_shares(): void
+    {
+        $maker = User::factory()->create(['name' => 'Maker']);
+        $partner = User::factory()->create(['name' => 'Partner']);
+        $this->actingAs($maker)->getJson('/api/people/feed')->assertOk()->assertJsonPath('receiver', $maker->id)->assertJsonPath('other', null)->assertJsonCount(2, 'people')->assertJsonMissingPath('people.0.email');
+        $this->putJson('/api/people/feed/receiver', ['receiver' => $partner->id])->assertOk()->assertJsonPath('receiver', $partner->id)->assertJsonPath('active', false)
+            ->assertJsonPath('other.name', 'Partner')->assertJsonPath('other.shared', true)->assertJsonPath('shared', false);
+        $token = $this->connect($maker);
+        $this->postJson('/api/people/receive', ['token' => $token, ...$this->samples()])->assertOk()->assertJsonPath('workouts', 1);
+        $this->assertDatabaseHas('person_workouts', ['user_id' => $partner->id]);
+
+        $url = '/api/people/workouts/'.$this->onlyId();
+        $this->actingAs($maker)->getJson('/api/people/feed')->assertJsonPath('lastResult', '1 training gevonden.');
+        $this->getJson($url)->assertOk()->assertJsonPath('person', 'Partner')->assertJsonPath('own', false);
+        $this->deleteJson($url)->assertNotFound();
+
+        // The partner sees where it comes from and can stop sharing. Choosing the same person again does not undo that.
+        $this->actingAs($partner)->getJson('/api/people/feed')->assertJsonPath('active', false)->assertJsonPath('senders', ['Maker'])->assertJsonPath('shared', true);
+        $this->getJson('/api/people/workouts')->assertJsonPath('workouts.0.own', true);
+        $this->putJson('/api/people/feed/shared', ['shared' => false])->assertOk();
+        $this->actingAs($maker)->putJson('/api/people/feed/receiver', ['receiver' => $partner->id])->assertOk()->assertJsonPath('other.shared', false);
+        $this->getJson($url)->assertNotFound();
+    }
+
+    public function test_an_own_workout_shows_without_a_feed_of_the_own_account(): void
+    {
+        $maker = User::factory()->create();
+        $partner = User::factory()->create();
+        $this->actingAs($maker)->putJson('/api/people/feed/receiver', ['receiver' => $partner->id])->assertOk();
+        $this->postJson('/api/people/receive', ['token' => $this->connect($maker), ...$this->samples()])->assertOk();
+        DB::table('person_feeds')->where('user_id', $partner->id)->delete();
+        $this->actingAs($partner)->getJson('/api/people/workouts')->assertOk()->assertJsonCount(1, 'workouts');
+    }
+
+    public function test_who_sets_up_the_feed_fills_in_the_details_of_the_other_person(): void
+    {
+        $maker = User::factory()->create(['athlete' => 'male', 'birth_year' => 1980]);
+        $partner = User::factory()->create();
+        $details = ['athlete' => 'female', 'birthYear' => 1986];
+        $this->actingAs($maker)->putJson('/api/people/feed/person', $details)->assertForbidden();
+        $this->putJson('/api/people/feed/receiver', ['receiver' => $partner->id])->assertOk();
+        $this->putJson('/api/people/feed/person', ['athlete' => 'x', 'birthYear' => 1800])->assertUnprocessable()->assertJsonValidationErrors(['athlete', 'birthYear']);
+        $this->putJson('/api/people/feed/person', [])->assertUnprocessable();
+        $this->putJson('/api/people/feed/person', $details)->assertOk()->assertJsonPath('other.athlete', 'female')->assertJsonPath('other.birthYear', 1986);
+        $this->assertDatabaseHas('users', ['id' => $partner->id, 'athlete' => 'female', 'birth_year' => 1986]);
+        $this->assertDatabaseHas('users', ['id' => $maker->id, 'athlete' => 'male', 'birth_year' => 1980]);
+
+        $this->putJson('/api/people/feed/receiver', ['receiver' => $maker->id])->assertOk();
+        $this->putJson('/api/people/feed/person', $details)->assertForbidden();
+    }
+
+    public function test_another_receiver_gets_only_what_is_done_from_then_on_with_the_same_token(): void
+    {
+        $maker = User::factory()->create();
+        $partner = User::factory()->create();
+        $token = $this->connect($maker);
+        $this->postJson('/api/people/receive', ['token' => $token, ...$this->samples()])->assertOk();
+        $this->actingAs($maker)->putJson('/api/people/feed/receiver', ['receiver' => $partner->id])->assertOk();
+        $this->postJson('/api/people/receive', ['token' => $token, ...$this->samples()])->assertOk()->assertJsonPath('workouts', 0);
+        $this->travelTo(CarbonImmutable::parse('2026-12-29T21:00:00+01:00'));
+        // Choosing the same person again changes nothing, so a workout that still has to come in is not lost.
+        $this->putJson('/api/people/feed/receiver', ['receiver' => $partner->id])->assertOk();
+        $this->postJson('/api/people/receive', ['token' => $token, ...$this->samples('2026-12-29T19:00:00+01:00')])->assertOk()->assertJsonPath('workouts', 1);
+        $this->assertSame([$maker->id, $partner->id], DB::table('person_workouts')->orderBy('started_at')->pluck('user_id')->all());
+
+        $this->putJson('/api/people/feed/receiver', ['receiver' => $maker->id])->assertOk()->assertJsonPath('receiver', $maker->id);
+    }
+
+    public function test_the_receiver_has_to_be_an_account(): void
+    {
+        $this->actingAs(User::factory()->create());
+        foreach (['', 'partner', (string) Str::uuid(), ['x']] as $receiver) {
+            $this->putJson('/api/people/feed/receiver', ['receiver' => $receiver])->assertUnprocessable();
+        }
+        $this->assertDatabaseCount('person_feeds', 0);
     }
 
     public function test_what_the_watch_measured_before_the_feed_is_left_out(): void

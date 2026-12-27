@@ -30,6 +30,14 @@ export const personWorkoutSchema = z.extend(workoutSchema, {
 export const watchFeedSchema = z.object({
   active: z.boolean(),
   shared: z.boolean(),
+  /** Account whose trainings this feed delivers. */
+  receiver: z.string(),
+  /** Accounts to choose from. */
+  people: z.array(z.object({ id: z.string(), name: z.string() })),
+  /** Who the receiver is, when that is another account. */
+  other: z.nullable(z.object({ name: z.string(), shared: z.boolean(), athlete: z.nullable(z.enum(['male', 'female'])), birthYear: z.nullable(z.number()) })),
+  /** Others whose feed delivers to this account. */
+  senders: z.array(z.string()),
   lastReceivedAt: z.nullable(z.string()),
   lastResult: z.nullable(z.string()),
   /** Only in the answer to switching on; the server keeps no copy. */
@@ -62,6 +70,15 @@ export function startWatchFeed(client: ApiClient = api): Promise<WatchFeed> {
 
 export function stopWatchFeed(client: ApiClient = api): Promise<WatchFeed> {
   return client.request('/api/people/feed', { method: 'DELETE', schema: watchFeedSchema })
+}
+
+export function chooseWatchReceiver(receiver: string, client: ApiClient = api): Promise<WatchFeed> {
+  return client.request('/api/people/feed/receiver', { method: 'PUT', body: { receiver }, schema: watchFeedSchema })
+}
+
+/** Fills in what the app has to know about the other person this feed delivers to. */
+export function describeWatchReceiver(details: Pick<NonNullable<WatchFeed['other']>, 'athlete' | 'birthYear'>, client: ApiClient = api): Promise<WatchFeed> {
+  return client.request('/api/people/feed/person', { method: 'PUT', body: details, schema: watchFeedSchema })
 }
 
 export function shareWatchFeed(shared: boolean, client: ApiClient = api): Promise<WatchFeed> {

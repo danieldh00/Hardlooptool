@@ -12,6 +12,8 @@ Route::middleware(['auth:sanctum', 'throttle:60,1,people'])->prefix('people')->g
     Route::get('/feed', [FeedController::class, 'status'])->name('people.feed');
     Route::post('/feed', [FeedController::class, 'create'])->name('people.feed.create');
     Route::put('/feed/shared', [FeedController::class, 'share'])->name('people.feed.share');
+    Route::put('/feed/receiver', [FeedController::class, 'receiver'])->name('people.feed.receiver');
+    Route::put('/feed/person', [FeedController::class, 'person'])->name('people.feed.person');
     Route::delete('/feed', [FeedController::class, 'remove'])->name('people.feed.remove');
 });
 
