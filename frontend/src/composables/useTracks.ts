@@ -2,6 +2,7 @@ import { computed, ref, shallowRef } from 'vue'
 
 import { addSegment, fetchSegments, fetchTracks, removeSegment, type SegmentRecord } from '@/api/tracks'
 import { readCache, writeCache } from '@/domain/device-cache'
+import type { LatLon } from '@/domain/routeplan'
 import type { LoggedSession } from '@/domain/sessions'
 import { decodeLine, segmentTimes, shapeOf, type Line, type SegmentTime, type Shape } from '@/domain/tracks'
 
@@ -82,6 +83,16 @@ export const tracked = computed<TrackedSession[]>(() =>
     return [{ session, line: found.line, get shape() { return (found.shape ??= shapeOf(found.line)) } }]
   }),
 )
+
+/** Trainings on foot with a GPS line: only those tell which paths you know. */
+export const onFoot = computed(() => tracked.value.filter(({ session }) => session.sport === 'run' || session.sport === 'walk' || session.sport === 'hike'))
+
+/** The place where most trainings start; null without any GPS line. */
+export const home = computed<LatLon | null>(() => {
+  if (tracked.value.length === 0) return null
+  const middle = (list: number[]): number => list.sort((a, b) => a - b)[list.length >> 1] ?? 0
+  return { lat: middle(tracked.value.map(({ line }) => line.lat[0] ?? 0)), lon: middle(tracked.value.map(({ line }) => line.lon[0] ?? 0)) }
+})
 
 export interface Effort extends SegmentTime {
   session: LoggedSession

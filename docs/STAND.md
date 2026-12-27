@@ -57,6 +57,7 @@ Uitgangspunt: wat bij Strava en vergelijkbare apps achter een abonnement zit, ka
 | 3 | Warmtekaart, vaste rondjes, zelfde route vergelijken, eigen segmenten | deze PR |
 | 4 | Training als 3D-vlucht over luchtfoto's | PR 165 |
 | 5 | Routes met kaart bewaren voor onderweg zonder internet; starten zonder internet (ADR 0030) | PR 166 en 167 |
+| 6 | Ontdek je omgeving: elk pad rond huis dat je liep licht op, met een schuif terug in de tijd, en routes langs paden waar je nooit was | klaar |
 
 ## Trainingen per persoon (2026-12-26)
 

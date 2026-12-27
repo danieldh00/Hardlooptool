@@ -139,6 +139,8 @@ export interface Settings {
   routeStart: { name: string; lat: number; lon: number } | null
   routeWarmKm?: number
   routePrefs: Record<string, unknown> | null
+  /** The preferences for a route along new paths. */
+  routeNewPrefs?: Record<string, unknown>
   runTime?: string
   theme: 'A' | 'B' | 'C'
   /** Moving picture during a training; off saves battery. */

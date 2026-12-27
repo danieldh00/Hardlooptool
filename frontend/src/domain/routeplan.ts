@@ -45,6 +45,8 @@ export interface Edge {
   car: boolean
   key: number
   to: number
+  /** Share of it that was walked before; only when looking for new paths. */
+  known?: number
 }
 
 export interface Graph {
@@ -56,6 +58,8 @@ export interface Graph {
   compLen: number[]
   usableWays: number
   prefs: RoutePrefs
+  /** Nodes on a path that is still new; only when looking for new paths. */
+  fresh?: Uint8Array
 }
 
 export interface RouteStats {
@@ -66,6 +70,8 @@ export interface RouteStats {
   unpaved: number
   busy: number
   overlap: number
+  /** Metres never walked before; only when looking for new paths. */
+  fresh?: number
 }
 
 export interface Segment {
@@ -79,6 +85,8 @@ export interface Route {
   points: LatLon[]
   segments: Segment[]
   doubled: [LatLon, LatLon][]
+  /** The route cut into new and known parts; only when looking for new paths. */
+  news?: { fresh: boolean; points: LatLon[] }[]
 }
 
 export type RouteError = 'netwerk' | 'start' | 'geen'
@@ -177,8 +185,14 @@ function edgeFactor(info: WayInfo, prefs: RoutePrefs): number {
   return f
 }
 
-/** Builds a graph with one node per OSM point; ways share nodes through equal coordinates. */
-export function buildGraph(ways: Way[], prefsIn: Partial<RoutePrefs> = {}): Graph {
+/** How much longer a walked path may seem when looking for new ones. */
+const KNOWN_COST = 2
+
+/**
+ * Builds a graph with one node per OSM point; ways share nodes through equal coordinates. With `known` (the walked share per
+ * segment of a way) the routes look for paths that are still new.
+ */
+export function buildGraph(ways: Way[], prefsIn: Partial<RoutePrefs> = {}, known?: (way: Way) => number[]): Graph {
   const prefs = { ...DEFAULT_PREFS, ...prefsIn }
   const ids = new Map<string, number>()
   const lat: number[] = []
@@ -203,13 +217,15 @@ export function buildGraph(ways: Way[], prefsIn: Partial<RoutePrefs> = {}): Grap
     const factor = edgeFactor(info, prefs)
     if (!Number.isFinite(factor)) continue
     usable++
+    const shares = known?.(way)
     let prev = nodeOf(at(way.geometry, 0))
     for (let i = 1; i < way.geometry.length; i++) {
       const next = nodeOf(at(way.geometry, i))
       if (next === prev) continue
       const len = distance(at(lat, prev), at(lon, prev), at(lat, next), at(lon, next))
       const key = prev < next ? prev * 4194304 + next : next * 4194304 + prev
-      const edge = { len, cost: len * factor, lit: info.lit, paved: info.paved, busy: info.busy, car: CAR_ROADS.has(info.highway), key }
+      const share = shares ? { known: at(shares, i - 1) } : {}
+      const edge = { ...share, len, cost: len * factor * (1 + KNOWN_COST * (share.known ?? 0)), lit: info.lit, paved: info.paved, busy: info.busy, car: CAR_ROADS.has(info.highway), key }
       at(adj, prev).push({ ...edge, to: next })
       at(adj, next).push({ ...edge, to: prev })
       prev = next
@@ -236,7 +252,8 @@ export function buildGraph(ways: Way[], prefsIn: Partial<RoutePrefs> = {}): Grap
     }
     compLen.push(total / 2)
   }
-  return { count: lat.length, lat, lon, adj, comp, compLen, usableWays: usable, prefs }
+  const fresh = known ? { fresh: Uint8Array.from(adj, (edges) => (edges.some((edge) => (edge.known ?? 1) < 0.5) ? 1 : 0)) } : {}
+  return { count: lat.length, lat, lon, adj, comp, compLen, usableWays: usable, prefs, ...fresh }
 }
 
 // ---------- shortest path ----------
@@ -345,12 +362,12 @@ export function mulberry32(seed: number): () => number {
   }
 }
 
-/** Nearest node (in a part that is long enough) to a point. */
-function nearestNode(graph: Graph, point: LatLon, minComponentLength: number): { node: number; distance: number } {
+/** Nearest node (in a part that is long enough, and in `only` if given) to a point. */
+function nearestNode(graph: Graph, point: LatLon, minComponentLength: number, only?: Uint8Array): { node: number; distance: number } {
   let best = -1
   let bestDist = Infinity
   for (let i = 0; i < graph.count; i++) {
-    if (at(graph.compLen, at(graph.comp, i)) < minComponentLength) continue
+    if (at(graph.compLen, at(graph.comp, i)) < minComponentLength || only?.[i] === 0) continue
     const d = distance(point.lat, point.lon, at(graph.lat, i), at(graph.lon, i))
     if (d < bestDist) {
       bestDist = d
@@ -379,15 +396,17 @@ export function pointAt(from: LatLon, bearing: number, meters: number): LatLon {
 }
 
 /** Numbers about a route: distance and share per lighting class. */
-export function routeStats(edges: Pick<Edge, 'len' | 'lit' | 'paved' | 'busy' | 'key'>[]): RouteStats {
+export function routeStats(edges: Pick<Edge, 'len' | 'lit' | 'paved' | 'busy' | 'key' | 'known'>[]): RouteStats {
   let total = 0
   const lit = { yes: 0, assumed: 0, dark: 0 }
   let unpaved = 0
   let busy = 0
   let overlap = 0
+  let fresh: number | null = null
   const seen = new Set<number>()
   for (const e of edges) {
     total += e.len
+    if (e.known !== undefined) fresh = (fresh ?? 0) + (seen.has(e.key) ? 0 : e.len * (1 - e.known))
     lit[e.lit] += e.len
     if (!e.paved) unpaved += e.len
     if (e.busy) busy += e.len
@@ -395,7 +414,7 @@ export function routeStats(edges: Pick<Edge, 'len' | 'lit' | 'paved' | 'busy' | 
     seen.add(e.key)
   }
   const share = (v: number): number => (total ? v / total : 0)
-  return { distance: total, litYes: share(lit.yes), litAssumed: share(lit.assumed), litDark: share(lit.dark), unpaved: share(unpaved), busy: share(busy), overlap: share(overlap) }
+  return { distance: total, litYes: share(lit.yes), litAssumed: share(lit.assumed), litDark: share(lit.dark), unpaved: share(unpaved), busy: share(busy), overlap: share(overlap), ...(fresh === null ? {} : { fresh }) }
 }
 
 /** Highest share a route may walk a piece twice (back and forth, detours). */
@@ -418,8 +437,8 @@ export function tryLoop(graph: Graph, startNode: number, start: LatLon, targetM:
   let radius = targetM / 4
   let best: Loop | null = null
   for (let iter = 0; iter < rounds; iter++) {
-    const p1 = nearestNode(graph, pointAt(start, theta, radius * shapes.f1), minComponent).node
-    const p2 = nearestNode(graph, pointAt(start, theta + shapes.turn, radius * shapes.f2), minComponent).node
+    const p1 = nearestNode(graph, pointAt(start, theta, radius * shapes.f1), minComponent, graph.fresh).node
+    const p2 = nearestNode(graph, pointAt(start, theta + shapes.turn, radius * shapes.f2), minComponent, graph.fresh).node
     if (p1 < 0 || p2 < 0 || p1 === startNode || p2 === startNode || p1 === p2) return best
     const used = new Set<number>()
     const edges: Edge[] = []
@@ -479,6 +498,22 @@ function doubledOf(graph: Graph, nodes: number[], edges: Edge[]): [LatLon, LatLo
   return doubled
 }
 
+/** The route as a series of new and known parts; undefined when nobody asked. */
+function newsOf(graph: Graph, nodes: number[], edges: Edge[]): Route['news'] {
+  if (!graph.fresh) return undefined
+  const news: NonNullable<Route['news']> = []
+  edges.forEach((edge, i) => {
+    const fresh = (edge.known ?? 1) < 0.5
+    let current = news[news.length - 1]
+    if (current?.fresh !== fresh) {
+      current = { fresh, points: [{ lat: at(graph.lat, at(nodes, i)), lon: at(graph.lon, at(nodes, i)) }] }
+      news.push(current)
+    }
+    current.points.push({ lat: at(graph.lat, at(nodes, i + 1)), lon: at(graph.lon, at(nodes, i + 1)) })
+  })
+  return news
+}
+
 export interface Candidate {
   loop: Loop
   stats: RouteStats
@@ -508,8 +543,15 @@ export function findStart(graph: Graph, start: LatLon, targetM: number): LoopSta
   return { node: hit.node, point: { lat: at(graph.lat, hit.node), lon: at(graph.lon, hit.node) }, minComponent }
 }
 
-/** How pleasant a loop is, whatever the training: lower is better. The distance is judged by the caller. */
-export const loopScore = (stats: RouteStats): number => stats.overlap * 3 + stats.litDark * 4 + stats.litAssumed * 0.3 + stats.busy + stats.unpaved * 0.3
+/**
+ * How pleasant a loop is, whatever the training: lower is better. The distance is judged by the caller. When looking for new
+ * paths those count most, and a forest path is no longer a disadvantage unless light was asked for.
+ */
+export function loopScore(stats: RouteStats, prefs?: RoutePrefs): number {
+  if (stats.fresh === undefined) return stats.overlap * 3 + stats.litDark * 4 + stats.litAssumed * 0.3 + stats.busy + stats.unpaved * 0.3
+  const known = stats.distance ? 1 - stats.fresh / stats.distance : 1
+  return known * 4 + stats.overlap * 3 + stats.busy + (prefs?.lit === 'off' ? 0 : stats.litDark * 4 + stats.litAssumed * 0.3)
+}
 
 /** The best candidates that differ enough from each other. */
 export function pickDistinct<T extends Candidate>(candidates: T[], keep: number): T[] {
@@ -527,7 +569,9 @@ export function pickDistinct<T extends Candidate>(candidates: T[], keep: number)
 }
 
 export function toRoute(graph: Graph, c: Candidate): Route {
+  const news = newsOf(graph, c.loop.nodes, c.loop.edges)
   return {
+    ...(news ? { news } : {}),
     stats: c.stats,
     score: c.score,
     points: c.loop.nodes.map((n) => ({ lat: at(graph.lat, n), lon: at(graph.lon, n) })),
@@ -553,7 +597,7 @@ export async function generateLoops(graph: Graph, start: LatLon, km: number, opt
     const loop = tryLoop(graph, from.node, from.point, targetM, theta, shapes, from.minComponent)
     if (loop && loop.off < 0.2) {
       const stats = routeStats(loop.edges)
-      const score = loop.off * 4 + loopScore(stats)
+      const score = loop.off * 4 + loopScore(stats, graph.prefs)
       if (stats.overlap <= MAX_OVERLAP) candidates.push({ loop, stats, score, keys: new Set(loop.edges.map((e) => e.key)) })
     }
     options.onProgress?.((k + 1) / count)

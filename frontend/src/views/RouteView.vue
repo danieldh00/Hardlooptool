@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef } from 'vue'
 import { useRoute } from 'vue-router'
 
-import { type Coverage, describeDiagnose, diagnoseRoads, fetchCoverage, fetchRoadsComplete, startWarm, warmStatus, warmStep, type WarmStatus } from '@/api/roads'
+import { type Coverage, describeDiagnose, diagnoseRoads, fetchCoverage, startWarm, warmStatus, warmStep, type WarmStatus } from '@/api/roads'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import FormField from '@/components/ui/FormField.vue'
@@ -14,7 +14,10 @@ import PageHeader from '@/components/ui/PageHeader.vue'
 import ListRow from '@/components/ui/ListRow.vue'
 import { routeChoices, trainingByRef } from '@/composables/useSessionRoute'
 import { showToast } from '@/composables/useAppState'
+import { loadTracks, onFoot } from '@/composables/useTracks'
+import { loadWays } from '@/composables/useWays'
 import { currentVdot } from '@/domain/app-data'
+import { isOpen, knownShares, walkedGround } from '@/domain/explore'
 import * as RoutePlan from '@/domain/routeplan'
 import * as SessionPlan from '@/domain/session-route'
 import { Store } from '@/domain/storage'
@@ -31,9 +34,11 @@ import { routeState } from '@/views/route/state'
 const state = routeState
 
 const stored = Store.settings()
-const prefs = reactive<RoutePlan.RoutePrefs>({ ...RoutePlan.DEFAULT_PREFS, ...(stored.routePrefs as Partial<RoutePlan.RoutePrefs> | null) })
+const usual = reactive<RoutePlan.RoutePrefs>({ ...RoutePlan.DEFAULT_PREFS, ...(stored.routePrefs as Partial<RoutePlan.RoutePrefs> | null) })
+/** Looking for new paths happens by day and in the woods, so it has its own preferences next to those of an evening run. */
+const exploring = reactive<RoutePlan.RoutePrefs>({ ...RoutePlan.DEFAULT_PREFS, lit: 'off', forestPaths: true, km: usual.km, ...(stored.routeNewPrefs as Partial<RoutePlan.RoutePrefs> | undefined) })
 const startName = ref(stored.routeStart?.name ?? '')
-const km = ref<string | number>(prefs.km)
+const km = ref<string | number>(usual.km)
 const status = ref('')
 /** Preload of a large area around the start into the server cache. */
 const warmKm = ref<string | number>(stored.routeWarmKm ?? 20)
@@ -45,6 +50,9 @@ const warmRadiusKm = computed(() => Math.min(20, Math.max(2, Number(String(warmK
 const sheet = ref(false)
 
 const page = useRoute()
+/** Prefer paths that were never walked. */
+const fresh = ref(page.query.nieuw === '1')
+const prefs = computed(() => (fresh.value ? exploring : usual))
 const asked = typeof page.query.training === 'string' ? page.query.training : ''
 if (asked) state.chosen = asked
 /** The training to make a route for, with the distance of every step; null = only a distance. */
@@ -56,10 +64,16 @@ const plan = computed(() => {
 })
 const choices = computed(() => routeChoices(plan.value ? state.chosen : ''))
 const chosen = computed({ get: () => (plan.value ? state.chosen : ''), set: (value: string) => { state.chosen = value } })
-/** On the map: the steps of the training, or the lighting. */
+/** What the shown route has of new paths, in metres; undefined when they were not asked for. */
+const newMeters = computed(() => route.value?.stats.fresh)
+const NEW_COLORS = { fresh: '#19b36b', known: '#7d8ea3' }
+const newsParts = computed(() => route.value?.news?.map((part) => ({ color: part.fresh ? NEW_COLORS.fresh : NEW_COLORS.known, points: part.points })))
+/** On the map: the steps of the training or the new paths, or the lighting. */
 const showLight = ref(false)
 const box = ref<HTMLElement | null>(null)
 const boxWidth = ref(340)
+const side = ref<HTMLElement | null>(null)
+const sideWidth = ref(340)
 /** Desktop (>= 900 px): the map fills the right-hand column. */
 const desktop = ref(false)
 const canShare = typeof navigator.canShare === 'function'
@@ -72,6 +86,7 @@ const litOptions = [
 
 function measure(): void {
   boxWidth.value = box.value?.clientWidth || 340
+  sideWidth.value = side.value?.clientWidth || 340
   desktop.value = window.innerWidth >= 900
 }
 onMounted(() => {
@@ -81,7 +96,7 @@ onMounted(() => {
   }).catch(() => undefined)
   measure()
   // Coming from a training with a known start point: no need to press the button first.
-  if (asked && plan.value && startName.value && state.session?.ref !== asked) void make(false)
+  if (startName.value && ((asked && plan.value && state.session?.ref !== asked) || (fresh.value && !route.value?.news))) void make(false)
   window.addEventListener('resize', measure)
 })
 onBeforeUnmount(() => {
@@ -124,12 +139,13 @@ const notes = computed(() => {
   const parts = [`${pct(st.overlap)} dubbel gelopen`]
   if (st.unpaved > 0.01) parts.push(`${pct(st.unpaved)} onverhard`)
   if (st.busy > 0.01) parts.push(`${pct(st.busy)} drukke weg`)
+  if (st.fresh !== undefined) return `${parts.join(', ')}. Welke paden open zijn komt uit OpenStreetMap; borden en slagbomen onderweg gaan altijd voor.`
   return `${parts.join(', ')}. Verlichting komt uit OpenStreetMap en ontbreekt soms; loop de eerste keer met daglicht of controleer de route.`
 })
 
 function readPrefs(): RoutePlan.RoutePrefs {
   const value = Number(String(km.value).replace(',', '.'))
-  return { ...prefs, km: Math.min(30, Math.max(2, value || 8)) }
+  return { ...prefs.value, km: Math.min(30, Math.max(2, value || 8)) }
 }
 
 /** Reads which tiles are already loaded around the start (a bit wider than the biggest preload). */
@@ -199,40 +215,6 @@ function here(): void {
     (err) => { showToast(geoMessage(err.code)) },
     { enableHighAccuracy: true, timeout: 15000 },
   )
-}
-
-/** How long the server may take before the browser also asks OpenStreetMap directly (a warm cache answers well within this). */
-const DIRECT_AFTER_MS = 4000
-
-/**
- * Roads from the shared server cache. When the cache is cold (the server answers "still filling"), slow or failing, the browser
- * asks Overpass directly at the same time and the first answer wins; the server keeps filling its cache in the background.
- */
-async function loadWays(start: RoutePlan.LatLon, radius: number): Promise<RoutePlan.Way[]> {
-  let direct: Promise<RoutePlan.Way[]> | null = null
-  let release: () => void = () => undefined
-  const gate = new Promise<RoutePlan.Way[]>((resolve, reject) => {
-    release = () => {
-      direct ??= RoutePlan.fetchAreaDirect(start, radius)
-      direct.then(resolve, reject)
-    }
-  })
-  const timer = window.setTimeout(release, DIRECT_AFTER_MS)
-  const server = fetchRoadsComplete(start.lat, start.lon, radius, (pending) => {
-    status.value = `Wegen ophalen, nog ${String(pending)} gebied${pending === 1 ? '' : 'en'}…`
-    release()
-  }).then((answer) => answer.ways)
-  server.catch(() => {
-    status.value = 'Wegen ophalen via de server lukte niet, direct proberen…'
-    release()
-  })
-  try {
-    return await Promise.any([server, gate])
-  } catch (error) {
-    throw error instanceof AggregateError ? error.errors[error.errors.length - 1] : error
-  } finally {
-    window.clearTimeout(timer)
-  }
 }
 
 let warmTimer: number | undefined
@@ -325,12 +307,24 @@ const MESSAGES: Record<RoutePlan.RouteError, string> = {
   geen: 'Geen passend rondje gevonden. Probeer ruimere voorkeuren, een ander startpunt of een andere afstand.',
 }
 
+const tell = (text: string): void => { status.value = text }
+
+/** Builds the road network with what was walked before on it, and without roads that are not open to everybody. */
+async function freshBuilder(start: RoutePlan.LatLon, radius: number): Promise<(ways: RoutePlan.Way[], prefs: RoutePlan.RoutePrefs) => RoutePlan.Graph> {
+  status.value = 'Kijken waar je al was…'
+  await loadTracks()
+  // The roads come in whole tiles, so some lie outside the circle.
+  const ground = walkedGround(onFoot.value.map(({ line }) => line), start, radius + 4000)
+  return (ways, prefs) => RoutePlan.buildGraph(ways.filter((way) => isOpen(way.tags)), prefs, (way) => knownShares(ground, way))
+}
+
 async function make(again: boolean): Promise<void> {
   if (state.busy) return
   const now = readPrefs()
+  const looking = fresh.value
   const goal = plan.value
   const km = goal ? goal.meters / 1000 : now.km
-  Store.saveSettings({ routePrefs: { ...now } })
+  Store.saveSettings(looking ? { routeNewPrefs: { ...now } } : { routePrefs: { ...now } })
   state.busy = true
   try {
     status.value = 'Startpunt zoeken…'
@@ -341,12 +335,13 @@ async function make(again: boolean): Promise<void> {
     }
     status.value = 'Wegen ophalen uit OpenStreetMap…'
     const radius = Math.min(6000, Math.max(1500, km * 450))
-    const graphKey = JSON.stringify([start.lat, start.lon, Math.round(radius / 500), now.lit, now.forestPaths, now.pavedOnly, now.avoidBusy])
+    const build = looking ? await freshBuilder(start, radius) : RoutePlan.buildGraph
+    const graphKey = JSON.stringify([start.lat, start.lon, Math.round(radius / 500), now.lit, now.forestPaths, now.pavedOnly, now.avoidBusy, looking ? onFoot.value.length : null])
     let ways: RoutePlan.Way[] | null = null
     if (state.graphKey !== graphKey) {
       state.graph = null
-      ways = await loadWays(start, radius)
-      state.graph = RoutePlan.buildGraph(ways, now)
+      ways = await loadWays(start, radius, tell)
+      state.graph = build(ways, now)
       state.graphKey = graphKey
     }
     if (!state.graph) return
@@ -360,8 +355,8 @@ async function make(again: boolean): Promise<void> {
       if (!first.error || now.lit !== 'strict') return { ...first, relaxed: false }
       // No lit loop of this length, no lit road near the start or no connected lit network.
       status.value = 'Geen verlicht rondje vanaf dit startpunt, ruimere zoekopdracht…'
-      const relaxedWays = roads ?? await loadWays(start, radius)
-      const second = await search(RoutePlan.buildGraph(relaxedWays, { ...now, lit: 'prefer' }))
+      const relaxedWays = roads ?? await loadWays(start, radius, tell)
+      const second = await search(build(relaxedWays, { ...now, lit: 'prefer' }))
       return { ...second, relaxed: second.routes.length > 0 }
     }
     let { routes, error, relaxed } = await solve(state.graph, ways)
@@ -369,7 +364,7 @@ async function make(again: boolean): Promise<void> {
       // The server's road data gave no usable network: ask OpenStreetMap directly (own browser cache) before giving up.
       status.value = 'Wegenkaart van de server onbruikbaar, direct bij OpenStreetMap proberen…'
       ways = await RoutePlan.fetchAreaDirect(start, radius)
-      state.graph = RoutePlan.buildGraph(ways, now)
+      state.graph = build(ways, now)
       ;({ routes, error, relaxed } = await solve(state.graph, ways))
     }
     if (relaxed) state.graphKey = ''
@@ -379,7 +374,7 @@ async function make(again: boolean): Promise<void> {
     state.index = 0
     state.view = null
     if (error === 'start') {
-      ways ??= await loadWays(start, radius)
+      ways ??= await loadWays(start, radius, tell)
       const near = RoutePlan.nearestWayDistance(ways, start)
       status.value = near === null
         ? 'Rond dit startpunt zijn geen wegen gevonden. Controleer het adres.'
@@ -446,7 +441,10 @@ async function downloadGpx(share: boolean): Promise<void> {
   <section class="route">
     <PageHeader title="Route" />
     <div class="route-layout">
-    <div class="route-side">
+    <div
+      ref="side"
+      class="route-side"
+    >
     <KeptRoutes />
     <form
       class="route-form"
@@ -506,6 +504,12 @@ async function downloadGpx(share: boolean): Promise<void> {
           step="0.5"
         />
       </div>
+      <ListRow
+        v-model="fresh"
+        type="checkbox"
+        label="Langs nieuwe paden"
+        hint="Zo veel mogelijk waar je nog nooit liep; heeft eigen voorkeuren"
+      />
       <AppButton
         class="route-prefs-open"
         @click="sheet = true"
@@ -544,7 +548,7 @@ async function downloadGpx(share: boolean): Promise<void> {
       :center="warmCenter"
       :radius-km="warmRadiusKm"
       :coverage="coverage"
-      :width="Math.min(boxWidth, 600)"
+      :width="Math.min(sideWidth, 600)"
       :height="240"
     />
     <SheetPanel
@@ -618,23 +622,30 @@ async function downloadGpx(share: boolean): Promise<void> {
           :width="mapWidth"
           :height="mapHeight"
           :big="state.big"
-          :parts="session && !showLight ? sessionParts(session.legs) : undefined"
+          :parts="showLight ? undefined : session ? sessionParts(session.legs) : newsParts"
           :pins="session && !showLight ? sessionPins(session.legs) : undefined"
           @toggle-big="toggleBig"
         />
         <button
-          v-if="session"
+          v-if="session || newsParts"
           type="button"
           class="quiet"
           @click="showLight = !showLight"
         >
-          {{ showLight ? 'Training op de kaart' : 'Verlichting op de kaart' }}
+          {{ showLight ? (session ? 'Training op de kaart' : 'Nieuwe paden op de kaart') : 'Verlichting op de kaart' }}
         </button>
         <SessionLegs
           v-if="session && !showLight"
           :route="session"
           @show="showLeg"
         />
+        <ul
+          v-else-if="newsParts && !showLight"
+          class="route-legend"
+        >
+          <li><i :style="{ background: NEW_COLORS.fresh }" />Nieuw voor jou</li>
+          <li><i :style="{ background: NEW_COLORS.known }" />Al eens geweest</li>
+        </ul>
         <ul
           v-else
           class="route-legend"
@@ -653,10 +664,17 @@ async function downloadGpx(share: boolean): Promise<void> {
             label="afstand"
           />
           <StatTile
+            v-if="newMeters !== undefined"
+            :value="km1(newMeters)"
+            unit="km"
+            label="nieuw voor jou"
+          />
+          <StatTile
             :value="pct(route.stats.litYes + route.stats.litAssumed)"
             :label="`verlicht (${pct(route.stats.litYes)} bevestigd)`"
           />
           <StatTile
+            v-if="newMeters === undefined"
             :value="pct(route.stats.litDark)"
             label="donker"
           />
