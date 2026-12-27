@@ -192,9 +192,9 @@ async function copy(text: string, done: string): Promise<void> {
               WorkoutGPX in de App Store
             </AppButton>
           </li>
-          <li>Maak in de app Opdrachten een nieuwe opdracht met de naam Watch naar app. Voeg als eerste de taak van WorkoutGPX toe die de laatste training exporteert (<em>Export Latest Workout</em>). Laat het soort training leeg.</li>
+          <li>Maak in de app Opdrachten een nieuwe opdracht met de naam Watch naar app. Voeg als eerste de taak van WorkoutGPX toe: <b>Exporteer laatste training van het type</b>. Laat het trainingstype leeg.</li>
           <li>
-            Voeg <b>Haal inhoud van URL op</b> toe. Vul dit adres in, kies bij Toon meer de methode <b>POST</b> en als aanvraagtekst <b>Formulier</b>.
+            Voeg <b>Haal inhoud van URL op</b> toe. Vul dit adres in, kies bij Toon meer de methode <b>POST</b> en zet <b>Vraag om hoofdtekst</b> van JSON op <b>Formulier</b>.
             <code class="watch-address">{{ address }}</code>
             <AppButton
               size="small"
