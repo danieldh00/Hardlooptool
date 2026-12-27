@@ -27,6 +27,20 @@ describe('the running body', () => {
     }
   })
 
+  it('hangs its head when it is tired, and still walks on the ground', () => {
+    const body = makeBody(meta, new ArrayBuffer(0))
+    const fresh: BodyState = { ...state(0), mood: { walk: false, effort: 0.8, slump: 0 } }
+    const tired: BodyState = { ...state(0), mood: { walk: true, effort: 0.2, slump: 1 } }
+    /** How far the face looks up (or down, below zero). */
+    const gaze = (B: BodyState): number => {
+      body.pose(B, 0.2)
+      return (body.bend(B, 3, [0, 0.4, 3])[1] ?? 0) - (body.bend(B, 3, [0, 0.4, 0])[1] ?? 0)
+    }
+    expect(gaze(fresh)).toBeGreaterThan(gaze(tired) + 0.05)
+    body.pose(tired, 0.12)
+    expect(Math.abs(body.bend(tired, 15, [0, -1.02, 0.4])[1] ?? 0)).toBeLessThan(0.04)
+  })
+
   it('puts the planted foot on the ground', () => {
     const body = makeBody(meta, new ArrayBuffer(0))
     const B = state(0)

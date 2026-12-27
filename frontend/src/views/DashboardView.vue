@@ -5,7 +5,9 @@ import { fetchGarminDays, fetchGarminStatus, type GarminDays } from '@/api/garmi
 import { minutesText as time } from '@/composables/useWeek'
 import ListRow from '@/components/ui/ListRow.vue'
 import { currentDay } from '@/composables/useDay'
+import { useOutside } from '@/composables/useOutside'
 import { allRuns, profile } from '@/domain/app-data'
+import { moodOf, moodText, outfitFor, skyOf } from '@/domain/athlete-mood'
 import { formCurve, freshness, muscleLoad, ZONES, type Zone } from '@/domain/condition'
 import { goalProgress } from '@/domain/insight'
 import { average, buildSeries, latest } from '@/domain/garmin'
@@ -52,6 +54,15 @@ const night = computed(() => {
   return last && last.day >= addDays(today.value, -1) ? last : null
 })
 
+/** Hours slept last night and what is usual; with only a few nights known, seven hours. */
+const sleep = computed(() => {
+  const nights = watchData.value?.sleepHours ?? []
+  const hours = nights.find((point) => point.day === today.value)?.value ?? null
+  if (hours === null || hours <= 0) return null
+  const known = nights.filter((point) => point.value !== null && point.day < today.value)
+  return { hours, usual: known.length >= 7 ? average(known) ?? 7 : 7 }
+})
+
 const all = computed<LoggedSession[]>(() => {
   track()
   return sessions(Store.history.all(), Store.activities.all())
@@ -63,7 +74,12 @@ const heart = computed(() => {
 })
 const muscles = computed(() => muscleLoad(all.value, Date.now(), heart.value))
 const curve = computed(() => formCurve(all.value, today.value, 84, heart.value))
-const fresh = computed(() => freshness(curve.value, hrv.value))
+const fresh = computed(() => freshness(curve.value, hrv.value, sleep.value))
+const outside = useOutside()
+const mood = computed(() => moodOf(fresh.value, sleep.value?.hours))
+const outfit = computed(() => outfitFor(outside.value))
+const sky = computed(() => skyOf(outside.value))
+const moodLine = computed(() => moodText(mood.value, fresh.value, outside.value, sleep.value?.hours))
 
 const percent = (value: number): string => `${Math.round(value * 100)}%`
 const spots = computed<BodySpot[]>(() => {
@@ -159,6 +175,9 @@ const hours = (value: number): string => `${Math.floor(Math.round(value * 60) / 
         v-model="selected"
         :spots="spots"
         :heart-rate="restingHr"
+        :mood="mood"
+        :outfit="outfit"
+        :sky="sky"
         @lost="contexts += 1"
       />
       <p
@@ -170,6 +189,12 @@ const hours = (value: number): string => `${Math.floor(Math.round(value * 60) / 
       <div class="dash-story">
         <h1>{{ fresh?.title ?? 'Je lichaam' }}</h1>
         <p>{{ story }}</p>
+        <p
+          v-if="moodLine"
+          class="dash-mood"
+        >
+          {{ moodLine }}
+        </p>
       </div>
     </div>
     <div class="dash-grid">
