@@ -7,7 +7,7 @@ import { KEPT_ZOOM, tileKey } from '@/domain/kept-routes'
 import { type LatLon, mapView, panCenter, type Route, type ViewState, zoomCenter } from '@/domain/routeplan'
 
 /** OSM tile map with the route drawn per lighting class, or per step of a training (`parts`, with numbered `pins`), and one `part` of it highlighted; drag, wheel and buttons change the shown view. */
-const props = defineProps<{ route: Pick<Route, 'points' | 'segments' | 'doubled'>; width: number; height: number; big: boolean; color?: string; mark?: LatLon | null; parts?: { color: string; points: LatLon[] }[] | undefined; pins?: (LatLon & { text: string })[] | undefined; kept?: Record<string, string> | null; part?: LatLon[] }>()
+const props = defineProps<{ route: Pick<Route, 'points' | 'segments' | 'doubled'>; width: number; height: number; big: boolean; color?: string; mark?: LatLon | null; parts?: { color: string; points: LatLon[]; width?: number }[] | undefined; /** People at one moment, with their name beside the dot. The parts are then their own routes. */ runners?: (LatLon & { color: string; text: string; above: boolean })[]; pins?: (LatLon & { text: string })[] | undefined; kept?: Record<string, string> | null; part?: LatLon[] }>()
 const view = defineModel<ViewState | null>('view', { required: true })
 const emit = defineEmits<{ toggleBig: [] }>()
 
@@ -26,11 +26,12 @@ const doubled = computed(() =>
 )
 const path = (points: LatLon[]): string => points.map((point) => { const q = shown.value.project(point); return `${q.x.toFixed(1)},${q.y.toFixed(1)}` }).join(' ')
 const lines = computed(() =>
-  (props.parts ?? props.route.segments.map((segment) => ({ color: props.color ?? COLORS[segment.lit], points: segment.points }))).map((part) => ({ color: part.color, points: path(part.points) })),
+  (props.parts ?? props.route.segments.map((segment) => ({ color: props.color ?? COLORS[segment.lit], width: undefined, points: segment.points }))).map((part) => ({ color: part.color, width: part.width, points: path(part.points) })),
 )
 /** Light step colours need a dark edge to stand out on the light map. */
-const edge = computed(() => (props.parts ? path(props.route.points) : ''))
+const edge = computed(() => (props.parts && !props.runners ? path(props.route.points) : ''))
 const numbers = computed(() => (props.pins ?? []).map((pin) => ({ ...shown.value.project(pin), text: pin.text })))
+const people = computed(() => (props.runners ?? []).map((runner) => ({ ...runner, ...shown.value.project(runner) })))
 const partLine = computed(() => path(props.part ?? []))
 const marked = computed(() => (props.mark ? shown.value.project(props.mark) : null))
 const first = computed(() => shown.value.project(props.route.points[0] ?? { lat: 0, lon: 0 }))
@@ -124,7 +125,7 @@ function wheel(event: WheelEvent): void {
           :key="`l${String(index)}`"
           fill="none"
           :stroke="line.color"
-          :stroke-width="strokeWidth"
+          :stroke-width="line.width ?? strokeWidth"
           stroke-linecap="round"
           stroke-linejoin="round"
           :points="line.points"
@@ -168,6 +169,31 @@ function wheel(event: WheelEvent): void {
             font-weight="700"
             text-anchor="middle"
           >{{ pin.text }}</text>
+        </g>
+        <g
+          v-for="person in people"
+          :key="person.text"
+          class="route-runner"
+        >
+          <circle
+            :cx="person.x.toFixed(1)"
+            :cy="person.y.toFixed(1)"
+            r="9"
+            :fill="person.color"
+            stroke="#fff"
+            stroke-width="3"
+          />
+          <text
+            :x="person.x.toFixed(1)"
+            :y="(person.y + (person.above ? -16 : 28)).toFixed(1)"
+            fill="#0f2036"
+            stroke="#fff"
+            stroke-width="4"
+            paint-order="stroke"
+            font-size="15"
+            font-weight="700"
+            text-anchor="middle"
+          >{{ person.text }}</text>
         </g>
         <circle
           v-if="marked"

@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { messageOf } from '@/api/errors'
 import { fetchPersonWorkout, removePersonWorkout, type PersonWorkoutDetail } from '@/api/people'
 import TogetherChart from '@/components/TogetherChart.vue'
+import TogetherMap from '@/components/TogetherMap.vue'
 import TogetherRepeats from '@/components/TogetherRepeats.vue'
 import type { Moment } from '@/components/TogetherStage.vue'
 import TogetherStimulus from '@/components/TogetherStimulus.vue'
@@ -17,6 +18,7 @@ import { showToast } from '@/composables/useAppState'
 import { saveFile } from '@/composables/saveFile'
 import { ask } from '@/composables/useAsk'
 import { useTogether } from '@/composables/useTogether'
+import { hasRoute } from '@/domain/apart'
 import { formatDate, formatTime, speedText } from '@/domain/app-data'
 import { hasDistance } from '@/domain/sport'
 import { stimulusOf } from '@/domain/stimulus'
@@ -106,6 +108,8 @@ const title = computed(() => {
   if (!mine) return 'Training'
   return other.value ? 'Samen getraind' : mine.own ? 'Jouw training' : `Training van ${mine.person}`
 })
+/** Both routes are there: the map shows the two of them. */
+const both = computed(() => (people.value?.every(hasRoute) ? people.value : null))
 const flying = ref(false)
 const paceText = (pace: number): string => speedText(workout.value?.sport ?? 'run', 1000 / pace)
 
@@ -170,17 +174,6 @@ async function remove(): Promise<void> {
           :end="end"
           :quiet="canRun"
         />
-        <TogetherStimulus
-          :people="stimuli"
-          :duo="steps.length > 0"
-        />
-        <TogetherRepeats
-          v-if="repeats.length > 1"
-          :names="names"
-          :repeats="repeats"
-          @pick="show"
-        />
-        <h2>Totaal</h2>
       </template>
       <TrainingChart
         v-else-if="workout.streams.t.length > 1"
@@ -190,14 +183,24 @@ async function remove(): Promise<void> {
         :pace-text="paceText"
       />
       <template v-if="track">
-        <h2 class="together-heading">{{ workout.own || !other ? 'Route' : `Route van ${workout.person}` }}</h2>
-        <ActivityMap :track="track" />
+        <h2 class="together-heading">{{ both ? 'Op de kaart' : workout.own || !other ? 'Route' : `Route van ${workout.person}` }}</h2>
+        <TogetherMap
+          v-if="both"
+          v-model:at="at"
+          :people="both"
+          :zero="zero"
+          :end="end"
+        />
+        <ActivityMap
+          v-else
+          :track="track"
+        />
         <ActionRow class="together-route">
           <AppButton
             v-if="(workout.distance ?? 0) >= 200"
             @click="flying = true"
           >
-            Vlieg over deze training
+            {{ both ? `Vlieg over de route van ${workout.own ? 'jou' : workout.person}` : 'Vlieg over deze training' }}
           </AppButton>
           <AppButton @click="saveGpx">
             GPX opslaan
@@ -210,6 +213,21 @@ async function remove(): Promise<void> {
           :pace-text="paceText"
           @close="flying = false"
         />
+      </template>
+      <template v-if="people">
+        <TogetherStimulus
+          :people="stimuli"
+          :duo="steps.length > 0"
+        />
+        <TogetherRepeats
+          v-if="repeats.length > 1"
+          :names="names"
+          :repeats="repeats"
+          @pick="show"
+        />
+        <h2 class="together-heading">
+          Totaal
+        </h2>
       </template>
       <table class="together-table">
         <thead v-if="other">
@@ -242,8 +260,8 @@ async function remove(): Promise<void> {
       <HintText v-if="!other">
         In de app staat geen training van dit moment om naast te leggen.
       </HintText>
-      <HintText v-if="people && canRun">
-        Hartslag en tempo zijn gemeten. Hoe ver jullie uit elkaar liepen staat niet in beeld.
+      <HintText v-if="people && canRun && !both">
+        Hoe ver jullie uit elkaar liepen is niet bekend. Daarvoor is van allebei een route nodig.
       </HintText>
       <HintText v-if="!track">Van deze training is geen route binnen. Begin en einde zijn afgeleid uit de hartslagmetingen van de Watch en kunnen een paar minuten afwijken.</HintText>
       <AppButton
