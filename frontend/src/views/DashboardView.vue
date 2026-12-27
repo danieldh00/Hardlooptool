@@ -4,6 +4,7 @@ import { computed, onMounted, ref } from 'vue'
 import { fetchGarminDays, fetchGarminStatus, type GarminDays } from '@/api/garmin'
 import { minutesText as time } from '@/composables/useWeek'
 import ListRow from '@/components/ui/ListRow.vue'
+import { athleteSex } from '@/composables/useAthlete'
 import { currentDay } from '@/composables/useDay'
 import { useOutside } from '@/composables/useOutside'
 import { allRuns, profile } from '@/domain/app-data'
@@ -79,7 +80,7 @@ const outside = useOutside()
 const mood = computed(() => moodOf(fresh.value, sleep.value?.hours))
 const outfit = computed(() => outfitFor(outside.value))
 const sky = computed(() => skyOf(outside.value))
-const moodLine = computed(() => moodText(mood.value, fresh.value, outside.value, sleep.value?.hours))
+const moodLine = computed(() => moodText(mood.value, fresh.value, outside.value, sleep.value?.hours, athleteSex.value))
 
 const percent = (value: number): string => `${Math.round(value * 100)}%`
 const spots = computed<BodySpot[]>(() => {

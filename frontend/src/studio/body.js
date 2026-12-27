@@ -6,7 +6,7 @@ export const TIRED_STRIDE = 1.1
 /* 3D athlete: one skinned mesh (athlete.js) that is a man or a woman, dressed in running kit, with training load glowing through the fabric. */
 export const makeBody = (A, raw) => {
   // the shader tells the parts of the mesh apart by this order
-  const PARTS = ['skin', 'cloth', 'shorts', 'shoe', 'face', 'hairM', 'hairF', 'pony', 'helmet', 'cap', 'sole', 'eye', 'lash', 'pants', 'hat']
+  const PARTS = ['skin', 'cloth', 'shorts', 'shoe', 'face', 'hairM', 'hairF', 'pony', 'helmet', 'cap', 'sole', 'eye', 'lash', 'pants', 'hat', 'visor']
   const NB = 16,
     SC = 0.1
   // small 3x4 matrix helpers, row major
@@ -43,6 +43,7 @@ export const makeBody = (A, raw) => {
   float smax(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return max(a,b)+h*h*k*.25;}
   float hairline(vec3 q){float back=smoothstep(.3,.14,q.z),low=mix(7.12+.4*smoothstep(.45,.95,q.z),6.72,back),fr=1.03-.1*smoothstep(7.75,7.2,q.y);return smax((q.y-7.98+.3*q.x*q.x)*.9,min(fr-q.z,q.y-low),.3);}
   float brim(vec3 q){return 6.98+.8*smoothstep(-.5,1.45,q.z);} // lower edge of the knitted hat, as modelled in hat.py
+  float capRim(vec3 q){return 7.28+.56*smoothstep(-.4,1.45,q.z);} // lower edge of the running cap, as modelled in cap.py
   float rim(vec3 q){return 7.68+.2*smoothstep(.2,1.3,q.z)-.12*smoothstep(.1,-.7,q.z);} // lower edge of the helmet
   // colour on the modelled face: warm cheeks, brows, lips, shadow around the eyes, and short hair where the hairline starts
   vec3 face(vec3 q,vec3 al){
@@ -100,11 +101,17 @@ export const makeBody = (A, raw) => {
     if(top(q)>.14)discard;al=face(q,al);ro=.55;
   }else if(part<7.5){ // hair
     bool pn=part>6.5;if(!pn&&(sex<.5)!=(part<5.5))discard;if(pn&&sex<.5)discard;if(wear>1.5&&wear<2.5)discard;if(!pn&&wear>.5&&wear<1.5&&q.y>rim(c)+.07)discard;
-    if(!pn&&hat>.5&&q.y>brim(c)+.12)discard;
+    if(!pn&&hat>.5&&q.y>(hat>1.5?capRim(c)+.05:brim(c)+.12))discard;
     if(!pn&&hairline(c.xyz*vec3(sign(c.x),1.,1.))<.03*noise(vec2(c.x*40.,c.y*14.+c.z*14.)))discard;
     float u=pn?c.x*5.:atan(c.x,c.y-7.4)*9.;float s=noise(vec2(u*3.,pn?c.y*1.5:c.z*.9))*.6+noise(vec2(u*8.,c.z*2.))*.4;al=hairc*(.8+.7*s);ro=.5;spec=.12;fz=.3*pow(max(0.,1.-abs(N.y-.5)*2.4),3.);if(pn&&c.y<20.1)al=trim;
   }else if(part<8.5){ // helmet
     if(wear<.5||wear>1.5)discard;al=mix(vec3(.93),vec3(.06,.07,.1),max(1.-smoothstep(.02,.05,c.y-rim(c)),smoothstep(.93,.86,length((q-vec3(0.,7.8,.42))/vec3(.93,.98,1.2)))));ro=.35;spec=.5;
+  }else if(part>14.5){ // black running cap: six panels, a button on top, stitches along the bill
+    float bill=smoothstep(1.62,1.66,length(vec2(c.x*1.1,c.z-.0))),a=atan(c.x,c.z-.5),y=c.y-capRim(c);cloth=1.;
+    float seam=(1.-smoothstep(.0,.03,abs(sin(a*3.))*length(c.xz-vec2(0.,.5))*.33))*(1.-bill),band=exp(-pow((y-.2)*40.,2.))*(1.-bill);
+    al=vec3(.017,.019,.023)*(.9+.25*noise(vec2(a*60.,c.y*60.)));al*=1.-.55*max(seam,band);
+    al+=vec3(.012)*bill*(1.-smoothstep(.1,.22,abs(fract((c.z+c.x*c.x*.55)*7.)-.5)))*step(.12,fract(c.x*16.));
+    ro=.72;spec=.22;sh=1.2;
   }else if(part>13.5){ // knitted hat: ribs all around, a folded edge
     float a=atan(c.x,c.z-.52),y=c.y-brim(c),fold=1.-smoothstep(.385,.405,y),rib=abs(sin(a*30.)),row=abs(sin(c.y*46.+rib*1.3));cloth=1.;
     al=hatc*mix(.93,1.12,fold)*(.52+.36*rib+.2*row*rib)*(.94+.12*noise(vec2(a*40.,c.y*40.)));al*=1.-.55*exp(-pow((y-.42)*20.,2.));
@@ -435,8 +442,8 @@ export const makeBody = (A, raw) => {
       gl.uniform1f(U.cd, B.cd || 4.6)
       gl.uniform1f(U.wear, we)
       gl.uniform1f(U.msk, B.msk || 0)
-      const { hat = false, gloves = false, sleeves = false } = B.warm || {}
-      gl.uniform1f(U.hat, hat ? 1 : 0)
+      const { hat = null, gloves = false, sleeves = false } = B.warm || {}
+      gl.uniform1f(U.hat, hat === 'cap' ? 2 : hat ? 1 : 0)
       gl.uniform1f(U.gloves, gloves ? 1 : 0)
       gl.uniform1f(U.sleeves, sleeves ? 1 : 0)
       gl.uniform3fv(U.look, B.look || [0, 0, 0])
@@ -477,7 +484,8 @@ export const makeBody = (A, raw) => {
           pony: !f || swim,
           helmet: we !== 1,
           cap: !swim,
-          hat: !hat,
+          hat: hat !== 'knit',
+          visor: hat !== 'cap',
           lash: swim,
           pants: f || we === 0 || we === 4,
         }

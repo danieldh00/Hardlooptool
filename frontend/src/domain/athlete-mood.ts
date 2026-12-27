@@ -19,6 +19,12 @@ export interface Outfit {
   sleeves: boolean
   tights: boolean
 }
+/** He always runs in his black cap, also in the frost; she wears a knitted hat when it freezes. */
+export function headwear(sex: 'm' | 'f', outfit: Outfit): 'cap' | 'knit' | null {
+  if (sex === 'm') return 'cap'
+  return outfit.hat ? 'knit' : null
+}
+
 export interface Sky {
   /** Clouds in front of the sun, 0..1. */
   cover: number
@@ -82,15 +88,16 @@ const degrees = (value: number): string => `${value < 0 ? 'min ' : ''}${String(M
 const clock = (hours: number): string => `${String(Math.floor(Math.round(hours * 60) / 60))}:${String(Math.round(hours * 60) % 60).padStart(2, '0')}`
 
 /** Why the athlete looks like this, in one or two short sentences; empty when there is nothing to tell. */
-export function moodText(mood: AthleteMood, fresh: Freshness | null, outside: Outside | null, sleep: number | null = null): string {
+export function moodText(mood: AthleteMood, fresh: Freshness | null, outside: Outside | null, sleep: number | null = null, sex: 'm' | 'f' = 'f'): string {
   const lines: string[] = []
   if (sleep !== null && mood.sleepy > 0 && sleep < SHORT_NIGHT) lines.push(`Je sliep maar ${clock(sleep)} uur en dat zie je.`)
   else if (fresh && mood.walk) lines.push('Je atleet is moe en wandelt.')
   else if (fresh && mood.slump > 0.25) lines.push('Je atleet voelt de laatste trainingen nog.')
   else if (fresh && fresh.score >= RESTED) lines.push('Je atleet is uitgerust en loopt vlot.')
   if (outside) {
-    const { hat, gloves, sleeves, tights } = outfitFor(outside)
-    const wear = hat ? 'muts en handschoenen' : gloves ? 'handschoenen en lange tight' : tights ? 'lange tight' : sleeves ? 'lange mouwen' : 'korte broek en shirt'
+    const outfit = outfitFor(outside)
+    const { gloves, sleeves, tights } = outfit
+    const wear = headwear(sex, outfit) === 'knit' ? 'muts en handschoenen' : gloves ? 'handschoenen en lange tight' : tights ? 'lange tight' : sleeves ? 'lange mouwen' : 'korte broek en shirt'
     lines.push(`Het voelt als ${degrees(outside.feels)}: ${wear}.`)
   }
   return lines.join(' ')

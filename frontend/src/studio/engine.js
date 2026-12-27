@@ -566,6 +566,8 @@ function athlete3(c, ox, oy, u, P, w, pal, S) {
   u *= S.size ?? 1
   B.sex = S.sex === 'f' ? 1 : 0
   B.wear = i
+  // He always runs in a black cap; the same rule as `headwear` in domain/athlete-mood.ts.
+  B.warm = i === 0 && S.sex === 'm' ? { hat: 'cap' } : undefined
   B.fist = i !== 2 && i !== 5
   B.t = S.t
   B.ph = S.phase
