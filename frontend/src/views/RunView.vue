@@ -634,7 +634,7 @@ onBeforeUnmount(() => {
       v-if="done.elapsed < 30"
       class="muted small"
     >
-      Korter dan 30 seconden: niet in de geschiedenis gezet.
+      Korter dan 30 seconden: niet bij je trainingen gezet.
     </p>
     <LogForm
       v-if="done.saved"
@@ -650,7 +650,7 @@ onBeforeUnmount(() => {
     </RouterLink>{{ ' ' }}<AppButton
       to="/history"
     >
-      Geschiedenis
+      Trainingen
     </AppButton>
   </div>
 </template>

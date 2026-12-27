@@ -187,7 +187,7 @@ const result = computed(() => {
 })
 /** The way back: the screen this training was opened from. */
 const previous: unknown = (window.history.state as { back?: unknown } | null)?.back
-const origin = typeof previous === 'string' && previous.startsWith('/progress') ? { name: 'Progressie', to: previous } : { name: 'Geschiedenis', to: '/history' }
+const origin = typeof previous === 'string' && previous.startsWith('/progress') ? { name: 'Progressie', to: previous } : { name: 'Trainingen', to: '/history' }
 const efforts = computed(() => {
   if (!isRun.value) return []
   const fromServer = detail.value?.activity?.bestEfforts

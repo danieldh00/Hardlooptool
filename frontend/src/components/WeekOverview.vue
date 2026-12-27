@@ -38,7 +38,11 @@ const comma = (value: number): string => String(value).replace('.', ',')
 
 <template>
   <section class="weeks">
-    <h2>Weekoverzicht</h2>
+    <AlertNote v-if="painAdvice">
+      Je meldt al twee weken pijn. Neem een paar dagen rust of train rustiger, en ga bij aanhoudende klachten naar een fysiotherapeut.
+    </AlertNote>
+    <details class="more">
+      <summary>Weekoverzicht</summary>
     <p
       v-if="streak >= 2"
       class="streak"
@@ -68,8 +72,6 @@ const comma = (value: number): string => String(value).replace('.', ',')
       {{ chosen.runs }} {{ runs ? 'loopje' : 'training' }}{{ chosen.runs === 1 ? '' : runs ? 's' : 'en' }}{{ chosen.km ? `, ${comma(chosen.km)} km` : '' }}{{ chosen.planned && (runs || !sport) ? `, ${String(chosen.plannedDone)} van ${String(chosen.planned)} gepland gedaan` : '' }}{{ chosen.avgRpe ? `, zwaarte ${comma(chosen.avgRpe)}` : '' }}{{ chosen.pain ? `, ${String(chosen.pain)}× pijn` : '' }}
     </p>
     <LoadLine v-if="runs" />
-    <AlertNote v-if="painAdvice">
-      Je meldt al twee weken pijn. Neem een paar dagen rust of train rustiger, en ga bij aanhoudende klachten naar een fysiotherapeut.
-    </AlertNote>
+    </details>
   </section>
 </template>
