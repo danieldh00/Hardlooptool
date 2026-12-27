@@ -10,12 +10,14 @@ export interface HeathView {
   /** Metres run so far. */
   run: number
 }
-interface Mood {
+export interface Mood {
   sky: [string, string, string]
   sun: string
   ridges: [string, string, string]
   mist: string
   clouds: number
+  /** Strength of the low sun, 1 = clear sky. */
+  glow?: number
   far: { bark: string; bark2: string; leaf: string[] }
   near: { bark: string; bark2: string; leaf: string[] }
   grass: string[]
@@ -29,6 +31,25 @@ export const EVENING: Mood = {
   far: { bark: '#43605f', bark2: '#4a6865', leaf: ['#3a5a5c', '#4a6d6a', '#66847a'] },
   near: { bark: '#1e2f33', bark2: '#5d4838', leaf: ['#143235', '#1f4644', '#3d6857'] },
   grass: ['#173a36', '#24504a', '#4f7254'],
+}
+/** The same evening with hoar frost, and with snow on the ground. */
+export const FROST: Mood = {
+  ...EVENING,
+  sky: ['#10243c', '#2f5f88', '#dcb693'],
+  ridges: ['#5b7f92', '#4f7684', '#46697a'],
+  mist: '#8aa7b3',
+  far: { bark: '#4f6b70', bark2: '#58757b', leaf: ['#4a6b72', '#64858a', '#9db7bb'] },
+  near: { bark: '#22343a', bark2: '#5f5047', leaf: ['#1d3f45', '#3f676c', '#a5c0c4'] },
+  grass: ['#3a5f68', '#6d919a', '#c3d6da'],
+}
+export const SNOW: Mood = {
+  ...EVENING,
+  sky: ['#14273f', '#3d6788', '#d8bfa8'],
+  ridges: ['#8ba6b8', '#a7bfcd', '#c3d5df'],
+  mist: '#dbe6ec',
+  far: { bark: '#566e78', bark2: '#5f7782', leaf: ['#4c6a75', '#8aa5b0', '#dce8ee'] },
+  near: { bark: '#26363e', bark2: '#5d5049', leaf: ['#20424a', '#7e9ca6', '#eef5f8'] },
+  grass: ['#7f9caa', '#b9ced9', '#e8f1f5'],
 }
 export const MORNING: Mood = {
   sky: ['#26496b', '#6d95ab', '#e3d6b8'],
@@ -66,7 +87,7 @@ export function drawHeath(c: CanvasRenderingContext2D, view: HeathView, mood: Mo
   c.fillRect(0, 0, width, foot)
   const sun = { x: width * 0.72, y: foot - metre * 0.95 }
   const glow = c.createRadialGradient(sun.x, sun.y, 0, sun.x, sun.y, metre * 1.9)
-  for (const [at, alpha] of [[0, 0.95], [0.07, 0.75], [0.13, 0.36], [0.45, 0.12], [1, 0]] as const) glow.addColorStop(at, `rgba(${mood.sun},${String(alpha)})`)
+  for (const [at, alpha] of [[0, 0.95], [0.07, 0.75], [0.13, 0.36], [0.45, 0.12], [1, 0]] as const) glow.addColorStop(at, `rgba(${mood.sun},${String(alpha * (mood.glow ?? 1))})`)
   c.fillStyle = glow
   c.fillRect(0, 0, width, foot)
   row(view, 2.2, 0.01, 4, (x, chance) => {

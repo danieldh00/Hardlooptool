@@ -53,3 +53,13 @@ Het half realistische gezicht viel af. Hoofd, haar, helm en badmuts zijn nu eige
 - Ja/nee-vragen lopen via `ask()` (`composables/useAsk.ts`) in een eigen venster met de handeling op de knop; het
   venster van de browser blijft alleen als terugval. Een ander scherm openen telt als nee.
 - De stapkleuren in `KINDS` wijken af van de oude app; de vergelijkingstest met de oude code kijkt daarom niet naar kleur.
+
+## Aanvulling 2026-12-27: de atleet leeft mee
+
+- Op het Dashboard volgen tempo, houding en gezicht het vormcijfer (`domain/athlete-mood.ts`). Onder de 28, de grens van "Neem
+  een rustdag", wandelt de atleet. Een korte nacht volgens het horloge telt mee in het vormcijfer en geeft zware oogleden. Zonder
+  horloge werkt alles op de trainingen alleen.
+- Kleding en landschap volgen het weer van dit moment (Open-Meteo), met dezelfde grenzen als het kledingadvies bij Plan. De
+  plaats is die bij Weer, anders het startpunt van de routeplanner, anders de start van de laatste training met GPS. Er gaat een
+  op twee decimalen afgeronde plaats naar buiten. Zonder weer loopt de atleet in korte broek.
+- De muts is een eigen vorm in `athlete.bin`, op dezelfde plek als de helm. Mouwen, tight en handschoenen tekent de shader.

@@ -19,7 +19,15 @@ export interface BodyState {
   ph: number
   /** Hands closed (or relaxed, see `init`) instead of flat. */
   fist?: boolean
-  /** Colours of shirt, shorts, shoes and shoe accent. */
+  /** 0 = shirt and shorts; 6 = long running tights. Other values belong to the other sports (engine.js). */
+  wear?: number
+  /** Warm clothes on top of that. */
+  warm?: { hat: boolean; gloves: boolean; sleeves: boolean }
+  /** How the body moves: walking or running, effort 0..1, and how much torso and head hang (0..1). */
+  mood?: { walk: boolean; effort: number; slump: number }
+  /** The face: heavy eyelids 0..1, corners of the mouth -1..1, red cheeks and nose 0..1. */
+  look?: [number, number, number]
+  /** Colours of shirt, shorts, shoes, shoe accent and hat (gloves are a much darker shade of the hat). */
   kit?: string[]
   /** Linear colours of the key light, the light from behind and the surroundings. */
   light?: Record<'k' | 'r' | 'a', [number, number, number]>
@@ -36,4 +44,6 @@ export interface Body {
   /** Colours (0..255) and strength (0..1) of the glow per zone: head, shoulders, heart, core, thighs, calves. */
   draw: (canvas: HTMLCanvasElement, state: BodyState, colors: [number, number, number][], load: number[]) => void
 }
+/** Metres per stride of the tired walk. */
+export const TIRED_STRIDE: number
 export function makeBody(meta: BodyMeta, mesh: ArrayBuffer): Body

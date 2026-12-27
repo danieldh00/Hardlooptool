@@ -35,8 +35,17 @@ export async function mockApi(page: Page, visitor: Visitor = 'owner'): Promise<M
     state.visitor = 'guest'
     return route.fulfill({ status: 204 })
   })
+  await page.route('**/api/accounts', (route) =>
+    route.request().method() === 'POST'
+      ? route.fulfill({ status: 201, json: { id: '0193a1c2-7d4e-7f00-8a00-000000000002', name: 'Partner', email: 'partner@example.com' } })
+      : route.fulfill({ json: { accounts: [{ id: owner.id, name: owner.name, email: owner.email }] } }),
+  )
   await page.route('**/api/tracks*', (route) => route.fulfill({ json: { tracks: [], next: 0, more: false } }))
   await page.route('**/api/segments', (route) => route.fulfill({ json: { segments: [] } }))
+  // The weather of this moment (Dashboard): a day with frost. Other weather requests are left to the tests.
+  await page.route(/api\.open-meteo\.com\/v1\/forecast\?.*current=/, (route) =>
+    route.fulfill({ json: { current: { temperature_2m: -2.2, apparent_temperature: -5.4, weather_code: 73, wind_speed_10m: 12, snow_depth: 0.04 } } }),
+  )
   await page.route('**/api/garmin/status', (route) => route.fulfill({ json: { configured: true, expiresOn: null, daysLeft: null } }))
   await page.route('**/api/garmin/days*', (route) => {
     const to = new Date()

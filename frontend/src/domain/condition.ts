@@ -83,11 +83,13 @@ export interface Freshness {
 }
 
 /** One number for today: 60 is balance, higher is rested, lower is tired. Null without enough training to compare with. */
-export function freshness(curve: FormDay[], body?: { hrv: number; usualHrv: number } | null): Freshness | null {
+export function freshness(curve: FormDay[], body?: { hrv: number; usualHrv: number } | null, sleep?: { hours: number; usual: number } | null): Freshness | null {
   const last = curve[curve.length - 1]
   if (!last || last.fitness < 4) return null
   let score = 60 + (55 * (last.fitness - last.fatigue)) / Math.max(last.fitness, 15)
   if (body && body.usualHrv > 0) score += Math.max(-12, Math.min(12, (body.hrv / body.usualHrv - 1) * 80))
+  // Each hour less sleep than usual costs four points; a long night gives a little back.
+  if (sleep) score += Math.max(-12, Math.min(4, (sleep.hours - sleep.usual) * 4))
   score = Math.round(Math.max(5, Math.min(99, score)))
   const title = score >= 75 ? 'Klaar voor tempo' : score >= 48 ? 'Klaar voor een gewone training' : score >= 28 ? 'Houd het rustig' : 'Neem een rustdag'
   return { score, title }
