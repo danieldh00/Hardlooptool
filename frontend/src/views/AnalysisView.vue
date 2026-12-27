@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import PageHeader from '@/components/ui/PageHeader.vue'
+import TogetherLink from '@/components/TogetherLink.vue'
 import TrainingChart from '@/components/TrainingChart.vue'
 import TrainingEffort from '@/components/TrainingEffort.vue'
 import StatTile from '@/components/ui/StatTile.vue'
@@ -324,6 +325,10 @@ const tiles = computed(() => {
         :label="tile.label"
       />
     </div>
+    <TogetherLink
+      v-if="activity"
+      :run="run"
+    />
     <AppCard
       v-if="sets.length"
       title="Sets"

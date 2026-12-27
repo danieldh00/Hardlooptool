@@ -1,6 +1,6 @@
 # Stand van zaken
 
-Bijgewerkt: 2026-12-26.
+Bijgewerkt: 2026-12-27.
 
 ## Omzetting naar Laravel en Vue (ADR 0002)
 
@@ -62,6 +62,7 @@ Uitgangspunt: wat bij Strava en vergelijkbare apps achter een abonnement zit, ka
 | Deel | Inhoud | Stand |
 |---|---|---|
 | 1 | Trainingen uit een Apple Watch via de app Opdrachten, per account met deelschakelaar, scherm Samen (ADR 0028) | klaar; nog niet met een echte Watch getest |
+| 2 | Samen in beeld: beide lopers met eigen tempo en hartslag, prikkel per persoon, hartslag per vlot stuk (ADR 0031) | klaar; nog niet met echte toestellen getest |
 
 ## Audit van de hele app (2026-12-25)
 

@@ -103,7 +103,7 @@ async function copy(text: string, done: string): Promise<void> {
         type="checkbox"
         :model-value="feed.shared"
         label="Mijn trainingen delen"
-        hint="Het andere account ziet dan je trainingen, met hartslag, naast die van zichzelf. Uitzetten kan altijd."
+        hint="Het andere account ziet dan je trainingen, met hartslag en geschatte maximale hartslag, naast die van zichzelf. Uitzetten kan altijd."
         @update:model-value="(value) => share(Boolean(value))"
       />
       <div

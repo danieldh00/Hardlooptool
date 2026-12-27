@@ -17,6 +17,9 @@ final class PersonWorkouts
 {
     private const LIST_LIMIT = 500;
 
+    /** Beats per minute; the real maximum differs some ten beats from the estimate for most people. */
+    private const MAX_ABOVE_ESTIMATE = 20;
+
     private const COLUMNS = ['person_workouts.id', 'person_workouts.user_id', 'users.name as person', 'sport', 'started_at', 'ended_at', 'distance_m', 'avg_hr', 'max_hr'];
 
     /**
@@ -65,18 +68,49 @@ final class PersonWorkouts
     }
 
     /**
-     * One workout with its series, or null when unknown, removed or not shared.
+     * One workout with its series and what is needed to draw and judge it, or null when unknown, removed or not shared.
      *
      * @return array<string, mixed>|null
      */
     public function find(string $viewerId, string $id): ?array
     {
-        $row = $this->visible($viewerId)->where('person_workouts.id', $id)->first([...self::COLUMNS, 'streams']);
-        if ($row === null) {
+        $row = $this->visible($viewerId)->where('person_workouts.id', $id)->first([...self::COLUMNS, 'streams', 'users.athlete', 'users.birth_year']);
+        if ($row === null || ! is_string($row->user_id)) {
             return null;
         }
 
-        return [...self::present($row, $viewerId), 'streams' => is_string($row->streams) ? json_decode($row->streams, true) : null];
+        return [
+            ...self::present($row, $viewerId),
+            'athlete' => $row->athlete,
+            'otherAthlete' => self::otherAthlete($row->user_id),
+            'heartMax' => self::heartMax($row->user_id, is_int($row->birth_year) ? $row->birth_year : null),
+            'streams' => is_string($row->streams) ? json_decode($row->streams, true) : null,
+        ];
+    }
+
+    /**
+     * The maximum heart rate to judge a workout with: estimated from the age (Tanaka 2001: 208 - 0.7 x age), or the highest one
+     * measured when that is higher. Far above the estimate is a watch that lost the pulse. Null without a year of birth: the
+     * highest of a few calm workouts would make every workout look hard.
+     */
+    private static function heartMax(string $userId, ?int $birthYear): ?int
+    {
+        if ($birthYear === null) {
+            return null;
+        }
+        $estimate = (int) round(208 - 0.7 * (now()->year - $birthYear));
+        $highest = DB::table('person_workouts')->where('user_id', $userId)->whereNull('hidden_at')->where('max_hr', '<=', $estimate + self::MAX_ABOVE_ESTIMATE)->max('max_hr');
+
+        return max($estimate, is_int($highest) ? $highest : 0);
+    }
+
+    /** Man or woman for the drawing of the one who trained along, which is only known when there is exactly one other account. */
+    private static function otherAthlete(string $userId): ?string
+    {
+        $others = DB::table('users')->where('id', '!=', $userId)->limit(2)->pluck('athlete');
+        $athlete = $others->count() === 1 ? $others->first() : null;
+
+        return is_string($athlete) ? $athlete : null;
     }
 
     /** Removes an own workout; false when it is not there or belongs to someone else. */
