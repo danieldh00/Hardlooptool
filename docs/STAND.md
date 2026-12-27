@@ -46,6 +46,7 @@ Bijgewerkt: 2026-12-27.
 | 8l | De atleet op het Dashboard leeft mee: tempo, houding en gezicht volgen je vorm en je nacht, kleding en landschap het weer | klaar; slaap nog niet met een echt horloge getest |
 | 9c | Samen lopen (ADR 0027): vijf duotrainingen, op twee telefoons gelijk, ieder eigen stappen en tempo | klaar |
 | 9d | Trainingen als tab met zoeken, laatste drie op Vandaag; Pas rustiger en onder Meer | klaar |
+| 9e | Eigen getekende icoontjes in de balk onderin | klaar |
 
 ## Functies die elders betaald zijn (2026-12-26)
 
