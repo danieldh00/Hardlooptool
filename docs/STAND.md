@@ -66,6 +66,12 @@ Uitgangspunt: wat bij Strava en vergelijkbare apps achter een abonnement zit, ka
 | 1b | Route, hoogte en hartslag van de Watch via WorkoutGPX: kaart, vlucht en GPX-bestand | klaar; nog niet met een echte Watch getest |
 | 2 | Samen in beeld: beide lopers met eigen tempo en hartslag, prikkel per persoon, hartslag per vlot stuk (ADR 0031) | klaar; nog niet met echte toestellen getest |
 
+## Accounts (2026-12-27)
+
+| Deel | Inhoud | Stand |
+|---|---|---|
+| 1 | Account voor een ander aanmaken in de app, bij Meer > Accounts (ADR 0004) | klaar |
+
 ## Audit van de hele app (2026-12-25)
 
 | Deel | Inhoud | Stand |
