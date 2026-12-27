@@ -64,6 +64,12 @@ Uitgangspunt: wat bij Strava en vergelijkbare apps achter een abonnement zit, ka
 |---|---|---|
 | 1 | Trainingen uit een Apple Watch via de app Opdrachten, per account met deelschakelaar, scherm Samen (ADR 0028) | klaar; nog niet met een echte Watch getest |
 
+## Accounts (2026-12-27)
+
+| Deel | Inhoud | Stand |
+|---|---|---|
+| 1 | Account voor een ander aanmaken in de app, bij Meer > Accounts (ADR 0004) | klaar |
+
 ## Audit van de hele app (2026-12-25)
 
 | Deel | Inhoud | Stand |
