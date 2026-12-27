@@ -20,6 +20,8 @@ test('Pas shows the last measured session when newer ones have no steps', async 
   await expect(page.locator('.stride-main strong')).toHaveText('164')
   await expect(page.locator('.stride-outdated')).toContainText('26 jun 2021')
   await expect(page.getByRole('button', { name: 'Zo liep je toen' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Duurloop/ })).toBeHidden()
+  await page.getByText('Meer over je pas').click()
   await expect(page.getByRole('button', { name: /Duurloop/ })).toBeVisible()
   expect(new Set(asked)).toEqual(new Set(['/api/activities/strava-10/detail']))
 })

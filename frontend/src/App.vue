@@ -25,7 +25,7 @@ const tabs = [
   { to: '/', label: 'Vandaag', name: 'home' },
   { to: '/dashboard', label: 'Dashboard', name: 'dashboard' },
   { to: '/plan', label: 'Plan', name: 'plan' },
-  { to: '/pas', label: 'Pas', name: 'pas' },
+  { to: '/history', label: 'Trainingen', name: 'history' },
   { to: '/jaar', label: 'Jaar', name: 'jaar' },
   { to: '/settings', label: 'Meer', name: 'settings' },
 ] as const
@@ -33,8 +33,9 @@ const tabs = [
 /** The first path segment decides the active tab (`/edit/x` belongs to no tab, like the legacy app). */
 const section = computed(() => (typeof route.name === 'string' ? route.name : ''))
 
-/** Screens behind Meer light up that tab; the editor and a running training belong to none. */
-const tab = computed(() => (tabs.some((item) => item.name === section.value) || ['edit', 'run', ''].includes(section.value) ? section.value : section.value === 'week' ? 'plan' : 'settings'))
+/** Screens that belong to another tab than Meer; the editor and a running training belong to none. */
+const PARENTS: Record<string, string> = { week: 'plan', analyse: 'history', log: 'history', 'log-new': 'history', edit: '', run: '' }
+const tab = computed(() => (tabs.some((item) => item.name === section.value) ? section.value : PARENTS[section.value] ?? (section.value === '' ? '' : 'settings')))
 
 /** Screens that start with a full-bleed scene: the top bar lies over it. */
 const stage = computed(() => ['home', 'dashboard', 'pas', 'jaar', 'login'].includes(section.value))

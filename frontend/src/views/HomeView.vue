@@ -7,6 +7,7 @@ import StatTile from '@/components/ui/StatTile.vue'
 import TodayStage from '@/components/TodayStage.vue'
 import CustomPlanCard from '@/components/CustomPlanCard.vue'
 import GoalCard from '@/components/GoalCard.vue'
+import RecentWorkouts from '@/components/RecentWorkouts.vue'
 import ProgramCard from '@/components/ProgramCard.vue'
 import TrainingCard from '@/components/TrainingCard.vue'
 import { activeProgramId, allRuns, CUSTOM_PROGRAM, isoDay, ownTrainings, plansList, profile } from '@/domain/app-data'
@@ -67,6 +68,7 @@ function hide(which: 'showSchemas' | 'showTrainings'): void {
       {{ week.ahead ? `Nog ${minutesText(week.ahead)} gepland.` : '' }}
     </p>
   </section>
+  <RecentWorkouts />
   <div class="home-tiles">
     <StatTile
       v-for="tile in tiles"
