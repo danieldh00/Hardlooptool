@@ -30,7 +30,9 @@ const everyTraining = [...workout.PRESETS, ...workout.PROGRAMS.flatMap((p) => p.
 describe('workout', () => {
   it('has identical presets, programs and retired presets', () => {
     expect(workout.PRESETS).toEqual(oldWorkout.PRESETS)
-    expect(workout.PROGRAMS).toEqual(oldWorkout.PROGRAMS)
+    // Only the explanation of the Souplesse schema is new: two run it together (ADR 0032).
+    const programs = (list: { id: string; description: string }[]): object[] => list.map((program) => ({ ...program, description: program.id === 'souplesse5k' ? '' : program.description }))
+    expect(programs(workout.PROGRAMS)).toEqual(programs(oldWorkout.PROGRAMS))
     expect(workout.RETIRED_PRESETS).toEqual(oldWorkout.RETIRED_PRESETS)
     // The new style has its own colours (ADR 0024); everything else about the kinds is unchanged.
     const plain = (kinds: Record<string, object>): object => Object.fromEntries(Object.entries(kinds).map(([kind, info]) => [kind, { ...info, color: '' }]))

@@ -9,12 +9,11 @@ import CustomPlanCard from '@/components/CustomPlanCard.vue'
 import GoalCard from '@/components/GoalCard.vue'
 import ProgramCard from '@/components/ProgramCard.vue'
 import TrainingCard from '@/components/TrainingCard.vue'
-import { activeProgramId, allRuns, CUSTOM_PROGRAM, isoDay, ownTrainings, plansList, profile } from '@/domain/app-data'
+import { activeProgramId, allRuns, CUSTOM_PROGRAM, isoDay, isSchemaCopy, ownTrainings, plansList, profile } from '@/domain/app-data'
 import { showToast } from '@/composables/useAppState'
 import { useSetting } from '@/composables/useSetting'
 import { minutesText, thisWeek } from '@/composables/useWeek'
 import * as Coach from '@/domain/coach'
-import { DUO_SESSIONS } from '@/domain/duo'
 import { prediction } from '@/domain/progress'
 import { formatDuration } from '@/domain/workout'
 import * as Stats from '@/domain/stats'
@@ -22,7 +21,7 @@ import { track } from '@/domain/storage'
 import { PRESETS, PROGRAMS } from '@/domain/workout'
 
 /** "Vandaag": the scene with the training of today, the week, the goal, the followed schema and the own trainings. */
-const trainings = computed(() => ownTrainings().sort((a, b) => a.name.localeCompare(b.name, 'nl')))
+const trainings = computed(() => ownTrainings().filter((training) => !isSchemaCopy(training)).sort((a, b) => a.name.localeCompare(b.name, 'nl')))
 const followed = computed(() => activeProgramId())
 const followedProgram = computed(() => PROGRAMS.find((program) => program.id === followed.value))
 const showCustomOther = computed(() => plansList().length > 0 && followed.value !== CUSTOM_PROGRAM)
@@ -76,17 +75,6 @@ function hide(which: 'showSchemas' | 'showTrainings'): void {
     />
   </div>
   <GoalCard />
-  <section>
-    <details class="more">
-      <summary>Samen lopen, ieder op eigen niveau</summary>
-      <TrainingCard
-        v-for="session in DUO_SESSIONS"
-        :key="session.presetId"
-        :training="session"
-        preset
-      />
-    </details>
-  </section>
   <div class="home-cols">
     <div
       v-if="showSchemas && followed"

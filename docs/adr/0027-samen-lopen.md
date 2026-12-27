@@ -1,6 +1,6 @@
 # ADR 0027: samen lopen op verschillend niveau
 
-- Status: aangenomen
+- Status: aangenomen, deels vervangen door ADR 0032 (losse duotrainingen, tempo van de rustigste loper)
 - Datum: 2026-12-26
 - Aanleiding: Daniël wil samen blijven trainen met iemand die rustiger loopt; beiden moeten een goede prikkel krijgen.
 

@@ -2,7 +2,10 @@
 import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 
+import RunnerLines from '@/components/RunnerLines.vue'
 import { choicesFor, sportOfToday } from '@/composables/useToday'
+import { nameParts } from '@/domain/app-data'
+import { isDuo } from '@/domain/duo'
 import type { SportKind } from '@/domain/sport'
 import { Store, track } from '@/domain/storage'
 import { flatten, formatDuration, totalDuration } from '@/domain/workout'
@@ -26,6 +29,12 @@ const title = computed(() => SPORTS.find((item) => item.id === sport.value)?.nam
 const choices = computed(() => choicesFor(sport.value))
 const choice = computed(() => choices.value[turn.value % Math.max(1, choices.value.length)])
 const steps = computed(() => (choice.value ? flatten(choice.value.training) : []))
+const heading = computed(() => {
+  const name = choice.value?.training.name ?? ''
+  const { what, where } = nameParts(name)
+  // Without a week in front of it the name stays as it is: "Week 1 – Training 1" says nothing without the week.
+  return { above: [choice.value?.label, where.toLocaleLowerCase('nl')].filter(Boolean).join(', '), title: where ? what : name }
+})
 </script>
 
 <template>
@@ -39,8 +48,8 @@ const steps = computed(() => (choice.value ? flatten(choice.value.training) : []
       v-if="choice"
       class="today-plan"
     >
-      <span class="today-label">{{ choice.label }}</span>
-      <h2>{{ choice.training.name }}</h2>
+      <span class="today-label">{{ heading.above }}</span>
+      <h2>{{ heading.title }}</h2>
       <p>
         {{ formatDuration(totalDuration(choice.training)) }}
         <button
@@ -51,7 +60,13 @@ const steps = computed(() => (choice.value ? flatten(choice.value.training) : []
           Andere training
         </button>
       </p>
+      <RunnerLines
+        v-if="isDuo(choice.training)"
+        :training="choice.training"
+        short
+      />
       <EffortBars
+        v-else
         :key="choice.ref"
         :steps="steps"
       />

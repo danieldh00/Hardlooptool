@@ -6,14 +6,15 @@ import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch } from 'vue
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import ChipTag from '@/components/ui/ChipTag.vue'
-import FormField from '@/components/ui/FormField.vue'
 import HintText from '@/components/ui/HintText.vue'
 import AppButton from '@/components/ui/AppButton.vue'
+import RunnerLines from '@/components/RunnerLines.vue'
 import LogForm from '@/components/LogForm.vue'
 import { storedRoute } from '@/composables/useSessionRoute'
 import { showToast, syncNow } from '@/composables/useAppState'
+import { duoRole, runnerNames, runners, runnerVdot } from '@/composables/useRunners'
 import { useSetting } from '@/composables/useSetting'
-import { currentVdot, kindInfo, presetTrainingId, READY, summaryChips, targetText } from '@/domain/app-data'
+import { copyPreset, kindInfo, presetTrainingId, READY, summaryChips, targetText } from '@/domain/app-data'
 import * as Audio from '@/domain/audio'
 import { isDuo, sharedStart, stepsForRole } from '@/domain/duo'
 import { finishReplacedRun, finishRun } from '@/domain/finish-run'
@@ -53,21 +54,15 @@ const settings = Store.settings()
 // ---- duo training ----
 
 const duo = computed(() => training.value !== null && isDuo(training.value))
-const duoRole = useSetting('duoRole')
-const duoRaceTime = useSetting('duoRaceTime')
-const raceText = ref(duoRaceTime.value ? Workout.formatDuration(duoRaceTime.value) : '')
-const raceError = ref('')
-/** The time of the steady runner stays on this phone; empty is fine, a nonsense time is not. */
-function saveRaceTime(): boolean {
-  const text = raceText.value.trim()
-  const seconds = text ? Workout.parseDuration(text) : null
-  const valid = seconds === null || (seconds >= 12 * 60 && seconds <= 75 * 60)
-  raceError.value = valid ? '' : 'Vul een tijd in als 32:30'
-  if (valid) duoRaceTime.value = seconds
-  return valid
-}
+/** A choice made on this phone goes before the account that is signed in. */
+const chosenRole = useSetting('duoRole')
+/** Only for this start: the next training is together again. */
+const alone = ref(false)
+const together = computed(() => duo.value && !alone.value)
 /** The profile holds the race of the fastest runner, so the other trains on their own time. */
-const vdot = computed(() => (state.value?.duo === 'steady' ? (duoRaceTime.value ? Zones.vdotFromRace(5000, duoRaceTime.value) : null) : currentVdot()))
+const vdot = computed(() => runnerVdot(state.value?.duo ?? 'fast'))
+
+const TOGETHER_READY = 'Samen klaar voor de start'
 
 let timer: ReturnType<typeof setInterval> | undefined
 let wakeLock: WakeLockSentinel | null = null
@@ -94,20 +89,28 @@ const prestart = computed(() => {
   const current = training.value
   if (!current) return null
   const flat = Workout.flatten(current)
-  const steps = duo.value && duoRole.value ? stepsForRole(flat, duoRole.value) : flat
+  const steps = together.value && duoRole.value ? stepsForRole(flat, duoRole.value) : flat
   const ref = decodeURIComponent(String(route.params.id))
-  return { steps, chips: summaryChips(current), ref, route: storedRoute(ref, current), canHaveRoute: canHaveRoute(current, vdot.value) }
+  const presetId = ref.startsWith('preset:') ? ref.slice(7) : ''
+  return { steps, presetId, chips: summaryChips(current), ref, route: storedRoute(ref, current), canHaveRoute: canHaveRoute(current, vdot.value) }
 })
+
+/** Copies an example or schema training to an own, editable one. */
+async function adjust(presetId: string): Promise<void> {
+  const id = copyPreset(presetId)
+  if (id === null) return
+  void syncNow()
+  await router.push(`/edit/${id}`)
+}
 
 function go(): void {
   const current = training.value
   if (!current) return
-  const role = duo.value ? duoRole.value : null
-  if (duo.value && !role) {
+  const role = together.value ? duoRole.value : null
+  if (together.value && !role) {
     showToast('Kies eerst wie jij bent')
     return
   }
-  if (role === 'steady' && !saveRaceTime()) return
   Audio.unlock(settings)
   // Another training was still running: what was done goes into the history first.
   const replaced = Store.activeRun()
@@ -116,12 +119,14 @@ function go(): void {
   const steps: RunStep[] = role ? stepsForRole(flat, role) : flat
   if (role) {
     const now = Date.now()
-    steps.unshift({ kind: 'ready', label: 'Samen klaar voor de start', duration: (sharedStart(now) - now) / 1000 })
+    steps.unshift({ kind: 'ready', label: TOGETHER_READY, duration: (sharedStart(now) - now) / 1000 })
   } else if (settings.leadIn > 0) steps.unshift({ kind: 'ready', label: READY.label, duration: settings.leadIn })
   // A planned copy of an example/programme counts in the history as the example itself, so programme progress counts.
   const trainingId = current.fromPreset ? presetTrainingId(current.fromPreset) : (current.id ?? '')
   const kind = sportOf(current)
-  Store.saveActiveRun(Runner.create({ steps, trainingId, name: current.name, ...(kind === 'run' ? {} : { sport: kind }), ...(role ? { duo: role } : {}) }))
+  // Totals and records are those of the fastest, so what the other does alone stays out of them too.
+  const logged = role ?? (duo.value && duoRole.value === 'steady' ? 'steady' : null)
+  Store.saveActiveRun(Runner.create({ steps, trainingId, name: current.name, ...(kind === 'run' ? {} : { sport: kind }), ...(logged ? { duo: logged } : {}) }))
   void router.push('/run/active')
 }
 
@@ -146,7 +151,7 @@ const current = computed(() => {
   const target = step.target ? targetText(step.target, vdot.value) : ''
   return {
     label: step.label,
-    rep: step.rep ? `Ronde ${String(step.rep)} van ${String(step.reps)}` : step.kind === 'ready' && run.duo ? startText(run) : '',
+    rep: step.rep ? `Ronde ${String(step.rep)} van ${String(step.reps)}` : step.kind === 'ready' && step.label === TOGETHER_READY ? startText(run) : '',
     target: target || '',
     time: Workout.formatDuration(Math.ceil(pos.stepRemainingMs / 1000)),
     next: next ? { color: kindInfo(next.kind).color, label: next.label, duration: Workout.formatDuration(next.duration) } : null,
@@ -401,15 +406,36 @@ onBeforeUnmount(() => {
     />
     <h2>{{ training.name }}</h2>
     <EffortBars :steps="prestart.steps" />
-    <div class="chips">
+    <RunnerLines
+      v-if="together"
+      :training="training"
+    />
+    <div
+      v-else
+      class="chips"
+    >
       <ChipTag
         v-for="chip in prestart.chips"
         :key="chip.kind"
-       
       ><i :style="{ background: chip.color }" />{{ chip.label }} {{ chip.duration }}</ChipTag>
     </div>
+    <details
+      v-if="duo && training.notes"
+      class="more"
+    >
+      <summary>Uitleg</summary>
+      <p class="prestart-notes">
+        {{ training.notes }}
+      </p>
+      <p
+        v-if="together"
+        class="prestart-notes"
+      >
+        Na een vlot stuk keert de snelste om en gaat terug naar de ander, die rustig doorloopt. Daarna gaan jullie samen verder. Elke stap duurt voor jullie allebei even lang. Pauzeert een van jullie, pauzeer dan allebei.
+      </p>
+    </details>
     <p
-      v-if="training.notes"
+      v-else-if="training.notes"
       class="prestart-notes"
     >
       {{ training.notes }}
@@ -427,42 +453,27 @@ onBeforeUnmount(() => {
       {{ prestart.route ? 'Andere route maken' : 'Route maken voor deze training' }}
     </AppButton>
     <section
-      v-if="duo"
+      v-if="together"
       class="duo-start"
     >
-      <h3>Wie ben jij?</h3>
+      <h3>{{ runners ? 'Deze telefoon is van' : 'Wie ben jij?' }}</h3>
       <div class="stride-switch">
         <button
+          v-for="role in (['fast', 'steady'] as const)"
+          :key="role"
           type="button"
-          :aria-pressed="duoRole === 'fast'"
-          @click="duoRole = 'fast'"
+          :aria-pressed="duoRole === role"
+          @click="chosenRole = role"
         >
-          Ik ben de snelste
-        </button>
-        <button
-          type="button"
-          :aria-pressed="duoRole === 'steady'"
-          @click="duoRole = 'steady'"
-        >
-          Ik loop rustiger
+          {{ runnerNames[role] }}
         </button>
       </div>
-      <FormField
-        v-if="duoRole === 'steady'"
-        v-model="raceText"
-        label="Jouw tijd op 5 km (mag leeg)"
-        name="duoRaceTime"
-        inputmode="text"
-        placeholder="32:30"
-        :error="raceError"
-        @change="saveRaceTime"
-      />
-      <HintText v-if="duoRole === 'steady'">
-        Daarmee hoor en zie je je eigen tempo. De tijd blijft op deze telefoon.
+      <HintText v-if="!runners">
+        <RouterLink to="/settings/samen">
+          Vul in wie er meeloopt
+        </RouterLink>, dan kiest elke telefoon dit zelf en ziet ieder het eigen tempo.
       </HintText>
-      <p>
-        Open deze training op allebei de telefoons en tik tegelijk op Samen starten. Jullie beginnen op dezelfde halve minuut. Pauzeert een van jullie, pauzeer dan allebei.
-      </p>
+      <HintText>Open de training op allebei de telefoons en tik samen op start.</HintText>
     </section>
     <AppButton
       variant="primary" class="huge"
@@ -470,13 +481,28 @@ onBeforeUnmount(() => {
       data-layout-ignore
       @click="go"
     >
-      {{ duo ? 'Samen starten' : 'Start' }}
+      {{ together ? 'Samen starten' : 'Start' }}
     </AppButton>
+    <button
+      v-if="duo"
+      type="button"
+      class="quiet"
+      @click="alone = !alone"
+    >
+      {{ alone ? 'Toch samen lopen' : 'Vandaag loop ik alleen' }}
+    </button>
     <HintText>
       {{ settings.audioMode === 'background'
         ? 'De piepjes gaan door met het scherm uit. Muziek van een andere app stopt dan.'
         : 'Laat het scherm aan. De piepjes klinken over je muziek heen.' }}
     </HintText>
+    <AppButton
+      v-if="prestart.presetId"
+      class="wide-btn"
+      @click="adjust(prestart.presetId)"
+    >
+      Kopiëren en aanpassen
+    </AppButton>
     <AppButton
       to="/"
     >
