@@ -19,6 +19,7 @@ const route = useRoute()
 /** Each sub page loads on its own, so the list itself does not wait for twelve forms. */
 const loaders = {
   AccountSettings: () => import('./settings/AccountSettings.vue'),
+  AccountsSettings: () => import('./settings/AccountsSettings.vue'),
   AgendaSettings: () => import('./settings/AgendaSettings.vue'),
   AthleteSettings: () => import('./settings/AthleteSettings.vue'),
   DisplaySettings: () => import('./settings/DisplaySettings.vue'),
@@ -33,6 +34,7 @@ const loaders = {
   WeatherSettings: () => import('./settings/WeatherSettings.vue'),
 }
 const AccountSettings = defineAsyncComponent(loaders.AccountSettings)
+const AccountsSettings = defineAsyncComponent(loaders.AccountsSettings)
 const AgendaSettings = defineAsyncComponent(loaders.AgendaSettings)
 const AthleteSettings = defineAsyncComponent(loaders.AthleteSettings)
 const DisplaySettings = defineAsyncComponent(loaders.DisplaySettings)
@@ -72,6 +74,7 @@ const pages = computed<Record<string, Page>>(() => ({
   health: { title: 'Apple Health', group: 'Koppelingen', hint: 'oude trainingen inlezen', component: HealthSettings },
   meldingen: { title: 'Meldingen', group: 'Planning', hint: 'op dit toestel', component: PushSettings },
   agenda: { title: 'Agenda', group: 'Planning', hint: 'Microsoft 365, iCal', component: AgendaSettings },
+  accounts: { title: 'Accounts', group: 'Account', hint: 'iemand toevoegen', component: AccountsSettings },
   account: { title: 'Wachtwoord en API-toegang', group: 'Account', hint: '', component: AccountSettings, note: true },
   versie: { title: 'Versie en updates', group: 'Account', hint: '', component: VersionSettings, note: true },
   export: { title: 'Excel-export', group: 'Account', hint: '', component: ExportSettings, note: true },
