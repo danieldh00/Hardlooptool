@@ -163,13 +163,16 @@ final class PersonWorkoutsTest extends TestCase
     public function test_a_workout_comes_with_what_is_needed_to_draw_and_judge_it(): void
     {
         $partner = User::factory()->create(['athlete' => 'female', 'birth_year' => null]);
-        User::factory()->create(['athlete' => 'male', 'birth_year' => 1990]);
+        $other = User::factory()->create(['athlete' => 'male', 'birth_year' => 1990]);
         $token = $this->connect($partner);
         $this->postJson('/api/people/receive', ['token' => $token, ...$this->samples()])->assertOk();
         $url = '/api/people/workouts/'.$this->onlyId();
 
-        $this->actingAs($partner)->getJson($url)->assertOk()->assertJsonPath('athlete', 'female')->assertJsonPath('otherAthlete', 'male')
+        $this->actingAs($partner)->getJson($url)->assertOk()->assertJsonPath('athlete', 'female')->assertJsonPath('otherAthlete', null)
             ->assertJsonPath('heartMax', null)->assertJsonMissingPath('birth_year')->assertJsonMissingPath('birthYear');
+
+        $this->actingAs($other)->putJson('/api/people/feed/shared', ['shared' => true])->assertOk();
+        $this->actingAs($partner)->getJson($url)->assertJsonPath('otherAthlete', 'male');
 
         $partner->forceFill(['birth_year' => 1986])->save();
         $this->getJson($url)->assertJsonPath('heartMax', 180);

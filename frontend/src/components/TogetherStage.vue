@@ -35,13 +35,21 @@ function toggle(): void {
 
 const pair = createPair()
 let stop: (() => void) | undefined
+/** On the clock, not per frame: the training must also pass in the same time on a slow device. */
+let shown = 0
+function play(): void {
+  const now = performance.now()
+  // A page that was hidden continues where it was.
+  const passed = Math.min(1, (now - shown) / 1000)
+  shown = now
+  if (!playing.value) return
+  at.value = Math.min(props.end, at.value + (passed * Math.max(props.end, PLAY_SECONDS)) / PLAY_SECONDS)
+  if (at.value >= props.end) playing.value = false
+}
 onMounted(() => {
   void loadFigure()
   stop = runLoop((dt, quality, still) => {
-    if (playing.value) {
-      at.value = Math.min(props.end, at.value + (dt * Math.max(props.end, PLAY_SECONDS)) / PLAY_SECONDS)
-      if (at.value >= props.end) playing.value = false
-    }
+    play()
     const view = canvas.value
     if (!view) return
     const place = view.getBoundingClientRect()
