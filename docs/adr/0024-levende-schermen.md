@@ -37,6 +37,7 @@ Het half realistische gezicht viel af. Hoofd, haar, helm en badmuts zijn nu eige
 
 - Lengte, beenlengte, geboortejaar en gewicht staan bij het account (`users.height_cm`, `inseam_cm`, `birth_year`,
   `weight_kg`), net als man of vrouw. Alles mag leeg blijven. Max- en rusthartslag blijven in het profiel van de Coach.
+  Man of vrouw en geboortejaar mag ook invullen wie voor dit account de Apple Watch koppelt (ADR 0028).
 - De tekenmotor rekent in lichaamseenheden waarin elk been even lang is; `studio/stature.ts` vertaalt dat naar meters.
   Alleen op Pas en bij de meetlat is de schaal echt; in de landschappen volgen alleen de verhoudingen.
 - De grens voor een lage cadans schuift mee met de lengte (Burns e.a. 2019, half gewogen omdat het om 20 toplopers gaat).

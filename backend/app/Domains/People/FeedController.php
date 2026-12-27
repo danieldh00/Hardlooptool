@@ -6,7 +6,10 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
-/** The feed of the signed-in account. Always the own account: receiving or sharing someone's workouts takes that person's login. */
+/**
+ * The feed of the signed-in account. Its workouts may go to another account, and whoever sets that up arranges everything for that
+ * person too: sharing goes on, and the year of birth can be filled in.
+ */
 final class FeedController
 {
     public function __construct(private readonly PersonFeeds $feeds) {}
@@ -28,6 +31,22 @@ final class FeedController
         $request->validate(['shared' => ['required', 'boolean']]);
         $userId = self::userId($request);
         $this->feeds->share($userId, $request->boolean('shared'));
+
+        return $this->respond($userId);
+    }
+
+    public function receiver(ChooseReceiverRequest $request): JsonResponse
+    {
+        $userId = self::userId($request);
+        $this->feeds->deliverTo($userId, $request->string('receiver')->toString());
+
+        return $this->respond($userId);
+    }
+
+    public function person(UpdateReceiverRequest $request): JsonResponse
+    {
+        $userId = self::userId($request);
+        $this->feeds->describeOther($userId, $request->filled('athlete') ? $request->string('athlete')->toString() : null, $request->filled('birthYear') ? $request->integer('birthYear') : null);
 
         return $this->respond($userId);
     }

@@ -20,8 +20,15 @@ Een webapp mag Apple Gezondheid niet lezen, en voor een eigen iPhone-app is een 
   reeks metingen. Een versie met route gaat voor op een versie zonder. Dubbel sturen is zonder gevolg.
 - **Eigen tabellen met een eigenaar.** `person_feeds` en `person_workouts` hebben een `user_id`. Dit is een uitzondering op ADR 0011:
   de gedeelde geschiedenis voedt het schema, de records en de statistiek van één loper, en daar horen trainingen van een ander niet in.
-- **Delen is een keuze van de eigenaar.** Standaard ziet alleen de eigenaar de trainingen. De schakelaar "Mijn trainingen delen"
-  laat het andere account meekijken; uitzetten werkt meteen. Alleen de eigenaar kan verwijderen.
+- **Eén account regelt alles.** Wie de koppeling maakt, kiest bij welk account de trainingen horen. Daniël wil dat Janita niets
+  technisch hoeft te doen (2026-12-27). Kiezen voor een ander zet delen voor die persoon aan, zolang die nog geen trainingen heeft.
+  Daarna geldt de eigen keuze: wat privé binnenkwam blijft privé, en uitgezet blijft uitgezet. Man of vrouw en geboortejaar zijn dan
+  ook in te vullen door wie de koppeling maakte, alleen voor het gekozen account (uitzondering op ADR 0024).
+- **Een andere keuze geldt vanaf dat moment.** De iPhone stuurt steeds de laatste training, dus zonder die grens kwam een training van
+  de een ook bij de ander terecht.
+- **Delen is per account uit te zetten.** Wie een eigen koppeling maakt, deelt pas na het aanzetten van "Mijn trainingen delen". Wie
+  trainingen krijgt via een ander, ziet in de instellingen van wie en kan delen uitzetten; dat werkt meteen. Alleen de eigenaar
+  kan een training verwijderen.
 - **Toegang met een eigen sleutel.** De sleutel kan alleen meetwaarden afleveren, niets lezen. De server bewaart alleen de hash en
   toont hem één keer. Een nieuwe sleutel maakt de oude ongeldig.
 

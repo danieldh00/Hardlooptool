@@ -58,7 +58,7 @@ async function submit(): Promise<void> {
   </ul>
 
   <SubHeading>Account toevoegen</SubHeading>
-  <HintText>Iedereen met een account ziet en wijzigt dezelfde trainingen en planning. De atleet en de Apple Watch stelt ieder zelf in.</HintText>
+  <HintText>Iedereen met een account ziet en wijzigt dezelfde trainingen en planning. De atleet stelt ieder zelf in.</HintText>
   <form
     class="access-form"
     @submit.prevent="submit"

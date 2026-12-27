@@ -44,8 +44,8 @@ final class PersonWorkouts
             'received_at' => now(),
         ];
         DB::transaction(function () use ($userId, $workout, $start, $end, $row): void {
-            // Two deliveries at the same time wait for each other here, so neither misses the row of the other.
-            DB::table('person_feeds')->where('user_id', $userId)->lockForUpdate()->value('id');
+            // Two deliveries for one person at the same time wait for each other here, so neither misses the row of the other.
+            DB::table('users')->where('id', $userId)->lockForUpdate()->value('id');
             $known = DB::table('person_workouts')->where('user_id', $userId)->where('started_at', '<=', $end)->where('ended_at', '>=', $start)->first(['id', 'started_at', 'ended_at', DB::raw("jsonb_typeof(streams->'ll') is not null as routed")]);
             if ($known === null) {
                 DB::table('person_workouts')->insert(['id' => (string) Str::uuid(), 'user_id' => $userId, ...$row]);
@@ -139,7 +139,8 @@ final class PersonWorkouts
     {
         return DB::table('person_workouts')
             ->join('users', 'users.id', '=', 'person_workouts.user_id')
-            ->join('person_feeds', 'person_feeds.user_id', '=', 'person_workouts.user_id')
+            // Whoever receives workouts through the feed of another account may have no row here.
+            ->leftJoin('person_feeds', 'person_feeds.user_id', '=', 'person_workouts.user_id')
             ->whereNull('hidden_at')
             ->where(static fn (Builder $query) => $query->where('person_workouts.user_id', $viewerId)->orWhere('shared', true));
     }
