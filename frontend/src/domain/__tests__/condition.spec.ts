@@ -56,6 +56,13 @@ describe('form', () => {
     expect(heavy?.title).not.toBe(rested?.title)
   })
 
+  it('counts a short night, and a long one a little', () => {
+    const curve = formCurve(steady.map((item) => ({ ...item })), '2026-06-10')
+    const usual = freshness(curve)?.score ?? 0
+    expect(freshness(curve, null, { hours: 5, usual: 7.5 })?.score).toBe(usual - 10)
+    expect(freshness(curve, null, { hours: 10, usual: 7.5 })?.score).toBeLessThanOrEqual(usual + 4)
+  })
+
   it('lets a low heart rate variability lower the score, and stays silent without history', () => {
     const curve = formCurve(steady, '2026-06-10')
     expect(freshness(curve, { hrv: 50, usualHrv: 62 })?.score).toBeLessThan(freshness(curve)?.score ?? 0)

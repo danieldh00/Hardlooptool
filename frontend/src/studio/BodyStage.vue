@@ -3,13 +3,19 @@ import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 
 import { athleteSex } from '@/composables/useAthlete'
 
-import type { Body, BodyState } from './body.js'
+import type { AthleteMood, Outfit, Sky } from '@/domain/athlete-mood'
+
+import { Breath, drawFall, type AirView } from './air'
+import { TIRED_STRIDE, type Body, type BodyState } from './body.js'
 import { clamp, hex, lerp, smooth, SPORTS, type Rgb } from './engine.js'
 import { drawDusk, drawShadow, type DuskView } from './dusk'
 import { createBody } from './figure'
 import { fitCanvas, runLoop } from './scene'
 
-/** The athlete running in slow motion, to look at from all sides; the training load glows through the clothes per muscle group. */
+/**
+ * The athlete running in slow motion, to look at from all sides; the training load glows through the clothes per muscle
+ * group. Pace, posture and face follow how the user is doing, clothes and landscape follow the weather.
+ */
 export interface BodySpot {
   /** 1 shoulders, 2 heart, 3 core, 4 thighs, 5 calves. */
   zone: number
@@ -18,13 +24,13 @@ export interface BodySpot {
   /** 0..1, decides colour and strength of the glow. */
   load: number
 }
-const props = defineProps<{ spots: BodySpot[]; heartRate: number | null }>()
+const props = defineProps<{ spots: BodySpot[]; heartRate: number | null; mood: AthleteMood; outfit: Outfit; sky: Sky }>()
 const selected = defineModel<number>({ required: true })
 
 /** Strides per second: about a third of real running, slow enough to see the muscles at work. */
-const PACE = 0.55
+const pace = (mood: AthleteMood): number => (mood.walk ? 0.5 : 0.44 + 0.2 * mood.effort)
 /** Metres per stride, so the track moves exactly as fast as the planted foot. */
-const STRIDE = SPORTS[0]?.speed?.(0.55) ?? 2.5
+const stride = (mood: AthleteMood): number => (mood.walk ? TIRED_STRIDE : SPORTS[0]?.speed?.(mood.effort) ?? 2.5)
 /** Running to the right, turned a little towards you. */
 const SIDE = 1.12
 /** Size of the body, and where it stands: the feet at almost three quarters of the height. */
@@ -40,7 +46,10 @@ const PLACES: Record<number, { bone: number; offset: number[]; side: number; y: 
   4: { bone: 13, offset: [-0.35, -2.2, 1], side: 1, y: 0.46 },
   5: { bone: 14, offset: [-0.4, -1.9, -0.1], side: -1, y: 0.53 },
 }
-const KIT = { m: ['#e9ebee', '#17191d', '#30353d', '#d9dce0'], f: ['#54606c', '#17191d', '#30353d', '#d9dce0'] }
+const KIT = { m: ['#e9ebee', '#17191d', '#30353d', '#d9dce0', '#2f6f5e'], f: ['#54606c', '#17191d', '#30353d', '#d9dce0', '#2f6f5e'] }
+/** The mouth, beside the bone of the head. */
+const HEAD = 3
+const MOUTH = [0, 0.4, 1.6]
 const COOL = hex('#3fb6c8')
 const WARM = hex('#ffd23f')
 const HOT = hex('#ff4f38')
@@ -53,6 +62,7 @@ const css = (spot: BodySpot): string => `rgb(${colorOf(spot).map(Math.round).joi
 const root = useTemplateRef<HTMLElement>('root')
 const canvas = useTemplateRef<HTMLCanvasElement>('canvas')
 const backdrop = useTemplateRef<HTMLCanvasElement>('backdrop')
+const front = useTemplateRef<HTMLCanvasElement>('front')
 const failed = ref(false)
 
 let body: Body | null = null
@@ -61,6 +71,8 @@ let gone = false
 let begun = 0
 let released = 0
 let drag: number | null = null
+let run = 0
+const breath = new Breath()
 const state: BodyState = { sex: 0, rot: SIDE, tilt: 0.05, t: 0, form: 0, asp: 1, dpr: 1, sel: -1, beat: 0, H: 1, off: [0, RISE], sc: SIZE, ph: 0.3, fist: true, light: LIGHT }
 
 function draw(dt: number, quality: number, still: boolean): void {
@@ -77,11 +89,15 @@ function draw(dt: number, quality: number, still: boolean): void {
   const h = Math.round(height * scale)
   if (view.width !== w) view.width = w
   if (view.height !== h) view.height = h
+  const { mood, outfit } = props
+  let moved = 0
   if (still) {
     state.form = 1
   } else {
     state.t += dt
-    state.ph += dt * PACE
+    state.ph += dt * pace(mood)
+    moved = dt * pace(mood) * stride(mood)
+    run += moved
     // On the clock, not per frame: the labels must also appear in time on a slow device.
     begun = begun || performance.now()
     state.form = Math.min(1, (performance.now() - begun) / 1900)
@@ -96,6 +112,10 @@ function draw(dt: number, quality: number, still: boolean): void {
   const sex = athleteSex.value
   state.sex = sex === 'f' ? 1 : 0
   state.kit = KIT[sex]
+  state.mood = mood
+  state.wear = outfit.tights ? 6 : 0
+  state.warm = outfit
+  state.look = [mood.sleepy, mood.smile, outfit.gloves ? 1 : 0]
   state.asp = width / height
   state.dpr = scale
   state.H = height / 860
@@ -108,21 +128,50 @@ function draw(dt: number, quality: number, still: boolean): void {
     colors[spot.zone] = colorOf(spot)
   }
   body.pose(state, state.ph % 1)
-  drawBackdrop(width, height, quality)
+  drawBackdrop(width, height, quality, still ? 0 : dt, moved)
   body.draw(view, state, colors, load)
+  drawFront(width, height, quality)
   placeLabels(width, height)
 }
 
-function drawBackdrop(width: number, height: number, quality: number): void {
+function air(width: number, height: number): AirView {
+  const metre = (SIZE * height) / 2
+  const ground = body?.project(state, [0, 0, 0], width, height)[1] ?? height
+  return { width, height, floor: ground + metre * 0.2, metre, run, time: state.t }
+}
+
+function drawBackdrop(width: number, height: number, quality: number, dt: number, moved: number): void {
   const context = backdrop.value ? fitCanvas(backdrop.value, quality) : null
   if (!context || !body) return
   const metre = (SIZE * height) / 2
   const ground = body.project(state, [0, 0, 0], width, height)[1]
-  const view: DuskView = { width, height, metre, run: state.ph * STRIDE, ground }
+  const view: DuskView = { width, height, metre, run, ground, sky: props.sky }
   drawDusk(context, view)
+  drawFall(context, air(width, height), props.sky, false)
+  drawBreath(context, width, height, dt, moved)
   // Both soles in the current pose; the lowest one tells how far the runner is off the ground.
   const lowest = Math.min(...[12, 15].map((foot) => body?.bend(state, foot, [0, -0.9, 0.9])[1] ?? 0))
   drawShadow(context, view, clamp(lowest / 0.12) * state.form)
+}
+
+/** Behind the body: the breath leaves the mouth and stays behind while the runner moves on. */
+function drawBreath(context: CanvasRenderingContext2D, width: number, height: number, dt: number, moved: number): void {
+  // A still picture (reduced motion) has no breath.
+  if (!body || !props.sky.breath || state.form < 1 || dt === 0) return
+  const metre = (SIZE * height) / 2
+  const [x, y] = body.project(state, body.bend(state, HEAD, MOUTH), width, height)
+  const [ahead, under] = body.project(state, body.bend(state, HEAD, [0, 0.2, 4]), width, height)
+  const long = metre * 0.24
+  // Out during two steps, in during the next two.
+  breath.step(dt, moved, (state.ph * (props.mood.walk ? 0.7 : 0.5)) % 1 < 0.3, [x, y], [(ahead - x) / long, (under - y) / long], metre)
+  breath.draw(context, metre)
+}
+
+function drawFront(width: number, height: number, quality: number): void {
+  const context = props.sky.falling && front.value ? fitCanvas(front.value, quality * 0.75) : null
+  if (!context) return
+  context.clearRect(0, 0, width, height)
+  drawFall(context, air(width, height), props.sky, true)
 }
 
 /** Labels stay on their side; a thin line follows the turning muscle. */
@@ -214,12 +263,18 @@ function lost(): void {
     <canvas
       ref="canvas"
       role="img"
-      aria-label="Draaibare hardloper in 3D, gekleurd naar belasting per spiergroep"
+      :aria-label="`Draaibare ${mood.walk ? 'wandelaar' : 'hardloper'} in 3D, gekleurd naar belasting per spiergroep`"
       @pointerdown="down"
       @pointermove="move"
       @pointerup="up"
       @pointercancel="up"
       @webglcontextlost.prevent="lost"
+    />
+    <canvas
+      v-if="sky.falling"
+      ref="front"
+      class="air"
+      aria-hidden="true"
     />
     <svg aria-hidden="true">
       <template
