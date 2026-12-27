@@ -74,3 +74,23 @@ test('shows both runners of a duo training at every moment', async ({ page }) =>
   await expect.poll(async () => Number(await chart.getAttribute('aria-valuenow'))).toBeGreaterThan(before + 20)
   await page.getByRole('button', { name: 'Pauze' }).click()
 })
+
+/** The route of the one with the Watch, also when that person trained alone, and as a file. */
+test('shows the route from the Watch and saves it as GPX', async ({ page }) => {
+  await mockApi(page)
+  await page.route('**/tile.openstreetmap.org/**', (route) => route.abort())
+  const startedAt = Date.now() - 86_400_000
+  const t = Array.from({ length: 360 }, (_, index) => index * 5)
+  const ll = t.map((second) => [52.41 + 0.006 * Math.sin(second / 286), 5.82 + 0.01 * Math.cos(second / 286)])
+  const watch = { id: '0193a1c2-7d4e-7f00-8a00-0000000000aa', own: false, person: 'Partner', sport: 'run', startedAt, seconds: 1800, distance: 4210, avgHr: 156, maxHr: 178 }
+  await page.route('**/api/people/workouts/*', (route) => route.fulfill({ json: { ...watch, streams: { t, d: t.map((s) => s * 2.34), hr: t.map((s) => Math.round(150 + 18 * Math.sin(s / 90))), alt: t.map((s) => 20 + 8 * Math.sin(s / 200)), ll } } }))
+  await page.goto(`/#/samen/${watch.id}`)
+  await expect(page.getByRole('heading', { name: 'Route', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Vlieg over deze training' })).toBeVisible()
+  await expect(page.getByText('geen route binnen')).toBeHidden()
+  // The map cuts off its own tiles on purpose.
+  expect((await findLayoutProblems(page)).filter((problem) => !problem.includes('div.route-map'))).toEqual([])
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'GPX opslaan' }).click()
+  expect((await download).suggestedFilename()).toMatch(/^training-\d{4}-\d{2}-\d{2}\.gpx$/)
+})

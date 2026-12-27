@@ -5,8 +5,12 @@ namespace Tests\Feature\Domains\People;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\HttpFoundation\Response;
 use Tests\TestCase;
 
 final class PersonWorkoutsTest extends TestCase
@@ -179,5 +183,87 @@ final class PersonWorkoutsTest extends TestCase
 
         User::factory()->create(['athlete' => 'female']);
         $this->getJson($url)->assertJsonPath('otherAthlete', null);
+    }
+
+    /** A GPX file as WorkoutGPX makes it: north along a meridian at 3 m/s, a point every two seconds, a pause halfway. */
+    private function gpx(string $start = self::START, string $source = 'Apple Watch (Watch6,7) via Workout', bool $heart = true): string
+    {
+        $first = CarbonImmutable::parse($start)->utc();
+        $segment = static fn (int $from, int $to): string => '<trkseg>'.implode('', array_map(static fn (int $s): string => sprintf(
+            '<trkpt lat="%.7F" lon="5.8000000"><ele>12.%d</ele><time>%s</time>%s</trkpt>',
+            52.4 + $s * 3 / 111_195, $s % 10, $first->addSeconds($s)->format('Y-m-d\TH:i:s\Z'),
+            $heart ? '<extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>150</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions>' : '',
+        ), range($from, $to, 2))).'</trkseg>';
+
+        return '<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="WorkoutGPX" xmlns="http://www.topografix.com/GPX/1/1" xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v2">'
+            .'<trk><name>Running</name><src>'.$source.'</src><type>running</type>'.$segment(0, 600).$segment(700, 1300).'</trk></gpx>';
+    }
+
+    /**
+     * As the Shortcuts app sends it: a form with a file, without asking for JSON.
+     *
+     * @return TestResponse<Response>
+     */
+    private function sendFile(string $token, string $gpx): TestResponse
+    {
+        return $this->post('/api/people/receive', ['token' => $token, 'gpx' => UploadedFile::fake()->createWithContent('Running.gpx', $gpx)]);
+    }
+
+    public function test_a_gpx_file_gives_a_workout_with_its_route(): void
+    {
+        $user = User::factory()->create();
+        $token = $this->connect($user);
+        $this->sendFile($token, $this->gpx())->assertOk()->assertExactJson(['workouts' => 1, 'message' => 'Training met route ontvangen.']);
+
+        $workout = $this->actingAs($user)->getJson('/api/people/workouts/'.$this->onlyId())->assertOk()
+            ->assertJsonPath('sport', 'run')->assertJsonPath('startedAt', 1798480800000)->assertJsonPath('seconds', 1300)
+            ->assertJsonPath('avgHr', 150)->assertJsonPath('streams.ll.0', [52.4, 5.8])->assertJsonPath('streams.alt.1', 12.2);
+        // Twice 1800 metres; the 300 metres during the pause were not recorded.
+        $this->assertEqualsWithDelta(3600, $workout->json('distance'), 10);
+        $this->assertCount(602, (array) $workout->json('streams.ll'));
+    }
+
+    public function test_a_route_replaces_the_same_workout_without_one_and_is_not_replaced_by_it(): void
+    {
+        $token = $this->connect(User::factory()->create());
+        $this->postJson('/api/people/receive', ['token' => $token, ...$this->samples()])->assertOk();
+        $this->sendFile($token, $this->gpx())->assertOk();
+        $this->postJson('/api/people/receive', ['token' => $token, ...$this->samples()])->assertOk();
+        $this->assertSame(1, DB::table('person_workouts')->whereRaw("streams->'ll' is not null")->count());
+        $this->assertDatabaseCount('person_workouts', 1);
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function refusedFiles(): array
+    {
+        $entity = '<?xml version="1.0"?><!DOCTYPE gpx [<!ENTITY x SYSTEM "file:///etc/hostname">]><gpx><trk><name>&x;</name></trk></gpx>';
+
+        return [
+            'no file' => ['', 'Er kwam geen GPX-bestand mee'],
+            'document type' => [$entity, 'Er kwam geen GPX-bestand mee'],
+            'cut off' => ['<gpx><trk><trkseg>', 'niet leesbaar'],
+            'no points' => ['<gpx><trk></trk></gpx>', 'geen route met tijden'],
+        ];
+    }
+
+    #[DataProvider('refusedFiles')]
+    public function test_an_unusable_file_is_refused_with_a_reason(string $gpx, string $reason): void
+    {
+        $user = User::factory()->create();
+        $token = $this->connect($user);
+        $this->postJson('/api/people/receive', ['token' => $token, 'gpx' => $gpx])->assertUnprocessable();
+        $result = $this->actingAs($user)->getJson('/api/people/feed')->json('lastResult');
+        $this->assertIsString($result);
+        $this->assertStringContainsString($reason, $result);
+    }
+
+    public function test_files_from_another_watch_without_heart_rate_or_from_before_the_feed_are_left_out(): void
+    {
+        $token = $this->connect(User::factory()->create());
+        $this->sendFile($token, $this->gpx(source: 'Garmin Connect'))->assertUnprocessable();
+        $this->sendFile($token, $this->gpx(heart: false))->assertUnprocessable();
+        $this->sendFile($token, $this->gpx('2026-12-28T09:00:00+01:00'))->assertOk()->assertJsonPath('workouts', 0);
+        $this->sendFile('watch_'.str_repeat('a', 40), $this->gpx())->assertUnauthorized();
+        $this->assertDatabaseCount('person_workouts', 0);
     }
 }

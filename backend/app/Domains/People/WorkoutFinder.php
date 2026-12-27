@@ -10,7 +10,7 @@ use App\Support\Sport;
  *
  * @phpstan-import-type Sample from WatchSamples
  *
- * @phpstan-type Found array{start: int, end: int, sport: string, distance: int|null, avgHr: int, maxHr: int, streams: array{t: list<int>, d: list<float>, hr: list<int>}}
+ * @phpstan-type Found array{start: int, end: int, sport: string, distance: int|null, avgHr: int, maxHr: int, streams: array{t: list<int>, d: list<float>, hr: list<int|null>, alt?: list<float|null>, ll?: list<array{float, float}>}}
  */
 final class WorkoutFinder
 {

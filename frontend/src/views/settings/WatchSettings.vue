@@ -19,14 +19,6 @@ const busy = ref(false)
 /** Shown once, right after switching on. */
 const token = ref('')
 const address = `${location.origin}/api/people/receive`
-const FIELDS = [
-  ['hr', 'hartslag', 'Waarde'],
-  ['hr_time', 'hartslag', 'Begindatum'],
-  ['hr_source', 'hartslag', 'Bron'],
-  ['km', 'afstand', 'Waarde'],
-  ['km_time', 'afstand', 'Begindatum'],
-  ['km_source', 'afstand', 'Bron'],
-] as const
 
 async function load(): Promise<void> {
   if (!session.user) return
@@ -86,7 +78,7 @@ async function copy(text: string, done: string): Promise<void> {
       Status ophalen…
     </HintText>
     <template v-else>
-      <p>Voor wie de Apple Watch draagt. Na een training stuurt de iPhone waar de Watch bij hoort de hartslag en afstand naar dit account. Ze tellen niet mee in de gedeelde cijfers en schema's.</p>
+      <p>Voor wie de Apple Watch draagt. Na een training stuurt de iPhone waar de Watch bij hoort de route, hartslag en afstand naar dit account. Ze tellen niet mee in de gedeelde cijfers en schema's.</p>
       <p
         v-if="feed.lastReceivedAt"
         class="watch-last"
@@ -103,7 +95,7 @@ async function copy(text: string, done: string): Promise<void> {
         type="checkbox"
         :model-value="feed.shared"
         label="Mijn trainingen delen"
-        hint="Het andere account ziet dan je trainingen, met hartslag, geschatte maximale hartslag en een getekende man of vrouw, naast die van zichzelf. Uitzetten kan altijd."
+        hint="Het andere account ziet dan je trainingen, met route, hartslag, geschatte maximale hartslag en een getekende man of vrouw, naast die van zichzelf. Uitzetten kan altijd."
         @update:model-value="(value) => share(Boolean(value))"
       />
       <div
@@ -143,13 +135,20 @@ async function copy(text: string, done: string): Promise<void> {
       </ActionRow>
 
       <h2>Eén keer instellen op de iPhone</h2>
-      <p>Open de app Opdrachten en maak een nieuwe opdracht met de naam Watch naar app. De namen kunnen per iOS-versie iets verschillen.</p>
       <ol class="watch-steps">
-        <li>Zoek de taak voor gezondheidsmetingen (<em>Find Health Samples</em>). Kies als type <b>Hartslag</b>, als filter <b>Begindatum is in de laatste 3 dagen</b>, sorteer op <b>Begindatum</b>, zonder limiet.</li>
-        <li>Voeg dezelfde taak nog een keer toe, nu met het type <b>Loop- en hardloopafstand</b>, eenheid km.</li>
         <li>
-          Voeg <b>Haal inhoud van URL op</b> toe. Vul dit adres in, kies bij Toon meer de methode <b>POST</b> en als aanvraagtekst <b>JSON</b>.
-          <code>{{ address }}</code>
+          Installeer de gratis app WorkoutGPX. Open hem één keer en geef toegang tot work-outs, routes en hartslag. Hij maakt van een training een bestand met de route.
+          <AppButton
+            size="small"
+            href="https://apps.apple.com/nl/app/workoutgpx/id6743941036"
+          >
+            WorkoutGPX in de App Store
+          </AppButton>
+        </li>
+        <li>Maak in de app Opdrachten een nieuwe opdracht met de naam Watch naar app. Voeg als eerste de taak van WorkoutGPX toe die de laatste training exporteert (<em>Export Latest Workout</em>). Laat het soort training leeg.</li>
+        <li>
+          Voeg <b>Haal inhoud van URL op</b> toe. Vul dit adres in, kies bij Toon meer de methode <b>POST</b> en als aanvraagtekst <b>Formulier</b>.
+          <code class="watch-address">{{ address }}</code>
           <AppButton
             size="small"
             @click="copy(address, 'Adres gekopieerd')"
@@ -157,41 +156,13 @@ async function copy(text: string, done: string): Promise<void> {
             Adres kopiëren
           </AppButton>
         </li>
-        <li>
-          Voeg deze velden toe, allemaal van het soort Tekst. Kies per veld de metingen uit stap 1 of 2, tik erop en kies het onderdeel.
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">
-                  Veld
-                </th><th scope="col">
-                  Metingen
-                </th><th scope="col">
-                  Onderdeel
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><code>token</code></td><td colspan="2">
-                  je sleutel
-                </td>
-              </tr>
-              <tr
-                v-for="[field, samples, part] in FIELDS"
-                :key="field"
-              >
-                <td><code>{{ field }}</code></td><td>{{ samples }}</td><td>{{ part }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </li>
-        <li>Zet bij de twee velden met Begindatum de datumnotatie op <b>ISO 8601</b>, met tijd.</li>
-        <li>Voer de opdracht één keer uit en geef toestemming voor Gezondheid en het adres. Hierboven staat daarna wat er is ontvangen.</li>
+        <li>Voeg een veld toe van het soort <b>Tekst</b>: naam <code>token</code>, waarde je sleutel.</li>
+        <li>Voeg een veld toe van het soort <b>Bestand</b>: naam <code>gpx</code>, waarde de uitkomst van WorkoutGPX.</li>
+        <li>Voer de opdracht één keer uit en geef toestemming voor het adres. Hierboven staat daarna wat er is ontvangen. Een training van voor het aanzetten telt niet mee.</li>
         <li>Maak bij Automatisering een nieuwe: <b>Apple Watch-work-out</b>, willekeurige work-out, bij <b>Einde</b>, <b>Voer direct uit</b>, en laat die de opdracht uitvoeren.</li>
-        <li>Maak er nog een: <b>App</b>, kies een app die je elke dag opent, bij <b>Wordt geopend</b>, <b>Voer direct uit</b>, met dezelfde opdracht. Een vergrendelde iPhone kan Gezondheid niet lezen; dit haalt de training dan alsnog op. Dubbel sturen kan geen kwaad.</li>
+        <li>Maak er nog een: <b>App</b>, kies een app die je elke dag opent, bij <b>Wordt geopend</b>, <b>Voer direct uit</b>, met dezelfde opdracht. Een vergrendelde iPhone kan Gezondheid niet lezen; dit haalt de laatste training dan alsnog op. Dubbel sturen kan geen kwaad.</li>
       </ol>
-      <HintText>Neem trainingen op met Apple's eigen app Work-out op de Watch. Trainingen die Garmin of Strava in Gezondheid zetten worden overgeslagen, net als alles van voor het aanzetten.</HintText>
+      <HintText>Neem trainingen op met Apple's eigen app Work-out op de Watch, buiten. Zonder GPS is er geen route en komt de training niet binnen. De namen in Opdrachten kunnen per iOS-versie iets verschillen.</HintText>
     </template>
   </div>
 </template>
@@ -199,9 +170,8 @@ async function copy(text: string, done: string): Promise<void> {
 <style scoped>
 .watch-info h2 { margin: 34px 0 8px; }
 .watch-info code { overflow-wrap: anywhere; }
-.watch-token code, .watch-steps > li > code { display: block; margin: 8px 0; padding: 12px; background: var(--panel); }
+.watch-token code, .watch-address { display: block; margin: 8px 0; padding: 12px; background: var(--panel); }
 .watch-steps { margin: 0; padding-left: 1.3em; }
+.watch-steps .btn { margin-top: 8px; }
 .watch-steps > li { margin: 0 0 16px; padding-left: 4px; }
-.watch-steps table { width: 100%; margin-top: 10px; }
-.watch-steps th { text-align: left; }
 </style>

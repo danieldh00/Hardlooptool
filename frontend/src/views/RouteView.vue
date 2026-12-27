@@ -13,6 +13,7 @@ import StatTile from '@/components/ui/StatTile.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import ListRow from '@/components/ui/ListRow.vue'
 import { routeChoices, trainingByRef } from '@/composables/useSessionRoute'
+import { saveFile } from '@/composables/saveFile'
 import { showToast } from '@/composables/useAppState'
 import { loadTracks, onFoot } from '@/composables/useTracks'
 import { loadWays } from '@/composables/useWays'
@@ -426,14 +427,7 @@ async function downloadGpx(share: boolean): Promise<void> {
     }
     return
   }
-  const url = URL.createObjectURL(file)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = file.name
-  document.body.appendChild(link)
-  link.click()
-  link.remove()
-  setTimeout(() => { URL.revokeObjectURL(url) }, 10000)
+  saveFile(file)
 }
 </script>
 
