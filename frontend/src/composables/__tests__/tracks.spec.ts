@@ -6,7 +6,7 @@ import { Store } from '@/domain/storage'
 import { encodeLine } from '@/domain/tracks'
 import type { Activity } from '@/domain/types'
 
-import { createSegment, deleteSegment, effortsOn, loadTracks, segments, tracked, tracksOnline } from '../useTracks'
+import { createSegment, deleteSegment, effortsOn, home, loadTracks, onFoot, segments, tracked, tracksOnline } from '../useTracks'
 
 const line = (from: number): string => encodeLine(Array.from({ length: 60 }, (_, i): [number, number] => [52.4 + (from + i) * 0.00015, 5.8]))
 const segment = { id: 's1', name: 'Recht stuk', sport: 'run', distance: 330, points: encodeLine(Array.from({ length: 20 }, (_, i): [number, number] => [52.4 + (20 + i) * 0.00015, 5.8])) }
@@ -30,6 +30,9 @@ describe('tracks and segments', () => {
     expect(tracksOnline.value).toBe(true)
     expect(tracked.value.map(({ session }) => session.activityId).sort()).toEqual(['garmin-1', 'strava-2'])
     expect(tracked.value[0]?.shape).toBe(tracked.value[0]?.shape)
+    // A ride does not tell which paths you know on foot.
+    expect(onFoot.value.map(({ session }) => session.activityId)).toEqual(['garmin-1'])
+    expect(home.value).toEqual({ lat: 52.4, lon: 5.8 })
     // The times in this line are all zero, so there is nothing to time; the ride is another sport.
     expect(effortsOn(segment)).toEqual([])
   })
