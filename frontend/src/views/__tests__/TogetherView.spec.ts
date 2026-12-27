@@ -60,6 +60,20 @@ describe('Samen', () => {
     expect(view.findAll('tbody tr')[0]?.findAll('td')).toHaveLength(1)
     expect(view.text()).toContain('Verwijderen')
   })
+
+  it('judges both against their own maximum heart rate', async () => {
+    const t = Array.from({ length: 361 }, (_, index) => index * 5)
+    const streams = (bpm: number) => ({ t, d: t.map((second) => second * 2.5), hr: t.map(() => bpm) })
+    const activity = { id: 'garmin-1', updatedAt: 1, name: 'Duurloop', sport: 'Run', source: 'garmin' as const, startedAt: START, distance: 4500, movingTime: 1800, elapsedTime: 1800, avgHr: 118 }
+    Store.activities.applyServer([activity])
+    Store.profile.put({ id: 'athlete', maxHr: 190 })
+    const routes = (heartMax: number | null): Routes => ({ 'GET /api/people/workouts/w1': [200, { ...workout, streams: streams(150), athlete: 'female', heartMax }], 'GET /api/activities/garmin-1/detail': [200, { activity, streams: streams(118) }] })
+    const view = await show(TogetherDetailView, '/samen/w1', routes(180))
+    expect(view.find('.stimulus h2').text()).toBe('Jij kreeg een lichte prikkel, Partner een goede prikkel')
+    const unknown = await show(TogetherDetailView, '/samen/w1', routes(null))
+    expect(unknown.find('.stimulus h2').text()).toBe('Jij kreeg een lichte prikkel')
+    expect(unknown.text()).toContain('Het geboortejaar van Partner is nog niet ingevuld')
+  })
 })
 
 describe('Apple Watch settings', () => {

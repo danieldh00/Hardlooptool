@@ -9,7 +9,7 @@ import PageHeader from '@/components/ui/PageHeader.vue'
 import { allWorkouts } from '@/domain/app-data'
 import { SPORT_COLORS, SPORT_NAMES } from '@/domain/sport'
 import { track } from '@/domain/storage'
-import { comparable, trainedTogether } from '@/domain/together'
+import { trainedTogether } from '@/domain/together'
 import { formatDistance, formatDuration } from '@/domain/workout'
 
 /** "Samen": trainings from the Apple Watch of the other person (when shared) or of yourself, newest first. */
@@ -38,7 +38,7 @@ const rows = computed(() => {
       day: date.getDate(),
       month: date.toLocaleDateString('nl-NL', { month: 'short' }),
       line: [workout.distance ? formatDistance(workout.distance) : '', `${String(workout.avgHr)} bpm gemiddeld`].filter(Boolean).join(', '),
-      together: trainedTogether(workout, comparable(runs, workout.own)) !== null,
+      together: trainedTogether(workout, runs) !== null,
     }
   })
 })

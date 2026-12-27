@@ -19,7 +19,14 @@ const workoutSchema = z.object({
   maxHr: z.number(),
 })
 export const personWorkoutsSchema = z.object({ workouts: z.array(workoutSchema) })
-export const personWorkoutSchema = z.extend(workoutSchema, { streams: streamsSchema })
+export const personWorkoutSchema = z.extend(workoutSchema, {
+  streams: streamsSchema,
+  /** Man or woman, for the drawing: who wore the Watch, and the other account. */
+  athlete: z.nullish(z.enum(['male', 'female'])),
+  otherAthlete: z.nullish(z.enum(['male', 'female'])),
+  /** Highest heart rate, estimated from the age or measured higher; null without a year of birth. */
+  heartMax: z.nullish(z.number()),
+})
 export const watchFeedSchema = z.object({
   active: z.boolean(),
   shared: z.boolean(),

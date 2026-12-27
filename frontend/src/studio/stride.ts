@@ -30,6 +30,15 @@ export interface Stride {
 
 const number = (value: number): string => value.toLocaleString('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
+// Poses are in body units (`size` metres each), steps in metres.
+export const walkPose = (phase: number, length: number, size: number): number[] => POSES.walk(phase % 1, 0.5, { stride: clamp((2 * length) / size, 0.8, 1.6) })
+
+export function runPose(phase: number, length: number, reach: number, size: number): number[] {
+  const long = clamp((length / size - 0.85) / 0.35)
+  const ground = lerp(0.36, 0.28, long)
+  return POSES.run(phase % 1, 0.4, { T: ground, span: Math.min(0.72, (2 * length * ground) / size), reach, osc: 0.026, A: lerp(0.66, 1, long) })
+}
+
 export function createStride(first: StrideGoal): Stride {
   const scene = newScene('run', 'm', 0)
   scene.scroll = 0
@@ -142,13 +151,8 @@ export function createStride(first: StrideGoal): Stride {
     scene.phase += rate * step
     scene.scroll += rate * cycle * step
     applyStature(scene, stride.stature, true)
-    // Poses are in body units, the track in metres.
     const size = scene.size ?? 1
-    const long = clamp((now.length / size - 0.85) / 0.35)
-    const ground = lerp(0.36, 0.28, long)
-    const pose = goal.walking
-      ? POSES.walk(scene.phase % 1, 0.5, { stride: clamp(cycle / size, 0.8, 1.6) })
-      : POSES.run(scene.phase % 1, 0.4, { T: ground, span: Math.min(0.72, (cycle * ground) / size), reach: now.reach, osc: 0.026, A: lerp(0.66, 1, long) })
+    const pose = goal.walking ? walkPose(scene.phase, now.length, size) : runPose(scene.phase, now.length, now.reach, size)
     // The middle of the foot at touchdown: where the planted ball of the foot is, minus the way back to the arch.
     const planted = goal.walking ? walkReach(cycle / size) : now.reach
     const landing = (planted + 0.04 - 0.06) * size
