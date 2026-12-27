@@ -19,8 +19,9 @@ describe('the week planner', () => {
   it('removes the time when the field is cleared', async () => {
     const today = isoDay()
     const training = Store.trainings.put({ name: 'Rondje', items, plannedDates: [today], plannedTimes: { [today]: '09:30' } })
-    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/week/:start?', component: { template: '<div />' } }, { path: '/:all(.*)*', component: { template: '<div />' } }] })
-    await router.push(`/week/${today}`)
+    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/week', component: { template: '<div />' } }, { path: '/:all(.*)*', component: { template: '<div />' } }] })
+    // Ask for this week: on a Sunday the planner opens on the next one.
+    await router.push(`/week?start=${today}`)
     const wrapper = mount(WeekView, { global: { plugins: [router] } })
     await flushPromises()
     await wrapper.find(`[name="time-${today}"]`).setValue('')
