@@ -104,13 +104,13 @@ final class PersonWorkouts
         return max($estimate, is_int($highest) ? $highest : 0);
     }
 
-    /** Man or woman for the drawing of the one who trained along, which is only known when there is exactly one other account. */
+    /** Man or woman for the drawing of the one who trained along, only when there is exactly one other account and that one shares. */
     private static function otherAthlete(string $userId): ?string
     {
-        $others = DB::table('users')->where('id', '!=', $userId)->limit(2)->pluck('athlete');
-        $athlete = $others->count() === 1 ? $others->first() : null;
+        $others = DB::table('users')->leftJoin('person_feeds', 'person_feeds.user_id', '=', 'users.id')->where('users.id', '!=', $userId)->limit(2)->get(['athlete', 'shared']);
+        $other = $others->count() === 1 ? $others->first() : null;
 
-        return is_string($athlete) ? $athlete : null;
+        return $other !== null && $other->shared === true && is_string($other->athlete) ? $other->athlete : null;
     }
 
     /** Removes an own workout; false when it is not there or belongs to someone else. */
