@@ -28,28 +28,34 @@ test('puts two trainings of the same moment next to each other', async ({ page }
 /** A duo training: both runners in the picture, with the verdict for both and every fast part. */
 test('shows both runners of a duo training at every moment', async ({ page }) => {
   await mockApi(page)
+  await page.route('**/tile.openstreetmap.org/**', (route) => route.abort())
   const startedAt = Date.now() - 86_400_000
   const step = (kind: string, duration: number, label: string) => ({ kind, duration, label })
   const steps = [step('warmup', 600, 'Samen inlopen'), ...Array.from({ length: 8 }, () => [step('fast', 60, 'Vlot, ieder je eigen tempo'), step('easy', 105, 'Keer om, dribbel terug')]).flat(), step('cooldown', 300, 'Samen uitlopen')]
   const total = steps.reduce((sum, item) => sum + item.duration, 0)
   const t = Array.from({ length: total / 5 + 1 }, (_, index) => index * 5)
   const isFast = (second: number): boolean => second >= 600 && second < 1920 && (second - 600) % 165 < 60
-  const run = (calm: number, quick: number, low: number, high: number) => {
+  const run = (calm: number, quick: number, low: number, high: number, back = 0) => {
+    let place = 0
     let [meters, beats] = [0, low - 20]
-    const [d, hr]: [number[], number[]] = [[], []]
+    const [d, hr, ll]: [number[], number[], [number, number][]] = [[], [], []]
     for (const second of t) {
       d.push(meters)
       hr.push(Math.round(beats))
+      ll.push([52.42 + place / 111_195, 5.83 + 0.002 * Math.sin(place / 600)])
+      // The fastest turns around after each fast part, until they meet again.
+      const turned = back > 0 && !isFast(second) && second >= 660 && second < 1920 && (second - 660) % 165 < back
+      place += 5 * (isFast(second) ? quick : turned ? -1.7 : back > 0 ? 1.7 : calm)
       meters += 5 * (isFast(second) ? quick : calm)
       beats += ((isFast(second) ? high : low) - beats) * 0.12
     }
-    return { t, d, hr }
+    return { t, d, hr, ll }
   }
   const activity = { id: 'garmin-1', updatedAt: 1, name: 'Hardlopen', sport: 'Run', source: 'garmin', startedAt, distance: 6400, movingTime: total, elapsedTime: total, avgHr: 148, maxHr: 172, detail: 'ok' }
   const history = { id: '0193a1c2-7d4e-7f00-8a00-0000000000bb', updatedAt: 1, trainingId: 'preset-duo-terug-1', name: 'Samen 8 × 1 minuut', startedAt, elapsed: total, planned: total, completed: true, duo: 'fast', activityId: 'garmin-1', stepLog: { steps, marks: [[startedAt, 0, 1], [startedAt + total * 1000, total * 1000, 0]] } }
   const watch = { id: '0193a1c2-7d4e-7f00-8a00-0000000000aa', own: false, person: 'Partner', sport: 'run', startedAt, seconds: total, distance: 5100, avgHr: 154, maxHr: 176, athlete: 'female', otherAthlete: 'male', heartMax: 182 }
   await page.route('**/api/sync', (route) => route.fulfill({ json: { trainings: [], history: [history], profile: [{ id: 'athlete', updatedAt: 1, maxHr: 188 }], activities: [activity] } }))
-  await page.route('**/api/activities/*/detail', (route) => route.fulfill({ json: { activity, streams: run(2.6, 4.3, 138, 176) } }))
+  await page.route('**/api/activities/*/detail', (route) => route.fulfill({ json: { activity, streams: run(2.6, 4.3, 138, 176, 25) } }))
   await page.route('**/api/people/workouts', (route) => route.fulfill({ json: { workouts: [watch] } }))
   await page.route('**/api/people/workouts/*', (route) => route.fulfill({ json: { ...watch, streams: run(1.7, 3, 142, 178) } }))
 
@@ -59,6 +65,9 @@ test('shows both runners of a duo training at every moment', async ({ page }) =>
   const [me, partner] = [page.getByRole('region', { name: 'Jij' }), page.getByRole('region', { name: 'Partner' })]
   await expect(me).toContainText('Vlot, ieder je eigen tempo')
 
+  await expect(page.locator('.route-runner text')).toHaveText(['Jij', 'Partner'])
+  await expect(page.getByText(/van de tijd liepen jullie bij elkaar/)).toBeVisible()
+
   const chart = page.getByRole('slider', { name: 'Moment in de training' })
   await expect(page.getByRole('button', { name: /Toon vlot stuk/ })).toHaveCount(8)
   await page.getByRole('button', { name: 'Toon vlot stuk 3 in beeld' }).click()
@@ -67,6 +76,9 @@ test('shows both runners of a duo training at every moment', async ({ page }) =>
   await chart.press('ArrowRight')
   await expect(me).toContainText('Keer om, dribbel terug')
   await expect(partner).toContainText('Herstel: wandel en dribbel door')
+
+  await page.getByRole('button', { name: /^op \d+:\d+$/ }).click()
+  await expect(page.locator('.apart-now')).toContainText(/\d+ m uit elkaar/)
 
   expect(await findLayoutProblems(page)).toEqual([])
   const before = Number(await chart.getAttribute('aria-valuenow'))
