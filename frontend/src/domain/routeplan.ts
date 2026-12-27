@@ -565,7 +565,7 @@ export async function generateLoops(graph: Graph, start: LatLon, km: number, opt
 
 // ---------- export and map ----------
 
-const xml = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c] ?? c)
+export const xml = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c] ?? c)
 
 /** GPX 1.1 with one track; loads in Garmin Connect, Strava, Komoot and most watch apps. */
 export function toGpx(route: Pick<Route, 'points'>, name: string, waypoints: (LatLon & { name: string })[] = []): string {

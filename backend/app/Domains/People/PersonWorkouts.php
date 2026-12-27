@@ -24,7 +24,8 @@ final class PersonWorkouts
 
     /**
      * Stores a workout. The phone sends the same days again and again, and the first of those can be cut off halfway a workout, so
-     * a workout that overlaps a stored one is the same one: the longest version stays. A removed workout stays removed.
+     * a workout that overlaps a stored one is the same one: one with a route goes before one without, then the longest version
+     * stays. A removed workout stays removed.
      *
      * @param  Found  $workout
      */
@@ -45,14 +46,29 @@ final class PersonWorkouts
         DB::transaction(function () use ($userId, $workout, $start, $end, $row): void {
             // Two deliveries at the same time wait for each other here, so neither misses the row of the other.
             DB::table('person_feeds')->where('user_id', $userId)->lockForUpdate()->value('id');
-            $known = DB::table('person_workouts')->where('user_id', $userId)->where('started_at', '<=', $end)->where('ended_at', '>=', $start)->first(['id', 'started_at', 'ended_at']);
+            $known = DB::table('person_workouts')->where('user_id', $userId)->where('started_at', '<=', $end)->where('ended_at', '>=', $start)->first(['id', 'started_at', 'ended_at', DB::raw("jsonb_typeof(streams->'ll') is not null as routed")]);
             if ($known === null) {
                 DB::table('person_workouts')->insert(['id' => (string) Str::uuid(), 'user_id' => $userId, ...$row]);
-            } elseif (is_string($known->started_at) && is_string($known->ended_at)
-                && CarbonImmutable::parse($known->ended_at)->getTimestamp() - CarbonImmutable::parse($known->started_at)->getTimestamp() <= $workout['end'] - $workout['start']) {
+            } elseif (self::better($known, $workout)) {
                 DB::table('person_workouts')->where('id', $known->id)->update($row);
             }
         });
+    }
+
+    /**
+     * Whether a delivered workout replaces the stored version of it.
+     *
+     * @param  Found  $workout
+     */
+    private static function better(\stdClass $known, array $workout): bool
+    {
+        $routed = isset($workout['streams']['ll']);
+        if ($routed !== (bool) $known->routed) {
+            return $routed;
+        }
+
+        return is_string($known->started_at) && is_string($known->ended_at)
+            && CarbonImmutable::parse($known->ended_at)->getTimestamp() - CarbonImmutable::parse($known->started_at)->getTimestamp() <= $workout['end'] - $workout['start'];
     }
 
     /**

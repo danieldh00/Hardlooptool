@@ -9,10 +9,12 @@ import TogetherRepeats from '@/components/TogetherRepeats.vue'
 import type { Moment } from '@/components/TogetherStage.vue'
 import TogetherStimulus from '@/components/TogetherStimulus.vue'
 import TrainingChart from '@/components/TrainingChart.vue'
+import ActionRow from '@/components/ui/ActionRow.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import HintText from '@/components/ui/HintText.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import { showToast } from '@/composables/useAppState'
+import { saveFile } from '@/composables/saveFile'
 import { ask } from '@/composables/useAsk'
 import { useTogether } from '@/composables/useTogether'
 import { formatDate, formatTime, speedText } from '@/domain/app-data'
@@ -20,10 +22,13 @@ import { hasDistance } from '@/domain/sport'
 import { stimulusOf } from '@/domain/stimulus'
 import { heartAt, speedAt, stepAt } from '@/domain/together'
 import { formatDistance, formatDuration } from '@/domain/workout'
+import { workoutGpx } from '@/domain/gpx'
 import { reducedMotion } from '@/studio/scene'
+import ActivityMap from '@/views/route/ActivityMap.vue'
 
 // The drawing engine is large and only needed when there are two people to show.
 const TogetherStage = defineAsyncComponent(() => import('@/components/TogetherStage.vue'))
+const TrainingFlight = defineAsyncComponent(() => import('@/views/flight/TrainingFlight.vue'))
 
 /** One training from an Apple Watch, next to the training in the app of the same moment when there is one. */
 const route = useRoute()
@@ -95,6 +100,23 @@ const rows = computed(() => {
   ]
 })
 
+const track = computed(() => (workout.value?.streams.ll && workout.value.streams.ll.length > 1 ? workout.value.streams.ll : null))
+const title = computed(() => {
+  const mine = workout.value
+  if (!mine) return 'Training'
+  return other.value ? 'Samen getraind' : mine.own ? 'Jouw training' : `Training van ${mine.person}`
+})
+const flying = ref(false)
+const paceText = (pace: number): string => speedText(workout.value?.sport ?? 'run', 1000 / pace)
+
+function saveGpx(): void {
+  const mine = workout.value
+  if (!mine) return
+  const day = new Date(mine.startedAt).toLocaleDateString('sv-SE')
+  const gpx = workoutGpx(mine.streams, mine.startedAt, `Training van ${mine.person}, ${formatDate(mine.startedAt)}`)
+  if (gpx) saveFile(new File([gpx], `training-${day}.gpx`, { type: 'application/gpx+xml' }))
+}
+
 async function remove(): Promise<void> {
   const mine = workout.value
   if (!mine || !(await ask({ title: 'Training verwijderen?', text: 'Hij verdwijnt hier voor jullie allebei. In Apple Gezondheid blijft hij staan.', yes: 'Verwijderen', danger: true }))) return
@@ -110,7 +132,7 @@ async function remove(): Promise<void> {
 <template>
   <section class="analysis">
     <PageHeader
-      :title="!workout ? 'Training' : other ? 'Samen getraind' : workout.own ? 'Jouw training' : `Training van ${workout.person}`"
+      :title="title"
       back="Samen"
       back-to="/samen"
     />
@@ -165,8 +187,30 @@ async function remove(): Promise<void> {
         :streams="workout.streams"
         :bands="[]"
         speed-label="Tempo"
-        :pace-text="(pace: number) => `${speedText('run', 1000 / pace)}`"
+        :pace-text="paceText"
       />
+      <template v-if="track">
+        <h2 class="together-heading">{{ workout.own || !other ? 'Route' : `Route van ${workout.person}` }}</h2>
+        <ActivityMap :track="track" />
+        <ActionRow class="together-route">
+          <AppButton
+            v-if="(workout.distance ?? 0) >= 200"
+            @click="flying = true"
+          >
+            Vlieg over deze training
+          </AppButton>
+          <AppButton @click="saveGpx">
+            GPX opslaan
+          </AppButton>
+        </ActionRow>
+        <TrainingFlight
+          v-if="flying"
+          :name="title"
+          :streams="workout.streams"
+          :pace-text="paceText"
+          @close="flying = false"
+        />
+      </template>
       <table class="together-table">
         <thead v-if="other">
           <tr>
@@ -199,9 +243,9 @@ async function remove(): Promise<void> {
         In de app staat geen training van dit moment om naast te leggen.
       </HintText>
       <HintText v-if="people && canRun">
-        Hartslag en tempo zijn gemeten. De Watch stuurt geen route mee, dus hoe ver jullie uit elkaar liepen is niet bekend en staat niet in beeld.
+        Hartslag en tempo zijn gemeten. Hoe ver jullie uit elkaar liepen staat niet in beeld.
       </HintText>
-      <HintText>Begin en einde zijn afgeleid uit de hartslagmetingen van de Watch en kunnen een paar minuten afwijken.</HintText>
+      <HintText v-if="!track">Van deze training is geen route binnen. Begin en einde zijn afgeleid uit de hartslagmetingen van de Watch en kunnen een paar minuten afwijken.</HintText>
       <AppButton
         v-if="workout.own"
         size="small"
@@ -214,6 +258,8 @@ async function remove(): Promise<void> {
 </template>
 
 <style scoped>
+.together-heading { margin-top: 30px; }
+.together-route { margin: 12px 0 0; }
 .together-picture { scroll-margin-top: 80px; }
 .together-table { width: 100%; margin: 26px 0 14px; border-collapse: collapse; }
 .together-table th, .together-table td { padding: 12px 0 12px 10px; border-bottom: 1px solid var(--line); text-align: right; }

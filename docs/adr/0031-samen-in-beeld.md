@@ -6,8 +6,8 @@
 
 ## Besluit
 
-- **Twee stroken, geen kaart.** De Apple Watch stuurt geen route mee (ADR 0028). De afstand tussen de lopers is dus onbekend. Ieder
-  loopt daarom op een eigen strook, waar de grond precies zo snel beweegt als het gemeten tempo. Het scherm zegt dit erbij.
+- **Twee stroken, geen kaart.** Niet elke training van de Apple Watch heeft een route (ADR 0028), dus de afstand tussen de lopers is
+  niet altijd bekend. Ieder loopt daarom op een eigen strook, waar de grond precies zo snel beweegt als het gemeten tempo. Het scherm zegt dit erbij.
 - **De pas is getekend, niet gemeten.** Tempo en hartslag komen uit de metingen; het aantal stappen volgt uit het tempo.
 - **Prikkel volgens ACSM** (Garber e.a. 2011): matig vanaf 64% en intensief vanaf 76% van de eigen maximale hartslag. Goed is 30
   minuten matig, 20 minuten intensief of een mix. "Zwaar" is meer dan 20 minuten boven 90%; die grens is een eigen keuze.
