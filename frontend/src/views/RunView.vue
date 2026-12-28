@@ -48,7 +48,7 @@ const training = ref<(Workout.Training & { id?: string; fromPreset?: string; not
 const state = ref<Runner.RunState | null>(null)
 const now = ref(Date.now())
 const showUnlockHint = ref(false)
-const done = ref<{ sport: SportKind; completed: boolean; elapsed: number; planned: number; name: string; saved: HistoryRecord | null } | null>(null)
+const done = ref<{ sport: SportKind; completed: boolean; elapsed: number; planned: number; name: string; saved: HistoryRecord | null; lost: boolean } | null>(null)
 
 const settings = Store.settings()
 /** The sign-in ran out during the training: said here, asked at the next screen. */
@@ -117,7 +117,12 @@ function go(): void {
   Audio.unlock(settings)
   // Another training was still running: what was done goes into the history first.
   const replaced = Store.activeRun()
-  if (replaced && finishReplacedRun(replaced).saved) void syncNow()
+  const earlier = replaced ? finishReplacedRun(replaced) : null
+  if (earlier?.lost) {
+    showToast('De opslag op dit toestel is vol. Je vorige training is nog niet bewaard.')
+    return
+  }
+  if (earlier?.saved) void syncNow()
   const flat = Workout.flatten(current)
   const steps: RunStep[] = role ? stepsForRole(flat, role) : flat
   if (role) {
@@ -240,7 +245,7 @@ function finish(completed: boolean): void {
   const run = state.value
   if (!run || finishedHandled) return
   finishedHandled = true
-  const { elapsed, planned, saved } = finishRun(run, completed)
+  const { elapsed, planned, saved, lost } = finishRun(run, completed)
   if (saved) void syncNow()
   stopLoop()
   if (completed) {
@@ -250,7 +255,7 @@ function finish(completed: boolean): void {
   setTimeout(() => {
     Audio.release()
   }, completed ? 4000 : 0)
-  done.value = { sport: sportOf(run), completed, elapsed, planned, name: run.name, saved }
+  done.value = { sport: sportOf(run), completed, elapsed, planned, name: run.name, saved, lost }
   phase.value = 'done'
   setTheme('#0f2036')
 }
@@ -646,7 +651,13 @@ onBeforeUnmount(() => {
       Korter dan 30 seconden: niet bij je trainingen gezet.
     </p>
     <p
-      v-if="signedOut"
+      v-if="done.lost"
+      class="error"
+    >
+      De opslag op dit toestel is vol, dus deze training is nog niet bewaard. Hij staat klaar op Vandaag. Maak ruimte vrij, open hem daar en rond hem opnieuw af.
+    </p>
+    <p
+      v-if="signedOut && !done.lost"
       class="muted small"
     >
       Je bent uitgelogd. Je training staat op dit toestel; log straks opnieuw in om hem te versturen.

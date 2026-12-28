@@ -112,6 +112,37 @@ final class SyncTest extends TestCase
         $this->assertSame($response->json('trainings'), $this->getJson('/api/sync')->json('trainings'));
     }
 
+    public function test_a_note_keeps_its_lines(): void
+    {
+        $this->signIn();
+
+        $this->postJson('/api/sync', ['history' => [$this->runRecord(over: ['note' => "Regel een\r\nRegel twee"])]])
+            ->assertOk()->assertJsonPath('history.0.note', "Regel een\nRegel twee");
+    }
+
+    public function test_a_body_that_cannot_be_read_is_refused_instead_of_seen_as_empty(): void
+    {
+        $this->signIn();
+        $broken = str_replace('Kapot', 'Kapot \\ud83c', json_encode(['history' => [$this->runRecord(over: ['name' => 'Kapot'])]], JSON_THROW_ON_ERROR));
+
+        foreach ([$broken, '{"history":['] as $body) {
+            $this->call('POST', '/api/sync', server: ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'], content: $body)
+                ->assertStatus(400)->assertJsonPath('error', 'invalid_json');
+        }
+        $this->assertSame(0, DB::table('history')->count());
+    }
+
+    public function test_deleted_trainings_do_not_use_up_the_limit(): void
+    {
+        $this->signIn();
+        $ids = array_map(static fn (int $n): string => sprintf('train-%04d', $n), range(1, 500));
+        $this->postJson('/api/sync', ['trainings' => array_map(fn (string $id): array => $this->training($id), $ids)])->assertOk();
+        $this->postJson('/api/sync', ['trainings' => [$this->training('train-0501')]])->assertStatus(400);
+
+        $this->postJson('/api/sync', ['trainings' => array_map(static fn (string $id): array => ['id' => $id, 'updatedAt' => self::T + 1, 'deleted' => true], $ids)])->assertOk();
+        $this->postJson('/api/sync', ['trainings' => [$this->training('train-0501')]])->assertOk();
+    }
+
     public function test_sport_survives_the_round_trip_and_is_left_out_when_absent_or_unknown(): void
     {
         $this->signIn();

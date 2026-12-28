@@ -30,12 +30,43 @@ async function currentSubscription(): Promise<PushSubscription | null> {
   return registration ? registration.pushManager.getSubscription() : null
 }
 
+/** True when the subscription was made with the key the server signs with now; another key means nothing ever arrives. */
+function madeWith(subscription: PushSubscription, publicKey: string): boolean {
+  const key = subscription.options.applicationServerKey
+  if (!key) return true
+  const [theirs, ours] = [new Uint8Array(key), base64UrlToBytes(publicKey)]
+  return theirs.length === ours.length && theirs.every((byte, index) => byte === ours[index])
+}
+
+async function drop(subscription: PushSubscription): Promise<void> {
+  // Server unreachable: switch off locally anyway.
+  await unsubscribePush(subscription.endpoint).catch(() => undefined)
+  await subscription.unsubscribe().catch(() => false)
+}
+
+/**
+ * Makes the server and this device agree. The browser keeps a subscription the server may no longer know. A new one is not
+ * requested here: on the iPhone that has to come from a tap.
+ */
+async function reconcile(current: PushConfig): Promise<boolean> {
+  const subscription = await currentSubscription().catch(() => null)
+  if (!subscription) return false
+  if (!madeWith(subscription, current.publicKey)) {
+    await drop(subscription)
+    return false
+  }
+  const { devices } = await subscribePush(subscription.toJSON())
+  current.devices = devices ?? current.devices
+  return true
+}
+
 async function load(): Promise<void> {
   if (!session.user) return
   try {
-    config.value = await fetchPushConfig()
-    Object.assign(prefs, config.value.prefs)
-    subscribed.value = Boolean(await currentSubscription().catch(() => null))
+    const current = await fetchPushConfig()
+    Object.assign(prefs, current.prefs)
+    subscribed.value = await reconcile(current)
+    config.value = current
     failed.value = false
   } catch {
     failed.value = true
@@ -69,12 +100,7 @@ async function enable(): Promise<void> {
 async function disable(): Promise<void> {
   const subscription = await currentSubscription()
   if (subscription) {
-    try {
-      await unsubscribePush(subscription.endpoint)
-    } catch {
-      /* server unreachable: switch off locally anyway */
-    }
-    await subscription.unsubscribe().catch(() => false)
+    await drop(subscription)
     showToast('Meldingen uit op dit toestel')
   }
   await load()

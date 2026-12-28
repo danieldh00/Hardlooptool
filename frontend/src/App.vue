@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, watch } from 'vue'
-import { RouterView, useRoute } from 'vue-router'
+import { RouterView, useRoute, useRouter } from 'vue-router'
 
 import TabBar from '@/components/ui/TabBar.vue'
 import { earlySyncBusy, online, showToast, statusText, syncNow, toast, updateStatus } from '@/composables/useAppState'
@@ -15,8 +15,9 @@ import { session } from '@/session'
  * App shell: a veil behind the clock of the phone, the status bar, `#app`, tabs and toast.
  */
 const route = useRoute()
-/** Loads after the first screen; until then `ask` uses the question of the browser. */
-const AskDialog = defineAsyncComponent(() => import('@/components/AskDialog.vue'))
+const router = useRouter()
+/** Waits for the first screen, so it does not compete with it; until then `ask` uses the question of the browser. */
+const AskDialog = defineAsyncComponent(() => router.isReady().then(() => import('@/components/AskDialog.vue')))
 /** Asked once per account, so nobody downloads this again after answering. */
 const AthleteChoice = defineAsyncComponent(() => import('@/components/AthleteChoice.vue'))
 /** Asked once and easy to put off: only on the screens with the athlete, never during a training. */

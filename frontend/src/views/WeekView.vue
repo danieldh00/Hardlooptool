@@ -12,7 +12,7 @@ import { isOnline, showToast, syncNow } from '@/composables/useAppState'
 import { currentDay } from '@/composables/useDay'
 import { formatDay, planningWeekStart, planTraining, refOf, suggestionQueue, unplanTraining, visiblePrograms } from '@/domain/app-data'
 import * as Stats from '@/domain/stats'
-import { Store, track } from '@/domain/storage'
+import { Store, storeVersion, track } from '@/domain/storage'
 import * as Workout from '@/domain/workout'
 import { session } from '@/session'
 
@@ -134,9 +134,17 @@ const own = computed(() => {
   return Store.trainings.all().filter((training) => !training.planId || (training.plannedDates ?? []).length).sort((a, b) => a.name.localeCompare(b.name, 'nl')).filter((training) => !training.fromPreset)
 })
 
+/** Something was changed by hand; from then on the form is left alone. */
+const touched = ref(false)
+
 watch(start, () => {
+  touched.value = false
   load()
   void showAgenda()
+})
+// The planning can arrive after the screen opened (a link from a message, before the first sync).
+watch(storeVersion, () => {
+  if (!touched.value) load()
 })
 load()
 onMounted(() => void showAgenda())
@@ -167,6 +175,8 @@ onMounted(() => void showAgenda())
     </HintText>
     <form
       class="week-form"
+      @input="touched = true"
+      @change="touched = true"
       @submit.prevent="submit"
     >
       <ul class="week-days">
