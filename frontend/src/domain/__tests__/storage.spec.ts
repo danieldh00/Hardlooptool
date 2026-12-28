@@ -63,7 +63,8 @@ describe('full storage', () => {
 
   it('keeps the running training when its report does not fit, and says so', () => {
     const running = Runner.create({ steps: [{ kind: 'run', label: 'Hardlopen', duration: 3600 }], trainingId: 'training-1', name: 'Rondje' })
-    Store.saveActiveRun({ ...running, runningSince: Date.now() - 600_000 })
+    const began = Date.now() - 600_000
+    Store.saveActiveRun({ ...running, runningSince: began, marks: [[began, 0, 1]] })
     storageFull.value = false
     vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     // eslint-disable-next-line @typescript-eslint/unbound-method -- called with the right `this` below

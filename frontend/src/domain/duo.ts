@@ -51,7 +51,21 @@ const STEP_VERSIONS: Record<string, string> = {
 }
 const INTERVAL = /^Snel & ontspannen \(~(\d+) m\)$/
 const SHORT_BURST = 'Versnelling (geen sprint)'
+/** The race of the Coach's own plan. Everyone runs that for themselves. */
+export const RACE_LABEL = 'Wedstrijd'
 const intervalTarget = (meters: number): TargetKey => (meters <= 200 ? 'sp200' : meters <= 400 ? 'sp400' : 'sp800')
+
+/** The pace a step asks for. The fixed Souplesse schema stores only distance and time, so there it follows from the label. */
+export function targetOf(step: { label?: string; target?: string }): TargetKey | undefined {
+  const interval = INTERVAL.exec(step.label ?? '')?.[1]
+  return (step.target as TargetKey | undefined) ?? (interval ? intervalTarget(Number(interval)) : undefined)
+}
+
+/** The training without distances. The Watch ends a step on its distance, while the phones of two runners go by the time. */
+export function byTime<T extends Pick<Training, 'items'>>(training: T): T {
+  const timed = ({ distance: _distance, ...rest }: Step): Step => rest
+  return { ...training, items: training.items.map((item) => (item.type === 'repeat' ? { ...item, steps: item.steps.map(timed) } : timed(item))) }
+}
 
 /**
  * A Souplesse step as the fastest runner does it next to the other. Distances go: the step lasts equally long for both, so
@@ -60,7 +74,7 @@ const intervalTarget = (meters: number): TargetKey => (meters <= 200 ? 'sp200' :
 function together(step: FlatStep, previous: FlatStep | undefined): FlatStep {
   const interval = INTERVAL.exec(step.label)?.[1]
   const { distance: _distance, target, ...rest } = step
-  if (interval) return { ...rest, label: 'Snel & ontspannen, eigen tempo', target: target ?? intervalTarget(Number(interval)) }
+  if (interval) return { ...rest, label: 'Snel & ontspannen, eigen tempo', target: targetOf(step) }
   if (step.label === SHORT_BURST) return { ...rest, target: 'sp200' }
   // After a fast part there is a gap to close; without one (race day) it is a plain walk.
   const afterFast = previous?.kind === 'fast' || previous?.label === 'Wandelen'
@@ -137,6 +151,7 @@ export const isDuo = (training: Origin): boolean =>
 
 /** The steps as this runner does them; `turn` marks a turn, which gets its own signal. */
 export function stepsForRole(steps: FlatStep[], role: DuoRole): (FlatStep & { turn?: true })[] {
+  if (steps.some((item) => item.label === RACE_LABEL)) return steps
   return steps.map((stored, index) => {
     const item = together(stored, steps[index - 1])
     const turn = TURNS[role].includes(item.label) ? { turn: true as const } : {}

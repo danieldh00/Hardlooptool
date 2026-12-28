@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ask } from '@/composables/useAsk'
 import { computed, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 
 import ChipTag from '@/components/ui/ChipTag.vue'
 import { fetchStravaStatus, type Shoe } from '@/api/strava'
@@ -20,6 +20,7 @@ import SheetPanel from '@/components/ui/SheetPanel.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import StatTile from '@/components/ui/StatTile.vue'
 import { isOnline, showToast, syncNow } from '@/composables/useAppState'
+import { runnerNames, runners, runnerVdot } from '@/composables/useRunners'
 import { useSetting } from '@/composables/useSetting'
 import { estimatedMaxHr } from '@/composables/useAthlete'
 import { currentDay } from '@/composables/useDay'
@@ -187,6 +188,7 @@ function planOptions(): Coach.PlanOptions {
     startDate: plan.startDate,
     daysPerWeek: Number(plan.days),
     vdot: currentVdot(),
+    steadyVdot: runners.value ? runnerVdot('steady') : null,
     goalTime: athlete.goalDistance === distance ? (athlete.goalTime ?? null) : null,
     planId: `plan-${newId().slice(0, 12)}`,
   }
@@ -263,6 +265,12 @@ async function removePlan(id: string): Promise<void> {
     <form @submit.prevent="saveLevel">
       <HintText>
         Vul een recente wedstrijd of tijdrit in (voluit gelopen, liefst 5 of 10 km). Daaruit volgen je tempo's voor de Souplessemethode (Klaas Lok).
+      </HintText>
+      <HintText v-if="runners">
+        Jullie lopen samen, dus vul hier de tijd van {{ runners.fast ?? 'de snelste' }} in. De tijd van {{ runnerNames.steady }} staat bij
+        <RouterLink to="/settings/samen">
+          Samen lopen
+        </RouterLink>.
       </HintText>
       <SelectField
         v-model="level.raceDistance"

@@ -26,7 +26,7 @@ final class WatchWorkoutController
                     if (Sport::of($training) !== Sport::Run) {
                         return new JsonResponse(['error' => 'invalid_workout', 'message' => 'Alleen hardlooptrainingen kunnen naar de Watch.'], 400);
                     }
-                    $plan = WatchPlan::fromTraining($training);
+                    $plan = WatchPlan::fromTraining($training, WatchPlan::isDuo($training) && self::hasRunners($snapshot['profile'] ?? null));
                     break;
                 }
             }
@@ -52,5 +52,17 @@ final class WatchWorkoutController
             'Content-Disposition' => 'attachment; filename="training.workout"',
             'Cache-Control' => 'no-store',
         ]);
+    }
+
+    /** True when the shared profile says who run together. */
+    private static function hasRunners(mixed $profiles): bool
+    {
+        foreach (is_array($profiles) ? $profiles : [] as $profile) {
+            if (is_array($profile) && ($profile['id'] ?? null) === 'athlete' && empty($profile['deleted'])) {
+                return ! empty($profile['runners']);
+            }
+        }
+
+        return false;
     }
 }
