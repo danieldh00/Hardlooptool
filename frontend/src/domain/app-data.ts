@@ -64,6 +64,13 @@ export const allWorkouts = (): Run[] => Stats.combinedWorkouts(Store.history.all
 /** What the second runner of a duo training logged: shown in the history, never counted. */
 export const companionRuns = (): Run[] => Store.history.all().filter(Stats.isCompanion).map((run) => ({ ...run, sport: sportOf(run) }))
 
+/** Removes a run from the history. When a watch recorded it too, the server must not link that recording to a training again. */
+export function removeRun(run: Run): void {
+  Store.history.remove(run.id)
+  const automatic = `auto-${run.activity?.id ?? ''}`.slice(0, 64)
+  if (run.activity && automatic !== run.id) Store.history.remove(automatic)
+}
+
 /** Days that count as trained in the planning: a run, or any training started from the app. A loose walk does not tick off a planned run. */
 export const trainedDays = (): Set<string> =>
   new Set([...allRuns(), ...Store.history.all().filter((record) => record.trainingId)].map((run) => Stats.dayOf(run.startedAt)))
