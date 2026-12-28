@@ -29,3 +29,30 @@ test('finds a training from years ago', async ({ page }) => {
   await page.getByRole('navigation', { name: 'Hoofdmenu' }).getByRole('link', { name: 'Trainingen' }).click()
   await expect(page.getByRole('searchbox')).toHaveValue('')
 })
+
+/** A wrong recording of the watch: gone everywhere after hiding it, and to put back below the list. */
+test('hides a training of the watch and puts it back', async ({ page }) => {
+  const walk = { id: 'garmin-1', updatedAt: 1, name: 'Mislukte opname', sport: 'Run', source: 'garmin', startedAt: Date.now() - 86_400_000, distance: 8000, movingTime: 2700, elapsedTime: 2700, detail: 'none' }
+  let hidden = false
+  await mockApi(page)
+  await page.route('**/api/sync', (route) => route.fulfill({ json: { trainings: [], history: [], profile: [], activities: [hidden ? { id: walk.id, updatedAt: 2, deleted: true } : { ...walk, updatedAt: 3 }] } }))
+  await page.route('**/api/activities/garmin-1/*', (route) => {
+    hidden = route.request().url().endsWith('/hide')
+    return route.fulfill({ json: { ok: true } })
+  })
+  await page.route('**/api/activities/hidden', (route) =>
+    route.fulfill({ json: { activities: hidden ? [{ id: walk.id, name: walk.name, sport: 'run', startedAt: walk.startedAt, elapsed: walk.elapsedTime }] : [] } }))
+
+  await page.goto('/#/history')
+  await page.locator('.history li').getByRole('button').last().click()
+  await page.getByRole('button', { name: 'Verbergen' }).click()
+  await page.getByRole('button', { name: 'Verbergen' }).click()
+  await expect(page.locator('.history li')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Verborgen trainingen' }).click()
+  await expect(page.getByRole('button', { name: 'Zet Mislukte opname terug' })).toBeVisible()
+  expect(await findLayoutProblems(page)).toEqual([])
+  await page.getByRole('button', { name: 'Zet Mislukte opname terug' }).click()
+  await expect(page.getByText('Je hebt geen trainingen verborgen.')).toBeVisible()
+  await page.getByRole('button', { name: 'Sluiten' }).first().click()
+  await expect(page.locator('.history li')).toHaveCount(1)
+})

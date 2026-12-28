@@ -50,11 +50,12 @@ const flat = computed(() => (props.streams && onFoot.value ? flatPace(props.stre
 
 const weather = ref<PastWeather | null>(null)
 watch(
-  () => [props.run.id, props.streams?.ll?.[0]] as const,
-  async ([id, start]) => {
+  // Loose values: a new list with the same place in it is no reason to ask for the weather again.
+  [() => props.run.id, () => props.streams?.ll?.[0]?.[0], () => props.streams?.ll?.[0]?.[1]] as const,
+  async ([id, lat, lon]) => {
     weather.value = null
-    if (!start) return
-    const found = await pastWeather(props.run.startedAt + (props.run.elapsed * 1000) / 2, start[0], start[1]).catch(() => null)
+    if (lat === undefined || lon === undefined) return
+    const found = await pastWeather(props.run.startedAt + (props.run.elapsed * 1000) / 2, lat, lon).catch(() => null)
     if (props.run.id === id) weather.value = found
   },
   { immediate: true },

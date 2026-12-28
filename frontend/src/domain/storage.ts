@@ -131,7 +131,8 @@ function collection<T extends SyncMeta>(key: string, readOnly = false): Collecti
         missing.delete(record.id)
       }
       for (const id of missing) all[id] = { ...all[id], dirty: true } as T
-      write(key, all)
+      // The app syncs every minute, mostly without news: only a real change may have every open screen computed again.
+      if (JSON.stringify(all) !== localStorage.getItem(PREFIX + key)) write(key, all)
     },
   }
 }
@@ -249,6 +250,7 @@ export const Store = {
     return read<number>('lastSync', 0)
   },
   setLastSync(time: number): void {
-    write('lastSync', time)
+    // Not through `write`: no screen shows it, and it changes every minute.
+    store('lastSync', time)
   },
 }

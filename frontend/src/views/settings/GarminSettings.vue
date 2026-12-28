@@ -4,6 +4,7 @@ import { computed, onMounted, ref } from 'vue'
 
 import { fetchGarminStatus, removeGarminKey, saveGarminKey, type GarminStatus } from '@/api/garmin'
 import { messageOf } from '@/api/errors'
+import ConnectionState from '@/components/ConnectionState.vue'
 import ActionRow from '@/components/ui/ActionRow.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import FormField from '@/components/ui/FormField.vue'
@@ -22,7 +23,7 @@ const expiryText = computed(() => {
   const days = status.value?.daysLeft
   if (days === null || days === undefined) return 'Vervaldatum onbekend.'
   if (days < 0) return 'De sleutel is verlopen. Maak een nieuwe aan.'
-  if (days <= 14) return `De sleutel verloopt over ${String(days)} dagen. Maak snel een nieuwe aan.`
+  if (days <= 14) return `De sleutel verloopt ${days === 0 ? 'vandaag' : days === 1 ? 'morgen' : `over ${String(days)} dagen`}. Maak snel een nieuwe aan.`
   return `De sleutel is nog ${String(days)} dagen geldig.`
 })
 
@@ -77,7 +78,12 @@ async function remove(): Promise<void> {
       <HintText v-if="status.configured">
         Sleutel opgeslagen. {{ expiryText }}
       </HintText>
-      <HintText v-else>
+      <ConnectionState
+        v-if="status.configured"
+        :last-sync="status.lastSync"
+        :last-error="status.lastError"
+      />
+      <HintText v-if="!status.configured">
         Maak in Garmin Connect (website) een persoonlijke API-sleutel aan en plak die hieronder. Garmin toont hem één keer. De sleutel is alleen lezen en wordt versleuteld op de server bewaard.
       </HintText>
       <form

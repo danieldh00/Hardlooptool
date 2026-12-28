@@ -18,6 +18,7 @@ export const stravaStatusSchema = z.object({
   connected: z.boolean(),
   athlete: z.optional(z.nullable(z.string())),
   lastSync: z.optional(z.nullable(z.number())),
+  lastError: z.nullish(z.object({ at: z.number(), message: z.string() })),
   shoes: z._default(z.array(shoeSchema), []),
   webhook: z.optional(z.boolean()),
   historyDone: z.optional(z.boolean()),
