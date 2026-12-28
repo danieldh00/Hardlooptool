@@ -1,17 +1,17 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 
-import { fetchGarminDays, fetchGarminStatus, type GarminDays } from '@/api/garmin'
 import { minutesText as time } from '@/composables/useWeek'
 import ListRow from '@/components/ui/ListRow.vue'
 import { athleteSex } from '@/composables/useAthlete'
 import { currentDay } from '@/composables/useDay'
+import { useGarminDays } from '@/composables/useGarminDays'
 import { useOutside } from '@/composables/useOutside'
 import { allRuns, profile } from '@/domain/app-data'
 import { moodOf, moodText, outfitFor, skyOf } from '@/domain/athlete-mood'
 import { formCurve, freshness, muscleLoad, ZONES, type Zone } from '@/domain/condition'
 import { goalProgress } from '@/domain/insight'
-import { average, buildSeries, latest } from '@/domain/garmin'
+import { average, buildSeries, latest, type DayPoint } from '@/domain/garmin'
 import { prediction } from '@/domain/progress'
 import { sessions, type LoggedSession } from '@/domain/sessions'
 import { SPORT_COLORS as COLORS, SPORT_NAMES as NAMES, type SportKind } from '@/domain/sport'
@@ -32,20 +32,14 @@ const today = currentDay
 const selected = ref(-1)
 const contexts = ref(0)
 
-const garmin = ref<GarminDays | null>(null)
-onMounted(async () => {
-  try {
-    const status = await fetchGarminStatus()
-    if (status.configured) garmin.value = await fetchGarminDays(addDays(today.value, -29), today.value)
-  } catch {
-    // Without a watch or a connection the dashboard shows what the trainings tell.
-  }
-})
+const garmin = useGarminDays(30)
 const watchData = computed(() => (garmin.value ? buildSeries(garmin.value) : null))
-const restingHr = computed(() => (watchData.value ? latest(watchData.value.restingHr) : null))
+/** An older measurement says nothing about today. */
+const recent = (points: DayPoint[]): number | null => latest(points.filter((point) => point.day >= addDays(today.value, -1)))
+const restingHr = computed(() => (watchData.value ? recent(watchData.value.restingHr) : null))
 const hrv = computed(() => {
   const points = watchData.value?.hrv
-  const now = points ? latest(points) : null
+  const now = points ? recent(points) : null
   const usual = points ? average(points) : null
   return now !== null && usual !== null ? { hrv: now, usualHrv: usual } : null
 })
@@ -235,7 +229,7 @@ const hours = (value: number): string => `${Math.floor(Math.round(value * 60) / 
       </section>
 
       <section v-if="night">
-        <h2>{{ hours(night.deep + night.rem + night.light) }} uur geslapen</h2>
+        <h2>{{ hours(night.deep + night.rem + night.light) }} uur geslapen{{ night.day === today ? '' : ', gisteren' }}</h2>
         <div
           class="dash-night"
           aria-hidden="true"

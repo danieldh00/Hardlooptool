@@ -166,6 +166,8 @@ const gpsTrack = computed(() => (streams.value?.ll && streams.value.ll.length > 
 /** The flight needs enough of a line to look at. */
 const canFly = computed(() => gpsTrack.value !== null && (activity.value?.distance ?? 0) >= 200)
 const flying = ref(false)
+/** Counts lost drawings: a new number starts the flight on a new canvas. */
+const contexts = ref(0)
 const description = computed(() => detail.value?.activity?.description ?? null)
 const laps = computed(() => detail.value?.activity?.laps ?? null)
 const vdot = currentVdot()
@@ -395,10 +397,12 @@ const tiles = computed(() => {
       </AppCard>
       <TrainingFlight
         v-if="flying && streams"
+        :key="contexts"
         :name="run.name"
         :streams="streams"
         :pace-text="paceText"
         @close="flying = false"
+        @lost="contexts += 1"
       />
       <TrainingEffort
         :run="run"

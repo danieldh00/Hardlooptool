@@ -2,20 +2,25 @@
 
 namespace App\Domains\Garmin;
 
+use App\Domains\Integrations\IntegrationHealth;
 use Illuminate\Http\JsonResponse;
 
 /** Status, save and remove of the Garmin key. The key never appears in a response. */
 final class GarminController
 {
+    public function __construct(private readonly IntegrationHealth $health) {}
+
     public function status(GarminKey $key): JsonResponse
     {
         return $this->respond($key);
     }
 
-    public function save(GarminKeyRequest $request, GarminKey $key): JsonResponse
+    public function save(GarminKeyRequest $request, GarminKey $key, GarminClient $client): JsonResponse
     {
         $expires = $request->input('expiresOn');
-        $key->save($request->string('key')->toString(), is_string($expires) && $expires !== '' ? $expires : null);
+        $value = $request->string('key')->toString();
+        $client->tryKey($value);
+        $key->save($value, is_string($expires) && $expires !== '' ? $expires : null);
 
         return $this->respond($key);
     }
@@ -44,6 +49,7 @@ final class GarminController
             'configured' => $key->get() !== null,
             'expiresOn' => $key->expiresOn(),
             'daysLeft' => $key->daysLeft(),
+            ...$this->health->get('garmin'),
         ]))->header('Cache-Control', 'no-store');
     }
 }

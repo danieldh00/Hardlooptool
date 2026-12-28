@@ -115,4 +115,25 @@ final class DueMessagesTest extends TestCase
         $this->assertContains('planned', $codes($run));
         $this->assertNotContains('planned', $codes(['sport' => 'ride'] + $run));
     }
+
+    public function test_expiring_garmin_key_is_announced_14_and_3_days_before(): void
+    {
+        $this->assertSame([], $this->keyMessages('2027-03-05', []));
+        $this->assertStringContainsString('over 14 dagen', $this->keyMessages('2027-03-06', [])[0] ?? '');
+        $announced = ['garmin-key:2027-03-20:14' => true];
+        $this->assertSame([], $this->keyMessages('2027-03-08', $announced));
+        $this->assertStringContainsString('over 3 dagen', $this->keyMessages('2027-03-17', $announced)[0] ?? '');
+        $this->assertSame([], $this->keyMessages('2027-03-18', $announced + ['garmin-key:2027-03-20:3' => true]));
+        $this->assertStringContainsString('morgen', $this->keyMessages('2027-03-19', [])[0] ?? '');
+        $this->assertSame([], $this->keyMessages('2027-03-21', []));
+    }
+
+    /**
+     * @param  array<string, mixed>  $sent
+     * @return list<string>
+     */
+    private function keyMessages(string $day, array $sent): array
+    {
+        return array_column(DueMessages::compute([], [], PushPrefs::DEFAULTS, $sent, CarbonImmutable::parse($day.' 08:05', self::TZ), self::TZ, [], '2027-03-20')['messages'], 'body');
+    }
 }

@@ -47,7 +47,8 @@ Bijgewerkt: 2026-12-28.
 | 9c | Samen lopen (ADR 0027 en 0032): het Souplesse-schema op twee telefoons gelijk, ieder eigen stappen en tempo | klaar |
 | 9d | Trainingen als tab met zoeken, laatste drie op Vandaag; Pas rustiger en onder Meer | klaar |
 | 9e | Eigen getekende icoontjes in de balk onderin | klaar |
-| 9f | Tijden zonder dubbele punt invoeren, starten bij slecht bereik (ADR 0030), Jouw account met uitloggen en wachtwoord | klaar |
+| 9f | Garmin als hoofdbron: stand en laatste fout in beeld, melding voor een verlopende sleutel, training verbergen (ADR 0033); kaarten met twee vingers en rustig bijwerken | klaar |
+| 9g | Tijden zonder dubbele punt invoeren, starten bij slecht bereik (ADR 0030), Jouw account met uitloggen en wachtwoord | klaar |
 
 ## Functies die elders betaald zijn (2026-12-26)
 

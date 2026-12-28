@@ -678,7 +678,7 @@ async function downloadGpx(share: boolean): Promise<void> {
           v-if="session"
           variant="primary"
           class="wide-btn"
-          :disabled="saved"
+          :disabled="saved || keeping.id !== ''"
           @click="keep"
         >
           {{ saved ? 'Bewaard bij je training' : 'Bewaar bij je training' }}

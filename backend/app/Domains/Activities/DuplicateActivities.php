@@ -87,6 +87,17 @@ final class DuplicateActivities
     }
 
     /**
+     * Whether the user hid this training, also when the copy of another source is the one that was hidden.
+     *
+     * @param  array{id: string, sport: string, startedAt: int, elapsed: int}  $activity
+     * @param  list<array{id: string, sport: string, startedAt: int, elapsed: int}>  $hidden
+     */
+    public static function isHidden(array $activity, array $hidden): bool
+    {
+        return in_array($activity['id'], array_column($hidden, 'id'), true) || self::closest($activity, $hidden, self::isSame(...)) !== null;
+    }
+
+    /**
      * What isHeldBy compares, from an activity record.
      *
      * @param  array<string, mixed>  $record

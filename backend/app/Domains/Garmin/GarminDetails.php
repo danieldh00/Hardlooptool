@@ -19,21 +19,32 @@ final class GarminDetails
         private readonly IntegrationLog $log,
     ) {}
 
-    /** Newest first. A failure is logged and the next refresh continues. Returns how many were fetched. */
+    /** Failures that hold for every next download as well. */
+    private const STOP = ['not_connected', 'key_rejected', 'rate_limited', 'unreachable'];
+
+    /** Newest first. One broken recording does not hold up the older ones; the next refresh tries it again. Returns how many were fetched. */
     public function fetchMissing(int $limit): int
     {
         $startedAt = RecordMeta::nowMs();
         $done = 0;
-        try {
-            foreach ($this->writer->withoutDetail($limit, 'garmin') as $id) {
-                if (RecordMeta::nowMs() - $startedAt > self::MAX_SECONDS * 1000) {
-                    break;
-                }
+        $failed = [];
+        foreach ($this->writer->withoutDetail($limit, 'garmin') as $id) {
+            if (RecordMeta::nowMs() - $startedAt > self::MAX_SECONDS * 1000) {
+                break;
+            }
+            try {
                 $this->fetch($id);
                 $done++;
+            } catch (GarminException $e) {
+                if (in_array($e->errorCode, self::STOP, true)) {
+                    $this->log->write('garmin', 'warn', 'Details ophalen gestopt: '.$e->getMessage());
+                    break;
+                }
+                $failed[$id] = $e->getMessage();
             }
-        } catch (GarminException $e) {
-            $this->log->write('garmin', 'warn', 'Details ophalen gestopt: '.$e->getMessage());
+        }
+        if ($failed !== []) {
+            $this->log->write('garmin', 'warn', 'Details ophalen lukte niet bij '.count($failed).' training(en), als eerste '.array_key_first($failed).': '.reset($failed));
         }
 
         return $done;

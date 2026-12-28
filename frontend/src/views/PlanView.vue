@@ -95,7 +95,10 @@ async function showWeather(): Promise<void> {
     if (!entry) continue
     const described = Weather.describe(entry.code)
     const near = day <= Stats.addDays(today.value, 1)
-    forecast[day] = `${described.text}, ${String(entry.tMin)} tot ${String(entry.tMax)}°, ${String(entry.rain)}% kans op regen, wind ${String(entry.wind)} km/u${near ? `. ${Weather.clothing(entry)}` : ''}`
+    const parts = [described.text, `${String(entry.tMin)} tot ${String(entry.tMax)}°`]
+    if (entry.rain !== null) parts.push(`${String(entry.rain)}% kans op regen`)
+    if (entry.wind !== null) parts.push(`wind ${String(entry.wind)} km/u`)
+    forecast[day] = `${parts.join(', ')}${near ? `. ${Weather.clothing(entry)}` : ''}`
     titles[day] = described.text
   }
 }
