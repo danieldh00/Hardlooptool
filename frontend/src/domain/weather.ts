@@ -25,7 +25,7 @@ const CODES: [number[], string, string][] = [
 ];
 
 export interface Place { name?: string; lat: number; lon: number }
-export interface Day { code: number; tMax: number; tMin: number; rain: number; wind: number }
+export interface Day { code: number; tMax: number; tMin: number; rain: number | null; wind: number | null }
 
 function describe(code: number): { icon: string; text: string } {
   const hit = CODES.find(([codes]) => codes.includes(code));
@@ -43,8 +43,8 @@ function clothing(day: Day): string {
   else if (t < 17) tips.push('korte broek, lange of korte mouw');
   else if (t < 23) tips.push('korte broek en shirt');
   else tips.push('zo luchtig mogelijk, drinken mee en liefst vroeg of laat lopen');
-  if (day.rain >= 60) tips.push('regenjasje of pet');
-  if (day.wind >= 30) tips.push('veel wind: begin met wind tegen');
+  if ((day.rain ?? 0) >= 60) tips.push('regenjasje of pet');
+  if ((day.wind ?? 0) >= 30) tips.push('veel wind: begin met wind tegen');
   if ([66, 67, 71, 73, 75, 77, 85, 86].includes(day.code) || day.tMin <= 0) tips.push('kans op gladheid');
   return tips.join('; ');
 }
@@ -57,13 +57,13 @@ function parseForecast(json: unknown): Record<string, Day> {
   if (!daily || !Array.isArray(time)) return out;
   const at = (key: string, i: number): number | null => daily[key]?.[i] ?? null;
   time.forEach((day, i) => {
-    out[day] = {
-      code: at('weather_code', i) ?? 0,
-      tMax: Math.round(at('temperature_2m_max', i) ?? 0),
-      tMin: Math.round(at('temperature_2m_min', i) ?? 0),
-      rain: at('precipitation_probability_max', i) ?? 0,
-      wind: Math.round(at('wind_speed_10m_max', i) ?? 0),
-    };
+    const code = at('weather_code', i);
+    const tMax = at('temperature_2m_max', i);
+    const tMin = at('temperature_2m_min', i);
+    // The last days of the forecast are sometimes empty; zero degrees and sunny would be made up.
+    if (code === null || tMax === null || tMin === null) return;
+    const wind = at('wind_speed_10m_max', i);
+    out[day] = { code, tMax: Math.round(tMax), tMin: Math.round(tMin), rain: at('precipitation_probability_max', i), wind: wind === null ? null : Math.round(wind) };
   });
   return out;
 }

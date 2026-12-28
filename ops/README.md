@@ -109,7 +109,7 @@ een lege plaatshouder. Afvinklijst om mail aan te zetten (eenmalig per tenant, d
 | Taak | Doel |
 |---|---|
 | `0001-stack-aanmaken.sh <stack> <sha>` | mappen, repo op commit, geheimen, `.env`-sjabloon |
-| `0002-stack-bijwerken.sh <stack> [--force]` | nieuwste images van het kanaal; migreren, herstarten, healthcheck, bij falen terugrollen |
+| `0002-stack-bijwerken.sh <stack> [--force\|--terug]` | nieuwste images van het kanaal; migreren, herstarten, healthcheck, bij falen terugrollen. `--terug` zet de vorige versie met de hand terug |
 | `0003-repo-bijwerken.sh <stack> <sha>` | infrawijziging (ops/) doorvoeren: repo naar nieuwe commit, dan 0002 |
 | `0004-backup.sh <stack>` | versleutelde back-up (database, geheimen, .env) naar restic; retentie 7/4/12 |
 | `0005-hersteltest.sh <stack>` | laatste back-up terugzetten in een wegwerpdatabase en controleren |

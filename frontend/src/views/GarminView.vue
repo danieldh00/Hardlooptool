@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 
 import { messageOf } from '@/api/errors'
 import { fetchGarminDays, fetchGarminStatus, syncGarmin, type GarminDays, type GarminStatus } from '@/api/garmin'
+import ConnectionState from '@/components/ConnectionState.vue'
 import DayChart from '@/components/DayChart.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppCard from '@/components/ui/AppCard.vue'
@@ -116,6 +117,10 @@ const fmt = (value: number | null, unit = ''): string => (value === null ? '–'
           Nu ophalen
         </AppButton>
       </div>
+      <ConnectionState
+        v-if="status.lastError"
+        :last-error="status.lastError"
+      />
       <AppCard v-if="!hasData">
         <h3>Nog geen gegevens</h3>
         <p class="small">

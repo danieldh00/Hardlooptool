@@ -88,4 +88,56 @@ describe('sync', () => {
     expect(bodies).toHaveLength(2)
     expect(pendingChanges()).toBe(0)
   })
+
+  type Stored = Record<string, { id: string; updatedAt: number; name?: string }>
+  /** A server that keeps the newest version of every training. `during` runs while the request is on its way. */
+  function keepingServer(rows: Stored, during: () => void = () => undefined) {
+    return createApiClient({
+      readCookies: () => 'XSRF-TOKEN=test',
+      fetcher: (_input, init) => {
+        const body = JSON.parse(init?.body as string) as { trainings: Stored[string][] }
+        for (const record of body.trainings) if ((rows[record.id]?.updatedAt ?? 0) < record.updatedAt) rows[record.id] = record
+        const answer = JSON.stringify({ trainings: Object.values(rows), history: [] })
+        during()
+        return Promise.resolve(new Response(answer, { status: 200 }))
+      },
+    })
+  }
+  const items = [{ type: 'step' as const, kind: 'run' as const, duration: 600 }]
+
+  it('keeps a second change of the same training while the first is on its way', async () => {
+    const { id } = Store.trainings.put({ name: 'Eerste', items })
+    const rows: Stored = {}
+    let changed = false
+    await sync(
+      keepingServer(rows, () => {
+        if (!changed) Store.trainings.put({ id, name: 'Tweede', items })
+        changed = true
+      }),
+    )
+    expect(Store.trainings.get(id)?.name).toBe('Tweede')
+    expect(rows[id]?.name).toBe('Tweede')
+    expect(pendingChanges()).toBe(0)
+  })
+
+  it('gives the server back what it lost when it returned to a backup', async () => {
+    const rows: Stored = {}
+    const client = keepingServer(rows)
+    const edited = Store.trainings.put({ name: 'Oud', items })
+    const removed = Store.trainings.put({ name: 'Weg', items })
+    await sync(client)
+    const backup = structuredClone(rows)
+
+    Store.trainings.put({ id: edited.id, name: 'Nieuw', items })
+    Store.trainings.remove(removed.id)
+    const added = Store.trainings.put({ name: 'Erbij', items })
+    await sync(client)
+    for (const id of Object.keys(rows)) Reflect.deleteProperty(rows, id)
+    Object.assign(rows, backup)
+
+    await sync(client)
+    expect(rows).toMatchObject({ [edited.id]: { name: 'Nieuw' }, [removed.id]: { deleted: true }, [added.id]: { name: 'Erbij' } })
+    expect(Store.trainings.all().map((training) => training.name).sort()).toEqual(['Erbij', 'Nieuw'])
+    expect(pendingChanges()).toBe(0)
+  })
 })

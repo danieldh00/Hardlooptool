@@ -8,7 +8,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Foundation\Queue\Queueable;
 
-/** Background Garmin sync: every hour the last three days of health data and activities, the first time all activities. */
+/** Background Garmin sync: every hour at least the last three days of health data and activities (GarminCoverage), the first time all activities. */
 final class SyncGarminJob implements ShouldBeUnique, ShouldQueue
 {
     use Dispatchable;
