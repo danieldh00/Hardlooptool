@@ -209,9 +209,11 @@ function join(allHistory: HistoryRecord[], activities: Activity[]): Run[] {
 // koppelen (sinds 0.12): eerst een ingeplande kopie van het gevolgde
 // schema, dan de eerstvolgende niet-gedane training van dat schema, dan
 // een training die die dag gepland stond en nog niet gedaan is.
-// Geeft { presetId } of { trainingId } of null.
+// Liep de tweede loper van een duotraining toen al mee (`startedAt`), dan
+// is het diezelfde training. Geeft { presetId } of { trainingId } of null.
 interface SuggestInput {
   day: string
+  startedAt?: number
   trainings?: TrainingRecord[]
   history?: HistoryRecord[]
   programs?: Program[]
@@ -219,8 +221,13 @@ interface SuggestInput {
   timeZone?: string
 }
 
-function suggestLink({ day, trainings = [], history = [], programs = [], activeProgram = null, timeZone }: SuggestInput): { presetId: string } | { trainingId: string } | null {
+function suggestLink({ day, startedAt, trainings = [], history = [], programs = [], activeProgram = null, timeZone }: SuggestInput): { presetId: string } | { trainingId: string } | null {
   const live = history.filter((h) => !h.deleted);
+  const partner = startedAt === undefined ? undefined : live
+    .filter((h) => isCompanion(h) && h.trainingId && Math.abs(h.startedAt - startedAt) <= MATCH_MS)
+    .sort((a, b) => Math.abs(a.startedAt - startedAt) - Math.abs(b.startedAt - startedAt))[0]?.trainingId;
+  if (partner?.startsWith('preset-')) return { presetId: partner.slice(7) };
+  if (partner && trainings.some((t) => t.id === partner && !t.deleted)) return { trainingId: partner };
   const done = new Set(live.filter((h) => h.completed && h.trainingId).map((h) => h.trainingId));
   const doneThatDay = new Set(live.filter((h) => h.trainingId && dayOf(h.startedAt, timeZone) === day).map((h) => h.trainingId));
   const plannedThatDay = trainings.filter((t) => !t.deleted && sportOf(t) === 'run' && (t.plannedDates || []).includes(day));

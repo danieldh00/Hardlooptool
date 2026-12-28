@@ -24,12 +24,12 @@ import WorkoutRow from '@/components/WorkoutRow.vue'
 import { calories, caloriesText } from '@/composables/useCalories'
 import { showToast, syncNow } from '@/composables/useAppState'
 import { exportExcel } from '@/composables/useExport'
-import { allWorkouts, companionRuns, formatDate, formatTime } from '@/domain/app-data'
+import { allWorkouts, companionRuns, formatDate, formatTime, removeRun } from '@/domain/app-data'
 import { findWorkouts } from '@/domain/find-workouts'
 import { sourceName } from '@/domain/source'
 import { SPORT_NAMES, SPORTS, sportOf, type SportKind } from '@/domain/sport'
 import { isCompanion } from '@/domain/stats'
-import { Store, track } from '@/domain/storage'
+import { track } from '@/domain/storage'
 import type { Run } from '@/domain/types'
 import { formatDuration } from '@/domain/workout'
 
@@ -79,11 +79,10 @@ const months = computed(() => {
 })
 const menu = ref<Run | null>(null)
 
-async function remove(id: string): Promise<void> {
-  const name = menu.value?.name ?? 'Deze training'
+async function remove(run: Run): Promise<void> {
   menu.value = null
-  if (!(await ask({ title: 'Training verwijderen?', text: `${name} gaat uit je trainingen.`, yes: 'Verwijderen', danger: true }))) return
-  Store.history.remove(id)
+  if (!(await ask({ title: 'Training verwijderen?', text: `${run.name} gaat uit je trainingen.`, yes: 'Verwijderen', danger: true }))) return
+  removeRun(run)
   void syncNow()
 }
 
@@ -300,7 +299,7 @@ async function restore(id: string): Promise<void> {
             </AppButton>
             <AppButton
               class="danger-item"
-              @click="remove(menu.id)"
+              @click="remove(menu)"
             >
               <AppIcon name="trash" /> Verwijderen
             </AppButton>

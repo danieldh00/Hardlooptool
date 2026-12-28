@@ -28,6 +28,7 @@ import {
   kindInfo,
   ownTrainings,
   presetTrainingId,
+  removeRun,
   speedText,
 } from '@/domain/app-data'
 import AppCard from '@/components/ui/AppCard.vue'
@@ -115,8 +116,8 @@ function resolveChoice(value: Choice): { training: Workout.Training; trainingId:
   return { training, trainingId: training.fromPreset ? presetTrainingId(training.fromPreset) : training.id }
 }
 
-function defaultChoice(groups: Group[], day: string): Choice {
-  const pick = Stats.suggestLink({ day, trainings: Store.trainings.all(), history: Store.history.all(), programs: Workout.PROGRAMS, activeProgram: activeProgramId() })
+function defaultChoice(groups: Group[], day: string, startedAt: number): Choice {
+  const pick = Stats.suggestLink({ day, startedAt, trainings: Store.trainings.all(), history: Store.history.all(), programs: Workout.PROGRAMS, activeProgram: activeProgramId() })
   if (pick && 'presetId' in pick) return `p:${pick.presetId}`
   if (pick && 'trainingId' in pick) return `t:${pick.trainingId}`
   return groups.length ? 'none' : null
@@ -141,7 +142,7 @@ async function load(): Promise<void> {
   loading.value = true
   const day = isoDay(new Date(current.startedAt))
   groups.value = isRun.value && !plannedStepsFor(current) ? linkChoices(day) : []
-  choice.value = defaultChoice(groups.value, day)
+  choice.value = defaultChoice(groups.value, day, current.startedAt)
   try {
     const result = await fetchActivityDetail(act.id)
     if (loadedFor !== current.id) return
@@ -255,7 +256,7 @@ async function unlink(): Promise<void> {
   const act = activity.value
   if (!current || !act) return
   if (!(await ask({ title: 'Koppeling weghalen?', text: 'Het loopje van je horloge blijft gewoon staan.', yes: 'Ontkoppelen', danger: true }))) return
-  Store.history.remove(current.id)
+  removeRun(current)
   void syncNow()
   showToast('Ontkoppeld')
   void router.push(`/analyse/${encodeURIComponent(act.id)}`)

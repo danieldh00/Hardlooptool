@@ -241,6 +241,24 @@ final class GarminActivitiesTest extends TestCase
         $this->assertSame('garmin-700', $linked->first()?->activity_ref);
     }
 
+    public function test_run_of_the_phone_that_arrives_after_the_watch_is_counted_once(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user)->postJson('/api/sync', ['profile' => [['id' => 'athlete', 'updatedAt' => $this->start, 'activeProgram' => 'souplesse5k']]])->assertOk();
+        $this->garmin = [$this->garminRun()];
+        app(GarminActivities::class)->sync(3);
+        $this->assertSame('preset-sp5k2-w1-t1', app(HistoryCollection::class)->find('auto-garmin-700')['trainingId'] ?? null);
+
+        $this->actingAs($user)->postJson('/api/sync', ['history' => [[
+            'id' => 'phone-run-1', 'updatedAt' => $this->start, 'trainingId' => 'preset-sp5k2-w1-t1', 'name' => 'Week 1', 'startedAt' => $this->start + 60_000, 'elapsed' => 1840, 'planned' => 2055, 'completed' => true,
+        ]]])->assertOk();
+        app(GarminActivities::class)->sync(3);
+        app(GarminActivities::class)->sync(3);
+
+        $this->assertSame(['phone-run-1'], DB::table('history')->where('deleted', false)->pluck('legacy_id')->all());
+        $this->assertTrue(app(HistoryCollection::class)->find('auto-garmin-700')['deleted'] ?? false);
+    }
+
     public function test_different_trainings_close_together_both_stay(): void
     {
         // A false start of a minute and, two minutes later, the real run.

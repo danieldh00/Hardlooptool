@@ -95,6 +95,7 @@ Het analysescherm toont de GPS-lijn (`ll` in de streams) en de beschrijving uit 
 |---|---|
 | Sleutel, slaap, HRV, stress en Body Battery met grafieken | klaar (PR 122, PR 123); token ophalen gaat zoals in Garmins eigen client, met een echte sleutel nog te bevestigen |
 | Trainingen ophalen, details uit het FIT-bestand, geen dubbele met Strava (ADR 0029) | klaar, nog niet getest met een echt horloge |
+| Loop van het horloge bij de juiste schematraining, ook samen, en niet dubbel met de telefoon | klaar, nog niet getest met een echt horloge |
 | Trainingen naar het horloge sturen | wacht op toegang tot de Training API van Garmin |
 
 ## Prestatie
