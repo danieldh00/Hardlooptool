@@ -31,6 +31,18 @@ function busy(): boolean {
 }
 
 /**
+ * With a service worker the page comes from the phone first, so a reload only helps once the new files are in. Until then the
+ * worker is asked to fetch them; when it takes over, the app shell checks again.
+ */
+async function pageReady(latest: string): Promise<boolean> {
+  if (!('serviceWorker' in navigator) || navigator.serviceWorker.controller === null) return true
+  const kept = await caches.match('/')
+  if (kept === undefined || entryOf(await kept.text()) === latest) return true
+  void navigator.serviceWorker.getRegistration().then((registration) => registration?.update()).catch(() => undefined)
+  return false
+}
+
+/**
  * Reloads when the server has a newer build and the user is on a safe screen. `screen` is read again after
  * the request, because the user can navigate in the meantime. Returns whether a reload was started.
  */
@@ -55,7 +67,7 @@ export async function refreshWhenOutdated(
   } catch {
     return false // offline: try again at the next check
   }
-  if (latest === null || latest === running || !safe()) return false
+  if (latest === null || latest === running || !(await pageReady(latest)) || !safe()) return false
 
   // One reload per build: a cache that keeps serving the old page must not cause a reload loop.
   if (sessionStorage.getItem(RELOADED_FOR) === latest) return false

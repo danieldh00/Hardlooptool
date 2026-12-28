@@ -11,14 +11,18 @@ In development proxyt Vite die paden naar `php artisan serve` op poort 8000.
 - `src/api/http.ts`: gedeelde client (`api.request(pad, { method, body, schema })`). Regelt Sanctum-CSRF
   (`XSRF-TOKEN` → `X-XSRF-TOKEN`, één retry bij 419) en same-origin cookies. Roep onze API alleen hierlangs
   aan; losse `fetch` is voor statische bestanden en externe bronnen zoals het weer.
-  Een 401 meldt de client aan de handler in `src/router/index.ts`: sessie wissen en naar `/login`. De fout gaat daarna door naar
-  de aanroeper. Bij `/api/me`, inloggen en uitloggen is een 401 verwacht en gebeurt dat niet.
+  Een 401 meldt de client aan de handler in `src/router/index.ts`: sessie wissen en naar `/login`, behalve tijdens een training,
+  want dan zouden de geplande piepjes stoppen. De fout gaat daarna door naar de aanroeper. Bij `/api/me`, inloggen en uitloggen is
+  een 401 verwacht en gebeurt dat niet.
 - `src/api/errors.ts`: `ApiError` (met Nederlandse `userMessage`), `ApiValidationError` (422, `fieldErrors`)
   en `ApiContractError` (antwoord wijkt af van het schema).
-- `src/session.ts`: ingelogde gebruiker (`session.user`), `refreshSession()`, `resyncSession()` (herladen op de
-  achtergrond, negeert antwoorden van vóór een uitlog), `signOut()`, `safeRedirect()`.
+- `src/session.ts`: ingelogde gebruiker (`session.user`; tot `/api/me` antwoordt degene die het laatst op dit toestel was
+  ingelogd), `refreshSession()`, `resyncSession()` (herladen op de achtergrond, negeert antwoorden van vóór een uitlog),
+  `signOut()`, `safeRedirect()`.
 - `src/router/guard.ts`: routes zijn standaard privé; publiek met `meta: { public: true }`. Hash-routes (`createWebHashHistory`).
 - `src/composables/useSubmit.ts`: formulierverzending met `busy`, `error` en `fieldError(veld)` uit 422.
+- `src/components/ui/TimeField.vue`: invoer van een tijd. Het cijfertoetsenbord heeft geen dubbele punt, dus 2730 is daar 27:30;
+  `parseDuration` leest een los getal als seconden.
 - `src/composables/useAsk.ts`: `ask()` voor ja/nee-vragen, in plaats van het venster van de browser.
 - `src/domain/`: rekenregels en datamodel zonder Vue (trainingen, loop-engine, coach, statistiek, opslag). Zie de domeinregels in
   de `CLAUDE.md` in de hoofdmap. `golden.spec.ts` vergelijkt een deel met de oude app.

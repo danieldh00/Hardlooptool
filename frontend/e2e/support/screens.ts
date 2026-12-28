@@ -28,6 +28,7 @@ export const screens: Screen[] = [
   { name: 'settings-meldingen', path: '/#/settings/meldingen', view: 'src/views/settings/PushSettings.vue' },
   { name: 'settings-agenda', path: '/#/settings/agenda', view: 'src/views/settings/AgendaSettings.vue' },
   { name: 'settings-accounts', path: '/#/settings/accounts', view: 'src/views/settings/AccountsSettings.vue' },
+  { name: 'settings-inloggen', path: '/#/settings/inloggen', view: 'src/views/settings/SignInSettings.vue' },
   { name: 'settings-api', path: '/#/settings/api', view: 'src/views/AccessView.vue' },
   { name: 'settings-koppeling', path: '/#/settings/koppeling', view: 'src/views/ConnectionTestView.vue' },
   { name: 'pas', path: '/#/pas', view: 'src/views/StrideView.vue' },

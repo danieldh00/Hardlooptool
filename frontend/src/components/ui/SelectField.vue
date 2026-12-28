@@ -10,7 +10,7 @@ export interface SelectGroup {
   items: SelectOption[]
 }
 const model = defineModel<string | number | null>({ required: true })
-defineProps<{ label: string; labelClass?: string; options?: SelectOption[]; groups?: SelectGroup[] }>()
+defineProps<{ label: string; labelClass?: string; options?: SelectOption[]; groups?: SelectGroup[]; error?: string }>()
 </script>
 
 <template>
@@ -38,5 +38,9 @@ defineProps<{ label: string; labelClass?: string; options?: SelectOption[]; grou
       </optgroup>
       <slot />
     </select>
+    <span
+      v-if="error"
+      class="warning small"
+    >{{ error }}</span>
   </label>
 </template>

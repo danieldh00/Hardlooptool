@@ -1,20 +1,30 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 
 import { fetchAccounts } from '@/api/accounts'
 import AppButton from '@/components/ui/AppButton.vue'
 import FormField from '@/components/ui/FormField.vue'
+import TimeField from '@/components/ui/TimeField.vue'
 import HintText from '@/components/ui/HintText.vue'
 import { showToast, syncNow } from '@/composables/useAppState'
 import { runners, saveRunners } from '@/composables/useRunners'
 import { Store } from '@/domain/storage'
-import { formatDuration, parseDuration } from '@/domain/workout'
+import { readTypedTime } from '@/domain/typed-time'
+import { formatDuration } from '@/domain/workout'
 import { session } from '@/session'
 
 /** Settings > "Samen lopen": who runs along and at which level, filled in once for both phones. */
-const time = runners.value?.steadyTime ?? Store.settings().duoRaceTime
+const storedRace = (): string => {
+  const time = runners.value?.steadyTime ?? Store.settings().duoRaceTime
+  return time ? formatDuration(time) : ''
+}
 const name = ref(runners.value?.steady ?? '')
-const race = ref(time ? formatDuration(time) : '')
+const race = ref(storedRace())
+// Filled in on the other phone while this screen is open: take that over, except in a field that was changed here.
+watch([() => runners.value?.steady ?? '', storedRace], ([steady, time], [oldSteady, oldTime]) => {
+  if (name.value === oldSteady) name.value = steady
+  if (race.value === oldTime) race.value = time
+})
 const error = ref('')
 
 onMounted(async () => {
@@ -26,7 +36,7 @@ onMounted(async () => {
 
 function save(): void {
   const text = race.value.trim()
-  const seconds = text ? parseDuration(text) : null
+  const seconds = text ? readTypedTime(text) : null
   const valid = seconds === null || (seconds >= 12 * 60 && seconds <= 75 * 60)
   error.value = valid ? '' : 'Vul een tijd in als 32:30'
   if (!valid || !name.value.trim()) return
@@ -47,12 +57,10 @@ function save(): void {
       maxlength="40"
       required
     />
-    <FormField
+    <TimeField
       v-model="race"
       label="Tijd van die loper op 5 km (mag leeg)"
       name="steadyTime"
-      type="text"
-      inputmode="text"
       placeholder="32:30"
       :error="error"
     />

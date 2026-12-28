@@ -6,7 +6,7 @@ import AppCard from '@/components/ui/AppCard.vue'
 import FormField from '@/components/ui/FormField.vue'
 import HintText from '@/components/ui/HintText.vue'
 
-/** The three password forms of API access: first-time setup, unlock (with forgotten-password reset) and change. */
+/** The three forms for the admin password of API access: first-time setup, unlock (with forgotten-password reset) and change. */
 const props = defineProps<{ kind: 'setup' | 'unlock' | 'change' }>()
 const emit = defineEmits<{
   setup: [accessCode: string, newPassword: string, repeat: string]
@@ -28,10 +28,10 @@ function submit(): void {
 <template>
   <AppCard
     v-if="kind === 'setup'"
-    title="Wachtwoord instellen"
+    title="Beheerderswachtwoord instellen"
   >
     <HintText>
-      Eenmalig. Met dit wachtwoord log je voortaan in op elk toestel, open je dit beheer en bevestig je elke wijziging. Bevestig met de toegangscode van de app.
+      Eenmalig. Met dit wachtwoord open je dit beheer en bevestig je elke wijziging. Inloggen in de app verandert niet. Bevestig met het wachtwoord van je account.
     </HintText>
     <form
       class="access-form"
@@ -39,15 +39,15 @@ function submit(): void {
     >
       <FormField
         v-model="form.accessCode"
-        label="Toegangscode van de app"
+        label="Wachtwoord van je account"
         type="password"
         name="accessCode"
-        autocomplete="off"
+        autocomplete="current-password"
         required
       />
       <FormField
         v-model="form.newPassword"
-        label="Nieuw wachtwoord (min. 12 tekens)"
+        label="Nieuw beheerderswachtwoord (min. 12 tekens)"
         type="password"
         name="newPassword"
         autocomplete="new-password"
@@ -56,7 +56,7 @@ function submit(): void {
       />
       <FormField
         v-model="form.repeat"
-        label="Herhaal wachtwoord"
+        label="Herhaal beheerderswachtwoord"
         type="password"
         name="repeat"
         autocomplete="new-password"
@@ -82,7 +82,7 @@ function submit(): void {
     >
       <FormField
         v-model="form.password"
-        label="Wachtwoord"
+        label="Beheerderswachtwoord"
         type="password"
         name="password"
         autocomplete="current-password"
@@ -96,9 +96,9 @@ function submit(): void {
       </AppButton>
     </form>
     <details class="more">
-      <summary>Wachtwoord vergeten?</summary>
+      <summary>Beheerderswachtwoord vergeten?</summary>
       <HintText>
-        Stel een nieuw wachtwoord in met de toegangscode. <strong>Alle API-tokens worden dan ingetrokken</strong>; maak daarna een nieuw token voor het dashboard.
+        Stel een nieuw beheerderswachtwoord in met het wachtwoord van je account. <strong>Alle API-tokens worden dan ingetrokken</strong>; maak daarna een nieuw token voor het dashboard.
       </HintText>
       <form
         class="access-form"
@@ -106,15 +106,15 @@ function submit(): void {
       >
         <FormField
           v-model="resetForm.accessCode"
-          label="Toegangscode van de app"
+          label="Wachtwoord van je account"
           type="password"
           name="accessCode"
-          autocomplete="off"
+          autocomplete="current-password"
           required
         />
         <FormField
           v-model="resetForm.newPassword"
-          label="Nieuw wachtwoord (min. 12 tekens)"
+          label="Nieuw beheerderswachtwoord (min. 12 tekens)"
           type="password"
           name="newPassword"
           autocomplete="new-password"
@@ -123,7 +123,7 @@ function submit(): void {
         />
         <FormField
           v-model="resetForm.repeat"
-          label="Herhaal wachtwoord"
+          label="Herhaal beheerderswachtwoord"
           type="password"
           name="repeat"
           autocomplete="new-password"
@@ -144,14 +144,14 @@ function submit(): void {
     v-else
     class="more"
   >
-    <summary>Wachtwoord wijzigen</summary>
+    <summary>Beheerderswachtwoord wijzigen</summary>
     <form
       class="access-form"
       @submit.prevent="submit"
     >
       <FormField
         v-model="form.password"
-        label="Huidig wachtwoord"
+        label="Huidig beheerderswachtwoord"
         type="password"
         name="password"
         autocomplete="current-password"
@@ -159,7 +159,7 @@ function submit(): void {
       />
       <FormField
         v-model="form.newPassword"
-        label="Nieuw wachtwoord (min. 12 tekens)"
+        label="Nieuw beheerderswachtwoord (min. 12 tekens)"
         type="password"
         name="newPassword"
         autocomplete="new-password"
@@ -168,7 +168,7 @@ function submit(): void {
       />
       <FormField
         v-model="form.repeat"
-        label="Herhaal nieuw wachtwoord"
+        label="Herhaal nieuw beheerderswachtwoord"
         type="password"
         name="repeat"
         autocomplete="new-password"

@@ -1,12 +1,13 @@
 import { readonly, ref } from 'vue'
 
-import { fetchMe, logout as apiLogout, type Me } from './api/auth'
+import { fetchMe, logout as apiLogout, meSchema, type Me } from './api/auth'
 import { ApiError } from './api/errors'
 import type { ApiClient } from './api/http'
 
 /**
  * The signed-in user, shared app-wide. `loaded` turns true once /api/me gave an answer (the user or
  * a 401), so the router guard fetches it once; after a failure (5xx, network) it retries next time.
+ * Until then `user` is who was signed in on this device last, so the app starts and knows whose phone it is without reception.
  */
 const user = ref<Me | null>(null)
 const loaded = ref(false)
@@ -19,6 +20,28 @@ let reloadsSent = 0
 let reloadApplied = 0
 
 export const session = readonly({ user, loaded })
+
+const KEPT = 'hl:me'
+
+function setUser(next: Me | null): void {
+  user.value = next
+  try {
+    if (next === null) localStorage.removeItem(KEPT)
+    else localStorage.setItem(KEPT, JSON.stringify(next))
+  } catch {
+    // Storage full or blocked: only a start without reception misses it.
+  }
+}
+
+/** Takes over who was signed in on this device last; the session check that follows confirms or clears it. */
+export function restoreUser(): void {
+  try {
+    const kept = meSchema.safeParse(JSON.parse(localStorage.getItem(KEPT) ?? 'null'))
+    if (kept.success) user.value = kept.data
+  } catch {
+    // Unreadable: start as before the first sign-in.
+  }
+}
 
 let initialLoad: Promise<Me | null> | null = null
 
@@ -52,7 +75,7 @@ export async function refreshSession(client?: ApiClient): Promise<Me | null> {
   reloadApplied = sequence
   // This answer is newer than any background resync still on its way: those are now ignored.
   generation += 1
-  user.value = fresh
+  setUser(fresh)
   return user.value
 }
 
@@ -71,19 +94,20 @@ export async function signOut(client?: ApiClient): Promise<void> {
   }
   generation += 1
   sessionEnds += 1
-  user.value = null
+  setUser(null)
 }
 
 /** The API reported the session as gone (expired elsewhere): forget the user without a request. */
 export function forgetUser(): void {
+  loaded.value = true
   generation += 1
   sessionEnds += 1
-  user.value = null
+  setUser(null)
 }
 
 /** These details of the user were saved on the server: show them right away. */
 export function patchUser(changes: Partial<Me>): void {
-  if (user.value) user.value = { ...user.value, ...changes }
+  if (user.value) setUser({ ...user.value, ...changes })
 }
 
 let pendingResync: { generation: number; promise: Promise<void> } | null = null
@@ -102,7 +126,7 @@ export function resyncSession(client?: ApiClient, onExpired?: () => void): Promi
   const promise = fetchMe(client)
     .then(
       (me) => {
-        if (generation === started) user.value = me
+        if (generation === started) setUser(me)
       },
       (error: unknown) => {
         if (generation !== started || !isUnauthenticated(error)) return
@@ -137,6 +161,6 @@ export function resetSessionForTests(): void {
   sessionEnds = 0
   reloadsSent = 0
   reloadApplied = 0
-  user.value = null
+  setUser(null)
   loaded.value = false
 }

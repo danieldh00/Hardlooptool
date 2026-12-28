@@ -77,7 +77,7 @@ async function update(): Promise<void> {
     return
   }
   if (!status.passwordSet) {
-    showToast('Stel eerst een beheerderswachtwoord in (Wachtwoord en API-toegang)')
+    showToast('Stel eerst een beheerderswachtwoord in (Beheer en API-toegang)')
     return
   }
   if (!(await ask({ title: 'App bijwerken?', text: 'De app herstart kort.', yes: 'Bijwerken' }))) return

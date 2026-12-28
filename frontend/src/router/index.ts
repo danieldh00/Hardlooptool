@@ -2,10 +2,13 @@ import { nextTick } from 'vue'
 import { createRouter, createWebHashHistory } from 'vue-router'
 
 import { api, type AuthFailure } from '@/api/http'
+import { backGuard } from '@/composables/backCloses'
+import { showToast } from '@/composables/useAppState'
 import { scroller } from '@/scroller'
 import { forgetUser } from '@/session'
 
-import { authGuard, onAuthFailure } from './guard'
+import { authGuard, confirmSession, onAuthFailure } from './guard'
+import { recoverScreen, screenLoaded } from './recover'
 
 /** Hash routes, same URLs as the legacy PWA (`#/plan`, `#/history`, ...). */
 const router = createRouter({
@@ -37,7 +40,11 @@ const router = createRouter({
   ],
 })
 
-router.beforeEach(authGuard)
+router.beforeEach(backGuard)
+router.beforeEach((to) => authGuard(to, onExpired))
+router.onError((error, to) => {
+  recoverScreen(error, router.resolve(to).href, showToast)
+})
 
 /** Where a list of trainings was when one was opened, to return to the same spot. */
 const LISTS = ['history', 'progress']
@@ -47,6 +54,7 @@ router.beforeEach((to, from) => {
 })
 /** A new screen starts at the top instead of where the previous one was. */
 router.afterEach((to, from, failure) => {
+  if (!failure) screenLoaded()
   if (failure || to.path === from.path || from.name === undefined) return
   const top = list?.name === to.name && (from.name === 'analyse' || from.name === 'log') ? list?.top : 0
   void nextTick(() => {
@@ -59,5 +67,13 @@ function handleAuthFailure(reason: AuthFailure): void {
   if (target !== null) void router.replace(target)
 }
 api.setAuthFailureHandler(handleAuthFailure)
+function onExpired(): void {
+  handleAuthFailure('unauthenticated')
+}
+
+/** The connection is back, or a minute passed: the server may answer now. */
+export function recheckSession(): void {
+  confirmSession(onExpired)
+}
 
 export default router

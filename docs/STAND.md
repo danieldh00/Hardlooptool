@@ -1,6 +1,6 @@
 # Stand van zaken
 
-Bijgewerkt: 2026-12-27.
+Bijgewerkt: 2026-12-28.
 
 ## Omzetting naar Laravel en Vue (ADR 0002)
 
@@ -47,6 +47,7 @@ Bijgewerkt: 2026-12-27.
 | 9c | Samen lopen (ADR 0027 en 0032): het Souplesse-schema op twee telefoons gelijk, ieder eigen stappen en tempo | klaar |
 | 9d | Trainingen als tab met zoeken, laatste drie op Vandaag; Pas rustiger en onder Meer | klaar |
 | 9e | Eigen getekende icoontjes in de balk onderin | klaar |
+| 9f | Tijden zonder dubbele punt invoeren, starten bij slecht bereik (ADR 0030), Jouw account met uitloggen en wachtwoord | klaar |
 
 ## Functies die elders betaald zijn (2026-12-26)
 
