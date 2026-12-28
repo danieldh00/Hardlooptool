@@ -1,9 +1,15 @@
 <?php
 
+use App\Domains\Admin\AdminError;
+use App\Domains\Calendar\CalendarException;
+use App\Domains\Garmin\GarminException;
+use App\Domains\Strava\StravaException;
+use App\Support\Sync\InvalidRecord;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Psr\Log\LogLevel;
 
 /*
  * The backend is a pure JSON API for the Vue SPA in ../frontend (ADR 0002).
@@ -28,7 +34,14 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // Sanctum SPA authentication: session cookies for requests from the stateful (same-origin) frontend.
         $middleware->statefulApi();
+        // No login page here to redirect to: a guest always gets a 401, whatever the Accept header says.
+        $middleware->redirectGuestsTo(fn () => null);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(fn (Request $request) => true);
+        // Expected refusals are not errors: the health check on the server raises an alarm on one ERROR line.
+        $exceptions->dontReport([AdminError::class, InvalidRecord::class]);
+        foreach ([StravaException::class, GarminException::class, CalendarException::class] as $expected) {
+            $exceptions->level($expected, LogLevel::WARNING);
+        }
     })->create();

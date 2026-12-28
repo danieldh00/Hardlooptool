@@ -8,8 +8,6 @@ final class DisconnectController
 {
     public function __invoke(CalendarSync $sync): JsonResponse
     {
-        $sync->disconnect();
-
-        return new JsonResponse(['ok' => true]);
+        return new JsonResponse(['ok' => true, 'left' => $sync->disconnect()]);
     }
 }
