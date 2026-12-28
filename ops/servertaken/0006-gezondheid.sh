@@ -88,7 +88,7 @@ failed="$(systemctl list-units --failed --plain --no-legend "hardlopen-*@$STACK.
 if ! snapshots="$(restic snapshots --no-lock --tag "$STACK" --host apps01 --json 2>/dev/null)"; then
   problems+=("restic-repository niet bereikbaar"); last=unreachable
 else
-  last="$(printf '%s' "$snapshots" | grep -Eo '"time":"[^"]+"' | cut -d'"' -f4 | sort | tail -n1)"
+  last="$(printf '%s' "$snapshots" | grep -Eo '"time":"[^"]+"' | cut -d'"' -f4 | sort | tail -n1)" || true # no snapshots: grep finds nothing
 fi
 if [ "$last" = unreachable ]; then :
 elif [ -z "$last" ]; then problems+=("geen back-up gevonden")

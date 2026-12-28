@@ -99,7 +99,7 @@ Het analysescherm toont de GPS-lijn (`ll` in de streams) en de beschrijving uit 
 
 ## Prestatie
 
-Budget en meting: `docs/PRESTATIE.md` (CI-job `Perf`). Hoofdbundel 47,9 KB gzip; eerste lading niet trager dan 1,2x de oude app.
+Budget en meting: `docs/PRESTATIE.md` (CI-job `Perf`). Hoofdbundel 49,0 KB gzip; eerste lading niet trager dan 1,2x de oude app.
 
 ## Open punten
 

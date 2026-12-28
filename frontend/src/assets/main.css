@@ -287,7 +287,7 @@ body.running { padding-bottom: env(safe-area-inset-bottom); }
 .log-form textarea { width: 100%; font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px; resize: vertical; }
 .log-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .pain-chip { color: var(--heart); }
-.log-note { color: var(--muted); font-style: italic; margin-top: 2px; }
+.log-note { color: var(--muted); font-style: italic; margin-top: 2px; white-space: pre-line; }
 
 /* Weekoverzicht */
 .weeks h3 { margin: 0; }
@@ -387,7 +387,7 @@ a.icon { display: inline-flex; align-items: center; justify-content: center; tex
 .v-slow .an-verdict, .v-slow td:nth-child(3) { color: #f87171; }
 .v-fast .an-verdict, .v-fast td:nth-child(3) { color: #fbbf24; }
 .an-tip { font-size: .9rem; }
-.an-felt { margin: 0 0 10px; overflow-wrap: anywhere; }
+.an-felt { margin: 0 0 10px; overflow-wrap: anywhere; white-space: pre-line; }
 .an-warn { color: var(--straw); }
 .an-good { color: var(--accent); }
 .health-pick { cursor: pointer; }
