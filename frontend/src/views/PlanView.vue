@@ -42,11 +42,13 @@ const showWatch = useSetting('showWatch')
 const programs = computed(() => visiblePrograms())
 /** A copy of a schema training is already in the list of that schema. */
 const own = computed(() => all.value.filter((record) => !record.planId && !programs.value.some((program) => program.trainings.some((item) => item.presetId === record.fromPreset))))
-const rows = computed(() =>
-  all.value
-    .flatMap((record) => upcoming(record).map((day) => ({ day, record })))
-    .sort((a, b) => a.day.localeCompare(b.day) || a.record.name.localeCompare(b.record.name, 'nl')),
-)
+const rows = computed(() => {
+  track()
+  const done = Stats.plannedDone(Store.history.all())
+  return all.value
+    .flatMap((record) => upcoming(record).filter((day) => !done(record, day)).map((day) => ({ day, record })))
+    .sort((a, b) => a.day.localeCompare(b.day) || a.record.name.localeCompare(b.record.name, 'nl'))
+})
 /** First what is near; a whole schema at once is too much to look at. */
 const everything = ref(false)
 const shownRows = computed(() => {

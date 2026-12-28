@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { isoDay, missedTrainings, shiftPlanning, shiftWeeksNeeded, skipMissed } from '@/domain/app-data'
+import { isoDay, missedTrainings, plansList, shiftPlanning, shiftWeeksNeeded, skipMissed } from '@/domain/app-data'
 import * as Stats from '@/domain/stats'
 import { Store } from '@/domain/storage'
 
@@ -31,5 +31,16 @@ describe('missed trainings', () => {
     const record = Store.trainings.put({ name: 'B', items, plannedDates: [missedDay, nextDay] })
     expect(skipMissed(today)).toBe(1)
     expect(Store.trainings.get(record.id)?.plannedDates).toEqual([nextDay])
+  })
+})
+
+describe('plan of the Coach', () => {
+  it('counts a training that was done a day later, and offers the next one that is left', () => {
+    localStorage.clear()
+    const items = [{ type: 'step' as const, kind: 'run' as const, duration: 600 }]
+    const today = isoDay()
+    const [late, now] = [Stats.addDays(today, -3), today, Stats.addDays(today, 3)].map((day) => Store.trainings.put({ name: 'Plan wk 1: Loop', planId: 'plan-1', items, plannedDates: [day] }))
+    for (const training of [late, now]) Store.history.put({ name: 'Loop', trainingId: training?.id ?? '', startedAt: Date.now(), elapsed: 600, planned: 600, completed: true })
+    expect(plansList()).toMatchObject([{ count: 3, finished: 2, next: { d: Stats.addDays(today, 3) } }])
   })
 })

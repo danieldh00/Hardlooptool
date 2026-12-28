@@ -9,7 +9,7 @@ import { useGarminDays } from '@/composables/useGarminDays'
 import { useOutside } from '@/composables/useOutside'
 import { allRuns, profile } from '@/domain/app-data'
 import { moodOf, moodText, outfitFor, skyOf } from '@/domain/athlete-mood'
-import { formCurve, freshness, muscleLoad, ZONES, type Zone } from '@/domain/condition'
+import { fitnessChange, formCurve, freshness, muscleLoad, ZONES, type Zone } from '@/domain/condition'
 import { goalProgress } from '@/domain/insight'
 import { average, buildSeries, latest, type DayPoint } from '@/domain/garmin'
 import { prediction } from '@/domain/progress'
@@ -127,17 +127,16 @@ const W = 340
 const H = 130
 const form = computed(() => {
   const days = curve.value
-  const first = days[0]
   const last = days[days.length - 1]
-  if (!first || !last || last.fitness < 4) return null
+  if (!last || last.fitness < 4) return null
   const high = Math.max(...days.map((day) => Math.max(day.fitness, day.fatigue))) * 1.05
   const path = (read: (index: number) => number): string => days.map((_, i) => `${i === 0 ? 'M' : 'L'}${((i / (days.length - 1)) * W).toFixed(1)} ${(H - (read(i) / high) * (H - 8)).toFixed(1)}`).join('')
-  const change = Math.round((last.fitness / Math.max(first.fitness, 1) - 1) * 100)
+  const change = fitnessChange(days)
   return {
     fitness: path((i) => days[i]?.fitness ?? 0),
     fatigue: path((i) => days[i]?.fatigue ?? 0),
     end: H - (last.fitness / high) * (H - 8),
-    title: first.fitness < 4 ? 'Conditie, 12 weken' : change > 4 ? `Je conditie is ${change}% hoger dan 12 weken terug` : change < -4 ? `Je conditie is ${-change}% lager dan 12 weken terug` : 'Je conditie is stabiel',
+    title: change === null ? 'Conditie, 12 weken' : change > 4 ? `Je conditie is ${change}% hoger dan 12 weken terug` : change < -4 ? `Je conditie is ${-change}% lager dan 12 weken terug` : 'Je conditie is stabiel',
   }
 })
 const fiveKm = computed(() => {

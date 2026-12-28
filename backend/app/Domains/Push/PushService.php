@@ -188,10 +188,13 @@ final class PushService
     }
 
     /**
-     * @return list<array<mixed, mixed>>
+     * @return list<array<string, mixed>>
      */
     private function records(mixed $value): array
     {
-        return is_array($value) ? array_values(array_filter($value, 'is_array')) : [];
+        /** @var list<array<string, mixed>> $records  the snapshot holds JSON objects */
+        $records = is_array($value) ? array_values(array_filter($value, 'is_array')) : [];
+
+        return $records;
     }
 }

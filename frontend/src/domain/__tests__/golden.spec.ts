@@ -263,7 +263,8 @@ describe('analysis (per-second data)', () => {
 
   it('matches the legacy plan segments and analysis for every source', () => {
     const laps = steps.map((_, i) => ({ start: i * 100, end: i * 100 + 95, distance: 300 }))
-    const stepLog = { steps, marks }
+    // Without the pause: the old app counted it as time of the step.
+    const stepLog = { steps, marks: marks.slice(0, 1) }
     const inputs = [
       { steps, streams, targetFor },
       { steps, streams, laps, targetFor },
@@ -279,6 +280,23 @@ describe('analysis (per-second data)', () => {
     }
     for (let i = 0; i < steps.length; i++) expect(analysis.wallRangeForStep({ marks, steps }, i)).toEqual(oldAnalysis.wallRangeForStep({ marks, steps }, i))
     expect(analysis.wallRangeForStep(null, 0)).toBeNull()
+  })
+
+  it('leaves a pause within a step out of its time and pace', () => {
+    const paused = analysis.analyse({ steps, streams, stepLog: { marks }, activityStart: 1_000_000, targetFor })
+    expect(paused.source).toBe('app')
+    const step = paused.segments.find((seg) => seg.start === 890)
+    expect(step).toMatchObject({ end: 1040, duration: 90 })
+    expect(step?.pace).toBe(Math.round((90 / (analysis.distanceAt(streams, 1040) - analysis.distanceAt(streams, 890))) * 1000))
+  })
+
+  it('prefers the steps of the app over automatic laps of a kilometre', () => {
+    const plan = [{ kind: 'warmup', duration: 600 }, { kind: 'run', duration: 1200 }, { kind: 'cooldown', duration: 300 }]
+    const laps = [{ start: 0, end: 300, distance: 1000 }, { start: 300, end: 600, distance: 1001 }, { start: 600, end: 700, distance: 340 }]
+    const log = { marks: [[1_000_000, 0, 1]] as [number, number, number][] }
+    const input = { streams, laps, stepLog: log, activityStart: 1_000_000 }
+    expect(analysis.planSegments({ ...input, steps: plan }).source).toBe('app')
+    expect(analysis.planSegments({ ...input, steps: plan.map((step) => ({ ...step, distance: 1000 })) }).source).toBe('laps')
   })
 
   it('produces insights for a faded interval set', () => {
