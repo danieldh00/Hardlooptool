@@ -65,7 +65,7 @@ x-laravel: &laravel
 services:
   db:
     <<: *defaults
-    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD_FILE: /run/secrets/db_superuser_password
@@ -195,7 +195,7 @@ services:
   # is attached to this stack's tunnel network by servertaak 0002 instead, and this service stays off.
   cloudflared:
     <<: *defaults
-    image: cloudflare/cloudflared:latest@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
+    image: cloudflare/cloudflared:latest@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
     command: ['tunnel', '--no-autoupdate', 'run']
     environment:
       # Remote-managed tunnel: public hostname -> http://web:8080 is configured in Cloudflare Zero Trust.
