@@ -128,7 +128,7 @@ export default defineConfig({
           groups: [
             // Without this group the bundler cuts the main bundle in pieces, because the groups below import from it.
             { name: 'index', tags: ['$initial'], priority: 1, includeDependenciesRecursively: false },
-            { name: sharedPart(), minShareCount: 2, includeDependenciesRecursively: false },
+            { name: sharedPart(), debugName: 'shared', minShareCount: 2, includeDependenciesRecursively: false },
           ],
         },
       },

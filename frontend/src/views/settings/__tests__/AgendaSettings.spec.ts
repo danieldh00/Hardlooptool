@@ -14,19 +14,20 @@ async function runSetup(polls: ({ status: string; message?: string } | null)[]) 
   let linked = false
   const calls: string[] = []
   document.cookie = 'XSRF-TOKEN=test'
-  vi.stubGlobal('fetch', ((input, init) => {
+  const answer: typeof fetch = (input, init) => {
     const routes: Routes = { 'GET /api/me': [200, owner], 'GET /api/agenda/status': [200, { configured: linked, mailbox: 'a@example.test' }], 'POST /api/agenda/setup': [200, setup], 'POST /api/agenda/setup/x/cancel': [200, {}] }
     if (typeof input === 'string' && input.endsWith('/poll')) {
-      const answer = polls.shift() ?? null
+      const poll = polls.shift() ?? null
       // The lost answer was the good one.
-      if (answer === null) {
+      if (poll === null) {
         linked = true
         return Promise.reject(new TypeError('network'))
       }
-      routes['POST /api/agenda/setup/x/poll'] = [200, answer]
+      routes['POST /api/agenda/setup/x/poll'] = [200, poll]
     }
     return routeFetcher(routes, calls)(input, init)
-  }) as typeof fetch)
+  }
+  vi.stubGlobal('fetch', answer)
   await refreshSession()
   const wrapper = mount(AgendaSettings)
   await flushPromises()
