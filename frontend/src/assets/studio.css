@@ -1,7 +1,7 @@
 /* Living scenes: Vandaag, the training itself, and the choice of athlete. */
 @font-face { font-family: 'Archivo'; font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; src: url('@fontsource-variable/archivo/files/archivo-latin-standard-normal.woff2') format('woff2-variations'); }
 
-.scene { --scene-top: env(safe-area-inset-top); position: relative; overflow: hidden; background: var(--sc-sky); color: var(--sc-ink); }
+.scene { --scene-top: calc(env(safe-area-inset-top) + var(--bar, 0px)); position: relative; overflow: hidden; background: var(--sc-sky); color: var(--sc-ink); }
 .scene > canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .scene-title {
   position: absolute; left: 0; right: 0; margin: 0; display: flex; justify-content: center; white-space: pre;
@@ -109,7 +109,7 @@ body.running .topbar { display: none; }
 /* Pas */
 .stride-scene { position: relative; height: 54vh; height: 54svh; min-height: 380px; margin: 0 calc(-1 * var(--page-pad)); overflow: hidden; background: #0b1d3f; color: #fff; }
 .stride-scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.stride-numbers { position: absolute; left: var(--page-pad); right: var(--page-pad); top: calc(env(safe-area-inset-top) + 32px); width: 56%; display: flex; flex-wrap: wrap; gap: 14px 20px; pointer-events: none; }
+.stride-numbers { position: absolute; left: var(--page-pad); right: var(--page-pad); top: calc(env(safe-area-inset-top) + var(--bar, 0px) + 32px); width: 56%; display: flex; flex-wrap: wrap; gap: 14px 20px; pointer-events: none; }
 .stride-numbers p { margin: 0; text-shadow: 0 1px 10px rgba(15, 32, 54, .6); }
 .stride-numbers strong { display: block; white-space: nowrap; font-family: var(--font-display); font-stretch: var(--narrow); font-weight: 640; font-size: 1.7rem; line-height: 1; font-variant-numeric: tabular-nums; }
 .stride-numbers .stride-main { width: 100%; }
@@ -164,7 +164,7 @@ body.running .topbar { display: none; }
 .journey-place::after { content: ''; position: absolute; left: 50%; bottom: 0; height: 14px; border-left: 2px solid #fff; }
 .journey-veil { position: absolute; inset: 0; background: linear-gradient(#33518f, #a9b9e6 34%, #fbd9c4 58%, #cfd3ea); transition: opacity 1.3s; pointer-events: none; }
 .journey-veil.open { opacity: 0; }
-.journey-head { position: relative; isolation: isolate; padding: calc(env(safe-area-inset-top) + 30px) var(--page-pad) 0; pointer-events: none; text-shadow: 0 1px 14px rgba(10, 24, 50, .55); }
+.journey-head { position: relative; isolation: isolate; padding: calc(env(safe-area-inset-top) + var(--bar, 0px) + 30px) var(--page-pad) 0; pointer-events: none; text-shadow: 0 1px 14px rgba(10, 24, 50, .55); }
 .journey-head::before { content: ''; position: absolute; inset: 0 0 -60px; z-index: -1; background: linear-gradient(rgba(10, 28, 60, .62), rgba(10, 28, 60, .30) 60%, transparent); }
 .journey-head h1 { margin: 0; font-size: 1.15rem; font-weight: 600; }
 .journey-head p { margin: 2px 0 0; display: flex; align-items: baseline; gap: 10px; }
@@ -237,7 +237,7 @@ body.running .topbar { display: none; }
 .body-stage button.flat { position: relative; opacity: 1; margin: 34vh 0 0 var(--page-pad); }
 .body-stage button strong { display: block; font-family: var(--font-display); font-stretch: var(--narrow); font-weight: 640; font-size: 1.55rem; line-height: 1; color: #fff; font-variant-numeric: tabular-nums; }
 .body-stage button[aria-pressed='true'], .body-stage button[aria-pressed='true'] strong { color: var(--c); }
-.dash-score { position: absolute; left: var(--page-pad); top: calc(env(safe-area-inset-top) + 32px); margin: 0; font-size: 1.05rem; font-weight: 600; pointer-events: none; }
+.dash-score { position: absolute; left: var(--page-pad); top: calc(env(safe-area-inset-top) + var(--bar, 0px) + 32px); margin: 0; font-size: 1.05rem; font-weight: 600; pointer-events: none; }
 .dash-score strong { display: block; margin-bottom: 4px; font-family: var(--font-display); font-stretch: var(--narrow); font-weight: 640; font-size: 4.2rem; line-height: .8;  font-variant-numeric: tabular-nums; }
 .dash-story { position: absolute; left: 0; right: 0; bottom: 0; padding: 60px var(--page-pad) 4px; background: linear-gradient(transparent, var(--bg) 62%); pointer-events: none; }
 .dash-story h1 { margin: 0; font-family: var(--font-display); font-stretch: var(--narrow); font-weight: 640; font-size: 1.75rem; line-height: 1.05; text-wrap: balance; }

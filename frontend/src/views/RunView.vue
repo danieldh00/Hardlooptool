@@ -13,6 +13,7 @@ import LogForm from '@/components/LogForm.vue'
 import { storedRoute } from '@/composables/useSessionRoute'
 import { showToast, syncNow } from '@/composables/useAppState'
 import { duoRole, runnerNames, runners, runnerVdot } from '@/composables/useRunners'
+import { session } from '@/session'
 import { useSetting } from '@/composables/useSetting'
 import { copyPreset, kindInfo, presetTrainingId, READY, summaryChips, targetText } from '@/domain/app-data'
 import * as Audio from '@/domain/audio'
@@ -50,6 +51,8 @@ const showUnlockHint = ref(false)
 const done = ref<{ sport: SportKind; completed: boolean; elapsed: number; planned: number; name: string; saved: HistoryRecord | null; lost: boolean } | null>(null)
 
 const settings = Store.settings()
+/** The sign-in ran out during the training: said here, asked at the next screen. */
+const signedOut = computed(() => session.loaded && session.user === null)
 
 // ---- duo training ----
 
@@ -618,6 +621,12 @@ onBeforeUnmount(() => {
       >
         Tik op afspelen om het geluid weer aan te zetten
       </p>
+      <p
+        v-if="signedOut"
+        class="unlock-hint"
+      >
+        Log straks opnieuw in, je training blijft bewaard
+      </p>
       <div class="controls">
         <button
           data-act="prev"
@@ -681,6 +690,12 @@ onBeforeUnmount(() => {
       class="error"
     >
       De opslag op dit toestel is vol, dus deze training is nog niet bewaard. Hij staat klaar op Vandaag. Maak ruimte vrij, open hem daar en rond hem opnieuw af.
+    </p>
+    <p
+      v-if="signedOut && !done.lost"
+      class="muted small"
+    >
+      Je bent uitgelogd. Je training staat op dit toestel; log straks opnieuw in om hem te versturen.
     </p>
     <LogForm
       v-if="done.saved"

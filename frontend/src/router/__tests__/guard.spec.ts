@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RouteLocationNormalizedLoaded } from 'vue-router'
 
 import { owner } from '@/__tests__/fake-api'
-import { fakeApi } from '@/__tests__/fake-api'
-import { refreshSession, resetSessionForTests } from '@/session'
+import { fakeApi, stubFetch } from '@/__tests__/fake-api'
+import { refreshSession, resetSessionForTests, restoreUser, session } from '@/session'
 
 import { authGuard, onAuthFailure } from '../guard'
 
@@ -35,15 +35,40 @@ describe('authGuard', () => {
     await refreshSession(fakeApi({ 'GET /api/me': [200, owner] }))
     expect(await authGuard(target('home', '/'))).toBe(true)
   })
+
+  it('does not wait for the server when the device knows who was signed in', async () => {
+    localStorage.setItem('hl:me', JSON.stringify(owner))
+    restoreUser()
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => undefined)))
+    const onExpired = vi.fn()
+    expect(await authGuard(target('home', '/'), onExpired)).toBe(true)
+    expect(onExpired).not.toHaveBeenCalled()
+    resetSessionForTests()
+
+    localStorage.setItem('hl:me', JSON.stringify(owner))
+    restoreUser()
+    stubFetch({ 'GET /api/me': [401, {}] })
+    expect(await authGuard(target('home', '/'), onExpired)).toBe(true)
+    await vi.waitFor(() => { expect(onExpired).toHaveBeenCalledOnce() })
+    expect(session.user).toBeNull()
+    vi.unstubAllGlobals()
+  })
 })
 
 describe('onAuthFailure', () => {
-  const current = (name: string, fullPath: string) => ({ name, fullPath }) as unknown as RouteLocationNormalizedLoaded
+  const current = (name: string, fullPath: string) => ({ name, fullPath, params: name === 'run' ? { id: fullPath.slice(5) } : {} }) as unknown as RouteLocationNormalizedLoaded
 
   it('forgets the user and returns to the current page after signing in again', () => {
     const session = { forget: vi.fn() }
     expect(onAuthFailure('unauthenticated', current('home', '/'), session)).toEqual({ name: 'login', query: { terug: '/' } })
     expect(session.forget).toHaveBeenCalledOnce()
+  })
+
+  it('stays on a running training, not on one that still has to start', () => {
+    const session = { forget: vi.fn() }
+    expect(onAuthFailure('unauthenticated', current('run', '/run/active'), session)).toBeNull()
+    expect(session.forget).toHaveBeenCalledOnce()
+    expect(onAuthFailure('unauthenticated', current('run', '/run/abc'), session)).toEqual({ name: 'login', query: { terug: '/run/abc' } })
   })
 
   it('keeps the first return path when more requests fail on the login page', () => {

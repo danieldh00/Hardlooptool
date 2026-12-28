@@ -38,11 +38,14 @@ function guard<T>(description: string, is: (value: Record<string, unknown>) => b
 const isAthlete = (value: unknown): value is Athlete => value === 'male' || value === 'female'
 const isAmount = (value: unknown): boolean => value === undefined || value === null || typeof value === 'number'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const meSchema = guard<Me>('a user', (v) => typeof v.id === 'string' && UUID.test(v.id) && typeof v.name === 'string' && typeof v.email === 'string' && v.email.includes('@') && (v.athlete === undefined || v.athlete === null || isAthlete(v.athlete)) && [v.heightCm, v.inseamCm, v.birthYear, v.weightKg].every(isAmount))
+export const meSchema = guard<Me>('a user', (v) => typeof v.id === 'string' && UUID.test(v.id) && typeof v.name === 'string' && typeof v.email === 'string' && v.email.includes('@') && (v.athlete === undefined || v.athlete === null || isAthlete(v.athlete)) && [v.heightCm, v.inseamCm, v.birthYear, v.weightKg].every(isAmount))
 const loginResultSchema = guard<LoginResult>('a login result', (v) => typeof v.two_factor === 'boolean')
 
+const ME_TIMEOUT = 6000
+
 export function fetchMe(client: ApiClient = api): Promise<Me> {
-  return client.request('/api/me', { schema: meSchema })
+  // With one bar of signal a request can hang for a minute; not knowing is then the better answer.
+  return client.request('/api/me', { schema: meSchema, signal: AbortSignal.timeout(ME_TIMEOUT) })
 }
 
 /** Remembers which athlete (man or woman) the app draws for this account. */

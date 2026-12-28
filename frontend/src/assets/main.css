@@ -94,6 +94,9 @@ h3 { font-family: var(--font-display); font-stretch: var(--narrow); font-weight:
 main { max-width: 640px; margin: 0 auto; padding: 0 var(--page-pad); }
 
 .status { background: #78350f; color: #fef3c7; padding: 8px 16px; font-size: .9rem; text-align: center; }
+.status.over { position: fixed; inset: 0 0 auto; z-index: 6; padding-top: calc(8px + env(safe-area-inset-top)); }
+/* The bar lies over the scene, so nothing below moves; what is written at the top of the scene makes room. */
+.status.over:not([hidden]) ~ main { --bar: 36px; }
 .status a { color: #fde68a; }
 
 .tabs {
@@ -110,7 +113,7 @@ main { max-width: 640px; margin: 0 auto; padding: 0 var(--page-pad); }
 .tab-icons { position: absolute; }
 .tabs svg { width: 30px; height: 30px; fill: currentColor; }
 
-.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom) + 12px); background: var(--text); color: var(--bg); padding: 11px 16px; border-radius: var(--radius); font-weight: 500; z-index: 10; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom) + 12px); background: var(--text); color: var(--bg); padding: 11px 16px; border-radius: var(--radius); font-weight: 500; z-index: 70; }
 
 .card { display: block; padding: 22px 0; border-top: 1px solid var(--line); color: var(--text); text-decoration: none; }
 .resume { margin-top: 16px; }
@@ -259,6 +262,7 @@ body.running { padding-bottom: env(safe-area-inset-bottom); }
 .login { margin-top: 24px; display: flex; flex-direction: column; gap: 12px; }
 .login h2 { margin: 0; }
 .error { color: var(--danger); margin: 0; }
+.time-read { margin: -9px 0 16px; }
 
 /* Schema (meerweekse opbouw) */
 .prestart-notes { text-align: left; color: var(--muted); margin: 14px 0 0; }

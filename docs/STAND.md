@@ -49,6 +49,7 @@ Bijgewerkt: 2026-12-28.
 | 9e | Eigen getekende icoontjes in de balk onderin | klaar |
 | 9f | Garmin als hoofdbron: stand en laatste fout in beeld, melding voor een verlopende sleutel, training verbergen (ADR 0033); kaarten met twee vingers en rustig bijwerken | klaar |
 | 9g | Cijfers op Vandaag, Plan, Dashboard, Inzicht en in de analyse nagerekend; meldingen over belasting tellen ook loopjes van het horloge | klaar |
+| 9h | Tijden zonder dubbele punt invoeren, starten bij slecht bereik (ADR 0030), Jouw account met uitloggen en wachtwoord | klaar |
 
 ## Functies die elders betaald zijn (2026-12-26)
 

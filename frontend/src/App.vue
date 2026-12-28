@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import AskDialog from '@/components/AskDialog.vue'
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, watch } from 'vue'
-import { RouterView, useRoute } from 'vue-router'
+import { RouterView, useRoute, useRouter } from 'vue-router'
 
 import TabBar from '@/components/ui/TabBar.vue'
 import { earlySyncBusy, online, showToast, statusText, syncNow, toast, updateStatus } from '@/composables/useAppState'
@@ -9,12 +8,16 @@ import { athleteUnknown, heightUnknown } from '@/composables/useAthlete'
 import { refreshDay } from '@/composables/useDay'
 import { refreshWhenOutdated } from '@/composables/useFreshBuild'
 import { storageFull, Store } from '@/domain/storage'
+import { recheckSession } from '@/router'
 import { session } from '@/session'
 
 /**
  * App shell: a veil behind the clock of the phone, the status bar, `#app`, tabs and toast.
  */
 const route = useRoute()
+const router = useRouter()
+/** Waits for the first screen, so it does not compete with it; until then `ask` uses the question of the browser. */
+const AskDialog = defineAsyncComponent(() => router.isReady().then(() => import('@/components/AskDialog.vue')))
 /** Asked once per account, so nobody downloads this again after answering. */
 const AthleteChoice = defineAsyncComponent(() => import('@/components/AthleteChoice.vue'))
 /** Asked once and easy to put off: only on the screens with the athlete, never during a training. */
@@ -65,6 +68,7 @@ function checkBuild(): void {
 
 function onVisible(): void {
   refreshDay()
+  if (document.visibilityState === 'visible') recheckSession()
   // After the finish the route is still 'run': that is when the server has to hear about it.
   const running = route.name === 'run' && Store.activeRun() !== null
   if (document.visibilityState === 'visible' && !running && session.user !== null) void syncNow()
@@ -72,6 +76,7 @@ function onVisible(): void {
 
 function onOnline(): void {
   online.value = true
+  recheckSession()
   void syncNow()
 }
 
@@ -95,6 +100,8 @@ onMounted(() => {
   window.addEventListener('offline', onOffline)
   document.addEventListener('visibilitychange', onVisible)
   document.addEventListener('visibilitychange', checkBuild)
+  // The files of a new version are in: the page that opened from the previous one can move on.
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('controllerchange', checkBuild)
   minuteTimer = setInterval(onVisible, 60 * 1000)
   buildTimer = setInterval(checkBuild, 10 * 60 * 1000)
 })
@@ -104,6 +111,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('offline', onOffline)
   document.removeEventListener('visibilitychange', onVisible)
   document.removeEventListener('visibilitychange', checkBuild)
+  if ('serviceWorker' in navigator) navigator.serviceWorker.removeEventListener('controllerchange', checkBuild)
   clearInterval(minuteTimer)
   clearInterval(buildTimer)
 })
@@ -117,7 +125,7 @@ onBeforeUnmount(() => {
   />
   <div
     id="status"
-    class="status"
+    :class="['status', { over: stage }]"
     :hidden="statusText === ''"
   >
     {{ statusText }}
