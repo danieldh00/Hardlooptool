@@ -115,4 +115,15 @@ final class DueMessagesTest extends TestCase
         $this->assertContains('planned', $codes($run));
         $this->assertNotContains('planned', $codes(['sport' => 'ride'] + $run));
     }
+
+    public function test_a_heavy_week_next_to_a_light_one_is_no_reason_to_warn(): void
+    {
+        $history = array_map(static fn (int $days): array => ['trainingId' => null, 'rpe' => 3, 'elapsed' => 6000, 'startedAt' => CarbonImmutable::parse('2026-12-11 07:00', self::TZ)->subDays($days)->getTimestampMs()], [2, 9, 16, 23]);
+        $plan = static fn (string $day, int $minutes): array => ['id' => $day, 'name' => $day, 'plannedDates' => [$day], 'items' => [['type' => 'step', 'kind' => 'run', 'duration' => $minutes * 60]]];
+        $texts = static fn (array ...$trainings): array => array_column(array_filter(LoadWarnings::compute($history, array_values($trainings), '2026-12-11', self::TZ), static fn (array $w): bool => $w['code'] === 'planned'), 'text');
+
+        $this->assertSame([], $texts($plan('2026-12-12', 140), $plan('2026-12-19', 80)));
+        $this->assertStringStartsWith('De komende 7 dagen staat 140 min gepland, 40% meer', implode($texts($plan('2026-12-12', 140))));
+        $this->assertStringStartsWith('De komende twee weken staat gemiddeld 150 min per week gepland, 50% meer', implode($texts($plan('2026-12-12', 140), $plan('2026-12-19', 160))));
+    }
 }

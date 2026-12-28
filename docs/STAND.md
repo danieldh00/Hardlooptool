@@ -84,6 +84,12 @@ Uitgangspunt: wat bij Strava en vergelijkbare apps achter een abonnement zit, ka
 | 2 | Planning, sporten en tijden: gedaan-status, dag die omslaat, teksten per sport | klaar |
 | 3 | Koppelingen en server: verversen van Strava-tokens, grenzen aan invoer, ontbrekende bestanden, terugdraaien van een update, bijgewerkte pakketten | klaar |
 
+## Audit van de hele app (2026-12-27)
+
+| Deel | Inhoud | Stand |
+|---|---|---|
+| Lopen en samen lopen | Piepjes met het scherm uit en na een onderbreking, eindsignaal, gelopen tijd na 'volgende', herstelweek en wedstrijddag van de Coach, Watch op tijd bij samen lopen | klaar; tien minuten met het scherm uit nog te testen op beide telefoons |
+
 ## Kaart bij een loopje
 
 Het analysescherm toont de GPS-lijn (`ll` in de streams) en de beschrijving uit Strava of Garmin. Streams van vóór deze wijziging worden bij openen één keer opnieuw opgehaald. Bij Garmin komt de lijn uit het FIT-bestand van het horloge.

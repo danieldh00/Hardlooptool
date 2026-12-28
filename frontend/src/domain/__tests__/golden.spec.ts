@@ -179,7 +179,9 @@ describe('coach', () => {
     expect(coach.GOALS).toEqual(oldCoach.GOALS)
   })
 
-  it('generates identical plans', () => {
+  // From the first recovery week on the order of the weeks differs on purpose, and the race got more room (coach.spec.ts).
+  it('generates identical plans up to the first recovery week, and the same weeks after it', () => {
+    const frame = (weeks: coach.PlanWeek[]): object[] => weeks.map(({ week, monday, phase, recovery, sessions }) => ({ week, monday, phase, recovery, dates: sessions.map((session) => session.date) }))
     const cases = [
       { goalDistance: 5000, goalDate: '2027-03-14', startDate: '2026-12-11', daysPerWeek: 2, vdot: null, goalTime: null, planId: 'p1' },
       { goalDistance: 10000, goalDate: '2027-04-18', startDate: '2026-12-11', daysPerWeek: 3, vdot: 42.5, goalTime: 3000, planId: 'p2' },
@@ -187,7 +189,9 @@ describe('coach', () => {
     ]
     for (const opts of cases) {
       const weeks = coach.generatePlan(opts)
-      expect(weeks).toEqual(oldCoach.generatePlan(opts))
+      const old: coach.PlanWeek[] = oldCoach.generatePlan(opts)
+      expect(weeks.slice(0, 3)).toEqual(old.slice(0, 3))
+      expect(frame(weeks)).toEqual(frame(old))
       expect(coach.planToTrainings(weeks)).toEqual(oldCoach.planToTrainings(weeks))
     }
     expect(() => coach.generatePlan({ goalDistance: 3000, goalDate: '2027-03-14', startDate: '2026-12-11' })).toThrow('Kies 5 km')

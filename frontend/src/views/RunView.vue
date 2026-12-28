@@ -362,7 +362,7 @@ function control(action: 'toggle' | 'skip' | 'prev' | 'stop'): void {
 }
 
 async function askStop(): Promise<void> {
-  if (await ask({ title: 'Training stoppen?', text: state.value && Runner.elapsedMs(state.value) >= 30_000 ? 'Wat je al deed komt in je geschiedenis.' : 'Korter dan 30 seconden komt niet in je geschiedenis.', yes: 'Stoppen', no: 'Doorgaan', danger: true })) finish(false)
+  if (await ask({ title: 'Training stoppen?', text: state.value && (Runner.ranMs(state.value) >= 30_000 || Object.keys(state.value.sets ?? {}).length > 0) ? 'Wat je al deed komt in je geschiedenis.' : 'Korter dan 30 seconden komt niet in je geschiedenis.', yes: 'Stoppen', no: 'Doorgaan', danger: true })) finish(false)
 }
 
 function startActive(run: Runner.RunState): void {
@@ -666,7 +666,7 @@ onBeforeUnmount(() => {
       {{ done.completed ? 'Helemaal gedaan' : `${String(Math.round((done.elapsed / done.planned) * 100))}% van de training` }}<template v-if="done.saved && caloriesText(done.saved)">, {{ caloriesText(done.saved) }}</template>
     </p>
     <p
-      v-if="done.elapsed < 30"
+      v-if="!done.saved"
       class="muted small"
     >
       Korter dan 30 seconden: niet bij je trainingen gezet.

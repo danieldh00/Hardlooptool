@@ -81,6 +81,25 @@ test('fills in who runs along once, for both phones', async ({ page }) => {
   expect(await findLayoutProblems(page)).toEqual([])
 })
 
+test('picks the steadier runner from the two accounts, with nobody chosen beforehand', async ({ page }) => {
+  await mockApi(page)
+  await page.route('**/api/accounts', (route) => route.fulfill({ json: { accounts: [{ id: '1', name: 'Daniël', email: 'a@example.com' }, { id: '2', name: 'Partner', email: 'b@example.com' }] } }))
+  await page.goto('/#/settings/samen')
+  const [fast, steady] = [page.getByRole('button', { name: 'Daniël' }), page.getByRole('button', { name: 'Partner' })]
+  await expect(fast).toHaveAttribute('aria-pressed', 'false')
+  await expect(steady).toHaveAttribute('aria-pressed', 'false')
+  await page.getByRole('button', { name: 'Opslaan' }).click()
+  await expect(page.getByText('Kies eerst wie rustiger loopt')).toBeVisible()
+  await steady.click()
+  await expect(page.getByText('De tijd van Daniël vul je in bij de Coach')).toBeVisible()
+  expect(await findLayoutProblems(page)).toEqual([])
+  await page.getByRole('button', { name: 'Opslaan' }).click()
+  await expect.poll(() => page.evaluate(() => (JSON.parse(localStorage.getItem('hl:profile') ?? '{}') as { athlete?: { runners?: unknown } }).athlete?.runners)).toEqual({ fast: 'Daniël', steady: 'Partner', steadyTime: null })
+  await page.goto('/#/coach')
+  await page.getByRole('button', { name: 'Niveau aanpassen' }).click()
+  await expect(page.getByText('vul hier de tijd van Daniël in')).toBeVisible()
+})
+
 test('asks who you are when nobody filled that in', async ({ page }) => {
   await mockApi(page)
   await page.goto(start)

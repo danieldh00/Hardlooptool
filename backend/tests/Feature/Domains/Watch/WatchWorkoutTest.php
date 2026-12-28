@@ -40,6 +40,26 @@ final class WatchWorkoutTest extends TestCase
         ]), $response->getContent());
     }
 
+    public function test_a_training_for_two_goes_by_the_time(): void
+    {
+        $now = (int) (microtime(true) * 1000);
+        $items = [['type' => 'step', 'kind' => 'fast', 'duration' => 60, 'distance' => 200], ['type' => 'step', 'kind' => 'easy', 'duration' => 105, 'distance' => 200]];
+        $training = static fn (string $id, array $more): array => $more + ['id' => $id, 'updatedAt' => $now, 'name' => 'Rondje', 'items' => $items];
+        $this->actingAs(User::factory()->create())->postJson('/api/sync', ['trainings' => [
+            $training('coach-0001', ['planId' => 'plan-1']), $training('copy-0001', ['fromPreset' => 'sp5k2-w1-t1']), $training('own-00001', ['fromPreset' => 'pyramid']),
+        ]])->assertOk();
+        $file = static fn (string $unit, int $work, int $rest): string => WorkoutFile::encode(['name' => 'Rondje', 'blocks' => [
+            ['times' => 1, 'steps' => [['purpose' => 'work', 'goal' => [$unit => $work]]]], ['times' => 1, 'steps' => [['purpose' => 'recovery', 'goal' => [$unit => $rest]]]],
+        ]]);
+        $sent = fn (string $id): string => (string) $this->get("/api/watch/{$id}.workout")->assertOk()->getContent();
+
+        $this->assertSame($file('meters', 200, 200), $sent('coach-0001'));
+        $this->postJson('/api/sync', ['profile' => [['id' => 'athlete', 'updatedAt' => $now, 'runners' => ['fast' => 'Loper', 'steady' => 'Partner', 'steadyTime' => null]]]])->assertOk();
+        $this->assertSame($file('seconds', 60, 105), $sent('coach-0001'));
+        $this->assertSame($file('seconds', 60, 105), $sent('copy-0001'));
+        $this->assertSame($file('meters', 200, 200), $sent('own-00001'));
+    }
+
     public function test_preset_uses_the_plan_from_the_query(): void
     {
         $plan = rtrim(strtr(base64_encode((string) json_encode(self::PLAN)), '+/', '-_'), '=');

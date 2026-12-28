@@ -36,6 +36,7 @@ import ActivityMap from '@/views/route/ActivityMap.vue'
 import HintText from '@/components/ui/HintText.vue'
 import SelectField from '@/components/ui/SelectField.vue'
 import * as Analysis from '@/domain/analysis'
+import { targetOf } from '@/domain/duo'
 import { sourceName } from '@/domain/source'
 import { hasDistance, sportOf, type SportKind } from '@/domain/sport'
 import * as Stats from '@/domain/stats'
@@ -169,7 +170,10 @@ const flying = ref(false)
 const description = computed(() => detail.value?.activity?.description ?? null)
 const laps = computed(() => detail.value?.activity?.laps ?? null)
 const vdot = currentVdot()
-const targetFor = (step: Analysis.PlanStep): Analysis.PaceTarget | null => (step.target && vdot ? Zones.targetPace(vdot, step.target as Workout.TargetKey) : null)
+const targetFor = (step: Analysis.PlanStep): Analysis.PaceTarget | null => {
+  const target = targetOf(step)
+  return target && vdot ? Zones.targetPace(vdot, target) : null
+}
 
 const plan = computed<Plan | null>(() => {
   if (!isRun.value) return null
