@@ -13,7 +13,10 @@ final class HealthImporter
 {
     private const SAME_RUN_MS = 3 * 60 * 1000;
 
-    public function __construct(private readonly ActivityWriter $writer) {}
+    public function __construct(
+        private readonly ActivityWriter $writer,
+        private readonly HiddenActivities $hidden,
+    ) {}
 
     /**
      * @param  list<mixed>  $list
@@ -22,7 +25,7 @@ final class HealthImporter
     public function import(array $list): array
     {
         $now = RecordMeta::nowMs();
-        $known = $this->writer->liveStarts();
+        $known = [...$this->writer->liveStarts(), ...array_column($this->hidden->all(), 'startedAt')];
         $fresh = [];
         foreach ($list as $raw) {
             if (! is_array($raw) || ! is_numeric($raw['startedAt'] ?? null)) {

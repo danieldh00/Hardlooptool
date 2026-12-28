@@ -4,6 +4,8 @@ namespace Tests\Feature\Domains\Garmin;
 
 use App\Domains\Activities\ActivityWriter;
 use App\Domains\Activities\DuplicateActivities;
+use App\Domains\Activities\HealthImporter;
+use App\Domains\Activities\HiddenActivities;
 use App\Domains\Garmin\GarminActivities;
 use App\Domains\Garmin\GarminKey;
 use App\Domains\Garmin\GarminRefresh;
@@ -41,6 +43,9 @@ final class GarminActivitiesTest extends TestCase
 
     private ?string $file = null;
 
+    /** @var array<int, int> status of the download per Garmin id */
+    private array $broken = [];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -57,6 +62,7 @@ final class GarminActivitiesTest extends TestCase
             return match (true) {
                 str_contains($url, 'personal-api-key/token') => Http::response('e30.'.rtrim(base64_encode('{"exp":'.(time() + 86_400).'}'), '=').'.sig', 200, ['Content-Type' => 'text/plain']),
                 str_contains($url, 'activitylist-service') => Http::response(array_slice($this->garmin, self::number($request->data()['start'] ?? 0), self::number($request->data()['limit'] ?? 99))),
+                str_contains($url, 'download-service') && isset($this->broken[basename($url)]) => Http::response(null, $this->broken[basename($url)]),
                 str_contains($url, 'download-service') => $this->file === null ? Http::response(null, 404) : Http::response($this->file),
                 str_contains($url, '/streams') && $this->stravaStreams !== null => Http::response($this->stravaStreams),
                 str_contains($url, '/athlete/activities') => Http::response(($request->data()['page'] ?? 0) == 1 ? $this->strava : []),
@@ -350,5 +356,107 @@ final class GarminActivitiesTest extends TestCase
             $lock->release();
         }
         Http::assertSent(static fn (Request $request): bool => str_contains($request->url(), 'sleep-service'));
+    }
+
+    private function runJob(): void
+    {
+        (new SyncGarminJob)->handle(app(GarminKey::class), app(GarminRefresh::class), app(IntegrationLog::class));
+    }
+
+    private function useRecording(): void
+    {
+        $file = file_get_contents(base_path('tests/Fixtures/garmin/run.zip'));
+        $this->assertIsString($file);
+        $this->file = $file;
+    }
+
+    public function test_cropped_training_gets_its_details_again(): void
+    {
+        $this->useRecording();
+        $this->garmin = [$this->garminRun()];
+        $this->runJob();
+        app(ActivityWriter::class)->write([[...(app(ActivityWriter::class)->record('garmin-700') ?? []), 'updatedAt' => time() * 1000 + 5000, 'bestEfforts' => [10000 => 3600]]]);
+
+        // A few metres of correction is no reason to download again.
+        $this->garmin = [$this->garminRun(overrides: ['distance' => 5030.0])];
+        app(GarminActivities::class)->sync(3);
+        $this->assertSame([], app(ActivityWriter::class)->withoutDetail(5, 'garmin'));
+
+        $this->garmin = [$this->garminRun(overrides: ['distance' => 2000.0, 'elapsedDuration' => 700.0, 'fastestSplit_5000' => null])];
+        app(GarminActivities::class)->sync(3);
+        $activity = app(ActivityWriter::class)->record('garmin-700');
+        $this->assertSame(['garmin-700'], app(ActivityWriter::class)->withoutDetail(5, 'garmin'));
+        $this->assertNull($activity['laps'] ?? null);
+        $this->assertSame([1000 => 331], $activity['bestEfforts'] ?? null);
+        $this->runJob();
+        $this->assertSame([], app(ActivityWriter::class)->withoutDetail(5, 'garmin'));
+    }
+
+    public function test_hidden_training_stays_away_in_every_import_and_comes_back_whole(): void
+    {
+        $this->useRecording();
+        $this->garmin = [$this->garminRun()];
+        $this->runJob();
+        $user = User::factory()->create();
+        $before = app(ActivityWriter::class)->record('garmin-700');
+        $this->actingAs($user)->postJson('/api/activities/garmin-700/hide')->assertOk();
+        $this->postJson('/api/activities/garmin-700/hide')->assertNotFound();
+
+        $tombstone = app(ActivityWriter::class)->record('garmin-700');
+        $this->assertTrue($tombstone['deleted'] ?? false);
+        $this->assertGreaterThan($before['updatedAt'] ?? 0, $tombstone['updatedAt'] ?? 0);
+        $this->assertGreaterThan($before['changedAt'] ?? 0, $tombstone['changedAt'] ?? 0);
+
+        $this->strava = [$this->stravaRun()];
+        $this->runJob();
+        app(StravaSync::class)->sync();
+        app(HealthImporter::class)->import([['startedAt' => $this->start, 'elapsedTime' => 1800]]);
+        $this->assertSame([], $this->live());
+        $this->getJson('/api/activities/hidden')->assertOk()->assertJsonCount(1, 'activities')->assertJsonPath('activities.0.id', 'garmin-700')->assertJsonPath('activities.0.name', 'Ochtendloop');
+
+        $this->postJson('/api/activities/garmin-700/restore')->assertOk();
+        $this->postJson('/api/activities/garmin-700/restore')->assertNotFound();
+        $after = app(ActivityWriter::class)->record('garmin-700');
+        $this->assertNotNull($after);
+        $this->assertEquals(array_diff_key($before ?? [], ['updatedAt' => 0, 'changedAt' => 0]), array_diff_key($after, ['updatedAt' => 0, 'changedAt' => 0]));
+        $this->assertSame([], app(HiddenActivities::class)->all());
+    }
+
+    public function test_hiding_needs_a_session(): void
+    {
+        $this->getJson('/api/activities/hidden')->assertUnauthorized();
+        $this->postJson('/api/activities/garmin-700/hide')->assertUnauthorized();
+        $this->postJson('/api/activities/garmin-700/restore')->assertUnauthorized();
+        $this->actingAs(User::factory()->create())->postJson('/api/activities/garmin-700/hide')->assertNotFound();
+    }
+
+    public function test_broken_recording_does_not_hold_up_the_others(): void
+    {
+        $this->useRecording();
+        $this->garmin = [$this->garminRun(701), $this->garminRun(702, ['beginTimestamp' => $this->start - 86_400_000]), $this->garminRun(703, ['beginTimestamp' => $this->start - 2 * 86_400_000])];
+        $this->broken = [701 => 500, 702 => 403];
+        $this->runJob();
+        $writer = app(ActivityWriter::class);
+        $this->assertNull($writer->record('garmin-701')['detail'] ?? null);
+        $this->assertNull($writer->record('garmin-702')['detail'] ?? null);
+        $this->assertSame('ok', $writer->record('garmin-703')['detail'] ?? null);
+
+        // At the limit of Garmin every next download fails too.
+        $this->broken = [701 => 429];
+        $before = Http::recorded(static fn (Request $request): bool => str_contains($request->url(), 'download-service'))->count();
+        $this->runJob();
+        $this->assertSame($before + 1, Http::recorded(static fn (Request $request): bool => str_contains($request->url(), 'download-service'))->count());
+    }
+
+    public function test_job_asks_for_everything_since_the_last_complete_refresh(): void
+    {
+        $this->runJob();
+        $this->travel(10)->days();
+        $this->runJob();
+        $this->runJob();
+        $from = Http::recorded(static fn (Request $request): bool => str_contains($request->url(), 'activitylist-service') && isset($request->data()['startDate']))
+            ->map(static fn (array $call): mixed => $call[0]->data()['startDate'])->values()->all();
+        $day = static fn (int $back): string => now('Europe/Amsterdam')->subDays($back)->format('Y-m-d');
+        $this->assertSame([$day(12), $day(2)], $from);
     }
 }

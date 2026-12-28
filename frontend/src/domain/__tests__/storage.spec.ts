@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { storageFull, Store } from '../storage'
+import { storageFull, Store, storeVersion } from '../storage'
 import type { Activity } from '../types'
 
 const items = [{ type: 'step' as const, kind: 'run' as const, duration: 600 }]
@@ -20,6 +20,20 @@ describe('version of a change', () => {
     expect(Store.trainings.put({ id: 'training-1', name: 'Aangepast', items }).updatedAt).toBe(ahead + 1)
     Store.trainings.remove('training-1')
     expect(Store.trainings.dirty()[0]?.updatedAt).toBe(ahead + 2)
+  })
+})
+
+describe('sync without news', () => {
+  it('leaves every open screen as it is', () => {
+    const activity = { id: 'strava-1', updatedAt: 1, name: 'Rondje', startedAt: 1, distance: 1, movingTime: 1, elapsedTime: 1 } satisfies Activity
+    Store.activities.applyServer([activity])
+    const version = storeVersion.value
+    Store.activities.applyServer([{ ...activity }])
+    Store.setLastSync(5)
+    expect(storeVersion.value).toBe(version)
+    expect(Store.lastSync()).toBe(5)
+    Store.activities.applyServer([{ ...activity, name: 'Bosloop', updatedAt: 2 }])
+    expect(storeVersion.value).toBe(version + 1)
   })
 })
 

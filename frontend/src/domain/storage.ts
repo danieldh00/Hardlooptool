@@ -120,7 +120,8 @@ function collection<T extends SyncMeta>(key: string): Collection<T> {
         if (local?.dirty === true && local.updatedAt > record.updatedAt) continue
         all[record.id] = { ...record, dirty: false }
       }
-      write(key, all)
+      // The app syncs every minute, mostly without news: only a real change may have every open screen computed again.
+      if (JSON.stringify(all) !== localStorage.getItem(PREFIX + key)) write(key, all)
     },
   }
 }
@@ -238,6 +239,7 @@ export const Store = {
     return read<number>('lastSync', 0)
   },
   setLastSync(time: number): void {
-    write('lastSync', time)
+    // Not through `write`: no screen shows it, and it changes every minute.
+    store('lastSync', time)
   },
 }

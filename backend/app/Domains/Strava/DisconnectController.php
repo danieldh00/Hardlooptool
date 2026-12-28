@@ -2,12 +2,13 @@
 
 namespace App\Domains\Strava;
 
+use App\Domains\Integrations\IntegrationHealth;
 use App\Domains\Integrations\IntegrationLog;
 use Illuminate\Http\JsonResponse;
 
 final class DisconnectController
 {
-    public function __invoke(StravaClient $client, StravaWebhook $webhook, IntegrationLog $log): JsonResponse
+    public function __invoke(StravaClient $client, StravaWebhook $webhook, IntegrationLog $log, IntegrationHealth $health): JsonResponse
     {
         try {
             $client->deauthorize();
@@ -15,6 +16,7 @@ final class DisconnectController
             $log->write('strava', 'warn', 'Autorisatie intrekken bij Strava mislukt: '.$e->getMessage());
         }
         $client->forgetTokens();
+        $health->forget('strava');
         $webhook->disable();
         $log->write('strava', 'info', 'Strava ontkoppeld.');
 

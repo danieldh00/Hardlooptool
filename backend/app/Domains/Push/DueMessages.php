@@ -10,6 +10,7 @@ use Carbon\CarbonImmutable;
 /**
  * Which notifications are due now, ported 1-to-1 from dueMessages in hardlopen/backend/src/notify.js:
  * a reminder on training days, the Sunday question about next week and a load warning (max once per 7 days per code).
+ * New here: a warning 14 and 3 days before the Garmin key expires, because without a new key the trainings stop coming in.
  */
 final class DueMessages
 {
@@ -18,15 +19,18 @@ final class DueMessages
 
     private const WARN_EVERY_DAYS = 7;
 
+    private const KEY_WARNING_DAYS = [3, 14];
+
     /**
      * @param  list<array<mixed, mixed>>  $trainings
      * @param  list<array<mixed, mixed>>  $history
      * @param  array{trainingDay: bool, dayTime: string, weekly: bool, weeklyTime: string, load: bool}  $prefs
      * @param  array<string, mixed>  $sent  markers of what was already sent
      * @param  list<array<mixed, mixed>>  $activities  Strava/Health activities; their days also count as run
+     * @param  string|null  $keyExpiresOn  day (Y-m-d) on which the Garmin key stops working
      * @return array{messages: list<array{title: string, body: string, url: string, tag: string}>, mark: array<string, string|bool>}
      */
-    public static function compute(array $trainings, array $history, array $prefs, array $sent, CarbonImmutable $now, string $timeZone, array $activities = []): array
+    public static function compute(array $trainings, array $history, array $prefs, array $sent, CarbonImmutable $now, string $timeZone, array $activities = [], ?string $keyExpiresOn = null): array
     {
         $activities = RunSports::onlyRuns($activities);
         // A loose walk or ride does not tick off a planned run; a planned training of any sport does.
@@ -37,6 +41,18 @@ final class DueMessages
         $mark = [];
         if (self::dayIsDue($prefs, $sent, $local)) {
             $mark["day:{$day}"] = true;
+            $left = $keyExpiresOn === null ? -1 : (int) CarbonImmutable::parse($day, 'UTC')->diffInDays(CarbonImmutable::parse($keyExpiresOn, 'UTC'), false);
+            foreach ($left < 0 ? [] : self::KEY_WARNING_DAYS as $stage) {
+                if ($left > $stage) {
+                    continue;
+                }
+                if (! isset($sent["garmin-key:{$keyExpiresOn}:{$stage}"])) {
+                    $mark["garmin-key:{$keyExpiresOn}:{$stage}"] = true;
+                    $when = $left === 0 ? 'vandaag' : ($left === 1 ? 'morgen' : "over {$left} dagen");
+                    $out[] = ['title' => 'Garmin-sleutel verloopt', 'body' => "De sleutel verloopt {$when}. Maak een nieuwe in Garmin Connect, anders komen je trainingen niet meer binnen.", 'url' => '#/settings/garmin', 'tag' => 'garmin-key'];
+                }
+                break;
+            }
             if ($prefs['trainingDay']) {
                 $list = self::plannedOn($trainings, $history, $day, $timeZone);
                 if ($list !== []) {
