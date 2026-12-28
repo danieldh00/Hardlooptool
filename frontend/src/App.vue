@@ -65,7 +65,9 @@ function checkBuild(): void {
 
 function onVisible(): void {
   refreshDay()
-  if (document.visibilityState === 'visible' && route.name !== 'run' && session.user !== null) void syncNow()
+  // After the finish the route is still 'run': that is when the server has to hear about it.
+  const running = route.name === 'run' && Store.activeRun() !== null
+  if (document.visibilityState === 'visible' && !running && session.user !== null) void syncNow()
 }
 
 function onOnline(): void {
