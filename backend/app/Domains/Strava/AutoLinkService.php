@@ -26,12 +26,25 @@ final class AutoLinkService
     {
         $now ??= RecordMeta::nowMs();
         $snapshot = $this->sync->snapshot();
+        $history = [];
         $existing = [];
         foreach (is_array($snapshot['history'] ?? null) ? $snapshot['history'] : [] as $h) {
             if (is_array($h) && is_string($h['id'] ?? null)) {
-                $existing[$h['id']] = true;
+                $id = $h['id'];
+                /** @var array<string, mixed> $h */
+                $history[$id] = $h;
+                $existing[$id] = true;
             }
         }
+        $live = array_values(array_filter($history, static fn (array $h): bool => ($h['deleted'] ?? false) !== true));
+        $replaced = [];
+        foreach (AutoLinker::replaced($live) as $record) {
+            $record = $this->history->clean($record);
+            $history[is_string($record['id'] ?? null) ? $record['id'] : ''] = $record;
+            $replaced[] = $record;
+        }
+        $this->writer->write($this->history, $replaced);
+        $snapshot['history'] = array_values($history);
         $records = [];
         foreach (AutoLinker::plan($snapshot, $now, self::TIME_ZONE, $existing) as $record) {
             try {
