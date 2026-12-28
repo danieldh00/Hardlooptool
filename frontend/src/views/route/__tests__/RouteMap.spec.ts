@@ -47,6 +47,28 @@ describe('fingers on the map', () => {
   })
 })
 
+describe('wheel and buttons', () => {
+  it('takes one level per turn of the wheel and leaves a press on a button alone', async () => {
+    const wrapper = open()
+    const zoom = mapView(points, 340, 280).zoom
+    const wheel = (timeStamp: number, deltaY: number): void => {
+      const event = new WheelEvent('wheel', { deltaY, clientX: 170, clientY: 140, cancelable: true })
+      Object.defineProperty(event, 'timeStamp', { value: timeStamp })
+      wrapper.get('.route-map').element.dispatchEvent(event)
+    }
+    wheel(1000, -1)
+    wheel(1050, -1)
+    await wrapper.vm.$nextTick()
+    expect(shownView(wrapper)?.zoom).toBe(zoom + 1)
+    await wrapper.get('[aria-label="Uitzoomen"]').trigger('pointerdown', { pointerId: 1 })
+    await wrapper.get('[aria-label="Uitzoomen"]').trigger('click')
+    expect(shownView(wrapper)?.zoom).toBe(zoom)
+    await finger(wrapper, 'pointermove', 1, 300)
+    await finger(wrapper, 'pointerup', 1, 300)
+    expect(shownView(wrapper)?.zoom).toBe(zoom)
+  })
+})
+
 describe('kept map', () => {
   it('goes no closer than the kept map', () => {
     const wrapper = open({ kept: {} }, { zoom: 19, center: { lat: 52.4, lon: 5.83 } })
