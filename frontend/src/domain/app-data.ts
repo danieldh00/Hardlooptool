@@ -137,11 +137,12 @@ export function plansList(): PlanSummary[] {
     const planId = training.planId as string
     ;(groups[planId] ??= []).push(training)
   }
-  const done = new Set(Store.history.all().map((run) => `${String(run.trainingId)}|${Stats.dayOf(run.startedAt)}`))
+  // On any day: every training of a plan is there once, also when it was done a day later.
+  const done = new Set(Store.history.all().map((run) => run.trainingId))
   return Object.entries(groups).map(([id, list]) => {
     const dates = list.flatMap((training) => (training.plannedDates ?? []).map((d) => ({ d, t: training }))).sort((a, b) => a.d.localeCompare(b.d))
-    const finished = dates.filter(({ d, t }) => done.has(`${t.id}|${d}`)).length
-    const next = dates.find(({ d }) => d >= isoDay())
+    const finished = dates.filter(({ t }) => done.has(t.id)).length
+    const next = dates.find(({ d, t }) => d >= isoDay() && !done.has(t.id))
     return { id, name: (list[0]?.name ?? '').split(':')[0]?.replace(/ wk \d+$/, '') ?? '', count: dates.length, finished, first: dates[0]?.d, last: dates[dates.length - 1]?.d, next }
   })
 }
@@ -305,7 +306,7 @@ export function speedText(sport: SportKind, speed: number): string {
 /** What a training of any sport amounted to; speed is in the unit of the sport. */
 export function workoutLine(run: Run): string {
   const sport = sportOf(run)
-  if (sport === 'run') return run.activity ? activityLine(run.activity) : runLine(run)
+  if (sport === 'run') return run.activity ? activityLine({ ...run.activity, distance: run.distance ?? 0, avgHr: run.avgHr ?? null }) : runLine(run)
   const parts: string[] = []
   const seconds = run.activity?.movingTime || run.elapsed
   if (run.distance && hasDistance(sport)) {

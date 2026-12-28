@@ -142,7 +142,7 @@ export type FormState = 'rested' | 'fresh' | 'even' | 'building' | 'strained'
 
 /** Form as a share of fitness: how rested you are compared with what you are used to. */
 export function formState(day: FormDay): FormState | null {
-  if (day.fitness < 4) return null
+  if (!day.settled || day.fitness < 4) return null
   const share = (day.fitness - day.fatigue) / day.fitness
   return share > 0.3 ? 'rested' : share > 0.08 ? 'fresh' : share > -0.12 ? 'even' : share > -0.4 ? 'building' : 'strained'
 }
