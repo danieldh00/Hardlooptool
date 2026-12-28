@@ -2,6 +2,8 @@ import { nextTick } from 'vue'
 import { createRouter, createWebHashHistory } from 'vue-router'
 
 import { api, type AuthFailure } from '@/api/http'
+import { syncNow } from '@/composables/useAppState'
+import { Store } from '@/domain/storage'
 import { scroller } from '@/scroller'
 import { forgetUser } from '@/session'
 
@@ -38,6 +40,14 @@ const router = createRouter({
 })
 
 router.beforeEach(authGuard)
+
+/** A link from the calendar or a message can point to a training this device does not have yet: get it before the screen opens. */
+const MAX_WAIT_MS = 8000
+router.beforeEach(async (to) => {
+  const id = String(to.params.id ?? 'new')
+  if ((to.name !== 'run' && to.name !== 'edit') || id === 'new' || id === 'active' || id.startsWith('preset:') || Store.trainings.get(id)) return
+  await Promise.race([syncNow(), new Promise((resolve) => setTimeout(resolve, MAX_WAIT_MS))])
+})
 
 /** Where a list of trainings was when one was opened, to return to the same spot. */
 const LISTS = ['history', 'progress']

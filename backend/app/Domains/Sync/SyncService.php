@@ -22,6 +22,9 @@ final class SyncService
     /** Serialises writers: two devices syncing at once must not interleave their changedAt stamps. */
     public const LOCK_KEY = 4_826_732;
 
+    /** Deleted records stay as tombstones; together with the live ones they may take this many times the limit. */
+    private const ROWS_PER_LIMIT = 20;
+
     public function __construct(
         private readonly TrainingCollection $trainings,
         private readonly HistoryCollection $history,
@@ -76,9 +79,7 @@ final class SyncService
                     $stamped[] = $record + ['changedAt' => $last];
                 }
                 $collection->upsert($stamped);
-                if ($collection->total() > $collection->limit()) {
-                    throw new InvalidRecord('Maximum aantal records bereikt');
-                }
+                $this->guardSize($collection);
             }
         });
 
@@ -103,9 +104,7 @@ final class SyncService
             $last = max([0, ...array_map(static fn (SyncCollection $c): int => $c->maxChangedAt(), $this->all())]);
             $record['changedAt'] = max(RecordMeta::nowMs(), $last + 1);
             $collection->upsert([$record]);
-            if ($collection->total() > $collection->limit()) {
-                throw new InvalidRecord('Maximum aantal records bereikt');
-            }
+            $this->guardSize($collection);
 
             return $collection->find($id) ?? $record;
         });
@@ -135,6 +134,16 @@ final class SyncService
     public function all(): array
     {
         return [$this->trainings, $this->history, $this->profile, $this->activities];
+    }
+
+    /**
+     * @throws InvalidRecord
+     */
+    private function guardSize(SyncCollection $collection): void
+    {
+        if ($collection->liveCount() > $collection->limit() || $collection->total() > $collection->limit() * self::ROWS_PER_LIMIT) {
+            throw new InvalidRecord('Maximum aantal records bereikt');
+        }
     }
 
     /**

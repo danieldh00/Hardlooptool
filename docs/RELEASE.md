@@ -29,6 +29,12 @@ Korte omschrijving voor de releasenotes, in het Nederlands.
 | `release.yml` | Bij elke push naar `master` met nieuwe fragmenten: tag `vX.Y.Z` en een GitHub Release met de notes |
 | `release-token-reminder.yml` | Opent dagelijks een issue als de token binnen 14 dagen verloopt of geen datum heeft |
 
+## Release zonder image
+
+De tag en de release bestaan al voordat de images gebouwd zijn. Mislukt die build, dan meldt de app een nieuwe versie die nog
+niet te installeren is. Herstellen: GitHub → Actions → de mislukte run bij de tag → **Re-run failed jobs**. Daarna werkt de
+server zichzelf binnen een kwartier bij.
+
 ## Release-token (`RELEASE_TOKEN`)
 
 Een fine-grained personal access token, nodig omdat een tag van de standaardtoken geen vervolgworkflows (image-build) start.

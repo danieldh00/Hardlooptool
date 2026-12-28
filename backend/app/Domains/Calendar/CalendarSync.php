@@ -6,6 +6,7 @@ use App\Domains\Integrations\IntegrationLog;
 use App\Domains\Integrations\IntegrationStore;
 use App\Domains\Sync\SyncService;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -15,6 +16,8 @@ use Illuminate\Support\Facades\Cache;
 final class CalendarSync
 {
     private const MAX_CHANGES = 100;
+
+    private const LOCK_WAIT_SECONDS = 10;
 
     private const TIME_ZONE = 'Europe/Amsterdam';
 
@@ -35,12 +38,28 @@ final class CalendarSync
         if ($config === null) {
             return ['configured' => false];
         }
+
+        return $this->exclusive(fn (): array => $this->doRun($config));
+    }
+
+    /**
+     * Runs one calendar action at a time: a round that is still busy would otherwise create events after a disconnect.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $action
+     * @return T
+     */
+    private function exclusive(callable $action): mixed
+    {
         $lock = Cache::lock('calendar-sync', 300);
-        if (! $lock->block(10)) {
-            throw new CalendarException('Er loopt al een agenda-ronde', 409, 'busy');
+        try {
+            $lock->block(self::LOCK_WAIT_SECONDS);
+        } catch (LockTimeoutException) {
+            throw new CalendarException('De agenda wordt al bijgewerkt. Probeer het zo opnieuw.', 409, 'busy');
         }
         try {
-            return $this->doRun($config);
+            return $action();
         } finally {
             $lock->release();
         }
@@ -154,11 +173,20 @@ final class CalendarSync
         $this->log->write('graph', 'info', 'Agenda automatisch ingericht.');
     }
 
-    /** Removes future events the app made, then forgets the connection. */
-    public function disconnect(): void
+    /**
+     * Removes future events the app made, then forgets the connection. Also when removing fails: with an expired secret
+     * disconnecting would otherwise be impossible. Returns how many events stay behind in the calendar.
+     */
+    public function disconnect(): int
+    {
+        return $this->exclusive(fn (): int => $this->doDisconnect());
+    }
+
+    private function doDisconnect(): int
     {
         $config = $this->config->get();
         $state = $this->state();
+        $left = 0;
         if ($config !== null) {
             $today = $this->today();
             foreach ($state['events'] as $mapped) {
@@ -166,8 +194,12 @@ final class CalendarSync
                     continue;
                 }
                 try {
-                    $this->graph->call($config, 'DELETE', $this->graph->mailboxPath($config).'/events/'.rawurlencode($mapped['id']));
+                    $r = $this->graph->call($config, 'DELETE', $this->graph->mailboxPath($config).'/events/'.rawurlencode($mapped['id']));
+                    if ($r['status'] !== 204 && $r['status'] !== 404) {
+                        throw $this->graph->failure($r['status']);
+                    }
                 } catch (CalendarException $e) {
+                    $left++;
                     $this->log->write('graph', 'warn', 'Afspraak verwijderen mislukt: '.$e->getMessage());
                 }
             }
@@ -175,7 +207,9 @@ final class CalendarSync
         }
         $this->config->remove();
         $this->store->forget('graph');
-        $this->log->write('graph', 'info', 'Agenda ontkoppeld.');
+        $this->log->write('graph', 'info', $left === 0 ? 'Agenda ontkoppeld.' : "Agenda ontkoppeld; {$left} afspraken staan er nog in.");
+
+        return $left;
     }
 
     /**
