@@ -68,7 +68,8 @@ test('the end signal is heard and an earphone cannot start a finished training a
 test('the tap that turns the sound on again after a reload does not pause', async ({ page }) => {
   await open(page, '/#/run/kort-0001')
   await page.locator('[data-act=go]').click()
-  await expect(page.locator('.run-times')).toContainText('0:03 bezig')
+  // The check looks about once a second, so one exact second can slip by.
+  await expect(page.locator('.run-times')).toContainText(/0:(0[3-9]|1\d) bezig/)
   await page.reload()
   await expect(page.getByText('Tik op afspelen om het geluid weer aan te zetten')).toBeVisible()
   await page.locator('[data-act=toggle]').click()
