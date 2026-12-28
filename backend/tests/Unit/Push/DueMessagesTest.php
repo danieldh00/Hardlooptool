@@ -45,6 +45,15 @@ final class DueMessagesTest extends TestCase
         $this->assertSame([], DueMessages::compute($this->trainings('2026-12-11'), $done, PushPrefs::DEFAULTS, [], $at, self::TZ)['messages']);
     }
 
+    public function test_load_warning_counts_runs_that_only_the_watch_recorded(): void
+    {
+        $at = CarbonImmutable::parse('2026-12-11 08:05', self::TZ);
+        $run = static fn (int $back, int $minutes): array => ['id' => "garmin-{$back}", 'sport' => 'Run', 'startedAt' => $at->subDays($back)->getTimestampMs(), 'distance' => 5000, 'movingTime' => $minutes * 60];
+        $activities = [$run(1, 90), $run(3, 90), $run(5, 90), $run(10, 30), $run(17, 30), $run(24, 30)];
+        $tags = array_column(DueMessages::compute([], [], PushPrefs::DEFAULTS, [], $at, self::TZ, $activities)['messages'], 'tag');
+        $this->assertSame(['warn-load'], $tags);
+    }
+
     public function test_missed_training_asks_to_skip_or_reschedule_once(): void
     {
         $at = CarbonImmutable::parse('2026-12-21 08:05', self::TZ);

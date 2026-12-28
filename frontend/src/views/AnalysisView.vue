@@ -201,7 +201,7 @@ const efforts = computed(() => {
 })
 const sourceText = computed(() => ({ laps: 'rondes van je horloge', app: 'de stappen zoals je ze in de app liep', plan: 'het plan, vanaf de start (geschat)' })[result.value?.source ?? 'plan'])
 /** Laps of exactly a kilometre are the automatic ones of the watch: the table per kilometre already shows those. */
-const autoLaps = computed(() => (laps.value ?? []).slice(0, -1).every((lap) => Math.abs(lap.distance - 1000) <= 20))
+const autoLaps = computed(() => Analysis.isAutoLaps(laps.value ?? []))
 const lapRows = computed(() => (!result.value && laps.value && !(streams.value && autoLaps.value) ? laps.value : null))
 const decoupling = computed(() => (isRun.value && !result.value && streams.value ? Analysis.aerobicDecoupling(streams.value) : null))
 const linkedByHand = computed(() => Boolean(run.value && !run.value.fromStrava && run.value.activityId && !run.value.stepLog))
@@ -279,8 +279,8 @@ const tiles = computed(() => {
   const current = run.value
   if (!current) return []
   const seconds = act?.movingTime || current.elapsed
-  const meters = act?.distance ?? current.distance ?? 0
-  const hr = act?.avgHr ?? current.avgHr
+  const meters = current.distance ?? act?.distance ?? 0
+  const hr = current.avgHr ?? act?.avgHr
   const list: { value: string; unit?: string; label: string }[] = []
   if (meters) list.push({ value: (meters / 1000).toLocaleString('nl-NL', { maximumFractionDigits: 2 }), unit: 'km', label: 'Afstand' })
   list.push({ value: Workout.formatDuration(Math.round(seconds)), label: 'Tijd' })

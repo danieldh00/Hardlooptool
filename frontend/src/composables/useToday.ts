@@ -1,6 +1,7 @@
 import { formatDay, isoDay, suggestionQueue } from '@/domain/app-data'
 import { sportOf, type SportKind } from '@/domain/sport'
 import { SPORT_SESSIONS } from '@/domain/sport-sessions'
+import { plannedDone } from '@/domain/stats'
 import { Store, track } from '@/domain/storage'
 import { findPreset, PRESETS, type Training } from '@/domain/workout'
 
@@ -18,10 +19,11 @@ export interface TodayChoice {
 export function choicesFor(sport: SportKind): TodayChoice[] {
   track()
   const today = isoDay()
+  const done = plannedDone(Store.history.all())
   const planned = Store.trainings
     .all()
     .filter((training) => sportOf(training) === sport)
-    .flatMap((training) => (training.plannedDates ?? []).filter((day) => day >= today).map((day) => ({ training, day })))
+    .flatMap((training) => (training.plannedDates ?? []).filter((day) => day >= today && !done(training, day)).map((day) => ({ training, day })))
     .sort((a, b) => a.day.localeCompare(b.day))
     .slice(0, 3)
     .map(({ training, day }) => ({ training, ref: training.id, label: day === today ? 'Vandaag' : formatDay(day) }))
@@ -38,6 +40,8 @@ export function choicesFor(sport: SportKind): TodayChoice[] {
 /** The sport of today's planned training; running when nothing is planned today. */
 export function sportOfToday(): SportKind {
   const today = isoDay()
-  const training = Store.trainings.all().find((item) => item.plannedDates?.includes(today))
+  const done = plannedDone(Store.history.all())
+  const planned = Store.trainings.all().filter((item) => item.plannedDates?.includes(today))
+  const training = planned.find((item) => !done(item, today)) ?? planned[0]
   return training ? sportOf(training) : 'run'
 }

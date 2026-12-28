@@ -58,23 +58,36 @@ export interface FormDay {
   day: string
   fitness: number
   fatigue: number
+  /** True from three weeks after the first training: before that there is nothing to compare a day with. */
+  settled: boolean
 }
+const SETTLED_DAYS = 21
 
 /** Fitness and fatigue for the last `days` days, up to and including today. */
 export function formCurve(all: Session[], today: string, days = 84, heart?: HeartLimits | null): FormDay[] {
   const perDay = new Map<string, number>()
   for (const session of all) perDay.set(session.day, (perDay.get(session.day) ?? 0) + loadOf(session, heart))
   const out: FormDay[] = []
+  // From the first training on: a later start would show everyone a rising line at the left.
+  const shownFrom = addDays(today, 1 - days)
+  const first = all.reduce((earliest, session) => (session.day < earliest ? session.day : earliest), today)
+  const settledFrom = addDays(first, SETTLED_DAYS)
   let fitness = 0
   let fatigue = 0
-  for (let back = days + 120; back >= 0; back--) {
-    const day = addDays(today, -back)
+  for (let day = first < shownFrom ? first : shownFrom; day <= today; day = addDays(day, 1)) {
     const load = perDay.get(day) ?? 0
     fitness += (load - fitness) / 42
     fatigue += (load - fatigue) / 7
-    if (back < days) out.push({ day, fitness, fatigue })
+    if (day >= shownFrom) out.push({ day, fitness, fatigue, settled: day >= settledFrom })
   }
   return out
+}
+
+/** Change in fitness over the curve, in percent; null without enough training at the start. By the week, so that the weekday does not count. */
+export function fitnessChange(curve: FormDay[]): number | null {
+  const mean = (days: FormDay[]): number => days.reduce((sum, day) => sum + day.fitness, 0) / Math.max(1, days.length)
+  const before = mean(curve.slice(0, 7))
+  return before < 4 ? null : Math.round((mean(curve.slice(-7)) / before - 1) * 100)
 }
 
 export interface Freshness {
@@ -85,7 +98,7 @@ export interface Freshness {
 /** One number for today: 60 is balance, higher is rested, lower is tired. Null without enough training to compare with. */
 export function freshness(curve: FormDay[], body?: { hrv: number; usualHrv: number } | null, sleep?: { hours: number; usual: number } | null): Freshness | null {
   const last = curve[curve.length - 1]
-  if (!last || last.fitness < 4) return null
+  if (!last?.settled || last.fitness < 4) return null
   let score = 60 + (55 * (last.fitness - last.fatigue)) / Math.max(last.fitness, 15)
   if (body && body.usualHrv > 0) score += Math.max(-12, Math.min(12, (body.hrv / body.usualHrv - 1) * 80))
   // Each hour less sleep than usual costs four points; a long night gives a little back.

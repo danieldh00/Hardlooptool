@@ -3,6 +3,7 @@
 namespace App\Domains\Push;
 
 use App\Domains\Activities\RunSports;
+use App\Domains\Activities\SummaryRuns;
 use App\Support\Workout\DoneDays;
 use App\Support\Workout\WorkoutText;
 use Carbon\CarbonImmutable;
@@ -23,10 +24,10 @@ final class DueMessages
 
     /**
      * @param  list<array<mixed, mixed>>  $trainings
-     * @param  list<array<mixed, mixed>>  $history
+     * @param  list<array<string, mixed>>  $history
      * @param  array{trainingDay: bool, dayTime: string, weekly: bool, weeklyTime: string, load: bool}  $prefs
      * @param  array<string, mixed>  $sent  markers of what was already sent
-     * @param  list<array<mixed, mixed>>  $activities  Strava/Health activities; their days also count as run
+     * @param  list<array<string, mixed>>  $activities  Strava/Health activities; they also count as run and for the load
      * @param  string|null  $keyExpiresOn  day (Y-m-d) on which the Garmin key stops working
      * @return array{messages: list<array{title: string, body: string, url: string, tag: string}>, mark: array<string, string|bool>}
      */
@@ -72,7 +73,7 @@ final class DueMessages
                 }
             }
             if ($prefs['load']) {
-                foreach (LoadWarnings::compute(RunSports::onlyRuns($history), $trainings, $day, $timeZone) as $w) {
+                foreach (LoadWarnings::compute(SummaryRuns::combined($history, $activities), $trainings, $day, $timeZone) as $w) {
                     if (! in_array($w['code'], ['load', 'planned'], true)) {
                         continue;
                     }

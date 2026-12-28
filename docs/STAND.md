@@ -48,6 +48,7 @@ Bijgewerkt: 2026-12-28.
 | 9d | Trainingen als tab met zoeken, laatste drie op Vandaag; Pas rustiger en onder Meer | klaar |
 | 9e | Eigen getekende icoontjes in de balk onderin | klaar |
 | 9f | Garmin als hoofdbron: stand en laatste fout in beeld, melding voor een verlopende sleutel, training verbergen (ADR 0033); kaarten met twee vingers en rustig bijwerken | klaar |
+| 9g | Cijfers op Vandaag, Plan, Dashboard, Inzicht en in de analyse nagerekend; meldingen over belasting tellen ook loopjes van het horloge | klaar |
 
 ## Functies die elders betaald zijn (2026-12-26)
 

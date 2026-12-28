@@ -1,12 +1,11 @@
 <?php
 
-namespace App\Domains\Admin\Summary;
+namespace App\Domains\Activities;
 
-use App\Domains\Activities\RunSports;
 use App\Support\Sync\JsCompat;
 
 /**
- * The runs the summary counts: runs from the app joined with Strava or Health activities (Stats.combinedRuns), the
+ * The runs that count for the admin summary and the load warnings: runs from the app joined with Strava or Health activities (Stats.combinedRuns), the
  * load of a run and the predicted race time (Progress.prediction), ported 1-to-1 from the previous app.
  */
 final class SummaryRuns

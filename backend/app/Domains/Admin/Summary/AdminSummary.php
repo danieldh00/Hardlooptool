@@ -2,6 +2,7 @@
 
 namespace App\Domains\Admin\Summary;
 
+use App\Domains\Activities\SummaryRuns;
 use App\Support\Sync\JsCompat;
 
 /**
