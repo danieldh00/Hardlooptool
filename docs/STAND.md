@@ -92,7 +92,7 @@ Uitgangspunt: wat bij Strava en vergelijkbare apps achter een abonnement zit, ka
 | Deel | Inhoud | Stand |
 |---|---|---|
 | Lopen en samen lopen | Piepjes met het scherm uit en na een onderbreking, eindsignaal, gelopen tijd na 'volgende', herstelweek en wedstrijddag van de Coach, Watch op tijd bij samen lopen | klaar; tien minuten met het scherm uit nog te testen op beide telefoons |
-| Privacy | Russische kaartserver uit de routeplanner; naam van een ander project uit docs en code | routeplanner en docs klaar; `hardlopen/` volgt apart, nadat de oude updater op de server stilstaat |
+| Privacy | Russische kaartserver uit de routeplanner; naam van een ander project uit docs en code | klaar |
 
 ## Kaart bij een loopje
 
