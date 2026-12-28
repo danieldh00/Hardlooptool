@@ -75,7 +75,7 @@ hardlopen/backend/src/
   notify.js      pushmeldingen: abonnementen, voorkeuren, planner (elke minuut)
   webpush.js     Web Push zonder dependency (RFC 8291 aes128gcm + VAPID ES256)
   graph.js       Microsoft Graph: planning -> gedeelde agenda, weekoverzicht
-  graphSetup.js  automatisch inrichten (device code + Graph-beheer), als in Aquatech
+  graphSetup.js  automatisch inrichten (device code + Graph-beheer)
   zonedTime.js   lokale tijd/dag/weekdag in APP_TIMEZONE
   workoutFile.js Apple `.workout`-bestand (WorkoutKit, ongedocumenteerde
                  protobuf) voor de Workout-app op de Watch; route
@@ -244,7 +244,7 @@ hardlopen/frontend/js/
   teksten ge-escaped). `appUrl` = `PUBLIC_URL`, anders geleerd uit een
   HTTPS-verzoek (`graph.learnUrl`: `x-forwarded-proto` + geldige host) en
   bewaard in meta `graph`; zonder bekende URL geen link.
-- Inrichten gaat zoals in Aquatech (`hub/backend/src/platform/mail-graph-setup.js`):
+- Inrichten gaat via de
   device code flow met de openbare client "Microsoft Graph Command Line
   Tools", daarna maakt `graphSetup.js` app "Hardlopen agenda" (tag
   `hardlopen-agenda`), service principal, appRoleAssignment

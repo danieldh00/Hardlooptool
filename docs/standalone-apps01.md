@@ -142,8 +142,7 @@ geïnstalleerde PWA niet opnieuw op het beginscherm.
 
 - **Cloudflared-add-on in HA blijft de tunnel**: in `additional_hosts` de
   service wijzigen naar `http://<apps01-ip>:3200` en de add-on herstarten.
-- **cloudflared-container op apps01** (zoals nu: `aquatech-cloudflared`,
-  tunnel "apps01"): ingress-regel
+- **cloudflared-container op apps01** (zoals nu, tunnel "apps01"): ingress-regel
   `hardlopen.den-hollander.com → http://hardlopen-app-1:3200` en de route uit
   de HA-add-on halen. Het installatie- en updatescript vinden de
   cloudflared-container zelf en hangen de app aan diens netwerk via
@@ -169,6 +168,9 @@ geïnstalleerde PWA niet opnieuw op het beginscherm.
    wist `/data`. Na een week zonder problemen kan hij weg.
 
 ## Automatisch bijwerken
+
+> Staat stil sinds de overstap naar de nieuwe stack (2026-12-11): `scripts/auto-update.sh` stopt meteen, zodat een wijziging in
+> `hardlopen/` de uitgezette oude app niet opnieuw start. Alleen met `FORCE=1` werkt het script nog zoals hieronder.
 
 De systemd-timer `hardlopen-update.timer` draait elk kwartier
 [`scripts/auto-update.sh`](../scripts/auto-update.sh). Een release (merge
