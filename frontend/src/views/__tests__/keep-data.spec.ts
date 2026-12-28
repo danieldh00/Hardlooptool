@@ -33,7 +33,8 @@ describe('starting a training while another one runs', () => {
   it('puts the running one in the history first', async () => {
     const training = Store.trainings.put({ name: 'Nieuw', items })
     const running = Runner.create({ steps: [{ kind: 'run', label: 'Hardlopen', duration: 3600 }], trainingId: 'training-old', name: 'Oud' })
-    Store.saveActiveRun({ ...running, runningSince: Date.now() - 1_200_000 })
+    const since = Date.now() - 1_200_000
+    Store.saveActiveRun({ ...running, runningSince: since, startedAt: since, marks: [[since, 0, 1]] })
     const { wrapper } = await open(RunView, '/run/:id', `/run/${training.id}`)
     answer(true)
     await flushPromises()

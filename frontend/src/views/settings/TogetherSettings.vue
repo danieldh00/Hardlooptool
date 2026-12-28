@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 
 import { fetchAccounts } from '@/api/accounts'
 import AppButton from '@/components/ui/AppButton.vue'
@@ -9,7 +10,6 @@ import { showToast, syncNow } from '@/composables/useAppState'
 import { runners, saveRunners } from '@/composables/useRunners'
 import { Store } from '@/domain/storage'
 import { formatDuration, parseDuration } from '@/domain/workout'
-import { session } from '@/session'
 
 /** Settings > "Samen lopen": who runs along and at which level, filled in once for both phones. */
 const time = runners.value?.steadyTime ?? Store.settings().duoRaceTime
@@ -17,11 +17,15 @@ const name = ref(runners.value?.steady ?? '')
 const race = ref(time ? formatDuration(time) : '')
 const error = ref('')
 
+/** With two accounts you pick one of the two. Offline, or without a second account, the name is typed. */
+const accounts = ref<string[]>([])
+const same = (a: string, b: string): boolean => a.trim().toLocaleLowerCase('nl') === b.trim().toLocaleLowerCase('nl')
+const pick = computed(() => accounts.value.length === 2 && (!name.value || accounts.value.some((account) => same(account, name.value))))
+const other = computed(() => (pick.value && name.value ? (accounts.value.find((account) => !same(account, name.value)) ?? null) : null))
+const fastest = computed(() => other.value ?? runners.value?.fast ?? 'de snelste')
+
 onMounted(async () => {
-  if (name.value) return
-  // With one other account it is clear who runs along. Offline the name is simply typed.
-  const others = (await fetchAccounts().catch(() => [])).filter((account) => account.id !== session.user?.id)
-  if (others.length === 1 && others[0] && !name.value) name.value = others[0].name
+  accounts.value = (await fetchAccounts().catch(() => [])).map((account) => account.name)
 })
 
 function save(): void {
@@ -29,8 +33,12 @@ function save(): void {
   const seconds = text ? parseDuration(text) : null
   const valid = seconds === null || (seconds >= 12 * 60 && seconds <= 75 * 60)
   error.value = valid ? '' : 'Vul een tijd in als 32:30'
-  if (!valid || !name.value.trim()) return
-  saveRunners(name.value.trim().slice(0, 40), seconds)
+  if (!valid) return
+  if (!name.value.trim()) {
+    showToast('Kies eerst wie rustiger loopt')
+    return
+  }
+  saveRunners(name.value.trim().slice(0, 40), seconds, other.value?.slice(0, 40))
   void syncNow()
   showToast('Opgeslagen voor allebei de telefoons')
 }
@@ -38,8 +46,26 @@ function save(): void {
 
 <template>
   <form @submit.prevent="save">
-    <HintText>Jullie lopen het Souplesse-schema samen: dezelfde training, ieder in het eigen tempo. Jouw tempo komt uit de Coach.</HintText>
+    <HintText>Jullie lopen het Souplesse-schema samen: dezelfde training, ieder in het eigen tempo.</HintText>
+    <fieldset
+      v-if="pick"
+      class="field pick-runner"
+    >
+      <legend>Wie loopt rustiger?</legend>
+      <div class="stride-switch">
+        <button
+          v-for="account in accounts"
+          :key="account"
+          type="button"
+          :aria-pressed="same(account, name)"
+          @click="name = account"
+        >
+          {{ account }}
+        </button>
+      </div>
+    </fieldset>
     <FormField
+      v-else
       v-model="name"
       label="Wie loopt rustiger?"
       name="steadyName"
@@ -56,7 +82,7 @@ function save(): void {
       placeholder="32:30"
       :error="error"
     />
-    <HintText>Daaruit volgt het tempo dat de loper ziet en hoort. Een schatting mag ook.</HintText>
+    <HintText>Daaruit volgt het tempo dat de loper ziet en hoort. Een schatting mag ook. De tijd van {{ fastest }} vul je in bij de <RouterLink to="/coach">Coach</RouterLink>.</HintText>
     <AppButton
       variant="primary"
       type="submit"

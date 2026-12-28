@@ -59,7 +59,7 @@ final class LoadWarnings
             $out[] = ['code' => 'load', 'level' => 'opletten', 'text' => "Je bouwt snel op (belasting {$shown}× je gemiddelde). Houd de komende dagen rustig."];
         }
 
-        // Planned running time in the next 7 days against the average of the previous 3 weeks.
+        // Planned running time per week against the average of the previous 3 weeks.
         $past = 0.0;
         foreach ($runs as $run) {
             if ($run['day'] >= self::addDays($today, -21) && $run['day'] < $today) {
@@ -67,24 +67,25 @@ final class LoadWarnings
             }
         }
         $past /= 3;
-        $ahead = 0;
+        $weeks = [0, 0];
         foreach ($trainings as $t) {
             // The history holds runs only, so other sports in the planning say nothing about more running.
             if (($t['deleted'] ?? false) === true || Sport::of($t) !== Sport::Run || ! is_array($t['plannedDates'] ?? null) || ! is_array($t['items'] ?? null)) {
                 continue;
             }
-            $days = 0;
+            $duration = WorkoutText::totalDuration(array_values($t['items']));
             foreach ($t['plannedDates'] as $d) {
-                if (is_string($d) && $d >= $today && $d <= self::addDays($today, 6)) {
-                    $days++;
+                if (is_string($d) && $d >= $today && $d <= self::addDays($today, 13)) {
+                    $weeks[$d <= self::addDays($today, 6) ? 0 : 1] += $duration;
                 }
             }
-            $ahead += $days * WorkoutText::totalDuration(array_values($t['items']));
         }
+        // Schedules alternate a light and a heavy week, so with both planned their average counts.
+        $ahead = $weeks[1] > 0 ? array_sum($weeks) / 2 : $weeks[0];
         if ($past >= 30 * 60 && $ahead > $past * 1.3) {
             $minutes = (int) round($ahead / 60);
             $more = (int) round(($ahead / $past - 1) * 100);
-            $out[] = ['code' => 'planned', 'level' => 'opletten', 'text' => "De komende 7 dagen staat {$minutes} min gepland, {$more}% meer dan je gemiddelde week. Meer dan 10-30% erbij per week is riskant."];
+            $out[] = ['code' => 'planned', 'level' => 'opletten', 'text' => ($weeks[1] > 0 ? "De komende twee weken staat gemiddeld {$minutes} min per week gepland" : "De komende 7 dagen staat {$minutes} min gepland").", {$more}% meer dan je gemiddelde week. Meer dan 10-30% erbij per week is riskant."];
         }
 
         return $out;

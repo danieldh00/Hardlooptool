@@ -164,6 +164,8 @@ const current = computed(() => {
     elapsed: `${Workout.formatDuration(pos.elapsedMs / 1000)} bezig`,
     remaining: `nog ${Workout.formatDuration((total - pos.elapsedMs) / 1000)}`,
     running: Runner.isRunning(run),
+    /** The button does what it shows: without sound the first tap turns that on again. */
+    canPause: Runner.isRunning(run) && !showUnlockHint.value,
     kind: step.kind,
     progress: total > 0 ? pos.elapsedMs / total : 0,
     bars: run.steps.map((_, index) => (index < pos.index ? 1 : index === pos.index ? pos.stepElapsedMs / (step.duration * 1000) : 0)),
@@ -216,6 +218,10 @@ function tick(): void {
     finish(true)
     return
   }
+  if (Runner.isRunning(run)) {
+    Audio.retryClock()
+    if (Audio.isBehind()) Audio.schedule(Runner.cues(run))
+  }
   if (pos.index !== lastIndex) {
     if (lastIndex !== -1 && Runner.isRunning(run)) {
       announce(pos, run)
@@ -229,13 +235,22 @@ function tick(): void {
   }
 }
 
-function stopLoop(): void {
+/** `keepSound`: the end signal of a finished training is still to be heard. */
+function stopLoop(keepSound = false): void {
   clearInterval(timer)
   timer = undefined
   document.removeEventListener('visibilitychange', onVisible)
   if (wakeLock) void wakeLock.release().catch(() => undefined)
   wakeLock = null
-  Audio.cancelAll()
+  Audio.whenRunning(null)
+  clearMediaSession()
+  if (!keepSound) Audio.cancelAll()
+}
+
+/** The audio clock (re)started, for instance after a phone call: the beeps get their right moment again. */
+function onSound(): void {
+  showUnlockHint.value = false
+  if (state.value) Audio.schedule(Runner.cues(state.value))
 }
 
 function finish(completed: boolean): void {
@@ -244,14 +259,14 @@ function finish(completed: boolean): void {
   finishedHandled = true
   const { elapsed, planned, saved, lost } = finishRun(run, completed)
   if (saved) void syncNow()
-  stopLoop()
+  // Nothing may set the finished run going again, like the button of an earphone.
+  state.value = null
+  stopLoop(completed)
   if (completed) {
     Audio.speak('Training voltooid. Goed gedaan.')
     Audio.vibrate([500, 200, 500, 200, 800])
   }
-  setTimeout(() => {
-    Audio.release()
-  }, completed ? 4000 : 0)
+  Audio.releaseAfter(completed ? 4000 : 0)
   done.value = { sport: sportOf(run), completed, elapsed, planned, name: run.name, saved, lost }
   phase.value = 'done'
   setTheme('#0f2036')
@@ -286,10 +301,26 @@ function updateMediaSession(): void {
   }
 }
 
+const MEDIA_ACTIONS: MediaSessionAction[] = ['play', 'pause', 'nexttrack', 'previoustrack']
+
+function clearMediaSession(): void {
+  if (!('mediaSession' in navigator)) return
+  navigator.mediaSession.metadata = null
+  navigator.mediaSession.playbackState = 'none'
+  for (const action of MEDIA_ACTIONS) {
+    try {
+      navigator.mediaSession.setActionHandler(action, null)
+    } catch {
+      /* action not supported */
+    }
+  }
+}
+
 function setupMediaSession(): void {
   if (!('mediaSession' in navigator)) return
   const handlers: [MediaSessionAction, () => void][] = [
     ['play', () => {
+        Audio.resumeIfNeeded()
         if (state.value) persist(Runner.resume(state.value))
       }],
     ['pause', () => {
@@ -324,16 +355,19 @@ function onVisible(): void {
 function control(action: 'toggle' | 'skip' | 'prev' | 'stop'): void {
   const run = state.value
   if (!run) return
+  const silent = showUnlockHint.value && Runner.isRunning(run)
   Audio.unlock(Store.settings())
   showUnlockHint.value = false
-  if (action === 'toggle') persist(Runner.isRunning(run) ? Runner.pause(run) : Runner.resume(run))
+  // The hint asks for this tap to get the sound back, so the training goes on.
+  if (action === 'toggle' && silent) persist(run)
+  else if (action === 'toggle') persist(Runner.isRunning(run) ? Runner.pause(run) : Runner.resume(run))
   else if (action === 'skip') persist(Runner.skip(run))
   else if (action === 'prev') persist(Runner.previous(run))
   else void askStop()
 }
 
 async function askStop(): Promise<void> {
-  if (await ask({ title: 'Training stoppen?', text: state.value && Runner.elapsedMs(state.value) >= 30_000 ? 'Wat je al deed komt in je geschiedenis.' : 'Korter dan 30 seconden komt niet in je geschiedenis.', yes: 'Stoppen', no: 'Doorgaan', danger: true })) finish(false)
+  if (await ask({ title: 'Training stoppen?', text: state.value && (Runner.ranMs(state.value) >= 30_000 || Object.keys(state.value.sets ?? {}).length > 0) ? 'Wat je al deed komt in je geschiedenis.' : 'Korter dan 30 seconden komt niet in je geschiedenis.', yes: 'Stoppen', no: 'Doorgaan', danger: true })) finish(false)
 }
 
 function startActive(run: Runner.RunState): void {
@@ -343,11 +377,12 @@ function startActive(run: Runner.RunState): void {
   finishedHandled = run.finished
   document.addEventListener('visibilitychange', onVisible)
   setupMediaSession()
+  Audio.whenRunning(onSound)
   void requestWakeLock()
   // After a reload the audio is not unlocked yet: then a tap is needed.
   Audio.resumeIfNeeded()
   Audio.schedule(Runner.cues(run))
-  showUnlockHint.value = Runner.isRunning(run) && Runner.elapsedMs(run) > 2000
+  showUnlockHint.value = Runner.isRunning(run) && Runner.elapsedMs(run) > 2000 && !Audio.isUnlocked()
   timer = setInterval(tick, 250)
   tick()
 }
@@ -382,7 +417,7 @@ watch(
 )
 
 onBeforeUnmount(() => {
-  stopLoop()
+  stopLoop(done.value?.completed)
   setTheme('#0f2036')
 })
 </script>
@@ -597,7 +632,7 @@ onBeforeUnmount(() => {
           aria-label="Pauze/verder"
           @click="control('toggle')"
         >
-          <AppIcon :name="current.running ? 'pause' : 'play'" />
+          <AppIcon :name="current.canPause ? 'pause' : 'play'" />
         </button>
         <button
           data-act="skip"
@@ -636,7 +671,7 @@ onBeforeUnmount(() => {
       {{ done.completed ? 'Helemaal gedaan' : `${String(Math.round((done.elapsed / done.planned) * 100))}% van de training` }}<template v-if="done.saved && caloriesText(done.saved)">, {{ caloriesText(done.saved) }}</template>
     </p>
     <p
-      v-if="done.elapsed < 30"
+      v-if="!done.saved"
       class="muted small"
     >
       Korter dan 30 seconden: niet bij je trainingen gezet.
