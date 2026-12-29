@@ -6,6 +6,13 @@ export interface DayPoint {
   value: number | null
 }
 
+export interface StressTimes {
+  rest: number
+  low: number
+  medium: number
+  high: number
+}
+
 export interface GarminSeries {
   restingHr: DayPoint[]
   hrv: DayPoint[]
@@ -15,6 +22,15 @@ export interface GarminSeries {
   stress: DayPoint[]
   batteryHigh: DayPoint[]
   batteryLow: DayPoint[]
+  /** Minutes on the day per level, and Body Battery at the last measurement. */
+  stressTimes: ({ day: string } & StressTimes)[]
+  batteryNow: DayPoint[]
+  /** Hours of sleep the watch thinks were needed for that night. */
+  sleepNeed: DayPoint[]
+  /** Breaths per minute asleep. */
+  breathing: DayPoint[]
+  /** Only measured on training days: a day without keeps the last value. */
+  vo2max: DayPoint[]
   stages: { day: string; deep: number; rem: number; light: number; awake: number }[]
 }
 
@@ -41,10 +57,23 @@ export function daysBetween(from: string, to: string): string[] {
   return out
 }
 
+function carried(points: DayPoint[]): DayPoint[] {
+  let last: number | null = null
+  return points.map(({ day, value }) => {
+    last = value ?? last
+    return { day, value: last }
+  })
+}
+
+/** Garmin's own limits: up to 25 is rest, up to 50 low, up to 75 medium. */
+export function stressWord(level: number): string {
+  return level <= 25 ? 'rustig' : level <= 50 ? 'laag' : level <= 75 ? 'gemiddeld' : 'hoog'
+}
+
 /** Chart series from the stored days. Field names follow the Garmin Personal API documentation. */
 export function buildSeries(data: GarminDays): GarminSeries {
   const days = daysBetween(data.from, data.to)
-  const { sleep, hrv, stress, summary } = data.kinds
+  const { sleep, hrv, stress, summary, vo2max } = data.kinds
   const points = (read: (day: string) => unknown): DayPoint[] => days.map((day) => ({ day, value: num(read(day)) }))
   const hours = (seconds: unknown): number | null => {
     const value = num(seconds)
@@ -59,7 +88,25 @@ export function buildSeries(data: GarminDays): GarminSeries {
     hrvBaseline: low !== null && high !== null ? { low, high } : null,
     sleepHours: days.map((day) => ({ day, value: hours(field(sleep[day], 'sleepTimeSeconds')) })),
     sleepScore: points((day) => field(sleep[day], 'sleepScores', 'overall', 'value')),
-    stress: points((day) => field(summary[day], 'stress', 'avgLevel') ?? field(stress[day], 'values', 'overallStressLevel')),
+    // Garmin sends -1 or -2 for a day it could not judge.
+    stress: points((day) => [field(summary[day], 'stress', 'avgLevel'), field(stress[day], 'values', 'overallStressLevel')].find((value) => (num(value) ?? -1) >= 0)),
+    stressTimes: days.flatMap((day) => {
+      const minutes = (level: string): number => {
+        const millis = num(field(summary[day], 'stress', `${level}DurationInMillis`))
+        return Math.max(0, millis === null ? (num(field(stress[day], 'values', `${level}Duration`)) ?? 0) / 60 : millis / 60_000)
+      }
+      // The two sources write "rest" differently.
+      const rest = minutes('rest') || minutes('restStress')
+      const times = { rest, low: minutes('lowStress'), medium: minutes('mediumStress'), high: minutes('highStress') }
+      return times.rest + times.low + times.medium + times.high > 0 ? [{ day, ...times }] : []
+    }),
+    batteryNow: points((day) => field(summary[day], 'bodyBattery', 'latestValue')),
+    sleepNeed: days.map((day) => {
+      const minutes = num(field(sleep[day], 'sleepNeed', 'actual'))
+      return { day, value: minutes !== null && minutes > 0 ? minutes / 60 : null }
+    }),
+    breathing: points((day) => field(sleep[day], 'averageRespirationValue')),
+    vo2max: carried(points((day) => field(vo2max[day], 'vo2MaxPreciseValue') ?? field(vo2max[day], 'vo2MaxValue'))),
     batteryHigh: points((day) => field(summary[day], 'bodyBattery', 'maxValue')),
     batteryLow: points((day) => field(summary[day], 'bodyBattery', 'minValue')),
     stages: days.flatMap((day) => {

@@ -148,6 +148,11 @@ const fmt = (value: number | null, unit = ''): string => (value === null ? '–'
             :value="fmt(latest(series.batteryHigh))"
             label="Body Battery, hoogste"
           />
+          <StatTile
+            v-if="latest(series.vo2max) !== null"
+            :value="fmt(latest(series.vo2max))"
+            label="VO2max"
+          />
         </div>
         <AppCard>
           <h3>Rusthartslag</h3>
@@ -170,10 +175,13 @@ const fmt = (value: number | null, unit = ''): string => (value === null ? '–'
         <AppCard>
           <h3>Slaap</h3>
           <DayChart
-            :lines="[{ label: 'Slaapduur', points: series.sleepHours }]"
+            :lines="[{ label: 'Slaapduur', points: series.sleepHours }, { label: 'Nodig', points: series.sleepNeed, tone: 'alt' }]"
             unit=" u"
             label="Slaapduur per nacht"
           />
+          <HintText v-if="latest(series.sleepNeed) !== null">
+            Grijs: hoeveel slaap je volgens Garmin nodig had.
+          </HintText>
           <template v-if="series.stages.length">
             <svg
               class="chart stages"
@@ -215,6 +223,22 @@ const fmt = (value: number | null, unit = ''): string => (value === null ? '–'
             :lines="[{ label: 'Slaapscore', points: series.sleepScore }]"
             label="Slaapscore per nacht"
           />
+        </AppCard>
+        <AppCard v-if="latest(series.breathing) !== null">
+          <h3>Ademhaling in je slaap</h3>
+          <DayChart
+            :lines="[{ label: 'Ademhalingen per minuut', points: series.breathing }]"
+            label="Ademhalingen per minuut in je slaap, per nacht"
+          />
+          <HintText>Per minuut. Een paar nachten duidelijk hoger dan normaal kan betekenen dat je ziek wordt.</HintText>
+        </AppCard>
+        <AppCard v-if="latest(series.vo2max) !== null">
+          <h3>VO2max</h3>
+          <DayChart
+            :lines="[{ label: 'VO2max', points: series.vo2max }]"
+            label="VO2max per dag"
+          />
+          <HintText>Schatting van je horloge na een training buiten. Hoger is fitter; kijk naar maanden, niet naar dagen.</HintText>
         </AppCard>
         <AppCard>
           <h3>Stress</h3>

@@ -9,6 +9,8 @@ export const streamsSchema = z.object({
   hr: z.nullish(z.array(z.nullable(z.number()))),
   alt: z.nullish(z.array(z.nullable(z.number()))),
   cad: z.nullish(z.array(z.nullable(z.number()))),
+  /** Power in watts. */
+  pw: z.nullish(z.array(z.nullable(z.number()))),
   /** GPS track as [lat, lon] pairs, one per sample. */
   ll: z.nullish(z.array(z.tuple([z.number(), z.number()]))),
 })

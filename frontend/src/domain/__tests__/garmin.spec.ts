@@ -17,6 +17,7 @@ const data: GarminDays = {
       '2026-12-01': { heartRate: { restingValue: 50 }, bodyBattery: { maxValue: 90, minValue: 20 }, stress: { avgLevel: 30 } },
       '2026-12-03': { heartRate: { restingValue: 48 } },
     },
+    vo2max: { '2026-12-01': { vo2MaxValue: 47 } },
   },
 }
 
@@ -39,6 +40,25 @@ describe('garmin series', () => {
   it('uses the stress series when the daily summary has none', () => {
     const s = buildSeries({ ...data, kinds: { ...data.kinds, summary: {} } })
     expect(s.stress[0]?.value).toBe(40)
+  })
+
+  it('reads stress times from either source and ignores a day Garmin could not judge', () => {
+    const summary = { '2026-12-01': { stress: { avgLevel: -1, restDurationInMillis: 600_000, lowStressDurationInMillis: 120_000 } } }
+    const stress = { '2026-12-02': { values: { overallStressLevel: 30, restStressDuration: 1200, highStressDuration: 60 } } }
+    const s = buildSeries({ ...data, kinds: { ...data.kinds, summary, stress } })
+    expect(s.stress.map((point) => point.value)).toEqual([null, 30, null])
+    expect(s.stressTimes).toEqual([
+      { day: '2026-12-01', rest: 10, low: 2, medium: 0, high: 0 },
+      { day: '2026-12-02', rest: 20, low: 0, medium: 0, high: 1 },
+    ])
+  })
+
+  it('keeps the last VO2max on days without one and gives the sleep needed in hours', () => {
+    const sleep = { '2026-12-02': { sleepNeed: { actual: 480 }, averageRespirationValue: 14 } }
+    const s = buildSeries({ ...data, kinds: { ...data.kinds, sleep } })
+    expect(s.vo2max.map((point) => point.value)).toEqual([47, 47, 47])
+    expect(s.sleepNeed.map((point) => point.value)).toEqual([null, 8, null])
+    expect(s.breathing[1]?.value).toBe(14)
   })
 
   it('averages and picks the latest existing value', () => {

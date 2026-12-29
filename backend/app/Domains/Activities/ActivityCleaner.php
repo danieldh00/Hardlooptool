@@ -30,6 +30,7 @@ final class ActivityCleaner
         $gearId = $input['gearId'] ?? null;
         $cadence = self::whole($input['avgCadence'] ?? null);
         $calories = self::whole($input['calories'] ?? null);
+        $metrics = ActivityMetrics::clean($input['metrics'] ?? null);
         $description = JsCompat::truthy($input['description'] ?? null) ? JsCompat::multiline($input['description'], 2000) : '';
 
         return $meta + [
@@ -48,7 +49,7 @@ final class ActivityCleaner
             'bestEfforts' => self::cleanEfforts($input['bestEfforts'] ?? null),
             'detail' => in_array($input['detail'] ?? null, ['ok', 'none'], true) ? $input['detail'] : null,
         ] + ($cadence === null || $cadence <= 0 ? [] : ['avgCadence' => $cadence]) + ($calories === null || $calories < 0 || $calories > 30000 ? [] : ['calories' => $calories])
-            + ($description === '' ? [] : ['description' => $description]);
+            + ($description === '' ? [] : ['description' => $description]) + ($metrics === null ? [] : ['metrics' => $metrics]);
     }
 
     /**

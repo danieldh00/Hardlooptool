@@ -30,7 +30,7 @@ export function removeGarminKey(client: ApiClient = api): Promise<GarminStatus> 
 
 const dayRecord = z.record(z.string(), z.looseObject({}))
 
-/** Stored Garmin days per kind (`sleep`, `hrv`, `stress`, `body_battery`, `summary`), keyed by `YYYY-MM-DD`. */
+/** Stored Garmin days per kind (`sleep`, `hrv`, `stress`, `body_battery`, `summary`, `vo2max`), keyed by `YYYY-MM-DD`. */
 export const garminDaysSchema = z.object({
   from: z.string(),
   to: z.string(),
@@ -40,6 +40,7 @@ export const garminDaysSchema = z.object({
     stress: z._default(dayRecord, {}),
     body_battery: z._default(dayRecord, {}),
     summary: z._default(dayRecord, {}),
+    vo2max: z._default(dayRecord, {}),
   }),
 })
 

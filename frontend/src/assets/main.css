@@ -780,6 +780,12 @@ section > h2:first-child, .list-head h2 { margin-top: 0; }
 .tc-lane polyline { fill: none; stroke-width: 1.6; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .tc-pace { stroke: var(--text); }
 .tc-heart { stroke: var(--heart); }
+.tc-power { stroke: var(--straw); }
+.tc-dot.power { background: var(--straw); }
+.tc-extra { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 8px 0 0; }
+.tc-extra div { display: flex; align-items: baseline; gap: 7px; }
+.tc-extra dt { color: var(--muted); font-size: .85rem; }
+.tc-extra dd { margin: 0; font-family: var(--font-display); font-stretch: var(--narrow); font-weight: 640; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
 .tc-lane line { stroke: var(--text); opacity: .14; vector-effect: non-scaling-stroke; }
 .tc-tick { position: absolute; right: 8px; padding: 0 4px; background: color-mix(in srgb, var(--panel) 80%, transparent); color: var(--muted); font-size: .75rem; font-weight: 600; line-height: 1.2; transform: translateY(-50%); pointer-events: none; }
 .tc-cursor { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--text); pointer-events: none; }

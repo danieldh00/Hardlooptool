@@ -54,12 +54,13 @@ export async function mockApi(page: Page, visitor: Visitor = 'owner'): Promise<M
     const summary: Record<string, unknown> = {}
     const sleep: Record<string, unknown> = {}
     const hrv: Record<string, unknown> = {}
+    const vo2max: Record<string, unknown> = { [day(20)]: { vo2MaxPreciseValue: 47.2 }, [day(3)]: { vo2MaxPreciseValue: 48.1 } }
     for (let back = 0; back < 30; back += 1) {
-      summary[day(back)] = { heartRate: { restingValue: 48 + (back % 5) }, stress: { avgLevel: 25 + (back % 9) }, bodyBattery: { maxValue: 80 + (back % 12), minValue: 15 + (back % 7) } }
-      sleep[day(back)] = { sleepTimeSeconds: 25_000 + back * 90, deepSleepSeconds: 5000, remSleepSeconds: 5400, lightSleepSeconds: 13_000, awakeSleepSeconds: 1500, sleepScores: { overall: { value: 70 + (back % 15) } } }
+      summary[day(back)] = { heartRate: { restingValue: 48 + (back % 5) }, stress: { avgLevel: 25 + (back % 9), restDurationInMillis: 31_000_000, lowStressDurationInMillis: 22_000_000, mediumStressDurationInMillis: 9_000_000, highStressDurationInMillis: 2_400_000 }, bodyBattery: { latestValue: 54, maxValue: 80 + (back % 12), minValue: 15 + (back % 7) } }
+      sleep[day(back)] = { sleepTimeSeconds: 25_000 + back * 90, deepSleepSeconds: 5000, remSleepSeconds: 5400, lightSleepSeconds: 13_000, awakeSleepSeconds: 1500, averageRespirationValue: 13 + (back % 3), sleepNeed: { baseline: 480, actual: 470 }, sleepScores: { overall: { value: 70 + (back % 15) } } }
       hrv[day(back)] = { lastNightAvg: 60 + (back % 14), baseline: { balancedLow: 58, balancedUpper: 74 } }
     }
-    return route.fulfill({ json: { from, to: day(0), kinds: { sleep, hrv, stress: {}, body_battery: {}, summary } } })
+    return route.fulfill({ json: { from, to: day(0), kinds: { sleep, hrv, stress: {}, body_battery: {}, summary, vo2max } } })
   })
   const watch = { id: '0193a1c2-7d4e-7f00-8a00-0000000000aa', own: false, person: 'Partner', sport: 'run', startedAt: Date.now() - 86_400_000, seconds: 1800, distance: 4210, avgHr: 156, maxHr: 178 }
   const t = Array.from({ length: 180 }, (_, index) => index * 10)

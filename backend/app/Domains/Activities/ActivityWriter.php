@@ -37,14 +37,14 @@ final class ActivityWriter
      * Stored detail (laps, best efforts) and version of known activities, so a re-sync keeps them.
      *
      * @param  list<string>  $ids  client ids
-     * @return array<string, array{updatedAt: int, deleted: bool, source: string|null, detail: string|null, description: string|null, calories: int|null, laps: mixed, bestEfforts: mixed, startedAt: int, distance: int, elapsed: int}>
+     * @return array<string, array{updatedAt: int, deleted: bool, source: string|null, detail: string|null, description: string|null, calories: int|null, metrics: mixed, laps: mixed, bestEfforts: mixed, startedAt: int, distance: int, elapsed: int}>
      */
     public function existing(array $ids): array
     {
         $out = [];
         foreach (array_chunk($ids, 500) as $chunk) {
             $rows = DB::table('activities')->whereIn('legacy_id', $chunk)
-                ->selectRaw('legacy_id, deleted, source, detail, description, calories, laps, best_efforts, distance_m, elapsed_s, (extract(epoch from started_at) * 1000)::bigint as started_ms, (extract(epoch from updated_at) * 1000)::bigint as updated_ms')
+                ->selectRaw('legacy_id, deleted, source, detail, description, calories, metrics, laps, best_efforts, distance_m, elapsed_s, (extract(epoch from started_at) * 1000)::bigint as started_ms, (extract(epoch from updated_at) * 1000)::bigint as updated_ms')
                 ->get();
             foreach ($rows as $row) {
                 $out[self::text($row->legacy_id)] = [
@@ -54,6 +54,7 @@ final class ActivityWriter
                     'detail' => is_string($row->detail) ? $row->detail : null,
                     'description' => is_string($row->description) ? $row->description : null,
                     'calories' => is_numeric($row->calories) ? (int) $row->calories : null,
+                    'metrics' => is_string($row->metrics) ? json_decode($row->metrics, true) : null,
                     'laps' => is_string($row->laps) ? json_decode($row->laps, true) : null,
                     'bestEfforts' => is_string($row->best_efforts) ? json_decode($row->best_efforts, true) : null,
                     'startedAt' => is_numeric($row->started_ms) ? (int) $row->started_ms : 0,

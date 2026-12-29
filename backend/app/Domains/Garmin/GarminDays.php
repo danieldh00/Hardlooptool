@@ -8,7 +8,7 @@ use Illuminate\Support\Str;
 /** Storage of the fetched Garmin data: one row per kind and day (table garmin_days). */
 final class GarminDays
 {
-    public const KINDS = ['sleep', 'hrv', 'stress', 'body_battery', 'summary'];
+    public const KINDS = ['sleep', 'hrv', 'stress', 'body_battery', 'summary', 'vo2max'];
 
     /**
      * @param  array<string, array<mixed, mixed>>  $byDay  day (Y-m-d) => payload

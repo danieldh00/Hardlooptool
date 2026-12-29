@@ -20,6 +20,8 @@ final class FitActivity
 
     private const DISTANCE = 5;
 
+    private const POWER = 7;
+
     private const ENHANCED_ALTITUDE = 78;
 
     private const START_TIME = 2;
@@ -31,7 +33,7 @@ final class FitActivity
     /**
      * @param  int  $startedAt  start of the activity in ms, to pick one leg out of a multisport recording
      * @param  int  $elapsed  its length in seconds, 0 when unknown
-     * @return array{streams: array{t: list<int>, d: list<float>, hr: list<int|null>|null, alt: list<float|null>|null, cad: list<int|null>|null, ll: list<array{float, float}>|null}|null, laps: list<array{start: int, end: int, distance: int, name: string|null}>|null}|null null when this is not a FIT file
+     * @return array{streams: array{t: list<int>, d: list<float>, hr: list<int|null>|null, alt: list<float|null>|null, cad: list<int|null>|null, ll: list<array{float, float}>|null, pw?: list<int|null>|null}|null, laps: list<array{start: int, end: int, distance: int, name: string|null}>|null}|null null when this is not a FIT file
      */
     public static function read(string $bytes, int $startedAt, int $elapsed): ?array
     {
@@ -59,7 +61,7 @@ final class FitActivity
 
     /**
      * @param  list<array<int, int>>  $records
-     * @return array{t: list<int>, d: list<float>, hr: list<int|null>|null, alt: list<float|null>|null, cad: list<int|null>|null, ll: list<array{float, float}>|null}|null
+     * @return array{t: list<int>, d: list<float>, hr: list<int|null>|null, alt: list<float|null>|null, cad: list<int|null>|null, ll: list<array{float, float}>|null, pw?: list<int|null>|null}|null
      */
     private static function streams(array $records, int $start): ?array
     {
@@ -71,7 +73,7 @@ final class FitActivity
         if ($first === null) {
             return null;
         }
-        $series = ['time' => [], 'distance' => [], 'heartrate' => [], 'altitude' => [], 'cadence' => [], 'latlng' => []];
+        $series = ['time' => [], 'distance' => [], 'heartrate' => [], 'altitude' => [], 'cadence' => [], 'latlng' => [], 'power' => []];
         $distance = $first;
         $previous = -1;
         foreach ($records as $record) {
@@ -91,6 +93,7 @@ final class FitActivity
             $series['altitude'][] = $altitude === null ? null : $altitude / 5 - 500;
             // On foot a FIT file counts one leg per minute, as Strava does.
             $series['cadence'][] = $record[self::CADENCE] ?? null;
+            $series['power'][] = $record[self::POWER] ?? null;
             // Positions are in semicircles: 2^31 is 180 degrees.
             $series['latlng'][] = $lat === null || $lon === null ? null : [$lat * 180 / 2 ** 31, $lon * 180 / 2 ** 31];
         }

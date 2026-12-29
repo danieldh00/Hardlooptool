@@ -45,6 +45,17 @@ final class FitActivityTest extends TestCase
         ], $result['laps'] ?? null);
     }
 
+    public function test_power_per_second(): void
+    {
+        // Record with timestamp (uint32), distance (uint32) and power (uint16); 0xFFFF is "not measured".
+        $data = "\x40\x00\x00\x14\x00\x03\xFD\x04\x86\x05\x04\x86\x07\x02\x84";
+        foreach ([[1000, 0, 250], [1001, 300, 0xFFFF], [1002, 600, 262]] as [$time, $distance, $power]) {
+            $data .= "\x00".pack('VVv', $time, $distance, $power);
+        }
+        $fit = "\x0E\x20\x00\x00".pack('V', strlen($data)).'.FIT'."\x00\x00".$data;
+        $this->assertSame([250, null, 262], FitActivity::read($fit, self::START_MS, 600)['streams']['pw'] ?? null);
+    }
+
     public function test_leg_of_a_multisport_recording_starts_at_zero(): void
     {
         $result = FitActivity::read($this->fit('multisport'), self::START_MS + 300_000, 300);

@@ -31,3 +31,5 @@ uit twee bronnen komen.
 - Een training zonder afstand (kracht, yoga) heeft geen grafiek per seconde, net als bij Strava.
 - Alle activiteiten horen bij één persoon. Komen er activiteiten van een tweede persoon bij, dan moet de vergelijking ook naar
   de eigenaar kijken.
+- Belasting, trainingseffect, vermogen en looptechniek (`metrics`, zie `ActivityMetrics`) komen alleen van Garmin. Blijft de kopie van
+  Strava staan, dan zet de Garmin-sync ze daarbij; de grafiek van het vermogen per seconde ontbreekt dan.
