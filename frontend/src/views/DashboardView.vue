@@ -11,7 +11,7 @@ import { allRuns, profile } from '@/domain/app-data'
 import { moodOf, moodText, outfitFor, skyOf } from '@/domain/athlete-mood'
 import { fitnessChange, formCurve, freshness, muscleLoad, ZONES, type Zone } from '@/domain/condition'
 import { goalProgress } from '@/domain/insight'
-import { average, buildSeries, latest, type DayPoint } from '@/domain/garmin'
+import { average, buildSeries, latest, stressWord, type DayPoint } from '@/domain/garmin'
 import { prediction } from '@/domain/progress'
 import { sessions, type LoggedSession } from '@/domain/sessions'
 import { SPORT_COLORS as COLORS, SPORT_NAMES as NAMES, type SportKind } from '@/domain/sport'
@@ -48,6 +48,24 @@ const night = computed(() => {
   const last = stages?.[stages.length - 1]
   return last && last.day >= addDays(today.value, -1) ? last : null
 })
+
+const sleepNeed = computed(() => watchData.value?.sleepNeed.find((point) => point.day === night.value?.day)?.value ?? null)
+/** Stress and Body Battery of today; right after midnight, or before the watch reached the phone, those of yesterday. */
+const strain = computed(() => {
+  const data = watchData.value
+  const level = data?.stress.filter((point) => point.day >= addDays(today.value, -1) && point.value !== null).pop()
+  if (!data || !level || level.value === null) return null
+  const { day } = level
+  const on = (points: DayPoint[]): number | null => points.find((point) => point.day === day)?.value ?? null
+  return { day, level: Math.round(level.value), times: data.stressTimes.find((item) => item.day === day) ?? null, battery: on(data.batteryNow), high: on(data.batteryHigh), low: on(data.batteryLow) }
+})
+const batteryText = computed(() => {
+  const s = strain.value
+  if (!s || s.high === null || s.low === null) return null
+  const range = `tussen ${String(s.low)} en ${String(s.high)}`
+  return s.battery === null || s.day !== today.value ? `Body Battery ${range}.` : `Body Battery ${String(s.battery)}, vandaag ${range}.`
+})
+const vo2max = computed(() => (watchData.value ? latest(watchData.value.vo2max) : null))
 
 /** Hours slept last night and what is usual; with only a few nights known, seven hours. */
 const sleep = computed(() => {
@@ -158,6 +176,12 @@ const STAGES = [
   { key: 'light', name: 'Licht', color: '#c9d3d4' },
   { key: 'awake', name: 'Wakker', color: '#ee8d5b' },
 ] as const
+const STRESS = [
+  { key: 'rest', name: 'Rust', color: '#4d7bb5' },
+  { key: 'low', name: 'Laag', color: '#8bb9cf' },
+  { key: 'medium', name: 'Gemiddeld', color: '#f2c14e' },
+  { key: 'high', name: 'Hoog', color: '#ee8d5b' },
+] as const
 const hours = (value: number): string => `${Math.floor(Math.round(value * 60) / 60)}:${String(Math.round(value * 60) % 60).padStart(2, '0')}`
 </script>
 
@@ -247,6 +271,36 @@ const hours = (value: number): string => `${Math.floor(Math.round(value * 60) / 
             <i :style="{ background: stage.color }" />{{ stage.name }} {{ hours(night[stage.key]) }}
           </li>
         </ul>
+        <p v-if="sleepNeed !== null">
+          Volgens Garmin had je {{ hours(sleepNeed) }} uur nodig.
+        </p>
+      </section>
+
+      <section v-if="strain">
+        <h2>Stress {{ strain.level }}, {{ stressWord(strain.level) }}{{ strain.day === today ? '' : ', gisteren' }}</h2>
+        <template v-if="strain.times">
+          <div
+            class="dash-night"
+            aria-hidden="true"
+          >
+            <i
+              v-for="part in STRESS.filter((item) => strain?.times?.[item.key])"
+              :key="part.key"
+              :style="{ flexGrow: strain.times[part.key], background: part.color }"
+            />
+          </div>
+          <ul class="dash-keys">
+            <li
+              v-for="part in STRESS"
+              :key="part.key"
+            >
+              <i :style="{ background: part.color }" />{{ part.name }} {{ hours(strain.times[part.key] / 60) }}
+            </li>
+          </ul>
+        </template>
+        <p v-if="batteryText">
+          {{ batteryText }}
+        </p>
       </section>
 
       <section v-if="form">
@@ -278,6 +332,9 @@ const hours = (value: number): string => `${Math.floor(Math.round(value * 60) / 
         </ul>
         <p v-if="fiveKm">
           Voorspelling 5 km: {{ formatDuration(fiveKm) }}.
+        </p>
+        <p v-if="vo2max !== null">
+          VO2max volgens je horloge: {{ String(Math.round(vo2max * 10) / 10).replace('.', ',') }}.
         </p>
       </section>
 

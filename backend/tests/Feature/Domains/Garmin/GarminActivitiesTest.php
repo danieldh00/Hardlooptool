@@ -186,6 +186,72 @@ final class GarminActivitiesTest extends TestCase
         $this->assertSame(1, DB::table('activities')->count());
     }
 
+    /** @return array<string, mixed> */
+    private function metrics(): array
+    {
+        return [
+            'activityTrainingLoad' => 142.6, 'aerobicTrainingEffect' => 3.14, 'anaerobicTrainingEffect' => 0.4, 'trainingEffectLabel' => 'AEROBIC_BASE', 'avgPower' => 262.0, 'maxPower' => 410.0,
+            'avgStrideLength' => 108.3, 'avgGroundContactTime' => 248.7, 'avgVerticalOscillation' => 9.12, 'avgVerticalRatio' => 8.4, 'differenceBodyBattery' => -18,
+        ];
+    }
+
+    private const EXPECTED_METRICS = [
+        'power' => 262, 'maxPower' => 410, 'effectLabel' => 'AEROBIC_BASE', 'strideLength' => 108, 'trainingLoad' => 143, 'aerobicEffect' => 3.1, 'batteryChange' => -18,
+        'groundContact' => 249, 'verticalRatio' => 8.4, 'anaerobicEffect' => 0.4, 'verticalOscillation' => 9.1,
+    ];
+
+    public function test_metrics_of_the_watch_are_stored_and_nonsense_is_left_out(): void
+    {
+        $this->garmin = [$this->garminRun(700, $this->metrics()), $this->garminRun(701, ['beginTimestamp' => $this->start - 86_400_000, 'avgPower' => 0, 'avgGroundContactTime' => 99_999, 'trainingEffectLabel' => '<b>'])];
+        app(GarminActivities::class)->sync(3);
+        $this->assertEquals(self::EXPECTED_METRICS, app(ActivityWriter::class)->record('garmin-700')['metrics'] ?? null);
+        $this->assertArrayNotHasKey('metrics', app(ActivityWriter::class)->record('garmin-701') ?? []);
+        $this->assertSame(0, app(GarminActivities::class)->sync(3));
+    }
+
+    public function test_metrics_are_added_to_the_strava_copy_that_stays(): void
+    {
+        $this->garmin = [$this->garminRun(700, $this->metrics())];
+        $this->strava = [$this->stravaRun()];
+        $this->stravaStreams = ['time' => ['data' => [0, 100, 200]], 'distance' => ['data' => [0, 400, 800]]];
+        app(StravaSync::class)->sync();
+        app(GarminActivities::class)->sync(3);
+        $this->assertSame(['strava-111'], $this->live());
+        $activity = app(ActivityWriter::class)->record('strava-111');
+        $this->assertEquals(self::EXPECTED_METRICS, $activity['metrics'] ?? null);
+        $this->assertSame('ok', $activity['detail'] ?? null);
+
+        // Neither the next Garmin sync nor the next Strava sync changes that.
+        $changedAt = $activity['changedAt'] ?? null;
+        app(GarminActivities::class)->sync(3);
+        $this->assertSame($changedAt, app(ActivityWriter::class)->record('strava-111')['changedAt'] ?? null);
+        app(StravaSync::class)->sync();
+        $this->assertEquals(self::EXPECTED_METRICS, app(ActivityWriter::class)->record('strava-111')['metrics'] ?? null);
+    }
+
+    public function test_recording_from_before_power_was_kept_is_read_again_once(): void
+    {
+        $this->useRecording();
+        $this->garmin = [$this->garminRun(700, $this->metrics())];
+        $this->runJob();
+        $writer = app(ActivityWriter::class);
+        $streams = $writer->stream('garmin-700') ?? [];
+        $this->assertArrayHasKey('pw', $streams);
+        unset($streams['pw']);
+        $writer->putStream('garmin-700', $streams);
+        $downloads = static fn (): int => Http::recorded(static fn (Request $request): bool => str_contains($request->url(), 'download-service'))->count();
+        $before = $downloads();
+        $user = User::factory()->create();
+
+        // Without an answer from Garmin the stored analysis is still there.
+        $this->broken = [700 => 500];
+        $this->actingAs($user)->getJson('/api/activities/garmin-700/detail')->assertOk()->assertJsonCount(572, 'streams.t');
+        $this->broken = [];
+        $this->getJson('/api/activities/garmin-700/detail')->assertOk();
+        $this->getJson('/api/activities/garmin-700/detail')->assertOk();
+        $this->assertSame($before + 2, $downloads());
+    }
+
     public function test_garmin_replaces_a_strava_activity_without_details_and_keeps_the_link(): void
     {
         app(ActivityWriter::class)->write([['id' => 'strava-111', 'updatedAt' => $this->start, 'sport' => 'Run', 'startedAt' => $this->start, 'elapsedTime' => 1850]]);

@@ -81,9 +81,21 @@ final class DuplicateActivities
      */
     public static function isHeldBy(string $source, array $activity, array $stored): bool
     {
+        return self::holder($source, $activity, $stored) !== null;
+    }
+
+    /**
+     * The id of the activity that isHeldBy found.
+     *
+     * @param  'strava'|'garmin'  $source
+     * @param  array{id: string, sport: string, startedAt: int, elapsed: int}  $activity
+     * @param  list<array{id: string, source: 'strava'|'garmin'|'health', sport: string, startedAt: int, elapsed: int, detailed: bool}>  $stored
+     */
+    public static function holder(string $source, array $activity, array $stored): ?string
+    {
         $candidates = array_values(array_filter($stored, static fn (array $a): bool => $a['source'] === $source));
 
-        return self::closest($activity, $source === 'strava' ? self::detailed($candidates) : $candidates, self::isSame(...)) !== null;
+        return self::closest($activity, $source === 'strava' ? self::detailed($candidates) : $candidates, self::isSame(...));
     }
 
     /**

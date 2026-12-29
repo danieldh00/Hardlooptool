@@ -48,6 +48,27 @@ export interface StrengthSet {
   kg: number | null
 }
 
+/** What only the watch knows about an activity (`ActivityMetrics` on the server); a missing key was not measured. */
+export interface ActivityMetrics {
+  trainingLoad?: number
+  /** Garmin's training effect, 0 to 5. */
+  aerobicEffect?: number
+  anaerobicEffect?: number
+  effectLabel?: string
+  /** Watts. */
+  power?: number
+  maxPower?: number
+  /** Centimetres. */
+  strideLength?: number
+  /** Milliseconds. */
+  groundContact?: number
+  /** Centimetres, and the same as a percentage of the step length. */
+  verticalOscillation?: number
+  verticalRatio?: number
+  /** Points of Body Battery between start and end. */
+  batteryChange?: number
+}
+
 /** A server-only activity (Garmin, Strava or Apple Health). */
 export interface Activity extends SyncMeta {
   name: string
@@ -71,6 +92,7 @@ export interface Activity extends SyncMeta {
   description?: string | null
   /** As the source shows them; 0 = it has none, missing = not looked up yet. */
   calories?: number | null
+  metrics?: ActivityMetrics | null
 }
 
 /** App run joined with its matched activity, or an activity without an app run. */

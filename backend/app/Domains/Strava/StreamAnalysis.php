@@ -14,10 +14,10 @@ final class StreamAnalysis
 
     /**
      * Strava streams (key_by_type=true) to the compact form {t, d, hr, alt, cad, ll}; null when unusable. `ll` = [lat, lon] pairs
-     * (null key present = fetched, no GPS).
+     * (null key present = fetched, no GPS). `pw` = power in watts, only there for a source that was asked for it.
      *
      * @param  array<mixed, mixed>  $raw
-     * @return array{t: list<int>, d: list<float>, hr: list<int|null>|null, alt: list<float|null>|null, cad: list<int|null>|null, ll: list<array{float, float}>|null}|null
+     * @return array{t: list<int>, d: list<float>, hr: list<int|null>|null, alt: list<float|null>|null, cad: list<int|null>|null, ll: list<array{float, float}>|null, pw?: list<int|null>|null}|null
      */
     public static function compact(array $raw): ?array
     {
@@ -32,6 +32,7 @@ final class StreamAnalysis
         $alt = $same(self::pick($raw, 'altitude'));
         $cad = $same(self::pick($raw, 'cadence'));
         $ll = $same(self::pick($raw, 'latlng'));
+        $pw = $same(self::pick($raw, 'power'));
 
         return [
             't' => array_map(static fn (mixed $x): int => (int) round(self::num($x)), array_slice($t, 0, $n)),
@@ -40,7 +41,7 @@ final class StreamAnalysis
             'alt' => $alt === null ? null : array_values(array_map(static fn (mixed $x): ?float => is_numeric($x) ? round((float) $x, 1) : null, $alt)),
             'cad' => $cad === null ? null : array_values(array_map(static fn (mixed $x): ?int => is_numeric($x) ? (int) round((float) $x) : null, $cad)),
             'll' => $ll === null ? null : self::latLng($ll),
-        ];
+        ] + (array_key_exists('power', $raw) ? ['pw' => $pw === null ? null : array_values(array_map(static fn (mixed $x): ?int => is_numeric($x) ? (int) round((float) $x) : null, $pw))] : []);
     }
 
     /**

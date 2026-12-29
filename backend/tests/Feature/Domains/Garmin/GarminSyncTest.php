@@ -48,10 +48,11 @@ final class GarminSyncTest extends TestCase
         $today = now('Europe/Amsterdam')->format('Y-m-d');
         Http::fake($overrides + [
             '*/personal-api-key/token' => self::tokenAnswer(...),
-            '*/sleep-service/*' => Http::response([['calendarDate' => $today, 'sleepTimeSeconds' => 27000, 'deepSleepSeconds' => 5000, 'secret' => 'x']]),
+            '*/sleep-service/*' => Http::response([['calendarDate' => $today, 'sleepTimeSeconds' => 27000, 'deepSleepSeconds' => 5000, 'secret' => 'x', 'sleepNeed' => ['actual' => 470, 'baseline' => 480, 'deviceId' => 5]]]),
             '*/hrv-service/*' => Http::response(['hrvSummaries' => [['calendarDate' => $today, 'lastNightAvg' => 68, 'status' => 'BALANCED']]]),
             '*/stats/stress/*' => Http::response([['calendarDate' => $today, 'values' => ['overallStressLevel' => 31]]]),
             '*/bodyBattery/*' => Http::response([['date' => $today, 'charged' => 60, 'drained' => 45, 'bodyBatteryValuesArray' => [[1, 80]]]]),
+            '*/maxmet/*' => Http::response([['generic' => ['calendarDate' => $today, 'vo2MaxPreciseValue' => 48.1], 'cycling' => null], ['generic' => null]]),
             '*/activitylist-service/*' => Http::response([]),
             '*/dailysummaries*' => Http::response(['data' => [['calendarDate' => $today, 'heartRate' => ['restingHeartRate' => 49], 'uuid' => 'u']]]),
         ]);
@@ -75,8 +76,8 @@ final class GarminSyncTest extends TestCase
         $user = User::factory()->create();
         $today = now('Europe/Amsterdam')->format('Y-m-d');
 
-        $this->actingAs($user)->postJson('/api/garmin/sync', ['days' => 3])->assertOk()->assertJsonPath('stored', 5);
-        $this->assertSame(5, DB::table('garmin_days')->count());
+        $this->actingAs($user)->postJson('/api/garmin/sync', ['days' => 3])->assertOk()->assertJsonPath('stored', 6);
+        $this->assertSame(6, DB::table('garmin_days')->count());
 
         $this->actingAs($user)->getJson("/api/garmin/days?from={$today}&to={$today}")->assertOk()
             ->assertJsonPath("kinds.sleep.{$today}.sleepTimeSeconds", 27000)
@@ -84,15 +85,24 @@ final class GarminSyncTest extends TestCase
             ->assertJsonPath("kinds.stress.{$today}.values.overallStressLevel", 31)
             ->assertJsonPath("kinds.body_battery.{$today}.charged", 60)
             ->assertJsonPath("kinds.summary.{$today}.heartRate.restingHeartRate", 49)
+            ->assertJsonPath("kinds.sleep.{$today}.sleepNeed", ['actual' => 470, 'baseline' => 480])
+            ->assertJsonPath("kinds.vo2max.{$today}.vo2MaxPreciseValue", 48.1)
             ->assertJsonMissingPath("kinds.sleep.{$today}.secret")
             ->assertJsonMissingPath("kinds.summary.{$today}.uuid");
+    }
+
+    public function test_error_on_vo2max_does_not_fail_the_rest(): void
+    {
+        $this->connect();
+        $this->fakeGarmin(['*/maxmet/*' => Http::response(null, 500)]);
+        $this->actingAs(User::factory()->create())->postJson('/api/garmin/sync', ['days' => 3])->assertOk()->assertJsonPath('stored', 5);
     }
 
     public function test_kinds_without_data_are_empty_objects(): void
     {
         DB::table('garmin_days')->insert(['id' => (string) Str::uuid(), 'kind' => 'sleep', 'day' => '2026-12-01', 'payload' => '{"secret":1}', 'fetched_at' => now()]);
         $body = $this->actingAs(User::factory()->create())->getJson('/api/garmin/days?from=2026-12-01&to=2026-12-02')->assertOk()->getContent();
-        $this->assertSame('{"from":"2026-12-01","to":"2026-12-02","kinds":{"sleep":{"2026-12-01":{}},"hrv":{},"stress":{},"body_battery":{},"summary":{}}}', $body);
+        $this->assertSame('{"from":"2026-12-01","to":"2026-12-02","kinds":{"sleep":{"2026-12-01":{}},"hrv":{},"stress":{},"body_battery":{},"summary":{},"vo2max":{}}}', $body);
     }
 
     public function test_answer_that_is_not_a_token_is_refused(): void
@@ -110,7 +120,7 @@ final class GarminSyncTest extends TestCase
         $user = User::factory()->create();
         $this->actingAs($user)->postJson('/api/garmin/sync', ['days' => 1])->assertOk();
         $this->actingAs($user)->postJson('/api/garmin/sync', ['days' => 1])->assertOk();
-        $this->assertSame(5, DB::table('garmin_days')->count());
+        $this->assertSame(6, DB::table('garmin_days')->count());
     }
 
     public function test_long_range_is_fetched_in_windows_of_28_days(): void

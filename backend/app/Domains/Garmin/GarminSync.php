@@ -2,6 +2,7 @@
 
 namespace App\Domains\Garmin;
 
+use App\Domains\Integrations\IntegrationLog;
 use Carbon\CarbonImmutable;
 
 /**
@@ -15,6 +16,7 @@ final class GarminSync
     public function __construct(
         private readonly GarminClient $client,
         private readonly GarminDays $days,
+        private readonly IntegrationLog $log,
     ) {}
 
     /** Fetches the last $days days up to and including today. Returns the number of day-records stored. */
@@ -34,6 +36,26 @@ final class GarminSync
         foreach ($this->chunks($start, $end, 365) as [$from, $to]) {
             $summaries = $this->client->get('/usersummary-service/v2/dailysummaries', ['startDate' => $from, 'endDate' => $to]);
             $stored += $this->store('summary', is_array($summaries) ? ($summaries['data'] ?? []) : [], 'calendarDate');
+        }
+
+        return $stored + $this->vo2max($start, $end);
+    }
+
+    /** Not every watch or account has a VO2max: an error on this part alone does not fail the rest. */
+    private function vo2max(CarbonImmutable $start, CarbonImmutable $end): int
+    {
+        $stored = 0;
+        try {
+            foreach ($this->chunks($start, $end, 28) as [$from, $to]) {
+                $rows = $this->client->get("/metrics-service/metrics/maxmet/daily/{$from}/{$to}");
+                // Per sport; "generic" is the one from running and walking.
+                $stored += $this->store('vo2max', is_array($rows) ? array_column($rows, 'generic') : [], 'calendarDate');
+            }
+        } catch (GarminException $e) {
+            if ($e->errorCode !== 'garmin_error') {
+                throw $e;
+            }
+            $this->log->write('garmin', 'warn', 'VO2max ophalen lukte niet: '.$e->getMessage());
         }
 
         return $stored;

@@ -32,6 +32,7 @@ final class ActivityCollection implements SyncCollection
             'bestEfforts' => ['best_efforts', 'json'],
             'detail' => ['detail', 'text'],
             'description' => ['description', 'text', true],
+            'metrics' => ['metrics', 'json', true],
         ]);
     }
 

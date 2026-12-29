@@ -36,6 +36,8 @@ export interface Streams {
   hr?: (number | null)[] | null
   alt?: (number | null)[] | null
   cad?: (number | null)[] | null
+  /** Power in watts. */
+  pw?: (number | null)[] | null
   ll?: [number, number][] | null
 }
 
@@ -461,18 +463,37 @@ export function analyse({ steps = [], streams = null, laps = null, stepLog = nul
 }
 
 /** Chart points: pace (s/km, smoothed over ~20 s) and heart rate, at most `max` points. */
-export function chartSeries(s: Streams | null, max = 400): { t: number; pace: number | null; hr: number | null }[] {
+/** Power jumps from step to step: the mean of the samples within ten seconds. */
+function powerAround(s: Streams, index: number): number | null {
+  const at = s.t[index] ?? 0
+  let sum = 0
+  let count = 0
+  const add = (i: number): boolean => {
+    if (i < 0 || i >= s.t.length || Math.abs((s.t[i] ?? 0) - at) > 10) return false
+    const value = s.pw?.[i]
+    if (typeof value === 'number') {
+      sum += value
+      count += 1
+    }
+    return true
+  }
+  for (let i = index; add(i); i += 1);
+  for (let i = index - 1; add(i); i -= 1);
+  return count === 0 ? null : Math.round(sum / count)
+}
+
+export function chartSeries(s: Streams | null, max = 400): { t: number; pace: number | null; hr: number | null; power?: number | null }[] {
   if (!s) return []
   const n = s.t.length
   const step = Math.max(1, Math.ceil(n / max))
-  const out: { t: number; pace: number | null; hr: number | null }[] = []
+  const out: { t: number; pace: number | null; hr: number | null; power?: number | null }[] = []
   for (let i = 0; i < n; i += step) {
     const t0 = s.t[i] ?? 0
     const a = Math.max(0, t0 - 10)
     const b = Math.min(s.t[n - 1] ?? 0, t0 + 10)
     const dd = distanceAt(s, b) - distanceAt(s, a)
     const pace = dd > 5 ? ((b - a) / dd) * 1000 : null
-    out.push({ t: t0, pace: pace && pace < 1500 ? Math.round(pace) : null, hr: s.hr?.[i] ?? null })
+    out.push({ t: t0, pace: pace && pace < 1500 ? Math.round(pace) : null, hr: s.hr?.[i] ?? null, ...(s.pw ? { power: powerAround(s, i) } : {}) })
   }
   return out
 }
@@ -484,6 +505,9 @@ export interface StreamPoint {
   d: number
   pace: number | null
   hr: number | null
+  power: number | null
+  /** As stored: one leg per minute on foot. */
+  cadence: number | null
 }
 /** Everything known at `seconds` from the start: the nearest sample, with the pace smoothed as in the chart. */
 export function pointAt(s: Streams, seconds: number): StreamPoint | null {
@@ -505,7 +529,7 @@ export function pointAt(s: Streams, seconds: number): StreamPoint | null {
   // A watch now and then misses a beat: look a few seconds around it.
   let hr: number | null = null
   for (let away = 0; away <= 5 && !hr; away++) hr = s.hr?.[index - away] ?? s.hr?.[index + away] ?? null
-  return { index, t, d: s.d[index] ?? 0, pace: pace && pace < 1500 ? pace : null, hr }
+  return { index, t, d: s.d[index] ?? 0, pace: pace && pace < 1500 ? pace : null, hr, power: s.pw ? powerAround(s, index) : null, cadence: s.cad?.[index] ?? null }
 }
 
 export { EFFORT_DISTANCES }

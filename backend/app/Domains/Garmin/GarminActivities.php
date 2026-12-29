@@ -39,6 +39,21 @@ final class GarminActivities
 
     private const CROPPED_SECONDS = 15;
 
+    /** Name in the app (ActivityMetrics) => name at Garmin. */
+    private const METRICS = [
+        'trainingLoad' => 'activityTrainingLoad',
+        'aerobicEffect' => 'aerobicTrainingEffect',
+        'anaerobicEffect' => 'anaerobicTrainingEffect',
+        'effectLabel' => 'trainingEffectLabel',
+        'power' => 'avgPower',
+        'maxPower' => 'maxPower',
+        'strideLength' => 'avgStrideLength',
+        'groundContact' => 'avgGroundContactTime',
+        'verticalOscillation' => 'avgVerticalOscillation',
+        'verticalRatio' => 'avgVerticalRatio',
+        'batteryChange' => 'differenceBodyBattery',
+    ];
+
     public function __construct(
         private readonly GarminClient $client,
         private readonly ActivityWriter $writer,
@@ -150,8 +165,17 @@ final class GarminActivities
                 if ($this->isUnchanged($id, $clean)) {
                     continue;
                 }
-            } elseif (DuplicateActivities::isHidden(DuplicateActivities::start($clean), $hidden) || DuplicateActivities::isHeldBy('strava', DuplicateActivities::start($clean), $stored)) {
-                continue;
+            } else {
+                $start = DuplicateActivities::start($clean);
+                if (DuplicateActivities::isHidden($start, $hidden)) {
+                    continue;
+                }
+                $holder = DuplicateActivities::holder('strava', $start, $stored);
+                if ($holder !== null) {
+                    $this->addMetrics($holder, $clean['metrics'] ?? null);
+
+                    continue;
+                }
             }
             $changed[] = $clean;
         }
@@ -162,6 +186,17 @@ final class GarminActivities
         $this->link();
 
         return count($changed);
+    }
+
+    /** The Strava copy of a training stays, but only Garmin knows the load, power and running form. */
+    private function addMetrics(string $id, mixed $metrics): void
+    {
+        $known = $this->writer->record($id);
+        if ($metrics === null || $known === null || ($known['metrics'] ?? null) == $metrics) {
+            return;
+        }
+        $updatedAt = $known['updatedAt'] ?? null;
+        $this->writer->write([[...$known, 'updatedAt' => max(RecordMeta::nowMs(), (is_int($updatedAt) ? $updatedAt : 0) + 1), 'metrics' => $metrics]]);
     }
 
     /**
@@ -241,6 +276,7 @@ final class GarminActivities
             'avgCadence' => self::cadence($raw, $kind),
             'calories' => self::positive($raw, 'calories'),
             'description' => $raw['description'] ?? null,
+            'metrics' => self::metrics($raw),
             'bestEfforts' => $kind === Sport::Run ? self::bestEfforts($raw) : null,
         ];
     }
@@ -296,6 +332,17 @@ final class GarminActivities
         }
 
         return $kind === Sport::Ride ? self::positive($raw, 'averageBikingCadenceInRevPerMinute') : null;
+    }
+
+    /**
+     * ActivityCleaner checks the values.
+     *
+     * @param  array<mixed, mixed>  $raw
+     * @return array<string, mixed>
+     */
+    private static function metrics(array $raw): array
+    {
+        return array_map(static fn (string $key): mixed => $raw[$key] ?? null, self::METRICS);
     }
 
     /**

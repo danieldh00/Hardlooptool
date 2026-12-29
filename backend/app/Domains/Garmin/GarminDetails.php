@@ -66,7 +66,19 @@ final class GarminDetails
             $activity = $this->live($id) ?? $activity;
         }
 
-        return ['activity' => $activity, 'streams' => $this->writer->stream($id)];
+        $streams = $this->writer->stream($id);
+        // Stored before power was kept: read the recording once more. Without Garmin the stored analysis stays usable.
+        if ($streams !== null && ! array_key_exists('pw', $streams) && is_array($activity['metrics'] ?? null) && isset($activity['metrics']['power'])) {
+            try {
+                $this->fetch($id);
+                $activity = $this->live($id) ?? $activity;
+                $streams = $this->writer->stream($id) ?? $streams;
+            } catch (GarminException $e) {
+                $this->log->write('garmin', 'warn', 'Vermogen ophalen lukte niet: '.$e->getMessage());
+            }
+        }
+
+        return ['activity' => $activity, 'streams' => $streams];
     }
 
     private function fetch(string $id): void

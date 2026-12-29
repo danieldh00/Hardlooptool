@@ -10,6 +10,8 @@ import { formatDate } from '@/domain/app-data'
 import { sportFromProvider } from '@/domain/sport'
 import { stepAdvice, stepStats, type StepStats } from '@/domain/steps'
 import { Store, track } from '@/domain/storage'
+import type { Activity } from '@/domain/types'
+import { formRows, type MetricRow } from '@/domain/watch-metrics'
 import { formatDuration } from '@/domain/workout'
 import { loadFigure } from '@/studio/figure'
 import { fitCanvas, runLoop } from '@/studio/scene'
@@ -23,6 +25,8 @@ interface Session {
   startedAt: number
   walking: boolean
   stats: StepStats | null
+  /** Power and form; steps and step length are already on the screen. */
+  form: MetricRow[]
 }
 
 const SHOWN = 6
@@ -58,6 +62,8 @@ const outdated = computed(() => {
   return newest && later >= SHOWN ? newest.date : null
 })
 
+const formOf = (activity: Activity): MetricRow[] => formRows(activity).filter((row) => !['Stappen per minuut', 'Paslengte'].includes(row.label))
+
 const session = computed(() => sessions.value.find((item) => item.id === picked.value) ?? null)
 const stats = computed(() => session.value?.stats ?? null)
 const advice = computed(() => (stats.value ? stepAdvice(stats.value, session.value?.walking ?? false, athleteStature.value.tall) : null))
@@ -90,7 +96,7 @@ async function load(): Promise<void> {
       const walking = sportFromProvider(activity.sport ?? 'Run') !== 'run'
       try {
         const { streams } = await fetchActivityDetail(activity.id)
-        return { id: activity.id, name: activity.name, date: formatDate(activity.startedAt), startedAt: activity.startedAt, walking, stats: streams ? stepStats(streams, walking) : null }
+        return { id: activity.id, name: activity.name, date: formatDate(activity.startedAt), startedAt: activity.startedAt, walking, stats: streams ? stepStats(streams, walking) : null, form: formOf(activity) }
       } catch {
         return 'error'
       }
@@ -201,6 +207,12 @@ function toggleBeat(): void {
         >
           <div><dt>Per stap</dt><dd>{{ shown.length.toFixed(2).replace('.', ',') }} m</dd></div>
           <div><dt>Per kilometer</dt><dd>{{ shown.pace }}</dd></div>
+          <div
+            v-for="row in session.form"
+            :key="row.label"
+          >
+            <dt>{{ row.label }}</dt><dd>{{ row.value }}</dd>
+          </div>
         </dl>
         <ListRow
           v-model="slow"

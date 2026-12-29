@@ -286,6 +286,8 @@ final class StravaSync
             $known = $existing[$id] ?? null;
             if ($known !== null) {
                 $record['updatedAt'] = max($stamp, $known['updatedAt'] + 1);
+                // Measured by the watch and added by GarminActivities; Strava does not have them.
+                $record['metrics'] = $known['metrics'];
                 if (! $known['deleted'] && $known['detail'] !== null) {
                     $record += ['laps' => $known['laps'], 'bestEfforts' => $known['bestEfforts'], 'detail' => $known['detail'], 'description' => $known['description'], 'calories' => $known['calories']];
                 }

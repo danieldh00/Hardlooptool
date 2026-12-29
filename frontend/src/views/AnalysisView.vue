@@ -2,6 +2,7 @@
 import PageHeader from '@/components/ui/PageHeader.vue'
 import TogetherLink from '@/components/TogetherLink.vue'
 import TrainingChart from '@/components/TrainingChart.vue'
+import WatchMetrics from '@/components/WatchMetrics.vue'
 import TrainingEffort from '@/components/TrainingEffort.vue'
 import StatTile from '@/components/ui/StatTile.vue'
 import { ask } from '@/composables/useAsk'
@@ -397,6 +398,7 @@ const tiles = computed(() => {
           :bands="bands"
           :speed-label="sport === 'ride' ? 'Snelheid' : 'Tempo'"
           :pace-text="paceText"
+          :on-foot="['run', 'walk', 'hike'].includes(sport)"
         />
       </AppCard>
       <TrainingFlight
@@ -412,6 +414,7 @@ const tiles = computed(() => {
         :run="run"
         :streams="streams"
       />
+      <WatchMetrics :activity="activity" />
       <TrainingPlaces
         v-if="gpsTrack && streams"
         :key="activity.id"

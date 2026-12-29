@@ -5,7 +5,7 @@ import * as Analysis from '@/domain/analysis'
 import * as Workout from '@/domain/workout'
 
 /**
- * Pace and heart rate over the training. Slide a finger over it to read the values at that point; it stays there
+ * Pace, heart rate and, from a watch that measures it, power over the training. Slide a finger over it to read the values at that point; it stays there
  * after you let go. The moment is shared (`at`, seconds from the start), so the map can show the same place.
  */
 const props = defineProps<{
@@ -13,6 +13,8 @@ const props = defineProps<{
   /** Steps of the training: seconds from the start and how hard they were, 0 to 1. */
   bands: { start: number; end: number; effort: number }[]
   speedLabel: string
+  /** On foot: show steps per minute, both feet. */
+  onFoot?: boolean
   paceText: (pace: number) => string
 }>()
 const at = defineModel<number | null>('at', { default: null })
@@ -20,6 +22,7 @@ const at = defineModel<number | null>('at', { default: null })
 const W = 340
 const PACE = 100
 const HEART = 130
+const POWER = 70
 const pts = computed(() => Analysis.chartSeries(props.streams, 360))
 const endT = computed(() => props.streams.t[props.streams.t.length - 1] || 1)
 const x = (t: number): number => (t / endT.value) * W
@@ -50,6 +53,21 @@ const heart = computed<Lane | null>(() => {
   const all = values.map(({ v }) => v)
   return lane(values, Math.min(...all) - 5, Math.max(...all) + 5, HEART, false)
 })
+const power = computed<Lane | null>(() => {
+  const values = pts.value.flatMap((p) => (typeof p.power === 'number' ? [{ t: p.t, v: p.power }] : []))
+  if (values.length < 2) return null
+  const all = values.map(({ v }) => v)
+  return lane(values, Math.min(...all), Math.max(...all), POWER, false)
+})
+const steps = computed(() => props.onFoot && Boolean(props.streams.cad?.some((value) => value)))
+/** Below the chart, so the values above it keep their place. */
+const extra = computed(() => {
+  const p = point.value
+  return [
+    ...(power.value ? [{ label: 'Vermogen', value: p?.power === null || !p ? '–' : `${String(p.power)} W` }] : []),
+    ...(steps.value ? [{ label: 'Stappen per minuut', value: p?.cadence ? String(p.cadence * 2) : '–' }] : []),
+  ]
+})
 /** Round heart rates to draw a line at, two to four of them. */
 const ticks = computed(() => {
   const range = heart.value
@@ -70,7 +88,7 @@ const shown = computed(() => {
     { label: 'Afstand', value: p ? Workout.formatDistance(Math.round(p.d)) : '–', unit: '' },
   ].filter((item) => !item.heart || heart.value)
 })
-const spoken = computed(() => (point.value ? shown.value.map((item) => `${item.label} ${item.value} ${item.unit}`.trim()).join(', ') : 'Nog geen punt gekozen'))
+const spoken = computed(() => (point.value ? [...shown.value.map((item) => `${item.label} ${item.value} ${item.unit}`.trim()), ...extra.value.map((item) => `${item.label} ${item.value}`)].join(', ') : 'Nog geen punt gekozen'))
 const left = computed(() => (point.value ? `${((point.value.t / endT.value) * 100).toFixed(2)}%` : '0'))
 
 const sliding = ref(false)
@@ -199,14 +217,47 @@ watch(() => props.streams, () => {
           :style="{ left, top: `${heart.y(point.hr).toFixed(1)}px` }"
         />
       </div>
+      <div
+        v-if="power"
+        class="tc-lane"
+        :style="{ height: `${String(POWER)}px` }"
+      >
+        <svg
+          :viewBox="`0 0 ${String(W)} ${String(POWER)}`"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <polyline
+            class="tc-power"
+            :points="power.line"
+          />
+        </svg>
+        <span
+          v-if="point && point.power !== null"
+          class="tc-dot power"
+          :style="{ left, top: `${power.y(point.power).toFixed(1)}px` }"
+        />
+      </div>
       <i
         v-if="point"
         class="tc-cursor"
         :style="{ left }"
       />
     </div>
+    <dl
+      v-if="extra.length > 0 && point"
+      class="tc-extra"
+    >
+      <div
+        v-for="item in extra"
+        :key="item.label"
+      >
+        <dt>{{ item.label }}</dt>
+        <dd>{{ item.value }}</dd>
+      </div>
+    </dl>
     <div class="an-legend">
-      <span v-if="pace"><b style="background:var(--text)" />{{ speedLabel.toLowerCase() }} ({{ paceText(pace.high) }} tot {{ paceText(pace.low) }})</span><span v-if="heart"><b style="background:#fb923c" />hartslag ({{ heart.low + 5 }}–{{ heart.high - 5 }})</span><span
+      <span v-if="pace"><b style="background:var(--text)" />{{ speedLabel.toLowerCase() }} ({{ paceText(pace.high) }} tot {{ paceText(pace.low) }})</span><span v-if="heart"><b style="background:#fb923c" />hartslag ({{ heart.low + 5 }}–{{ heart.high - 5 }})</span><span v-if="power"><b style="background:var(--straw)" />vermogen ({{ power.low }} tot {{ power.high }} W)</span><span
         v-if="bands.length"
         class="muted"
       >blokken: hoe zwaar de stap was</span>
