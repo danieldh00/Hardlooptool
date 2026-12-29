@@ -56,7 +56,11 @@ function write(key: string, value: unknown): void {
     for (const copy of REFETCHABLE) localStorage.removeItem(PREFIX + copy)
     stored = store(key, value)
   }
-  if (!REFETCHABLE.includes(key)) storageFull.value = !stored
+  if (REFETCHABLE.includes(key)) {
+    // Copies come back by themselves.
+  } else if (!stored) storageFull.value = true
+  // Clearing always works and the running training is small: neither tells that the data fits again.
+  else if (value !== null && key !== 'activeRun') storageFull.value = false
   storeVersion.value += 1
 }
 
@@ -84,11 +88,15 @@ export interface Collection<T extends SyncMeta> {
   put: (record: Omit<T, 'id' | 'updatedAt' | 'dirty'> & { id?: string }) => T
   remove: (id: string) => void
   dirty: () => T[]
-  /** Applies the server state. A record changed locally after sending (newer `updatedAt`) stays. */
+  /**
+   * Applies the complete server state. A record that is newer here, or that the server does not have, stays and is sent
+   * (again): changed while the request was on its way, or the server went back to a backup. The server never drops rows.
+   */
   applyServer: (records: T[]) => void
 }
 
-function collection<T extends SyncMeta>(key: string): Collection<T> {
+/** `readOnly`: only the server writes these records, so its answer is always right. */
+function collection<T extends SyncMeta>(key: string, readOnly = false): Collection<T> {
   const map = (): Record<string, T> => {
     track()
     return read<Record<string, T>>(key, {})
@@ -115,12 +123,16 @@ function collection<T extends SyncMeta>(key: string): Collection<T> {
     dirty: () => Object.values(map()).filter((record) => record.dirty === true),
     applyServer(records) {
       const all = read<Record<string, T>>(key, {})
+      const missing = new Set(readOnly ? [] : Object.keys(all))
       for (const record of records) {
         const local = all[record.id]
-        if (local?.dirty === true && local.updatedAt > record.updatedAt) continue
+        if (!readOnly && local && local.updatedAt > record.updatedAt) continue
         all[record.id] = { ...record, dirty: false }
+        missing.delete(record.id)
       }
-      write(key, all)
+      for (const id of missing) all[id] = { ...all[id], dirty: true } as T
+      // The app syncs every minute, mostly without news: only a real change may have every open screen computed again.
+      if (JSON.stringify(all) !== localStorage.getItem(PREFIX + key)) write(key, all)
     },
   }
 }
@@ -195,7 +207,7 @@ export const Store = {
   history: collection<HistoryRecord>('history'),
   profile: collection<ProfileRecord>('profile'),
   /** Read-only, from the server (Strava / Apple Health). */
-  activities: collection<Activity>('activities'),
+  activities: collection<Activity>('activities', true),
   newId,
   settings(): Settings {
     track()
@@ -238,6 +250,7 @@ export const Store = {
     return read<number>('lastSync', 0)
   },
   setLastSync(time: number): void {
-    write('lastSync', time)
+    // Not through `write`: no screen shows it, and it changes every minute.
+    store('lastSync', time)
   },
 }

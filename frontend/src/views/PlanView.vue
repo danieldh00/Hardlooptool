@@ -42,11 +42,13 @@ const showWatch = useSetting('showWatch')
 const programs = computed(() => visiblePrograms())
 /** A copy of a schema training is already in the list of that schema. */
 const own = computed(() => all.value.filter((record) => !record.planId && !programs.value.some((program) => program.trainings.some((item) => item.presetId === record.fromPreset))))
-const rows = computed(() =>
-  all.value
-    .flatMap((record) => upcoming(record).map((day) => ({ day, record })))
-    .sort((a, b) => a.day.localeCompare(b.day) || a.record.name.localeCompare(b.record.name, 'nl')),
-)
+const rows = computed(() => {
+  track()
+  const done = Stats.plannedDone(Store.history.all())
+  return all.value
+    .flatMap((record) => upcoming(record).filter((day) => !done(record, day)).map((day) => ({ day, record })))
+    .sort((a, b) => a.day.localeCompare(b.day) || a.record.name.localeCompare(b.record.name, 'nl'))
+})
 /** First what is near; a whole schema at once is too much to look at. */
 const everything = ref(false)
 const shownRows = computed(() => {
@@ -95,7 +97,10 @@ async function showWeather(): Promise<void> {
     if (!entry) continue
     const described = Weather.describe(entry.code)
     const near = day <= Stats.addDays(today.value, 1)
-    forecast[day] = `${described.text}, ${String(entry.tMin)} tot ${String(entry.tMax)}°, ${String(entry.rain)}% kans op regen, wind ${String(entry.wind)} km/u${near ? `. ${Weather.clothing(entry)}` : ''}`
+    const parts = [described.text, `${String(entry.tMin)} tot ${String(entry.tMax)}°`]
+    if (entry.rain !== null) parts.push(`${String(entry.rain)}% kans op regen`)
+    if (entry.wind !== null) parts.push(`wind ${String(entry.wind)} km/u`)
+    forecast[day] = `${parts.join(', ')}${near ? `. ${Weather.clothing(entry)}` : ''}`
     titles[day] = described.text
   }
 }

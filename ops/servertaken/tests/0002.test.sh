@@ -93,6 +93,19 @@ grep -q 'pull van' "$WORK/out" || fail "pull error reported"; [ "$(ups)" = "$n" 
 [ "$(cat "$STACK_DIR/images.env")" = "$before" ] || fail "images.env untouched"; rm "$FAKE_STATE/pullfail"
 pass "failed pull fails visibly instead of using the stale local tag"
 
+# A release that starts fine but does not work: --terug goes back, and the timer leaves it that way until a newer image.
+run --force || fail "good start for --terug"; good="$(cat "$STACK_DIR/images.env")"
+echo rrr >"$FAKE_STATE/digest"; run || fail "bad release starts fine"
+echo no >"$FAKE_STATE/pullfail"; run --terug || fail "--terug"; rm "$FAKE_STATE/pullfail"
+[ "$(cat "$STACK_DIR/images.env")" = "$good" ] || fail "previous images are back"
+grep -q 'sha256:rrr' "$STACK_DIR/images.failed.env" || fail "bad release recorded as failed"
+n=$(ups); if run; then fail "the skipped release must stay visible"; fi
+[ "$(ups)" = "$n" ] && [ "$(cat "$STACK_DIR/images.env")" = "$good" ] || fail "the timer must not install the bad release again"
+if run --terug; then fail "--terug twice"; fi; grep -q 'draait al' "$WORK/out" || fail "--terug twice reason"
+echo sss >"$FAKE_STATE/digest"; run || fail "newer release after --terug"
+grep -q 'sha256:sss' "$STACK_DIR/images.env" && [ ! -e "$STACK_DIR/images.failed.env" ] || fail "newer release installed"
+pass "--terug restores the previous version until a newer release"
+
 if run --forse; then fail "unknown option"; fi; grep -q 'onbekende optie' "$WORK/out" || fail "option error"
 pass "unknown option is refused"
 

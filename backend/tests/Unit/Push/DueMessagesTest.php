@@ -45,6 +45,15 @@ final class DueMessagesTest extends TestCase
         $this->assertSame([], DueMessages::compute($this->trainings('2026-12-11'), $done, PushPrefs::DEFAULTS, [], $at, self::TZ)['messages']);
     }
 
+    public function test_load_warning_counts_runs_that_only_the_watch_recorded(): void
+    {
+        $at = CarbonImmutable::parse('2026-12-11 08:05', self::TZ);
+        $run = static fn (int $back, int $minutes): array => ['id' => "garmin-{$back}", 'sport' => 'Run', 'startedAt' => $at->subDays($back)->getTimestampMs(), 'distance' => 5000, 'movingTime' => $minutes * 60];
+        $activities = [$run(1, 90), $run(3, 90), $run(5, 90), $run(10, 30), $run(17, 30), $run(24, 30)];
+        $tags = array_column(DueMessages::compute([], [], PushPrefs::DEFAULTS, [], $at, self::TZ, $activities)['messages'], 'tag');
+        $this->assertSame(['warn-load'], $tags);
+    }
+
     public function test_missed_training_asks_to_skip_or_reschedule_once(): void
     {
         $at = CarbonImmutable::parse('2026-12-21 08:05', self::TZ);
@@ -114,5 +123,37 @@ final class DueMessagesTest extends TestCase
 
         $this->assertContains('planned', $codes($run));
         $this->assertNotContains('planned', $codes(['sport' => 'ride'] + $run));
+    }
+
+    public function test_a_heavy_week_next_to_a_light_one_is_no_reason_to_warn(): void
+    {
+        $history = array_map(static fn (int $days): array => ['trainingId' => null, 'rpe' => 3, 'elapsed' => 6000, 'startedAt' => CarbonImmutable::parse('2026-12-11 07:00', self::TZ)->subDays($days)->getTimestampMs()], [2, 9, 16, 23]);
+        $plan = static fn (string $day, int $minutes): array => ['id' => $day, 'name' => $day, 'plannedDates' => [$day], 'items' => [['type' => 'step', 'kind' => 'run', 'duration' => $minutes * 60]]];
+        $texts = static fn (array ...$trainings): array => array_column(array_filter(LoadWarnings::compute($history, array_values($trainings), '2026-12-11', self::TZ), static fn (array $w): bool => $w['code'] === 'planned'), 'text');
+
+        $this->assertSame([], $texts($plan('2026-12-12', 140), $plan('2026-12-19', 80)));
+        $this->assertStringStartsWith('De komende 7 dagen staat 140 min gepland, 40% meer', implode($texts($plan('2026-12-12', 140))));
+        $this->assertStringStartsWith('De komende twee weken staat gemiddeld 150 min per week gepland, 50% meer', implode($texts($plan('2026-12-12', 140), $plan('2026-12-19', 160))));
+    }
+
+    public function test_expiring_garmin_key_is_announced_14_and_3_days_before(): void
+    {
+        $this->assertSame([], $this->keyMessages('2027-03-05', []));
+        $this->assertStringContainsString('over 14 dagen', $this->keyMessages('2027-03-06', [])[0] ?? '');
+        $announced = ['garmin-key:2027-03-20:14' => true];
+        $this->assertSame([], $this->keyMessages('2027-03-08', $announced));
+        $this->assertStringContainsString('over 3 dagen', $this->keyMessages('2027-03-17', $announced)[0] ?? '');
+        $this->assertSame([], $this->keyMessages('2027-03-18', $announced + ['garmin-key:2027-03-20:3' => true]));
+        $this->assertStringContainsString('morgen', $this->keyMessages('2027-03-19', [])[0] ?? '');
+        $this->assertSame([], $this->keyMessages('2027-03-21', []));
+    }
+
+    /**
+     * @param  array<string, mixed>  $sent
+     * @return list<string>
+     */
+    private function keyMessages(string $day, array $sent): array
+    {
+        return array_column(DueMessages::compute([], [], PushPrefs::DEFAULTS, $sent, CarbonImmutable::parse($day.' 08:05', self::TZ), self::TZ, [], '2027-03-20')['messages'], 'body');
     }
 }

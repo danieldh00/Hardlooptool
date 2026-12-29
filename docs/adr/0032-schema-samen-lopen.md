@@ -26,5 +26,8 @@
 - De duur van een vlot stuk is voor beiden gelijk. De snelste loopt dus meer meters dan in de naam van de training staat, de ander
   soms minder.
 - Een wisselduurloop is voor de snelste een rustige dag: het tempo is dat van de ander.
+- Zijn er twee lopers ingevuld, dan krijgt ook de Apple Watch de stappen op tijd in plaats van op afstand. Anders lopen Watch en
+  telefoon na een paar herhalingen uit elkaar.
+- De wedstrijd van het schema op maat loopt ieder voor zich: geen keerpunten, en een blok dat lang genoeg is voor de rustigste.
 - De namen van de stappen in `workout.ts` en `coach.ts` zijn de sleutel naar de versie voor twee. Een andere naam vraagt een regel in
   `duo.ts`; de test in `duo.spec.ts` controleert elke training.

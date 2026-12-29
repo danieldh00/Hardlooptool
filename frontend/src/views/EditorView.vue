@@ -3,7 +3,7 @@ import { ask } from '@/composables/useAsk'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { scroller } from '@/scroller'
 import { computed, nextTick, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 
 import ChipTag from '@/components/ui/ChipTag.vue'
 import HintText from '@/components/ui/HintText.vue'
@@ -47,6 +47,8 @@ function startDraft(): Draft {
 
 const missing = id.value !== 'new' && !existing
 const draft = ref<Draft>(startDraft())
+/** What is stored; different from the draft means there is something to lose. */
+let stored = JSON.stringify(draft.value)
 const planDate = ref('')
 const today = isoDay()
 
@@ -89,9 +91,23 @@ function removeInner(blockIndex: number, stepIndex: number): void {
   if (block.steps.length === 0) draft.value.items.splice(blockIndex, 1)
 }
 
+/** While typing only a usable number counts, so the field can be emptied first. */
 function setTimes(block: Repeat, event: Event): void {
-  block.times = Math.max(1, Math.min(99, Number((event.target as HTMLInputElement).value) || 1))
+  const times = Number((event.target as HTMLInputElement).value)
+  if (Number.isInteger(times) && times >= 1 && times <= 99) block.times = times
 }
+
+/** Done typing: the field shows what counts. */
+function settleTimes(block: Repeat, event: Event): void {
+  const field = event.target as HTMLInputElement
+  block.times = Math.max(1, Math.min(99, Math.round(Number(field.value)) || block.times))
+  field.value = String(block.times)
+}
+
+onBeforeRouteLeave(async () => {
+  if (missing || JSON.stringify(draft.value) === stored) return true
+  return ask({ title: 'Wijzigingen weggooien?', text: 'Deze training is nog niet opgeslagen.', yes: 'Weggooien', no: 'Verder bewerken', danger: true })
+})
 
 function addPlanDate(): void {
   if (!Workout.isDate(planDate.value)) {
@@ -108,6 +124,7 @@ function removePlanDate(date: string): void {
 async function deleteTraining(): Promise<void> {
   if (!existing || !(await ask({ title: 'Training verwijderen?', text: `${draft.value.name} gaat ook uit je planning.`, yes: 'Verwijderen', danger: true }))) return
   Store.trainings.remove(existing.id)
+  stored = JSON.stringify(draft.value)
   void syncNow()
   await router.push('/')
 }
@@ -130,6 +147,7 @@ async function save(): Promise<void> {
     return
   }
   Store.trainings.put({ ...clean, ...(existing ? { id: existing.id } : {}) })
+  stored = JSON.stringify(draft.value)
   void syncNow()
   showToast('Opgeslagen')
   await router.push('/')
@@ -207,6 +225,7 @@ async function save(): Promise<void> {
               max="99"
               :value="item.times"
               @input="setTimes(item, $event)"
+              @change="settleTimes(item, $event)"
             > ×</label>
             <div class="row-actions">
               <button

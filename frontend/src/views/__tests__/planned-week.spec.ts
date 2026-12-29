@@ -40,6 +40,35 @@ describe('the week planner', () => {
   })
 })
 
+describe('the week planner before the first sync', () => {
+  async function openWeek() {
+    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:all(.*)*', component: { template: '<div />' } }] })
+    await router.push(`/week?start=${isoDay()}`)
+    const wrapper = mount(WeekView, { global: { plugins: [router] } })
+    await flushPromises()
+    const checked = () => wrapper.find<HTMLInputElement>(`[name="run-${isoDay()}"]`).element.checked
+    return { wrapper, checked }
+  }
+  const arrive = async () => {
+    Store.trainings.applyServer([{ id: 'training-1', updatedAt: 1, name: 'Rondje', items, plannedDates: [isoDay()] }])
+    await flushPromises()
+  }
+
+  it('shows a planned day that comes in later', async () => {
+    const { checked } = await openWeek()
+    expect(checked()).toBe(false)
+    await arrive()
+    expect(checked()).toBe(true)
+  })
+
+  it('leaves the form alone once something was changed by hand', async () => {
+    const { wrapper, checked } = await openWeek()
+    await wrapper.find(`[name="time-${isoDay()}"]`).setValue('07:15')
+    await arrive()
+    expect(checked()).toBe(false)
+  })
+})
+
 describe('the link to the watch', () => {
   it('is there for a run and not for another sport', () => {
     const shown = (sport?: 'swim') => mount(WatchLink, { props: { id: Store.trainings.put({ name: 'x', items, ...(sport ? { sport } : {}) }).id } }).find('a').exists()

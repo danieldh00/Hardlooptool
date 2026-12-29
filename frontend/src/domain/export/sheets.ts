@@ -3,13 +3,14 @@
  * Same content and column order as the export of the previous app. Times are in the user's time zone.
  */
 import * as Analysis from '../analysis'
+import { targetOf } from '../duo'
 import * as Progress from '../progress'
 import { sourceName } from '../source'
 import { sportFromProvider, SPORT_NAMES, sportOf } from '../sport'
 import * as Stats from '../stats'
 import type { Activity, HistoryRecord, ProfileRecord, Run } from '../types'
 import * as Workout from '../workout'
-import type { TargetKey, TrainingRecord } from '../workout'
+import type { TrainingRecord } from '../workout'
 import * as Zones from '../zones'
 import { dayMs, type Sheet, wallClockMs } from './xlsx'
 
@@ -185,7 +186,10 @@ const SOURCE: Record<string, string> = { laps: 'rondes', app: 'app', plan: 'plan
 /** Sheet Intervallen: per step of every run with per-second data, the plan next to what was run. */
 function intervalSheet(runs: Run[], { streams, trainings, profile, timeZone }: { streams: NonNullable<ExportInput['streams']>; trainings: TrainingRecord[]; profile: Profile; timeZone: string }): Sheet | null {
   const vdot = profile.raceDistance && profile.raceTime ? Zones.vdotFromRace(profile.raceDistance, profile.raceTime) : null
-  const targetFor = (step: { target?: string }) => (step.target && vdot ? Zones.targetPace(vdot, step.target as TargetKey) : null)
+  const targetFor = (step: { label?: string; target?: string }) => {
+    const target = targetOf(step)
+    return target && vdot ? Zones.targetPace(vdot, target) : null
+  }
   const rows: Sheet['rows'] = []
   const sorted = runs.filter((r) => r.activity && streams.has(r.activity.id)).sort((a, b) => b.startedAt - a.startedAt)
   for (const run of sorted) {

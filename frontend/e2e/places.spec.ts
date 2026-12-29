@@ -161,7 +161,6 @@ test('the map of new paths tells how much is known, goes back in time and leads 
 test('the map of new paths says so when the roads cannot be fetched, and tries again', async ({ page }) => {
   await open(page, '/#/inzicht')
   await page.route('**/overpass*/**', (route) => route.abort())
-  await page.route('**/maps.mail.ru/**', (route) => route.abort())
   await page.route('**/api/roads?**', (route) => route.fulfill({ status: 424, json: { error: 'overpass_unavailable', message: 'x' } }))
   await page.getByRole('link', { name: /Ontdek je omgeving/ }).click()
   await expect(page.getByText('De paden ophalen lukte niet.')).toBeVisible()

@@ -13,8 +13,6 @@ import { showToast } from '@/composables/useAppState'
 import { formatDate, formatTime } from '@/domain/app-data'
 import { session } from '@/session'
 
-import PasswordCards from './settings/PasswordCards.vue'
-
 /** "Koppeling testen" (#/settings/koppeling): is the admin API reachable, what does the dashboard see. */
 type State = 'loading' | 'login' | 'offline' | 'locked' | 'ready'
 const state = ref<State>('loading')
@@ -89,7 +87,7 @@ async function testToken(): Promise<void> {
     </HintText>
     <template v-else-if="state === 'login'">
       <p class="muted">
-        Log eerst in met de toegangscode.
+        Log eerst in.
       </p>
       <ActionRow>
         <AppButton
@@ -107,9 +105,14 @@ async function testToken(): Promise<void> {
       Niet bereikbaar (offline?).
     </p>
     <template v-else-if="state === 'locked'">
-      <PasswordCards :kind="status?.passwordSet ? 'unlock' : 'setup'" />
+      <p class="muted">
+        {{ status?.passwordSet ? 'Ontgrendel eerst het beheer bij API-toegang.' : 'Stel eerst een beheerderswachtwoord in bij API-toegang.' }} Daarna kun je hier testen.
+      </p>
       <ActionRow>
-        <AppButton to="/settings/api">
+        <AppButton
+          variant="primary"
+          to="/settings/api"
+        >
           Naar API-toegang
         </AppButton>
       </ActionRow>

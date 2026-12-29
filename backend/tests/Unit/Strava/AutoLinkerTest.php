@@ -58,4 +58,70 @@ final class AutoLinkerTest extends TestCase
         $links = AutoLinker::plan(['trainings' => [$planned('swim-1', ['sport' => 'swim']), $planned('run-1', [])], 'history' => [$swim], 'activities' => [$run]], $now, 'Europe/Amsterdam');
         $this->assertSame(['run-1'], array_column($links, 'trainingId'));
     }
+
+    private const NOW = 1_797_000_000_000;
+
+    private const START = self::NOW - 3_600_000;
+
+    /**
+     * @param  array<string, mixed>  $more
+     * @return array<string, mixed>
+     */
+    private static function watchRun(string $id, int $startedAt, array $more = []): array
+    {
+        return $more + ['id' => $id, 'sport' => 'Run', 'source' => 'garmin', 'startedAt' => $startedAt, 'movingTime' => 2000, 'distance' => 6000];
+    }
+
+    /**
+     * @param  array<string, mixed>  $more
+     * @return array<string, mixed>
+     */
+    private static function record(string $id, string $presetId, array $more = []): array
+    {
+        return $more + ['id' => $id, 'updatedAt' => 5, 'trainingId' => 'preset-'.$presetId, 'name' => $presetId, 'startedAt' => self::START, 'elapsed' => 2055, 'planned' => 2055, 'completed' => true];
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $history
+     * @param  list<array<string, mixed>>  $activities
+     * @return array<mixed> activity id => training id
+     */
+    private static function linked(array $history, array $activities): array
+    {
+        $snapshot = ['history' => $history, 'activities' => $activities, 'profile' => [['id' => 'athlete', 'activeProgram' => 'souplesse5k']]];
+
+        return array_column(AutoLinker::plan($snapshot, self::NOW, 'Europe/Amsterdam'), 'trainingId', 'activityId');
+    }
+
+    public function test_a_run_next_to_the_second_runner_is_the_same_training(): void
+    {
+        $partner = self::record('hers', 'sp5k2-w1-t1', ['duo' => 'steady']);
+        $this->assertSame(['garmin-1' => 'preset-sp5k2-w1-t1'], self::linked([$partner], [self::watchRun('garmin-1', self::START + 60_000)]));
+        // Hours apart they did not run together, and the training of that day is done.
+        $this->assertSame([], self::linked([$partner], [self::watchRun('garmin-1', self::START - 4 * 3_600_000)]));
+        // On another day the schedule simply goes on.
+        $this->assertSame(['garmin-1' => 'preset-sp5k2-w1-t2'], self::linked([$partner], [self::watchRun('garmin-1', self::START - 48 * 3_600_000)]));
+    }
+
+    public function test_a_false_start_or_an_extra_round_does_not_tick_off_the_schedule(): void
+    {
+        $this->assertSame([], self::linked([], [self::watchRun('garmin-1', self::START, ['movingTime' => 60, 'distance' => 150])]));
+        $this->assertSame([], self::linked([], [self::watchRun('garmin-1', self::START, ['distance' => 900])]));
+        $this->assertSame(['garmin-1' => 'preset-sp5k2-w1-t1'], self::linked([], [self::watchRun('garmin-1', self::START, ['distance' => null])]));
+        $own = self::record('mine', 'sp5k2-w1-t1');
+        $this->assertSame([], self::linked([$own], [self::watchRun('garmin-1', self::START), self::watchRun('garmin-2', self::START + 2_400_000)]));
+    }
+
+    public function test_the_run_of_the_phone_replaces_the_automatic_record(): void
+    {
+        $auto = self::record('auto-garmin-1', 'sp5k2-w1-t1', ['activityId' => 'garmin-1', 'rpe' => 6, 'note' => 'zwaar']);
+        $own = self::record('mine', 'sp5k2-w1-t1', ['startedAt' => self::START + 30_000, 'note' => 'eigen tekst']);
+        $gone = ['id' => 'auto-garmin-1', 'updatedAt' => 6, 'deleted' => true];
+        $this->assertEquals([['rpe' => 6, 'updatedAt' => 6] + $own, $gone], AutoLinker::replaced([$auto, $own]));
+        $this->assertEquals([$gone], AutoLinker::replaced([$auto, ['rpe' => 4] + $own]));
+
+        foreach ([['duo' => 'steady'], ['startedAt' => self::START + 3_600_000], ['activityId' => 'garmin-2'], ['sport' => 'ride'], ['elapsed' => 40]] as $other) {
+            $this->assertSame([], AutoLinker::replaced([$auto, $other + $own]));
+        }
+    }
 }

@@ -4,12 +4,15 @@ namespace Tests\Feature\Domains\Calendar;
 
 use App\Domains\Calendar\CalendarConfig;
 use App\Domains\Calendar\CalendarSettings;
+use App\Domains\Calendar\SyncCalendarJob;
+use App\Domains\Integrations\IntegrationStore;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
 use Tests\TestCase;
 
 final class CalendarTest extends TestCase
@@ -149,6 +152,66 @@ final class CalendarTest extends TestCase
 
         $this->assertSame(1, $posts, 'Linking again created the appointment a second time');
         $this->assertCount(1, $events);
+    }
+
+    public function test_a_round_that_is_already_running_gives_a_clear_answer(): void
+    {
+        Sleep::fake(syncWithCarbon: true);
+        app(CalendarConfig::class)->save(new CalendarSettings('contoso.example', '11111111-2222-3333-4444-555555555555', 'geheim', 'agenda@example.test'));
+        $lock = Cache::lock('calendar-sync', 300);
+        $this->assertTrue($lock->get());
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->postJson('/api/agenda/sync')->assertStatus(409)->assertJsonPath('error', 'busy');
+        $this->actingAs($user)->postJson('/api/agenda/disconnect')->assertStatus(409);
+        $this->actingAs($user)->getJson('/api/agenda/status')->assertJsonPath('configured', true);
+        $lock->release();
+    }
+
+    public function test_disconnect_reports_the_events_that_stay_behind(): void
+    {
+        Cache::flush();
+        app(CalendarConfig::class)->save(new CalendarSettings('contoso.example', '11111111-2222-3333-4444-555555555555', 'geheim', 'agenda@example.test'));
+        $day = now('Europe/Amsterdam')->addDays(3)->format('Y-m-d');
+        app(IntegrationStore::class)->put('graph', ['events' => [
+            'training-1|'.$day => ['id' => 'weg', 'hash' => 'x', 'day' => $day],
+            'training-2|'.$day => ['id' => 'blijft', 'hash' => 'x', 'day' => $day],
+        ]]);
+        Http::fake([
+            'login.microsoftonline.com/*' => Http::response(['access_token' => 'tok', 'expires_in' => 3600]),
+            '*/events/weg' => Http::response(null, 204),
+            '*/events/blijft' => Http::response(null, 429),
+        ]);
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->postJson('/api/agenda/disconnect')->assertOk()->assertJsonPath('left', 1);
+        $this->actingAs($user)->getJson('/api/agenda/status')->assertJsonPath('configured', false);
+    }
+
+    public function test_a_change_during_a_round_gets_a_round_of_its_own(): void
+    {
+        Cache::flush();
+        config(['queue.default' => 'database']);
+        app(CalendarConfig::class)->save(new CalendarSettings('contoso.example', '11111111-2222-3333-4444-555555555555', 'geheim', 'agenda@example.test'));
+        SyncCalendarJob::dispatch();
+        SyncCalendarJob::dispatch();
+        $this->assertDatabaseCount('jobs', 1);
+        $calls = 0;
+        Http::fake([
+            'login.microsoftonline.com/*' => Http::response(['access_token' => 'tok', 'expires_in' => 3600]),
+            // While the round reads the calendar, another change comes in.
+            'graph.microsoft.com/*' => static function () use (&$calls) {
+                $calls++;
+                SyncCalendarJob::dispatch();
+
+                return Http::response(['value' => []]);
+            },
+        ]);
+
+        $this->artisan('queue:work', ['--once' => true]);
+
+        $this->assertGreaterThan(0, $calls);
+        $this->assertDatabaseCount('jobs', 1);
     }
 
     public function test_week_rejects_a_bad_date(): void

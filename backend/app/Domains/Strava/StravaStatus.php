@@ -3,6 +3,7 @@
 namespace App\Domains\Strava;
 
 use App\Domains\Activities\ActivityWriter;
+use App\Domains\Integrations\IntegrationHealth;
 use App\Domains\Integrations\IntegrationStore;
 
 /** The connection state the settings screen shows. Never includes tokens or the client secret. */
@@ -14,10 +15,11 @@ final class StravaStatus
         private readonly IntegrationStore $store,
         private readonly StravaSync $sync,
         private readonly ActivityWriter $activities,
+        private readonly IntegrationHealth $health,
     ) {}
 
     /**
-     * @return array{configured: bool, source: string|null, clientId: string|null, connected: bool, athlete: string|null, lastSync: int|null, shoes: list<mixed>, webhook: bool, historyDone: bool, withoutDetail: int}
+     * @return array{configured: bool, source: string|null, clientId: string|null, connected: bool, athlete: string|null, lastSync: int|null, lastError: array{at: int, message: string}|null, shoes: list<mixed>, webhook: bool, historyDone: bool, withoutDetail: int}
      */
     public function get(): array
     {
@@ -35,6 +37,7 @@ final class StravaStatus
             'connected' => $tokens !== null,
             'athlete' => is_string($name) && $name !== '' ? $name : null,
             'lastSync' => is_numeric($lastSync) && (int) $lastSync > 0 ? (int) $lastSync : null,
+            'lastError' => $this->health->get('strava')['lastError'],
             'shoes' => is_array($shoes) ? array_values($shoes) : [],
             'webhook' => $this->store->get('strava-webhook') !== null,
             'historyDone' => $this->sync->historyDone(),

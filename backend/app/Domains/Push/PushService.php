@@ -2,6 +2,7 @@
 
 namespace App\Domains\Push;
 
+use App\Domains\Garmin\GarminKey;
 use App\Domains\Integrations\IntegrationLog;
 use App\Domains\Sync\SyncService;
 use Carbon\CarbonImmutable;
@@ -21,6 +22,7 @@ final class PushService
         private readonly WebPushSender $sender,
         private readonly SyncService $sync,
         private readonly IntegrationLog $log,
+        private readonly GarminKey $garminKey,
     ) {}
 
     /**
@@ -94,9 +96,10 @@ final class PushService
         $trainings = $this->records($snapshot['trainings'] ?? null);
         $history = $this->records($snapshot['history'] ?? null);
         $activities = $this->records($snapshot['activities'] ?? null);
+        $keyExpiresOn = $this->garminKey->expiresOn();
         $due = ['messages' => [], 'mark' => []];
-        $this->state->update(function (array $s) use ($trainings, $history, $activities, $now, &$due): array {
-            $due = DueMessages::compute($trainings, $history, $s['prefs'], $s['sent'], $now, self::TIME_ZONE, $activities);
+        $this->state->update(function (array $s) use ($trainings, $history, $activities, $keyExpiresOn, $now, &$due): array {
+            $due = DueMessages::compute($trainings, $history, $s['prefs'], $s['sent'], $now, self::TIME_ZONE, $activities, $keyExpiresOn);
             $sent = [...$s['sent'], ...$due['mark']];
             $cutoff = $now->setTimezone(self::TIME_ZONE)->subDays(60)->format('Y-m-d');
             foreach ($sent as $key => $value) {
@@ -185,10 +188,13 @@ final class PushService
     }
 
     /**
-     * @return list<array<mixed, mixed>>
+     * @return list<array<string, mixed>>
      */
     private function records(mixed $value): array
     {
-        return is_array($value) ? array_values(array_filter($value, 'is_array')) : [];
+        /** @var list<array<string, mixed>> $records  the snapshot holds JSON objects */
+        $records = is_array($value) ? array_values(array_filter($value, 'is_array')) : [];
+
+        return $records;
     }
 }

@@ -86,7 +86,7 @@ describe('form ahead', () => {
     expect(planned[16]?.fatigue).toBeGreaterThan(rest[16]?.fatigue ?? Infinity)
   })
   it('names the form as a share of fitness', () => {
-    const day = (fitness: number, fatigue: number) => formState({ day: TODAY, fitness, fatigue })
+    const day = (fitness: number, fatigue: number) => formState({ day: TODAY, fitness, fatigue, settled: true })
     expect([day(40, 20), day(40, 34), day(40, 40), day(40, 50), day(40, 60), day(2, 9)]).toEqual(['rested', 'fresh', 'even', 'building', 'strained', null])
   })
   it('adds up the load of one week', () => {

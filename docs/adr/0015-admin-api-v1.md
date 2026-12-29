@@ -6,7 +6,7 @@
 
 ## Context
 
-Het dashboard (Basisproject) leest en schrijft de data van Hardlopen via een server-naar-server-API met Bearer-tokens. De oude
+Een extern dashboard leest en schrijft de data van Hardlopen via een server-naar-server-API met Bearer-tokens. De oude
 app publiceert contract 1.8.0 (`hardlopen/backend/src/admin/*`). Het dashboard mag niets merken van de omzetting.
 
 ## Besluit

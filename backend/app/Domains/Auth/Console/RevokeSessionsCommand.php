@@ -3,9 +3,9 @@
 namespace App\Domains\Auth\Console;
 
 use App\Domains\Audit\AuditLog;
+use App\Domains\Auth\AccountSessions;
 use App\Models\User;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -17,10 +17,9 @@ final class RevokeSessionsCommand extends Command
 
     protected $description = 'Noodrem: beëindig alle sessies van een account';
 
-    public function handle(AuditLog $audit): int
+    public function handle(AccountSessions $sessions, AuditLog $audit): int
     {
-        // Deleting rows only ends sessions with the database driver; anything else would report a false success.
-        if (config('session.driver') !== 'database') {
+        if (! $sessions->canEnd()) {
             $this->error('Sessiedriver is niet "database"; sessies kunnen zo niet worden beëindigd.');
 
             return self::FAILURE;
@@ -33,8 +32,7 @@ final class RevokeSessionsCommand extends Command
             return self::FAILURE;
         }
 
-        $deleted = DB::table('sessions')->where('user_id', $user->id)->delete();
-        $user->forceFill(['remember_token' => null])->save();
+        $deleted = $sessions->endAll($user);
         $audit->record('auth.sessions_revoked', $user->id, ['sessions' => $deleted, 'via' => 'cli']);
 
         $this->info("{$deleted} sessie(s) beëindigd.");

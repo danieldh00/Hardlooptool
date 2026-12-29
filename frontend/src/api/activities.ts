@@ -44,3 +44,22 @@ const importSchema = z.object({ imported: z.number(), skipped: z.number() })
 export function importActivities(activities: unknown[], client: ApiClient = api): Promise<z.infer<typeof importSchema>> {
   return client.request('/api/activities/import', { method: 'POST', body: { activities }, schema: importSchema })
 }
+
+const hiddenSchema = z.object({
+  activities: z.array(z.object({ id: z.string(), name: z.string(), sport: z.string(), startedAt: z.number(), elapsed: z.number() })),
+})
+export type HiddenActivity = z.infer<typeof hiddenSchema>['activities'][number]
+const okSchema = z.looseObject({})
+
+/** Imported trainings that were hidden: gone for every list and total, until one is restored. */
+export async function fetchHiddenActivities(client: ApiClient = api): Promise<HiddenActivity[]> {
+  return (await client.request('/api/activities/hidden', { schema: hiddenSchema })).activities
+}
+
+export function hideActivity(id: string, client: ApiClient = api): Promise<unknown> {
+  return client.request(`/api/activities/${encodeURIComponent(id)}/hide`, { method: 'POST', schema: okSchema })
+}
+
+export function restoreActivity(id: string, client: ApiClient = api): Promise<unknown> {
+  return client.request(`/api/activities/${encodeURIComponent(id)}/restore`, { method: 'POST', schema: okSchema })
+}

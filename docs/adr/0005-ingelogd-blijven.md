@@ -12,4 +12,6 @@ Op de telefoon wil je niet steeds opnieuw inloggen.
 
 - Vinkje op het inlogscherm, standaard uit. Aan: lange remember-cookie, standaard 90 dagen (`AUTH_REMEMBER_MINUTES`).
 - Het token roteert en vervalt bij een wachtwoordwijziging.
-- `Overal uitloggen` beëindigt alle andere sessies.
+- `Overal elders uitloggen` (Meer > Jouw account) beëindigt alle andere sessies en trekt het vinkje op alle andere toestellen in.
+- Het toestel waarop je dat doet of je wachtwoord wijzigt, blijft ingelogd: had het een geldige remember-cookie, dan krijgt het een nieuwe
+  en beginnen de 90 dagen opnieuw.

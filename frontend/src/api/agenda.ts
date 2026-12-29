@@ -11,8 +11,9 @@ const agendaSchema = z.object({
         day: z.string(),
         endDay: z.optional(z.string()),
         allDay: z.optional(z.boolean()),
-        start: z.optional(z.string()),
-        end: z.optional(z.string()),
+        // No time (null) for an appointment that takes the whole day.
+        start: z.nullish(z.string()),
+        end: z.nullish(z.string()),
         subject: z.optional(z.string()),
         ours: z.optional(z.boolean()),
         free: z.optional(z.boolean()),
@@ -43,7 +44,8 @@ export type AgendaStatus = z.infer<typeof statusSchema>
 const configSchema = z.looseObject({ calendar: z.nullish(z.string()) })
 const syncSchema = z.looseObject({ created: z.optional(z.number()), updated: z.optional(z.number()), deleted: z.optional(z.number()) })
 const setupSchema = z.object({ id: z.string(), verificationUri: z.string(), userCode: z.string(), expiresIn: z.number(), interval: z.number() })
-const pollSchema = z.looseObject({ status: z.enum(['pending', 'done', 'error']), organization: z.nullish(z.string()), message: z.nullish(z.string()) })
+const pollSchema = z.looseObject({ status: z.enum(['pending', 'done', 'denied', 'expired']), organization: z.nullish(z.string()), message: z.nullish(z.string()) })
+const disconnectSchema = z.looseObject({ left: z.optional(z.number()) })
 const okSchema = z.looseObject({})
 const infoSchema = z.object({ path: z.string() })
 
@@ -57,7 +59,8 @@ export const saveAgendaConfig = (config: { tenantId: string; clientId: string; c
 
 export const syncAgenda = (client: ApiClient = api) => client.request('/api/agenda/sync', { method: 'POST', schema: syncSchema })
 
-export const disconnectAgenda = (client: ApiClient = api): Promise<unknown> => client.request('/api/agenda/disconnect', { method: 'POST', schema: okSchema })
+/** `left`: appointments that could not be removed and are still in the calendar. */
+export const disconnectAgenda = (client: ApiClient = api): Promise<{ left?: number | undefined }> => client.request('/api/agenda/disconnect', { method: 'POST', schema: disconnectSchema })
 
 export const startAgendaSetup = (mailbox: string, client: ApiClient = api): Promise<AgendaSetup> =>
   client.request('/api/agenda/setup', { method: 'POST', body: { mailbox }, schema: setupSchema })

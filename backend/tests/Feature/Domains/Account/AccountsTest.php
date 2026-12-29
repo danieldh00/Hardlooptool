@@ -3,10 +3,12 @@
 namespace Tests\Feature\Domains\Account;
 
 use App\Domains\Audit\AuditEntry;
+use App\Domains\Auth\SecurityChangeMail;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -46,6 +48,7 @@ final class AccountsTest extends TestCase
 
     public function test_creates_an_account_that_can_sign_in(): void
     {
+        Mail::fake();
         $creator = User::factory()->create();
 
         $id = $this->actingAs($creator)->postJson('/api/accounts', self::INPUT)
@@ -57,6 +60,9 @@ final class AccountsTest extends TestCase
         $account = User::query()->where('email', 'janita@example.com')->sole();
         $this->assertSame($account->id, $id);
         $this->assertTrue(Hash::check(self::INPUT['password'], $account->password));
+        // Who already had an account hears about it, the new one does not.
+        Mail::assertQueuedCount(1);
+        Mail::assertQueued(SecurityChangeMail::class, fn (SecurityChangeMail $mail) => $mail->hasTo($creator->email) && $mail->change === 'account toegevoegd');
         $entry = AuditEntry::query()->where('event', 'user.created')->sole();
         $this->assertSame($account->id, $entry->user_id);
         $this->assertEquals(['via' => 'app', 'created_by' => $creator->id], $entry->context);

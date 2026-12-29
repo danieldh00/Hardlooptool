@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 
-import { mapView, panCenter, zoomCenter, type LatLon, type ViewState } from '@/domain/routeplan'
+import { useMapGestures } from '@/composables/useMapGestures'
+import { mapView, type LatLon, type ViewState } from '@/domain/routeplan'
 import type { Paint } from '@/views/insight/ground'
 
 /** A dark map with a drawing on it. Drag, pinch, scroll or use the buttons. */
@@ -11,7 +12,8 @@ const box = useTemplateRef<HTMLElement>('box')
 const canvas = useTemplateRef<HTMLCanvasElement>('canvas')
 const size = ref({ width: 340, height: 480 })
 const view = ref<ViewState | null>(null)
-watch(() => props.fit, () => (view.value = null))
+// By the places themselves: the same place can come in a new list, and must not move the map.
+watch(() => props.fit.map(({ lat, lon }) => `${String(lat)},${String(lon)}`).join(' '), () => (view.value = null))
 const shown = computed(() => mapView(props.fit, size.value.width, size.value.height, view.value))
 
 // ---- drawing ----
@@ -36,65 +38,13 @@ watch([shown, () => props.paint], () => { draw(props.paint, true) }, { flush: 'p
 defineExpose({ add: (paint: Paint): void => { draw(paint, false) }, redraw: (): void => { draw(props.paint, true) } })
 
 // ---- moving ----
-const fingers = new Map<number, { x: number; y: number }>()
-const move = ref({ x: 0, y: 0, scale: 1, cx: 0, cy: 0 })
-const moving = computed(() => {
-  const { x, y, scale, cx, cy } = move.value
-  return { transformOrigin: `${String(cx)}px ${String(cy)}px`, transform: `translate(${String(x)}px,${String(y)}px) scale(${String(scale)})` }
+const { moving, handlers, zoomBy } = useMapGestures({
+  shown: () => shown.value,
+  size: () => size.value,
+  minZoom: 5,
+  maxZoom: () => 17,
+  change: (next) => { view.value = next },
 })
-let start: { x: number; y: number; spread: number } | null = null
-function grip(): { x: number; y: number; spread: number } {
-  const list = [...fingers.values()]
-  const x = list.reduce((sum, finger) => sum + finger.x, 0) / list.length
-  const y = list.reduce((sum, finger) => sum + finger.y, 0) / list.length
-  return { x, y, spread: list.length > 1 ? Math.hypot((list[0]?.x ?? 0) - (list[1]?.x ?? 0), (list[0]?.y ?? 0) - (list[1]?.y ?? 0)) : 0 }
-}
-function place(event: PointerEvent): { x: number; y: number } {
-  const rect = box.value?.getBoundingClientRect()
-  return { x: event.clientX - (rect?.left ?? 0), y: event.clientY - (rect?.top ?? 0) }
-}
-/** Turns the gesture so far into a new view of the map. */
-function settle(): void {
-  const { x, y, scale, cx, cy } = move.value
-  move.value = { x: 0, y: 0, scale: 1, cx: 0, cy: 0 }
-  if (Math.abs(x) + Math.abs(y) < 3 && Math.abs(scale - 1) < 0.05) return
-  const { center, zoom } = shown.value
-  view.value = { zoom, center: panCenter(center, zoom, x, y) }
-  const step = Math.round(Math.log2(scale))
-  if (step !== 0) zoomBy(step, { x: cx + x, y: cy + y })
-}
-function down(event: PointerEvent): void {
-  if ((event.target as HTMLElement).closest('button')) return
-  if (fingers.size > 0) settle()
-  fingers.set(event.pointerId, place(event))
-  ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
-  start = grip()
-}
-function drag(event: PointerEvent): void {
-  if (!start || !fingers.has(event.pointerId)) return
-  fingers.set(event.pointerId, place(event))
-  const now = grip()
-  move.value = { x: now.x - start.x, y: now.y - start.y, scale: start.spread > 0 ? now.spread / start.spread : 1, cx: start.x, cy: start.y }
-}
-function up(event: PointerEvent): void {
-  if (!fingers.delete(event.pointerId)) return
-  settle()
-  start = fingers.size > 0 ? grip() : null
-}
-function zoomBy(step: number, focus?: { x: number; y: number }): void {
-  const { width, height } = size.value
-  const { center, zoom } = shown.value
-  const next = Math.min(17, Math.max(5, zoom + step))
-  if (next !== zoom) view.value = { zoom: next, center: zoomCenter(center, zoom, next, focus?.x ?? width / 2, focus?.y ?? height / 2, width, height) }
-}
-let wheeled = 0
-function wheel(event: WheelEvent): void {
-  // A trackpad sends a stream of small steps: one zoom level at a time.
-  if (event.timeStamp - wheeled < 180) return
-  wheeled = event.timeStamp
-  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
-  zoomBy(event.deltaY < 0 ? 1 : -1, { x: event.clientX - rect.left, y: event.clientY - rect.top })
-}
 
 let observer: ResizeObserver | undefined
 onMounted(() => {
@@ -116,11 +66,7 @@ onBeforeUnmount(() => observer?.disconnect())
     ref="box"
     class="heat-map"
     data-layout-ignore
-    @pointerdown="down"
-    @pointermove="drag"
-    @pointerup="up"
-    @pointercancel="up"
-    @wheel.prevent="wheel"
+    v-on="handlers"
   >
     <div
       class="heat-land"

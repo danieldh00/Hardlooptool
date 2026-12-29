@@ -13,6 +13,8 @@ use Illuminate\Support\Str;
  */
 final class CreateUserCommand extends Command
 {
+    use ReadsPassword;
+
     protected $signature = 'auth:create-user
         {email : E-mail address of the account}
         {--name=Gebruiker : Display name}
@@ -24,7 +26,7 @@ final class CreateUserCommand extends Command
     {
         $email = Str::lower(trim((string) $this->argument('email')));
         $name = trim((string) $this->option('name'));
-        $password = $this->option('password-stdin') ? $this->readPasswordFromStdin() : $this->askPassword();
+        $password = $this->readPassword();
         if ($password === null) {
             return self::FAILURE;
         }
@@ -49,34 +51,5 @@ final class CreateUserCommand extends Command
         $this->info("Account {$user->email} aangemaakt.");
 
         return self::SUCCESS;
-    }
-
-    private function askPassword(): ?string
-    {
-        $password = $this->secret('Wachtwoord (min. 12 tekens)');
-        if (! is_string($password) || $password === '') {
-            $this->error('Geen wachtwoord ingevoerd; gebruik een terminal of --password-stdin.');
-
-            return null;
-        }
-        if ($password !== $this->secret('Herhaal het wachtwoord')) {
-            $this->error('De wachtwoorden komen niet overeen.');
-
-            return null;
-        }
-
-        return $password;
-    }
-
-    private function readPasswordFromStdin(): ?string
-    {
-        $line = fgets(STDIN);
-        if ($line === false) {
-            $this->error('Geen wachtwoord op stdin.');
-
-            return null;
-        }
-
-        return rtrim($line, "\r\n");
     }
 }
