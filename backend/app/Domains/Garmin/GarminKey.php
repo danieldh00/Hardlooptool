@@ -2,6 +2,7 @@
 
 namespace App\Domains\Garmin;
 
+use App\Domains\Integrations\IntegrationHealth;
 use App\Domains\Integrations\IntegrationStore;
 use Carbon\CarbonImmutable;
 
@@ -16,7 +17,10 @@ final class GarminKey
     /** Access token derived from the key (see GarminClient): invalid as soon as the key changes. */
     private const TOKEN = 'garmin-token';
 
-    public function __construct(private readonly IntegrationStore $store) {}
+    public function __construct(
+        private readonly IntegrationStore $store,
+        private readonly IntegrationHealth $health,
+    ) {}
 
     public function get(): ?string
     {
@@ -37,6 +41,7 @@ final class GarminKey
     {
         $this->store->put(self::PROVIDER, ['key' => $key, 'expiresOn' => $expiresOn]);
         $this->store->forget(self::TOKEN);
+        $this->health->clearError('garmin');
     }
 
     public function remove(): void
@@ -44,6 +49,7 @@ final class GarminKey
         $this->store->forget(self::PROVIDER);
         $this->store->forget(self::TOKEN);
         $this->store->forget(GarminActivities::STORE);
+        $this->health->forget('garmin');
     }
 
     /** Whole days until expiry (negative when expired), null when no date is known. */

@@ -81,6 +81,22 @@ export function position(state: RunState, now: number = Date.now()): Position {
   return { index: state.steps.length, step: null, stepStartMs: start, stepElapsedMs: 0, stepRemainingMs: 0, elapsedMs: elapsed }
 }
 
+/**
+ * How long the clock really ran, without the lead-in. Not the same as the position: 'next' jumps ahead in the training
+ * and 'previous' jumps back, and neither is time spent.
+ */
+export function ranMs(state: RunState, now: number = Date.now()): number {
+  const lead = state.steps[0]?.kind === 'ready' ? state.steps[0].duration * 1000 : 0
+  // Beyond the limit the jumps are no longer known, so then the position is the best there is.
+  if (state.marks.length === 0 || state.marks.length >= MAX_MARKS) return Math.max(0, elapsedMs(state, now) - lead)
+  const total = totalMs(state)
+  return state.marks.reduce((sum, [wall, elapsed, running], index) => {
+    if (!running) return sum
+    const until = state.marks[index + 1]?.[0] ?? now
+    return sum + Math.max(0, Math.min(total, elapsed + until - wall) - Math.max(lead, elapsed))
+  }, 0)
+}
+
 export function isRunning(state: RunState): boolean {
   return state.runningSince !== null && !state.finished
 }

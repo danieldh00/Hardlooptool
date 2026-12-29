@@ -10,7 +10,8 @@ Twee vaste gebruikers (Daniël en Janita). Geen registratie.
 
 ## Besluit
 
-- Fortify headless: inloggen, uitloggen, wachtwoord wijzigen en resetten.
+- Fortify headless: inloggen, uitloggen en wachtwoord wijzigen, in de app bij Meer > Jouw account.
+- Een vergeten wachtwoord resetten en een account verwijderen kan alleen op de server (`auth:reset-password`, `auth:delete-user`).
 - Wachtwoord minimaal 12 tekens, controle op gelekte wachtwoorden die bij uitval doorlaat.
 - Inlogbegrenzing: 5 per minuut per account en IP, 20 per minuut per IP.
 - Auditlog in een append-only tabel (databasetrigger).

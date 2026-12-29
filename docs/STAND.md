@@ -1,6 +1,6 @@
 # Stand van zaken
 
-Bijgewerkt: 2026-12-27.
+Bijgewerkt: 2026-12-29.
 
 ## Omzetting naar Laravel en Vue (ADR 0002)
 
@@ -47,6 +47,9 @@ Bijgewerkt: 2026-12-27.
 | 9c | Samen lopen (ADR 0027 en 0032): het Souplesse-schema op twee telefoons gelijk, ieder eigen stappen en tempo | klaar |
 | 9d | Trainingen als tab met zoeken, laatste drie op Vandaag; Pas rustiger en onder Meer | klaar |
 | 9e | Eigen getekende icoontjes in de balk onderin | klaar |
+| 9f | Garmin als hoofdbron: stand en laatste fout in beeld, melding voor een verlopende sleutel, training verbergen (ADR 0033); kaarten met twee vingers en rustig bijwerken | klaar |
+| 9g | Cijfers op Vandaag, Plan, Dashboard, Inzicht en in de analyse nagerekend; meldingen over belasting tellen ook loopjes van het horloge | klaar |
+| 9h | Tijden zonder dubbele punt invoeren, starten bij slecht bereik (ADR 0030), Jouw account met uitloggen en wachtwoord | klaar |
 
 ## Functies die elders betaald zijn (2026-12-26)
 
@@ -84,6 +87,13 @@ Uitgangspunt: wat bij Strava en vergelijkbare apps achter een abonnement zit, ka
 | 2 | Planning, sporten en tijden: gedaan-status, dag die omslaat, teksten per sport | klaar |
 | 3 | Koppelingen en server: verversen van Strava-tokens, grenzen aan invoer, ontbrekende bestanden, terugdraaien van een update, bijgewerkte pakketten | klaar |
 
+## Audit van de hele app (2026-12-27)
+
+| Deel | Inhoud | Stand |
+|---|---|---|
+| Lopen en samen lopen | Piepjes met het scherm uit en na een onderbreking, eindsignaal, gelopen tijd na 'volgende', herstelweek en wedstrijddag van de Coach, Watch op tijd bij samen lopen | klaar; tien minuten met het scherm uit nog te testen op beide telefoons |
+| Privacy | Russische kaartserver uit de routeplanner; naam van een ander project uit docs en code | klaar |
+
 ## Kaart bij een loopje
 
 Het analysescherm toont de GPS-lijn (`ll` in de streams) en de beschrijving uit Strava of Garmin. Streams van vóór deze wijziging worden bij openen één keer opnieuw opgehaald. Bij Garmin komt de lijn uit het FIT-bestand van het horloge.
@@ -94,11 +104,13 @@ Het analysescherm toont de GPS-lijn (`ll` in de streams) en de beschrijving uit 
 |---|---|
 | Sleutel, slaap, HRV, stress en Body Battery met grafieken | klaar (PR 122, PR 123); token ophalen gaat zoals in Garmins eigen client, met een echte sleutel nog te bevestigen |
 | Trainingen ophalen, details uit het FIT-bestand, geen dubbele met Strava (ADR 0029) | klaar, nog niet getest met een echt horloge |
-| Trainingen naar het horloge sturen | wacht op toegang tot de Training API van Garmin |
+| Loop van het horloge bij de juiste schematraining, ook samen, en niet dubbel met de telefoon | klaar, nog niet getest met een echt horloge |
+| Horloge-app (`watch/`, ADR 0034): training van vandaag en routes ophalen en starten | proef: server en app klaar, horloge-app gebouwd maar nog niet op een horloge gedraaid |
+| Trainingen via Garmin zelf naar het horloge sturen | wacht op toegang tot de Training API van Garmin |
 
 ## Prestatie
 
-Budget en meting: `docs/PRESTATIE.md` (CI-job `Perf`). Hoofdbundel 47,9 KB gzip; eerste lading niet trager dan 1,2x de oude app.
+Budget en meting: `docs/PRESTATIE.md` (CI-job `Perf`). Hoofdbundel 49,0 KB gzip; eerste lading niet trager dan 1,2x de oude app.
 
 ## Open punten
 

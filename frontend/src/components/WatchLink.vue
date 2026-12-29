@@ -4,6 +4,8 @@ import { computed } from 'vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 
 import { online, showToast, syncNow } from '@/composables/useAppState'
+import { runners } from '@/composables/useRunners'
+import { byTime, isDuo } from '@/domain/duo'
 import { sportOf } from '@/domain/sport'
 import { Store } from '@/domain/storage'
 import { findPreset, toWatchPlan } from '@/domain/workout'
@@ -27,7 +29,7 @@ const href = computed(() => {
   if (!props.id.startsWith('preset-')) return base
   const preset = findPreset(props.id.slice(7))
   if (!preset) return base
-  const bytes = new TextEncoder().encode(JSON.stringify(toWatchPlan(preset)))
+  const bytes = new TextEncoder().encode(JSON.stringify(toWatchPlan(runners.value && isDuo(preset) ? byTime(preset) : preset)))
   const encoded = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '')
   return `${base}?plan=${encoded}`
 })

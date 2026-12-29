@@ -174,7 +174,7 @@ synchroniseren, en elk kwartier); een gelopen training krijgt ✅. De app
 wijzigt alleen afspraken die hij zelf heeft gemaakt; afspraken uit het
 verleden blijven staan.
 
-**Automatisch instellen** (aanbevolen, zoals in Aquatech): Instellingen →
+**Automatisch instellen** (aanbevolen): Instellingen →
 *Gezamenlijke agenda* → e-mailadres van de agenda invullen → *Inrichten met
 Microsoft*. Open de getoonde link, vul de code in en log in met een
 **globale beheerder** van jullie Microsoft 365. De app maakt dan zelf de

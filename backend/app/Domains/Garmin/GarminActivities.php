@@ -4,6 +4,7 @@ namespace App\Domains\Garmin;
 
 use App\Domains\Activities\ActivityWriter;
 use App\Domains\Activities\DuplicateActivities;
+use App\Domains\Activities\HiddenActivities;
 use App\Domains\Integrations\IntegrationLog;
 use App\Domains\Integrations\IntegrationStore;
 use App\Domains\Strava\AutoLinkService;
@@ -33,10 +34,16 @@ final class GarminActivities
 
     private const LOCK_WAIT_SECONDS = 20;
 
+    /** Smaller differences come from Garmin correcting a height or a last second, not from the user cropping the training. */
+    private const CROPPED_METRES = 50;
+
+    private const CROPPED_SECONDS = 15;
+
     public function __construct(
         private readonly GarminClient $client,
         private readonly ActivityWriter $writer,
         private readonly DuplicateActivities $duplicates,
+        private readonly HiddenActivities $hidden,
         private readonly AutoLinkService $autoLink,
         private readonly IntegrationStore $store,
         private readonly IntegrationLog $log,
@@ -126,11 +133,12 @@ final class GarminActivities
     {
         $existing = $this->writer->existing(array_keys($records));
         $stored = $this->writer->starts();
+        $hidden = $this->hidden->all();
         $changed = [];
         foreach ($records as $id => $record) {
             $known = $existing[$id] ?? null;
             $live = $known !== null && ! $known['deleted'];
-            if ($live && $known['detail'] !== null) {
+            if ($live && $known['detail'] !== null && ! self::isCropped($known, $record)) {
                 $record = [...$record, 'laps' => $known['laps'], 'bestEfforts' => $known['bestEfforts'], 'detail' => $known['detail']];
             }
             try {
@@ -142,7 +150,7 @@ final class GarminActivities
                 if ($this->isUnchanged($id, $clean)) {
                     continue;
                 }
-            } elseif (DuplicateActivities::isHeldBy('strava', DuplicateActivities::start($clean), $stored)) {
+            } elseif (DuplicateActivities::isHidden(DuplicateActivities::start($clean), $hidden) || DuplicateActivities::isHeldBy('strava', DuplicateActivities::start($clean), $stored)) {
                 continue;
             }
             $changed[] = $clean;
@@ -154,6 +162,21 @@ final class GarminActivities
         $this->link();
 
         return count($changed);
+    }
+
+    /**
+     * Whether the training was cropped in Garmin Connect since its details were stored: those are then fetched again.
+     *
+     * @param  array{startedAt: int, distance: int, elapsed: int, ...}  $known
+     * @param  array<string, mixed>  $record
+     */
+    private static function isCropped(array $known, array $record): bool
+    {
+        $gap = static fn (string $key, int $before): float => abs((is_numeric($record[$key] ?? null) ? (float) $record[$key] : 0.0) - $before);
+
+        return $gap('startedAt', $known['startedAt']) > self::CROPPED_SECONDS * 1000
+            || $gap('distance', $known['distance']) > self::CROPPED_METRES
+            || $gap('elapsedTime', $known['elapsed']) > self::CROPPED_SECONDS;
     }
 
     /** A new run is linked to the suggested training; a failure here never breaks the sync. */

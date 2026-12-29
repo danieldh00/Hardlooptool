@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-import { DUO_SESSIONS, isDuo, sharedStart, stepsForRole } from '../duo'
+import { byTime, DUO_SESSIONS, isDuo, sharedStart, stepsForRole, targetOf } from '../duo'
 import { generatePlan, planToTrainings } from '../coach'
 import { lineFor, roleOf } from '../duo-plan'
 import * as Runner from '../runner'
 import { combinedRuns } from '../stats'
-import { findPreset, flatten, LIMITS, PROGRAMS, RETIRED_PRESETS, sanitizeTraining, totalDuration, type Preset } from '../workout'
+import { findPreset, flatten, LIMITS, PROGRAMS, RETIRED_PRESETS, sanitizeTraining, totalDuration, toWatchPlan, type Preset } from '../workout'
 
 const presets = (JSON.parse(readFileSync('../backend/app/Domains/Strava/presets.json', 'utf8')) as { presets: Record<string, unknown> }).presets
 
@@ -83,8 +83,25 @@ describe('the Souplesse schema, run together', () => {
 
   it('leaves the race itself to each runner', () => {
     const race = coach.at(-1)
-    const steps = stepsForRole(flatten(race ?? { items: [] }), 'fast')
+    const steps = flatten(race ?? { items: [] })
     expect(steps.some((step) => step.label === 'Wedstrijd')).toBe(true)
+    // No turns in the warming-up either.
+    expect([stepsForRole(steps, 'fast'), stepsForRole(steps, 'steady')]).toEqual([steps, steps])
+  })
+
+  it('goes by the time on the Watch as well', () => {
+    const training = findPreset('sp5k2-w1-t1') as Preset
+    expect(JSON.stringify(toWatchPlan(training))).toContain('meters')
+    const plan = JSON.stringify(toWatchPlan(byTime(training)))
+    expect(plan).not.toContain('meters')
+    expect(plan).toContain('"seconds":60')
+    expect(totalDuration(byTime(training))).toBe(totalDuration(training))
+  })
+
+  it('knows the pace of an interval that is stored without one', () => {
+    expect([200, 400, 800, 1000].map((meters) => targetOf({ label: `Snel & ontspannen (~${String(meters)} m)` }))).toEqual(['sp200', 'sp400', 'sp800', 'sp800'])
+    expect(targetOf({ label: 'Snel & ontspannen (~200 m)', target: 'easy' })).toBe('easy')
+    expect(targetOf({ label: 'Rustig inlopen' })).toBeUndefined()
   })
 
   it('says in one line what each does', () => {

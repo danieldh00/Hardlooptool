@@ -23,6 +23,14 @@ final class PersonWorkouts
     private const COLUMNS = ['person_workouts.id', 'person_workouts.user_id', 'users.name as person', 'sport', 'started_at', 'ended_at', 'distance_m', 'avg_hr', 'max_hr'];
 
     /**
+     * Whether this person has workouts, also removed ones: those can still be brought back.
+     */
+    public function existFor(string $userId): bool
+    {
+        return DB::table('person_workouts')->where('user_id', $userId)->exists();
+    }
+
+    /**
      * Stores a workout. The phone sends the same days again and again, and the first of those can be cut off halfway a workout, so
      * a workout that overlaps a stored one is the same one: one with a route goes before one without, then the longest version
      * stays. A removed workout stays removed.

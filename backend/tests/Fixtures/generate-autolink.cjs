@@ -34,8 +34,8 @@ const cases = {
   alreadyMatchedById: { snapshot: { trainings: [training()], history: [hist('h-000001', 50, { activityId: 'strava-1' })], activities: [act('1', 2)], profile: [] } },
   tombstoneBlocks: { snapshot: { trainings: [training()], history: [{ id: 'auto-strava-1', updatedAt: 1, deleted: true }], activities: [act('1', 2)], profile: [] } },
   oldHealthFuture: { snapshot: { trainings: [training()], history: [], activities: [act('1', 100), act('2', 2, { source: 'health' }), act('3', -5)], profile: [] } },
-  twoRunsSequential: { snapshot: { trainings: [], history: [], activities: [act('1', 5), act('2', 2)], profile: [athlete('c25k')] } },
-  smallValues: { snapshot: { trainings: [training()], history: [], activities: [act('1', 2, { distance: 99, avgHr: 55, movingTime: 0, elapsedTime: 90000 })], profile: [] } },
+  twoRunsSequential: { snapshot: { trainings: [], history: [], activities: [act('1', 26), act('2', 2)], profile: [athlete('c25k')] } },
+  smallValues: { snapshot: { trainings: [training()], history: [], activities: [act('1', 2, { distance: 0, avgHr: 55, movingTime: 0, elapsedTime: 90000 })], profile: [] } },
   deletedThings: { snapshot: { trainings: [training({ deleted: true })], history: [], activities: [act('1', 2, { deleted: true })], profile: [athlete('onbekend')] } },
 };
 const out = {};

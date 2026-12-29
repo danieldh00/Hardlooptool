@@ -5,11 +5,12 @@ import { startEarlySync } from './composables/useAppState'
 import { initTheme } from './composables/useTheme'
 import router from './router'
 import { prefetchTabRoutes, preloadCurrentRoute, startServiceWorker } from './router/preload'
-import { loadSession } from './session'
+import { loadSession, restoreUser } from './session'
 import './assets/main.css'
 import './assets/studio.css'
 
 initTheme()
+restoreUser()
 // Everything the first screen needs starts at once: the session check, the code of the screen and the data sync.
 loadSession().catch(() => undefined)
 preloadCurrentRoute(router, window.location.hash)

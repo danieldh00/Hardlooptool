@@ -11,7 +11,7 @@ interface SyncCollection
     /** Collection name as used in the sync body and the API ("trainings"). */
     public function name(): string;
 
-    /** Maximum number of records (tombstones included). */
+    /** Maximum number of records that are not tombstones. */
     public function limit(): int;
 
     /**

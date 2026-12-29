@@ -70,6 +70,19 @@ describe('useFreshBuild', () => {
     expect(await refreshWhenOutdated(() => 'home', reload)).toBe(false)
   })
 
+  it('asks the service worker for the new files first when the phone still holds the old page', async () => {
+    serve(page('new_2'))
+    let kept = page('old_1')
+    const update = vi.fn(() => Promise.resolve())
+    vi.stubGlobal('caches', { match: () => Promise.resolve({ text: () => Promise.resolve(kept) }) })
+    Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { controller: {}, getRegistration: () => Promise.resolve({ update }) } })
+    expect(await refreshWhenOutdated(() => 'home', reload)).toBe(false)
+    await vi.waitFor(() => { expect(update).toHaveBeenCalledOnce() })
+    kept = page('new_2')
+    expect(await refreshWhenOutdated(() => 'home', reload)).toBe(true)
+    Reflect.deleteProperty(navigator, 'serviceWorker')
+  })
+
   it('does nothing without a built entry script', async () => {
     document.body.innerHTML = ''
     serve(page('new_2'))

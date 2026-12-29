@@ -12,7 +12,7 @@ import { isOnline, showToast, syncNow } from '@/composables/useAppState'
 import { currentDay } from '@/composables/useDay'
 import { formatDay, planningWeekStart, planTraining, refOf, suggestionQueue, unplanTraining, visiblePrograms } from '@/domain/app-data'
 import * as Stats from '@/domain/stats'
-import { Store, track } from '@/domain/storage'
+import { Store, storeVersion, track } from '@/domain/storage'
 import * as Workout from '@/domain/workout'
 import { session } from '@/session'
 
@@ -32,7 +32,10 @@ interface DayState {
   ref: string
   time: string
   had: string
+  /** The choice as loaded, to tell whether it was changed here. */
+  loaded: string
 }
+const choice = (state: Omit<DayState, 'loaded'>): string => JSON.stringify([state.checked, state.ref, state.time])
 const states = reactive<Record<string, DayState>>({})
 const queue = ref<string[]>([])
 const agenda = ref<AgendaWeek | null>(null)
@@ -41,24 +44,23 @@ const unlinked = ref(false)
 
 const plannedOn = (day: string) => Store.trainings.all().filter((training) => (training.plannedDates ?? []).includes(day))
 
-/** Rebuilds the form from the stored planning (on load and when the week changes). */
+/** Fills the form from the stored planning (on load and when the week changes). Choices not saved yet stay, also those of another week. */
 function load(): void {
   const defaultTime = Store.settings().runTime || '19:00'
   queue.value = suggestionQueue()
-  for (const key of Object.keys(states)) Reflect.deleteProperty(states, key)
+  for (const [day, state] of Object.entries(states)) if (choice(state) === state.loaded) Reflect.deleteProperty(states, day)
   for (const day of days.value) {
+    if (states[day]) continue
     const first = plannedOn(day)[0]
-    states[day] = { checked: Boolean(first), ref: first ? refOf(first) : '', time: first ? (first.plannedTimes?.[day] ?? '') : defaultTime, had: first?.id ?? '' }
+    const state = { checked: Boolean(first), ref: first ? refOf(first) : '', time: first ? (first.plannedTimes?.[day] ?? '') : defaultTime, had: first?.id ?? '' }
+    states[day] = { ...state, loaded: choice(state) }
   }
 }
 
 /** Suggestions slide on: a ticked day takes the next programme training that is not yet chosen on another day. */
 function refreshSuggestions(): void {
   const taken = new Set<string>()
-  for (const day of days.value) {
-    const state = states[day]
-    if (state?.checked && state.ref) taken.add(state.ref)
-  }
+  for (const state of Object.values(states)) if (state.checked && state.ref) taken.add(state.ref)
   for (const day of days.value) {
     const state = states[day]
     if (state?.checked && !state.ref) {
@@ -81,7 +83,7 @@ function toggle(day: string): void {
 function submit(): void {
   let changed = 0
   let lastTime: string | null = null
-  for (const day of days.value) {
+  for (const day of Object.keys(states).sort()) {
     if (day < today.value) continue
     const state = states[day]
     if (!state) continue
@@ -132,9 +134,17 @@ const own = computed(() => {
   return Store.trainings.all().filter((training) => !training.planId || (training.plannedDates ?? []).length).sort((a, b) => a.name.localeCompare(b.name, 'nl')).filter((training) => !training.fromPreset)
 })
 
+/** Something was changed by hand; from then on the form is left alone. */
+const touched = ref(false)
+
 watch(start, () => {
+  touched.value = false
   load()
   void showAgenda()
+})
+// The planning can arrive after the screen opened (a link from a message, before the first sync).
+watch(storeVersion, () => {
+  if (!touched.value) load()
 })
 load()
 onMounted(() => void showAgenda())
@@ -165,6 +175,8 @@ onMounted(() => void showAgenda())
     </HintText>
     <form
       class="week-form"
+      @input="touched = true"
+      @change="touched = true"
       @submit.prevent="submit"
     >
       <ul class="week-days">

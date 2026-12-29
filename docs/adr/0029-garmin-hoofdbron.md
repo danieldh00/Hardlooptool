@@ -20,6 +20,9 @@ uit twee bronnen komen.
   wat al is verzameld verdwijnt. Apple Health wijkt voor beide.
 - De kopie wordt een tombstone en de koppeling met een training verhuist mee (`DuplicateActivities`).
 - Garmin en Strava schrijven onder hetzelfde slot, zodat een training niet twee keer aan een schema wordt gekoppeld.
+- Een loop van het horloge hoort bij de training die de tweede loper binnen 20 minuten op de telefoon startte. Anders pakt hij de
+  volgende van het schema, behalve als er die dag al een gedaan is of als de loop korter is dan 10 minuten of 1 km.
+- Komt het loopje van de telefoon na dat van het horloge binnen, dan vervangt het de automatische koppeling (`AutoLinker::replaced`).
 
 ## Gevolgen
 

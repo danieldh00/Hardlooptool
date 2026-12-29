@@ -50,10 +50,10 @@ final class GarminDays
         return $out;
     }
 
-    /** Last day with stored data, per kind. */
-    public function latestDay(): ?string
+    /** Last day on which the watch measured something; Garmin also has a summary for days without the watch. */
+    public function latestMeasuredDay(): ?string
     {
-        $day = DB::table('garmin_days')->max('day');
+        $day = DB::table('garmin_days')->where('kind', 'summary')->whereRaw("payload #>> '{heartRate,restingValue}' is not null")->max('day');
 
         return is_string($day) ? substr($day, 0, 10) : null;
     }

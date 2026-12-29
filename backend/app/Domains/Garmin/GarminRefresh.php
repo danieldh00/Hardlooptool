@@ -2,6 +2,8 @@
 
 namespace App\Domains\Garmin;
 
+use App\Domains\Integrations\IntegrationHealth;
+
 /** One Garmin refresh: health data per day, activities and their details. When one of the two fails, the other is still stored. */
 final class GarminRefresh
 {
@@ -14,15 +16,21 @@ final class GarminRefresh
         private readonly GarminSync $days,
         private readonly GarminActivities $activities,
         private readonly GarminDetails $details,
+        private readonly GarminCoverage $coverage,
+        private readonly IntegrationHealth $health,
     ) {}
 
     /**
+     * In the background $days is the least; after a gap it asks for everything since then.
+     *
      * @return array{stored: int, activities: int}
      *
      * @throws GarminException the first failure, after both were tried
      */
     public function run(int $days, bool $background = false): array
     {
+        $needed = $this->coverage->daysNeeded();
+        $days = $background ? max($days, $needed) : $days;
         $failure = null;
         $activities = 0;
         $stored = 0;
@@ -43,7 +51,15 @@ final class GarminRefresh
             $this->details->fetchMissing($background ? self::BACKGROUND_DETAILS : self::DETAILS);
         }
         if ($failure !== null) {
+            // Waiting for the Strava import is not a failure of the connection.
+            if ($failure->errorCode !== 'busy') {
+                $this->health->failed('garmin', $failure->getMessage());
+            }
             throw $failure;
+        }
+        $this->health->succeeded('garmin');
+        if ($days >= $needed) {
+            $this->coverage->complete();
         }
 
         return ['stored' => $stored, 'activities' => $activities];
