@@ -28,7 +28,9 @@ const range = (zone: number): string => {
 
 const open = ref(false)
 const form = ref<string[]>(['', '', '', ''])
+const error = ref<{ zone: number; text: string } | null>(null)
 function edit(): void {
+  error.value = null
   form.value = (edges.value ?? ['', '', '', '']).map(String)
   open.value = true
 }
@@ -41,7 +43,8 @@ function store(hrZones: number[] | null, text: string): void {
 function save(): void {
   const values = form.value.map(Number)
   if (!validEdges(values)) {
-    showToast('Elke zone moet hoger eindigen dan de vorige, tussen 60 en 230')
+    const wrong = values.findIndex((value, index) => !(value >= 60 && value <= 230 && value > (values[index - 1] ?? 0)))
+    error.value = { zone: Math.max(wrong, 0) + 1, text: 'Elke zone moet hoger eindigen dan de vorige, tussen 60 en 230' }
     return
   }
   store(values, 'Opgeslagen')
@@ -85,6 +88,7 @@ function save(): void {
           min="60"
           max="230"
           required
+          :error="error?.zone === zone ? error.text : ''"
         />
         <div class="actions">
           <AppButton

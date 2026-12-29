@@ -5,6 +5,7 @@ import { computed, onMounted, ref } from 'vue'
 
 import { messageOf } from '@/api/errors'
 import { disconnectStrava, fetchStravaStatus, removeStravaConfig, saveStravaConfig, setStravaWebhook, STRAVA_CONNECT_URL, syncStrava, type StravaStatus } from '@/api/strava'
+import ConnectionState from '@/components/ConnectionState.vue'
 import ActionRow from '@/components/ui/ActionRow.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import FormField from '@/components/ui/FormField.vue'
@@ -12,7 +13,6 @@ import HintText from '@/components/ui/HintText.vue'
 import ListRow from '@/components/ui/ListRow.vue'
 import ShoeList from '@/components/ShoeList.vue'
 import { showToast, syncNow } from '@/composables/useAppState'
-import { formatDate, formatTime } from '@/domain/app-data'
 import { session } from '@/session'
 
 /** Settings > "Strava": API app (client id/secret), linking, shoes, manual sync and the webhook. */
@@ -127,10 +127,12 @@ async function toggleHook(on: boolean): Promise<void> {
           <p class="small">
             Gekoppeld<template v-if="status.athlete">
               {{ ' ' }}als <strong>{{ status.athlete }}</strong>
-            </template>. <template v-if="status.lastSync">
-              Laatst opgehaald: {{ formatDate(status.lastSync) }} {{ formatTime(status.lastSync) }}.
-            </template>
+            </template>.
           </p>
+          <ConnectionState
+            :last-sync="status.lastSync"
+            :last-error="status.lastError"
+          />
           <HintText>{{ progressText }}</HintText>
           <ShoeList :shoes="status.shoes" />
           <ActionRow>

@@ -352,7 +352,7 @@ function createGraph({ store, secret, timeZone, publicUrl = '', fetchImpl = glob
     });
   }
 
-  // Automatisch inrichten (zoals in Aquatech): inloggen met een Microsoft-
+  // Automatisch inrichten: inloggen met een Microsoft-
   // code, daarna maakt graphSetup de app-registratie aan.
   async function saveProvisioned(result) {
     const config = cleanConfig({ tenantId: result.tenantId, clientId: result.clientId, clientSecret: result.clientSecret, mailbox: result.mailbox, secretExpires: result.secretExpires });

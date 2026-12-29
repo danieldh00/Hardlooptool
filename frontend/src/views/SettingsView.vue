@@ -26,6 +26,7 @@ const loaders = {
   ExportSettings: () => import('./settings/ExportSettings.vue'),
   HealthSettings: () => import('./settings/HealthSettings.vue'),
   PushSettings: () => import('./settings/PushSettings.vue'),
+  SignInSettings: () => import('./settings/SignInSettings.vue'),
   SignalsSettings: () => import('./settings/SignalsSettings.vue'),
   StravaSettings: () => import('./settings/StravaSettings.vue'),
   GarminSettings: () => import('./settings/GarminSettings.vue'),
@@ -42,6 +43,7 @@ const DisplaySettings = defineAsyncComponent(loaders.DisplaySettings)
 const ExportSettings = defineAsyncComponent(loaders.ExportSettings)
 const HealthSettings = defineAsyncComponent(loaders.HealthSettings)
 const PushSettings = defineAsyncComponent(loaders.PushSettings)
+const SignInSettings = defineAsyncComponent(loaders.SignInSettings)
 const SignalsSettings = defineAsyncComponent(loaders.SignalsSettings)
 const StravaSettings = defineAsyncComponent(loaders.StravaSettings)
 const GarminSettings = defineAsyncComponent(loaders.GarminSettings)
@@ -72,13 +74,14 @@ const pages = computed<Record<string, Page>>(() => ({
   signalen: { title: 'Signalen en geluid', group: 'Instellingen', hint: 'piepjes, spraak, trillen', component: SignalsSettings },
   weer: { title: 'Weer', group: 'Instellingen', hint: weatherPlace.value ? weatherPlace.value.name : 'kies een plaats', component: WeatherSettings },
   strava: { title: 'Strava', group: 'Koppelingen', hint: 'trainingen ophalen', component: StravaSettings },
-  garmin: { title: 'Garmin-sleutel', group: 'Koppelingen', hint: 'horloge koppelen', component: GarminSettings },
+  garmin: { title: 'Garmin', group: 'Koppelingen', hint: 'sleutel en horloge-app', component: GarminSettings },
   watch: { title: 'Apple Watch', group: 'Koppelingen', hint: 'trainingen ontvangen, delen', component: WatchSettings },
   health: { title: 'Apple Health', group: 'Koppelingen', hint: 'oude trainingen inlezen', component: HealthSettings },
   meldingen: { title: 'Meldingen', group: 'Planning', hint: 'op dit toestel', component: PushSettings },
   agenda: { title: 'Agenda', group: 'Planning', hint: 'Microsoft 365, iCal', component: AgendaSettings },
+  inloggen: { title: 'Jouw account', group: 'Account', hint: 'wachtwoord, uitloggen', component: SignInSettings },
   accounts: { title: 'Accounts', group: 'Account', hint: 'iemand toevoegen', component: AccountsSettings },
-  account: { title: 'Wachtwoord en API-toegang', group: 'Account', hint: '', component: AccountSettings, note: true },
+  account: { title: 'Beheer en API-toegang', group: 'Account', hint: '', component: AccountSettings, note: true },
   versie: { title: 'Versie en updates', group: 'Account', hint: '', component: VersionSettings, note: true },
   export: { title: 'Excel-export', group: 'Account', hint: '', component: ExportSettings, note: true },
 }))
@@ -155,7 +158,7 @@ const hub = computed(() => {
       </template>
     </template>
     <template v-if="!page || page.note">
-      <template v-if="!session.user">
+      <template v-if="!session.user && session.loaded">
         <h3>Account</h3>
         <HintText>Niet ingelogd: je trainingen worden niet tussen je toestellen gedeeld.</HintText>
         <ActionRow>
@@ -167,7 +170,7 @@ const hub = computed(() => {
           </AppButton>
         </ActionRow>
       </template>
-      <template v-else-if="!online">
+      <template v-else-if="!online || !session.user">
         <h3>Account</h3>
         <HintText>Offline: wijzigingen worden automatisch gesynchroniseerd zodra er weer verbinding is.</HintText>
       </template>

@@ -1,6 +1,6 @@
 const crypto = require('crypto');
 
-// De agendakoppeling automatisch inrichten, zoals in Aquatech: een
+// De agendakoppeling automatisch inrichten: een
 // beheerder van de Microsoft 365-omgeving logt in met een Microsoft-code en
 // -link (device code flow), waarna de app zelf een app-registratie, een
 // clientgeheim en de toepassingsmachtiging Calendars.ReadWrite aanmaakt. Het

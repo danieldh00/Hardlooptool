@@ -23,7 +23,7 @@
 #                            krijgt een POST met een korte tekst
 #   NOTIFY_SUCCESS=1         0 = alleen melden als er iets misgaat
 #   TUNNEL_NETWORK=          zie scripts/tunnel-network.sh (leeg = detecteren)
-#   FORCE=1                  ook bijwerken als de commit eerder mislukte
+#   FORCE=1                  toch bijwerken: de oude app is vervangen, dus zonder FORCE=1 doet dit script niets
 #
 # Logs: `journalctl -u hardlopen-update`; laatste resultaat in
 # /var/lib/hardlopen-update/status.
@@ -46,6 +46,13 @@ main() {
   STATE_DIR="${STATE_DIR:-/var/lib/hardlopen-update}"
   IMAGE="hardlopen"
   export TUNNEL_NETWORK="${TUNNEL_NETWORK:-}"
+
+  # De oude app is vervangen door de stacks in ops/ en staat uit. Zonder deze stop zou elke wijziging in hardlopen/ hem
+  # opnieuw bouwen en starten, naast de nieuwe app en op de oude database.
+  if [[ "$FORCE" != "1" ]]; then
+    log "De oude app is vervangen; automatisch bijwerken staat stil (FORCE=1 forceert)."
+    exit 0
+  fi
 
   [[ $EUID -eq 0 ]] || die "Draai dit script als root."
   install -d -m 0755 "$STATE_DIR"

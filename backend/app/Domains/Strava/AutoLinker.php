@@ -9,7 +9,9 @@ use Carbon\CarbonImmutable;
 /**
  * Which new Strava runs become a run of a training in the history, ported 1-to-1 from planAutoLinks (autoLink.js)
  * with suggestLink and matchActivities (stats.js). Only runs of the last 3 days without a match; the fixed id
- * `auto-<activity>` means the tombstone after unlinking blocks a new link. Pure: no I/O.
+ * `auto-<activity>` means the tombstone after unlinking blocks a new link. Different from the original: a false start
+ * is not linked, a second run on a day does not take the next training of the schedule, and a run next to the second
+ * runner of a duo training is that same training. Pure: no I/O.
  */
 final class AutoLinker
 {
@@ -19,6 +21,13 @@ final class AutoLinker
     private const RECENT_MS = 3 * 86_400_000;
 
     private const MATCH_MS = 20 * 60 * 1000;
+
+    /** Anything shorter is a false start or a stroll, not a training of the schedule. */
+    private const MIN_SECONDS = 600;
+
+    private const MIN_METERS = 1000;
+
+    private const PREFIX = 'auto-';
 
     /**
      * @param  array<string, mixed>  $snapshot  trainings, history, activities, profile (sync shape)
@@ -53,23 +62,27 @@ final class AutoLinker
         $out = [];
         foreach ($activities as $activity) {
             $activityId = self::s($activity['id'] ?? null);
-            $id = substr('auto-'.$activityId, 0, 64);
+            $id = substr(self::PREFIX.$activityId, 0, 64);
             if (isset($matched[$activityId]) || isset($existingIds[$id])) {
-                continue;
-            }
-            $day = self::dayOf(self::i($activity['startedAt'] ?? null), $timeZone);
-            $pick = self::suggest($day, $trainings, [...$history, ...$out], $activeProgram, $timeZone);
-            if ($pick === null) {
-                continue;
-            }
-            $resolved = self::resolve($pick, $trainings);
-            if ($resolved === null) {
                 continue;
             }
             $moving = $activity['movingTime'] ?? null;
             $elapsed = $activity['elapsedTime'] ?? null;
             $seconds = is_numeric($moving) && (float) $moving != 0 ? (float) $moving : (is_numeric($elapsed) ? (float) $elapsed : 0.0);
             $distance = $activity['distance'] ?? null;
+            // No distance (a treadmill) says nothing, so then only the time counts.
+            if ($seconds < self::MIN_SECONDS || (is_numeric($distance) && (float) $distance > 0 && (float) $distance < self::MIN_METERS)) {
+                continue;
+            }
+            $resolved = self::companion(self::i($activity['startedAt'] ?? null), $history);
+            if ($resolved === null) {
+                $day = self::dayOf(self::i($activity['startedAt'] ?? null), $timeZone);
+                $pick = self::suggest($day, $trainings, [...$history, ...$out], $activeProgram, $timeZone);
+                $resolved = $pick === null ? null : self::resolve($pick, $trainings);
+            }
+            if ($resolved === null) {
+                continue;
+            }
             $heartRate = $activity['avgHr'] ?? null;
             $out[] = [
                 'id' => $id,
@@ -86,6 +99,92 @@ final class AutoLinker
         }
 
         return $out;
+    }
+
+    /**
+     * The phone can deliver its own run after the watch did. Then the automatic record is that run once more: it goes,
+     * and what was filled in on it moves to the own run. A try-out of a minute does not replace the real run. Returns
+     * only the changed records. They are just one step newer, so an edit that is still offline on a phone wins.
+     *
+     * @param  list<array<string, mixed>>  $history  live records
+     * @return list<array<string, mixed>>
+     */
+    public static function replaced(array $history): array
+    {
+        $isAuto = static fn (array $h): bool => str_starts_with(self::s($h['id'] ?? null), self::PREFIX);
+        $own = [];
+        foreach ($history as $h) {
+            if (! $isAuto($h) && RunSports::isRun($h) && ($h['activityId'] ?? null) === null && is_numeric($h['startedAt'] ?? null)) {
+                $own[self::s($h['id'] ?? null)] = $h;
+            }
+        }
+        $out = [];
+        foreach ($history as $auto) {
+            if (! $isAuto($auto) || ! is_numeric($auto['startedAt'] ?? null)) {
+                continue;
+            }
+            $elapsed = self::i($auto['elapsed'] ?? null);
+            $id = self::nearest(self::i($auto['startedAt']), array_filter($own, static fn (array $h): bool => self::i($h['elapsed'] ?? null) * 2 >= $elapsed));
+            if ($id === null) {
+                continue;
+            }
+            $run = $own[$id];
+            unset($own[$id]);
+            $carried = [];
+            foreach (['trainingId', 'rpe', 'note', 'painArea', 'distance', 'avgHr'] as $field) {
+                if (($run[$field] ?? null) === null && ($auto[$field] ?? null) !== null) {
+                    $carried[$field] = $auto[$field];
+                }
+            }
+            if (isset($carried['painArea'])) {
+                $carried['painLevel'] = $auto['painLevel'] ?? null;
+            }
+            if ($carried !== []) {
+                $out[] = [...$run, ...$carried, 'updatedAt' => self::i($run['updatedAt'] ?? null) + 1];
+            }
+            $out[] = ['id' => $auto['id'], 'updatedAt' => self::i($auto['updatedAt'] ?? null) + 1, 'deleted' => true];
+        }
+
+        return $out;
+    }
+
+    /**
+     * The training of the second runner when both ran together and only that phone recorded it.
+     *
+     * @param  list<array<string, mixed>>  $history  live records
+     * @return array{trainingId: string, name: string, duration: int}|null
+     */
+    private static function companion(int $startedAt, array $history): ?array
+    {
+        $partners = [];
+        foreach ($history as $h) {
+            if (($h['duo'] ?? null) === 'steady' && self::s($h['trainingId'] ?? null) !== '' && is_numeric($h['startedAt'] ?? null)) {
+                $partners[self::s($h['id'] ?? null)] = $h;
+            }
+        }
+        $id = self::nearest($startedAt, $partners);
+
+        return $id === null ? null : ['trainingId' => self::s($partners[$id]['trainingId'] ?? null), 'name' => self::s($partners[$id]['name'] ?? null), 'duration' => self::i($partners[$id]['planned'] ?? null)];
+    }
+
+    /**
+     * Id of the record that started closest to this moment, within the 20 minutes that make it the same run.
+     *
+     * @param  array<string, array<string, mixed>>  $records  by id
+     */
+    private static function nearest(int $startedAt, array $records): ?string
+    {
+        $best = null;
+        $gap = self::MATCH_MS;
+        foreach ($records as $id => $record) {
+            $diff = abs(self::i($record['startedAt'] ?? null) - $startedAt);
+            if ($diff <= $gap) {
+                $best = (string) $id;
+                $gap = $diff;
+            }
+        }
+
+        return $best;
     }
 
     /**
@@ -141,7 +240,8 @@ final class AutoLinker
 
     /**
      * Which training belongs to a loose run on $day: first a planned copy of the followed schedule, then the next
-     * not yet done training of that schedule, then a training planned that day and not done.
+     * not yet done training of that schedule (unless one of the schedule was done that day), then a training planned
+     * that day and not done.
      *
      * @param  list<array<string, mixed>>  $trainings
      * @param  list<array<string, mixed>>  $history
@@ -173,7 +273,8 @@ final class AutoLinker
                     return ['presetId' => $from];
                 }
             }
-            foreach ($program as $presetId) {
+            $doneFromProgram = array_filter($program, static fn (string $presetId): bool => isset($doneThatDay["preset-{$presetId}"], $done["preset-{$presetId}"]));
+            foreach ($doneFromProgram === [] ? $program : [] as $presetId) {
                 if (! isset($done["preset-{$presetId}"])) {
                     return ['presetId' => $presetId];
                 }

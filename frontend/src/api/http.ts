@@ -68,12 +68,14 @@ export function normalizePath(path: string): string {
   return pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
 }
 
-/** Network failures (backend down, DNS, offline) become an ApiError; aborts pass through untouched. */
+/** Network failures (backend down, DNS, offline, a time limit) become an ApiError; other aborts pass through untouched. */
 function guardNetwork(rawFetch: typeof fetch): typeof fetch {
   return async (input, init) => {
     try {
       return await rawFetch(input, init)
     } catch (error) {
+      const timedOut = error instanceof Error && error.name === 'TimeoutError'
+      if (timedOut) throw new ApiError('Network error: timeout', 0, 'De server is niet bereikbaar.')
       if (init?.signal?.aborted === true || (error instanceof DOMException && error.name === 'AbortError')) {
         throw error
       }

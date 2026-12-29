@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { formCurve, freshness, loadOf, muscleLoad } from '../condition'
+import { fitnessChange, formCurve, freshness, loadOf, muscleLoad } from '../condition'
 import { sessions, type Session } from '../sessions'
 import { addDays } from '../stats'
 import type { Activity, HistoryRecord } from '../types'
@@ -18,6 +18,12 @@ describe('sessions', () => {
       { sport: 'strength', km: 0, rpe: null },
       { sport: 'ride', km: 20, minutes: 50, rpe: 7, avgHr: 130 },
     ])
+  })
+
+  it('takes a distance that was filled in by hand', () => {
+    const activity = { id: 'garmin-1', updatedAt: 1, name: 'a', sport: 'Run', startedAt: NOW, distance: 4600, movingTime: 1500, elapsedTime: 1600 } satisfies Activity
+    const record = { id: 'r', updatedAt: 1, trainingId: null, name: 'r', startedAt: NOW, elapsed: 1700, planned: 1, completed: true, distance: 5000 } satisfies HistoryRecord
+    expect(sessions([record], [activity])).toMatchObject([{ km: 5, minutes: 25 }])
   })
 
   it('keeps the ride to the track apart from the run itself', () => {
@@ -54,6 +60,22 @@ describe('form', () => {
     expect(rested?.score).toBeGreaterThan(60)
     expect(heavy?.score).toBeLessThan(30)
     expect(heavy?.title).not.toBe(rested?.title)
+  })
+
+  it('calls the same training week after week stable, whatever the weekday', () => {
+    const twice = Array.from({ length: 80 }, (_, week) => [0, 3].map((day) => session({ day: addDays('2026-06-08', -7 * week + day) }))).flat()
+    for (let i = 0; i < 7; i += 1) {
+      const today = addDays('2026-06-08', i)
+      const past = twice.filter((item) => item.day <= today)
+      expect(Math.abs(fitnessChange(formCurve(past, today)) ?? 99)).toBeLessThanOrEqual(4)
+    }
+    expect(fitnessChange(formCurve([session()], '2026-06-10'))).toBeNull()
+  })
+
+  it('gives no advice in the first three weeks', () => {
+    const hard = session({ minutes: 60, rpe: 8 })
+    expect(freshness(formCurve([hard], '2026-06-10'))).toBeNull()
+    expect(freshness(formCurve([hard, session({ day: '2026-05-20' })], '2026-06-10'))).not.toBeNull()
   })
 
   it('counts a short night, and a long one a little', () => {

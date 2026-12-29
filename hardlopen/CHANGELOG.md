@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.3
+
+- Teksten over de agendakoppeling opgeschoond; de werking is gelijk.
+
 ## 0.14.2
 
 - **Routeplanner**: de melding bij 📍 noemt nu de oorzaak (geweigerd, te traag of niet beschikbaar) en wijst naar het adresveld met 🔎.
@@ -107,7 +111,7 @@
 
 ## 0.7.1
 
-- **Agendakoppeling automatisch inrichten**, net als in Aquatech: vul het
+- **Agendakoppeling automatisch inrichten**: vul het
   e-mailadres van de agenda in, log in met een Microsoft-code als beheerder,
   en de app maakt zelf de app-registratie, de machtiging en het geheim aan.
   Handmatig instellen kan nog onder *Handmatig instellen*.

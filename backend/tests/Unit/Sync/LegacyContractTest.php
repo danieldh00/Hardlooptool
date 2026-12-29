@@ -57,6 +57,11 @@ final class LegacyContractTest extends TestCase
             $expected['trainingId'] = null;
         }
 
+        // The old code put a note on one line; the new code keeps the line breaks the runner typed.
+        if ($collection === 'history' && is_array($expected) && is_string($input['note'] ?? null) && str_contains($input['note'], "\n")) {
+            $expected['note'] = trim($input['note']);
+        }
+
         $this->assertSame(self::canonical($expected), self::canonical($clean($input)));
     }
 

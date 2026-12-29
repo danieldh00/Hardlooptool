@@ -1,17 +1,17 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 
-import { fetchGarminDays, fetchGarminStatus, type GarminDays } from '@/api/garmin'
 import { minutesText as time } from '@/composables/useWeek'
 import ListRow from '@/components/ui/ListRow.vue'
 import { athleteSex } from '@/composables/useAthlete'
 import { currentDay } from '@/composables/useDay'
+import { useGarminDays } from '@/composables/useGarminDays'
 import { useOutside } from '@/composables/useOutside'
 import { allRuns, profile } from '@/domain/app-data'
 import { moodOf, moodText, outfitFor, skyOf } from '@/domain/athlete-mood'
-import { formCurve, freshness, muscleLoad, ZONES, type Zone } from '@/domain/condition'
+import { fitnessChange, formCurve, freshness, muscleLoad, ZONES, type Zone } from '@/domain/condition'
 import { goalProgress } from '@/domain/insight'
-import { average, buildSeries, latest } from '@/domain/garmin'
+import { average, buildSeries, latest, type DayPoint } from '@/domain/garmin'
 import { prediction } from '@/domain/progress'
 import { sessions, type LoggedSession } from '@/domain/sessions'
 import { SPORT_COLORS as COLORS, SPORT_NAMES as NAMES, type SportKind } from '@/domain/sport'
@@ -32,20 +32,14 @@ const today = currentDay
 const selected = ref(-1)
 const contexts = ref(0)
 
-const garmin = ref<GarminDays | null>(null)
-onMounted(async () => {
-  try {
-    const status = await fetchGarminStatus()
-    if (status.configured) garmin.value = await fetchGarminDays(addDays(today.value, -29), today.value)
-  } catch {
-    // Without a watch or a connection the dashboard shows what the trainings tell.
-  }
-})
+const garmin = useGarminDays(30)
 const watchData = computed(() => (garmin.value ? buildSeries(garmin.value) : null))
-const restingHr = computed(() => (watchData.value ? latest(watchData.value.restingHr) : null))
+/** An older measurement says nothing about today. */
+const recent = (points: DayPoint[]): number | null => latest(points.filter((point) => point.day >= addDays(today.value, -1)))
+const restingHr = computed(() => (watchData.value ? recent(watchData.value.restingHr) : null))
 const hrv = computed(() => {
   const points = watchData.value?.hrv
-  const now = points ? latest(points) : null
+  const now = points ? recent(points) : null
   const usual = points ? average(points) : null
   return now !== null && usual !== null ? { hrv: now, usualHrv: usual } : null
 })
@@ -133,17 +127,16 @@ const W = 340
 const H = 130
 const form = computed(() => {
   const days = curve.value
-  const first = days[0]
   const last = days[days.length - 1]
-  if (!first || !last || last.fitness < 4) return null
+  if (!last || last.fitness < 4) return null
   const high = Math.max(...days.map((day) => Math.max(day.fitness, day.fatigue))) * 1.05
   const path = (read: (index: number) => number): string => days.map((_, i) => `${i === 0 ? 'M' : 'L'}${((i / (days.length - 1)) * W).toFixed(1)} ${(H - (read(i) / high) * (H - 8)).toFixed(1)}`).join('')
-  const change = Math.round((last.fitness / Math.max(first.fitness, 1) - 1) * 100)
+  const change = fitnessChange(days)
   return {
     fitness: path((i) => days[i]?.fitness ?? 0),
     fatigue: path((i) => days[i]?.fatigue ?? 0),
     end: H - (last.fitness / high) * (H - 8),
-    title: first.fitness < 4 ? 'Conditie, 12 weken' : change > 4 ? `Je conditie is ${change}% hoger dan 12 weken terug` : change < -4 ? `Je conditie is ${-change}% lager dan 12 weken terug` : 'Je conditie is stabiel',
+    title: change === null ? 'Conditie, 12 weken' : change > 4 ? `Je conditie is ${change}% hoger dan 12 weken terug` : change < -4 ? `Je conditie is ${-change}% lager dan 12 weken terug` : 'Je conditie is stabiel',
   }
 })
 const fiveKm = computed(() => {
@@ -235,7 +228,7 @@ const hours = (value: number): string => `${Math.floor(Math.round(value * 60) / 
       </section>
 
       <section v-if="night">
-        <h2>{{ hours(night.deep + night.rem + night.light) }} uur geslapen</h2>
+        <h2>{{ hours(night.deep + night.rem + night.light) }} uur geslapen{{ night.day === today ? '' : ', gisteren' }}</h2>
         <div
           class="dash-night"
           aria-hidden="true"

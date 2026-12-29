@@ -42,9 +42,18 @@ const plan = computed(() => {
           </RouterLink>
         </div>
       </div>
-      <p v-else>
+      <p v-else-if="plan.finished === plan.count">
         Je hebt het hele schema gedaan.
       </p>
+      <template v-else>
+        <p>Er staat niets meer gepland, {{ plan.count - plan.finished }} gemist.</p>
+        <AppButton
+          size="small"
+          to="/plan"
+        >
+          Naar Plan
+        </AppButton>
+      </template>
     </template>
     <p
       v-else

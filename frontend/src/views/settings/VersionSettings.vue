@@ -77,7 +77,7 @@ async function update(): Promise<void> {
     return
   }
   if (!status.passwordSet) {
-    showToast('Stel eerst een beheerderswachtwoord in (Wachtwoord en API-toegang)')
+    showToast('Stel eerst een beheerderswachtwoord in (Beheer en API-toegang)')
     return
   }
   if (!(await ask({ title: 'App bijwerken?', text: 'De app herstart kort.', yes: 'Bijwerken' }))) return
@@ -149,6 +149,9 @@ async function update(): Promise<void> {
       </HintText>
       <HintText v-else-if="info.update.status === 'running'">
         Bezig met bijwerken… Het scherm kan even uitvallen terwijl de app herstart.
+      </HintText>
+      <HintText v-else-if="info.update.status === 'done' && info.updateAvailable && info.update.message?.startsWith('geen nieuwe images')">
+        Versie {{ info.latest?.version }} is er wel, maar kan nog niet geïnstalleerd worden. De app werkt vanzelf bij zodra dat kan.
       </HintText>
       <HintText v-else-if="info.update.status === 'done'">
         Klaar op {{ info.update.finishedAt ? stamp(info.update.finishedAt) : '' }} (was {{ info.update.fromVersion }}): {{ info.update.message }}

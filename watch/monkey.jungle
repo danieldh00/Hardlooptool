@@ -1,0 +1,4 @@
+project.manifest = manifest.xml
+project.typecheck = 3
+# build/generated holds the address of the server, written by build.sh.
+base.sourcePath = source;build/generated

@@ -1,0 +1,13 @@
+<strings>
+    <string id="AppName">Workout tracker</string>
+    <string id="Loading">Ophalen</string>
+    <string id="Sending">Klaarzetten</string>
+    <string id="PairTitle">Typ deze code</string>
+    <string id="PairWhere">in de app bij\nInstellingen, Garmin</string>
+    <string id="PairExpired">De code is verlopen.\nDruk op START voor een nieuwe.</string>
+    <string id="NoPhone">Geen verbinding met je telefoon.\nDruk op START.</string>
+    <string id="Failed">Ophalen lukte niet.\nDruk op START.</string>
+    <string id="Unreadable">Je horloge kan dit niet openen.\nDruk op START.</string>
+    <string id="Full">Het geheugen is vol. Verwijder oude trainingen of routes.</string>
+    <string id="Gone">Deze staat er niet meer.\nDruk op START.</string>
+</strings>
