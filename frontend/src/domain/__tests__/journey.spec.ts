@@ -21,7 +21,7 @@ describe('trips', () => {
     ]
     expect(trips(history, activities, ['walk', 'run'])).toEqual([
       { day: '2026-03-01', km: 5 },
-      { day: '2026-03-02', km: 8 },
+      { day: '2026-03-02', km: 7.9 },
       { day: '2026-03-05', km: 8 },
       { day: '2026-03-06', km: 3 },
     ])

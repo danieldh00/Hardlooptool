@@ -7,8 +7,10 @@ use App\Models\User;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cookie as CookieJar;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Cookie;
@@ -83,6 +85,49 @@ final class RememberMeTest extends TestCase
             ->assertUnauthorized();
     }
 
+    public function test_the_device_that_ends_the_others_stays_remembered(): void
+    {
+        config(['session.driver' => 'database']);
+        $user = User::factory()->create();
+        $old = $this->rememberCookie($this->signIn($user, remember: true));
+        $this->assertNotNull($old);
+        // As on a phone picked up later: only the cookie is left.
+        $this->startNewBrowserSession();
+        $this->withUnencryptedCookie($old->getName(), (string) $old->getValue());
+
+        $this->assertStaysRemembered($user, $old, $this->postJson('/api/account/sessions/end-others')->assertOk());
+    }
+
+    public function test_the_device_that_changes_the_password_stays_remembered(): void
+    {
+        Http::fake(['api.pwnedpasswords.com/*' => Http::response('')]);
+        $user = User::factory()->create();
+        $old = $this->rememberCookie($this->signIn($user, remember: true));
+        $this->assertNotNull($old);
+        CookieJar::flushQueuedCookies();
+        $this->withUnencryptedCookie($old->getName(), (string) $old->getValue());
+
+        $this->assertStaysRemembered($user, $old, $this->putJson('/api/auth/user/password', [
+            'current_password' => 'password',
+            'password' => 'een-lang-nieuw-wachtwoord',
+            'password_confirmation' => 'een-lang-nieuw-wachtwoord',
+        ])->assertOk());
+    }
+
+    public function test_a_device_without_a_valid_cookie_does_not_become_remembered(): void
+    {
+        config(['session.driver' => 'database']);
+        $user = User::factory()->create();
+        $cookie = $this->rememberCookie($this->signIn($user, remember: true));
+        $this->assertNotNull($cookie);
+        $user->forceFill(['remember_token' => Str::random(60)])->save();
+
+        CookieJar::flushQueuedCookies();
+        $this->app['auth']->forgetGuards();
+        $this->withUnencryptedCookie($cookie->getName(), (string) $cookie->getValue());
+        $this->assertNull($this->rememberCookie($this->postJson('/api/account/sessions/end-others')->assertOk()));
+    }
+
     public function test_ending_other_sessions_keeps_the_own_session_and_those_of_others(): void
     {
         config(['session.driver' => 'database']);
@@ -148,6 +193,21 @@ final class RememberMeTest extends TestCase
         $this->postJson('/api/account/sessions/end-others')->assertUnauthorized();
     }
 
+    /** @param  TestResponse<Response>  $response */
+    private function assertStaysRemembered(User $user, Cookie $old, TestResponse $response): void
+    {
+        $new = $this->rememberCookie($response);
+        $this->assertNotNull($new);
+        $this->assertEqualsWithDelta(90, ($new->getExpiresTime() - time()) / 86400, 0.1);
+        $this->assertTrue($new->isHttpOnly());
+        $this->assertSame('strict', $new->getSameSite());
+
+        $this->startNewBrowserSession();
+        $this->withUnencryptedCookie($new->getName(), (string) $new->getValue())->getJson('/api/me')->assertOk()->assertJsonPath('id', $user->id);
+        $this->startNewBrowserSession();
+        $this->withUnencryptedCookie($old->getName(), (string) $old->getValue())->getJson('/api/me')->assertUnauthorized();
+    }
+
     /** @return TestResponse<Response> */
     private function signIn(User $user, bool $remember): TestResponse
     {
@@ -181,6 +241,8 @@ final class RememberMeTest extends TestCase
         if (config('session.driver') === 'database') {
             DB::table('sessions')->delete();
         }
+        // The application lives on between two requests of a test, and with it the cookies queued by the previous one.
+        CookieJar::flushQueuedCookies();
         $this->flushSession();
         $this->app['auth']->forgetGuards();
     }

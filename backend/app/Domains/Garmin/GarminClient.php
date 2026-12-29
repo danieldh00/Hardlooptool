@@ -37,21 +37,21 @@ final class GarminClient
     /** The bytes of a file; null when Garmin has none. */
     public function download(string $path): ?string
     {
-        return $this->fetch($path, [], '*/*')?->body();
+        return $this->fetch($path, [], '*/*', isFile: true)?->body();
     }
 
     /**
-     * A 401 gets one retry with a fresh token.
+     * A 401 gets one retry with a fresh token. A 403 on one file says nothing about the key.
      *
      * @param  array<string, scalar>  $query
      */
-    private function fetch(string $path, array $query, string $accept = 'application/json'): ?Response
+    private function fetch(string $path, array $query, string $accept = 'application/json', bool $isFile = false): ?Response
     {
         $response = $this->request($path, $query, $this->token(), $accept);
         if ($response->status() === 401) {
             $response = $this->request($path, $query, $this->token(fresh: true), $accept);
         }
-        if ($response->status() === 401 || $response->status() === 403) {
+        if ($response->status() === 401 || ($response->status() === 403 && ! $isFile)) {
             throw new GarminException('Garmin weigert de sleutel: maak in Garmin Connect een nieuwe aan.', 409, 'key_rejected');
         }
         if ($response->status() === 429) {
@@ -87,6 +87,33 @@ final class GarminClient
         if (! $fresh && is_string($token) && is_numeric($expiresAt) && (int) $expiresAt - 300 > time()) {
             return $token;
         }
+        $new = $this->requestToken($apiKey);
+        $this->store->put(self::TOKEN_STORE, $new);
+
+        return $new['token'];
+    }
+
+    /**
+     * Tries a key before it is saved. Only a refusal by Garmin throws: when Garmin is away, the key can still be right.
+     *
+     * @throws GarminException
+     */
+    public function tryKey(string $apiKey): void
+    {
+        try {
+            $this->requestToken($apiKey);
+        } catch (GarminException $e) {
+            if ($e->errorCode === 'key_rejected') {
+                throw $e;
+            }
+        }
+    }
+
+    /**
+     * @return array{token: string, expiresAt: int}
+     */
+    private function requestToken(string $apiKey): array
+    {
         // Garmin answers with the bare token as text/plain and refuses a request that only accepts JSON (406).
         $response = $this->send(fn () => Http::timeout(20)->withHeaders(['Authorization' => 'ApiKey '.$apiKey])->accept('*/*')->send('POST', self::BASE.self::TOKEN_PATH));
         if ($response->status() === 401 || $response->status() === 403) {
@@ -100,9 +127,8 @@ final class GarminClient
         if ($expiresAt === null) {
             throw new GarminException('Garmin gaf een onverwacht antwoord op de tokenaanvraag.', 424, 'garmin_error');
         }
-        $this->store->put(self::TOKEN_STORE, ['token' => $access, 'expiresAt' => $expiresAt]);
 
-        return $access;
+        return ['token' => $access, 'expiresAt' => $expiresAt];
     }
 
     /** The end time (epoch seconds) inside a JWT; null when the text is not a JWT with an end time. */

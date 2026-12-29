@@ -222,6 +222,11 @@ if run 0006-gezondheid.sh; then fail "unreadable time must fail"; fi
 grep -q 'onleesbaar' "$WORK/out" || fail "unreadable reason"; [ "$(lastping)" = https://ping.example/check/fail ] || fail "unreadable fail ping"
 rm "$FAKE_STATE/snap_time"; pass "unreadable snapshot time is reported and pings /fail"
 
+mv "$FAKE_STATE/snap" "$FAKE_STATE/snap.bak"
+if run 0006-gezondheid.sh; then fail "no backup at all must fail"; fi
+grep -q 'geen back-up gevonden' "$WORK/out" || fail "no backup reason"; [ "$(lastping)" = https://ping.example/check/fail ] || fail "no backup fail ping"
+mv "$FAKE_STATE/snap.bak" "$FAKE_STATE/snap"; pass "no backup at all is reported and pings /fail"
+
 touch "$FAKE_STATE/restic_down"
 if run 0006-gezondheid.sh; then fail "unreachable repo must fail"; fi
 grep -q 'niet bereikbaar' "$WORK/out" || fail "clear reason"; ! grep -q 'geen back-up gevonden' "$WORK/out" || fail "no false reason"

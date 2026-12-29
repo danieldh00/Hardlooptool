@@ -37,7 +37,7 @@ function finish(answer: string | null): void {
       <h3>{{ prompt?.title }}</h3>
       <FormField
         v-model="password"
-        label="Wachtwoord"
+        label="Beheerderswachtwoord"
         type="password"
         name="password"
         autocomplete="current-password"

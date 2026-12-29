@@ -154,7 +154,7 @@ describe('GoalCard, LoadLine, WeekOverview, WatchLink', () => {
 
   it('shows streak, pain advice and the load ratio with enough history', () => {
     const day = (offset: number): number => Date.parse(`${Stats.addDays(isoDay(), offset)}T10:00:00Z`)
-    for (const offset of [-1, -8, -15, -22, -29]) {
+    for (const offset of [0, -7, -14, -21, -28]) {
       Store.history.put({ name: 'Loopje', startedAt: day(offset), elapsed: 1800, planned: 1800, completed: true, trainingId: null, rpe: 6, painArea: 'knie', painLevel: 3, stepLog: null })
     }
     const overview = mount(WeekOverview, options())

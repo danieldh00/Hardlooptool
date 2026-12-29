@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { forgetUser, refreshSession, resetSessionForTests, resyncSession, safeRedirect, session, signOut } from '../session'
+import { forgetUser, patchUser, refreshSession, resetSessionForTests, restoreUser, resyncSession, safeRedirect, session, signOut } from '../session'
 import { createApiClient } from '../api/http'
 import { fakeApi, owner, routeFetcher } from './fake-api'
 
@@ -42,6 +42,51 @@ describe('session', () => {
     await refreshSession(fakeApi({ 'GET /api/me': [200, owner] }))
     await expect(signOut(fakeApi({ 'POST /api/auth/logout': [500, {}] }))).rejects.toThrow()
     expect(session.user).toEqual(owner)
+  })
+})
+
+describe('who was signed in last', () => {
+  beforeEach(() => {
+    resetSessionForTests()
+  })
+  const kept = () => localStorage.getItem('hl:me')
+
+  it('is known at the next start, before the server answers', async () => {
+    await refreshSession(fakeApi({ 'GET /api/me': [200, owner] }))
+    patchUser({ weightKg: 70 })
+    const stored = kept() ?? ''
+    resetSessionForTests()
+    localStorage.setItem('hl:me', stored)
+    restoreUser()
+    expect(session.user).toEqual({ ...owner, weightKg: 70 })
+    expect(session.loaded).toBe(false)
+    await expect(refreshSession(fakeApi({ 'GET /api/me': [502, {}] }))).rejects.toThrow()
+    expect(session.user?.weightKg).toBe(70)
+  })
+
+  it('is forgotten after a 401, a sign-out and an expired session', async () => {
+    for (const end of [
+      () => refreshSession(fakeApi({ 'GET /api/me': [401, {}] })),
+      () => signOut(fakeApi({ 'POST /api/auth/logout': [204] })),
+      async () => {
+        await Promise.resolve()
+        forgetUser()
+      },
+    ]) {
+      await refreshSession(fakeApi({ 'GET /api/me': [200, owner] }))
+      expect(kept()).not.toBeNull()
+      await end()
+      expect(kept()).toBeNull()
+      expect(session.user).toBeNull()
+    }
+  })
+
+  it('ignores something unreadable', () => {
+    for (const text of ['{', '{"id":1}']) {
+      localStorage.setItem('hl:me', text)
+      restoreUser()
+      expect(session.user).toBeNull()
+    }
   })
 })
 

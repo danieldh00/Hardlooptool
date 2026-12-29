@@ -73,6 +73,8 @@ export interface PlanSegment {
   step: PlanStep
   start: number
   end: number
+  /** Seconds in between that the clock of the app stood still. */
+  paused?: number
 }
 
 export interface AnalysedSegment extends SegmentStats {
@@ -157,9 +159,9 @@ export function bestEfforts(s: Streams | null, distances: number[] = EFFORT_DIST
   return out
 }
 
-/** Statistics of the part between `start` and `end` (s since start). */
-export function segmentStats(s: Streams | null, start: number, end: number): SegmentStats {
-  const duration = Math.max(0, end - start)
+/** Statistics of the part between `start` and `end` (s since start); `paused` seconds of it do not count as time. */
+export function segmentStats(s: Streams | null, start: number, end: number, paused = 0): SegmentStats {
+  const duration = Math.max(0, end - start - paused)
   const distance = s ? Math.max(0, distanceAt(s, end) - distanceAt(s, start)) : null
   const out: SegmentStats = { start: round(start), end: round(end), duration: round(duration), distance: round(distance), pace: null, avgHr: null, maxHr: null, hrStart: null, hrEnd: null }
   if (distance !== null && distance > 20 && duration > 0) out.pace = round((duration / distance) * 1000)
@@ -238,6 +240,17 @@ export function wallRangeForStep(log: { marks?: StepLog['marks']; steps?: { dura
   return first === null || last === null ? null : [first, last]
 }
 
+/** Milliseconds between two moments of the wall clock in which the app was paused. */
+function pausedBetween(marks: StepLog['marks'], from: number, to: number): number {
+  return marks.reduce((sum, [wall, , running], k) => {
+    const next = marks[k + 1]
+    return running || !next ? sum : sum + Math.max(0, Math.min(next[0], to) - Math.max(wall, from))
+  }, 0)
+}
+
+/** Laps of exactly a kilometre (the last one shorter) are the automatic ones of the watch, not the steps of a training. */
+export const isAutoLaps = (laps: Pick<Lap, 'distance'>[]): boolean => laps.slice(0, -1).every((lap) => Math.abs(lap.distance - 1000) <= 20)
+
 const SNAP_WINDOW = 20
 const SNAP_SPAN = 8
 /**
@@ -278,7 +291,9 @@ export function planSegments({ steps = [], streams = null, laps = null, stepLog 
   if (!plan.length) return { source: null, segments: [] }
   const endT = streams ? (streams.t[streams.t.length - 1] ?? 0) : Infinity
 
-  if (Array.isArray(laps) && laps.length === plan.length && laps.every((lap) => isNum(lap.start) && isNum(lap.end))) {
+  const kilometreSteps = plan.slice(0, -1).every((step) => Math.abs((step.distance ?? 0) - 1000) <= 20)
+  const watchLaps = Array.isArray(laps) && (laps.length < 2 || kilometreSteps || !isAutoLaps(laps))
+  if (watchLaps && laps.length === plan.length && laps.every((lap) => isNum(lap.start) && isNum(lap.end))) {
     return { source: 'laps', segments: plan.map((step, i) => ({ step, start: laps[i]?.start ?? 0, end: laps[i]?.end ?? 0 })) }
   }
 
@@ -289,7 +304,10 @@ export function planSegments({ steps = [], streams = null, laps = null, stepLog 
       if (!range) return
       const start = (range[0] - activityStart) / 1000
       const end = (range[1] - activityStart) / 1000
-      if (end > 0 && start < endT) segments.push({ step, start: Math.max(0, start), end: Math.min(endT, end) })
+      if (end <= 0 || start >= endT) return
+      const segment: PlanSegment = { step, start: Math.max(0, start), end: Math.min(endT, end) }
+      const paused = pausedBetween(stepLog.marks, activityStart + segment.start * 1000, activityStart + segment.end * 1000) / 1000
+      segments.push(paused > 0 ? { ...segment, paused } : segment)
     })
     if (segments.length) return { source: 'app', segments }
   }
@@ -365,8 +383,8 @@ export interface Analysis {
 /** Full analysis of a run. `targetFor(step)` gives the target pace { slow, fast } of a step, or null. */
 export function analyse({ steps = [], streams = null, laps = null, stepLog = null, activityStart = null, targetFor = () => null }: AnalyseInput = {}): Analysis {
   const { source, segments: raw } = planSegments({ steps, streams, laps, stepLog, activityStart })
-  const segments: AnalysedSegment[] = raw.map(({ step, start, end }) => {
-    const stats = segmentStats(streams, start, end)
+  const segments: AnalysedSegment[] = raw.map(({ step, start, end, paused }) => {
+    const stats = segmentStats(streams, start, end, paused)
     let target: PaceTarget | null = null
     if (EFFORT_KINDS.has(step.kind)) {
       target = targetFor(step)

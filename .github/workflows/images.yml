@@ -161,8 +161,16 @@ jobs:
 
       - name: Smoke test the pushed digests
         run: |
-          docker pull --quiet "$APP_IMAGE@${{ steps.push-app.outputs.digest }}"
-          docker pull --quiet "$WEB_IMAGE@${{ steps.push-web.outputs.digest }}"
+          # A digest that was just pushed is sometimes unknown to the registry for a moment ("manifest unknown").
+          pull() {
+            for attempt in 1 2 3 4 5; do
+              docker pull --quiet "$1" && return 0
+              [ "$attempt" = 5 ] || sleep 10
+            done
+            return 1
+          }
+          pull "$APP_IMAGE@${{ steps.push-app.outputs.digest }}"
+          pull "$WEB_IMAGE@${{ steps.push-web.outputs.digest }}"
           ops/smoke-test.sh "$APP_IMAGE@${{ steps.push-app.outputs.digest }}" "$WEB_IMAGE@${{ steps.push-web.outputs.digest }}"
       - name: Trivy scan of the pushed app digest
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0

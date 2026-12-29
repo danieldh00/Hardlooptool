@@ -2,11 +2,16 @@ import { z } from 'zod/mini'
 
 import { api, type ApiClient } from './http'
 
+/** The last failure of a connection; null once fetching worked again. */
+export const lastErrorSchema = z.nullish(z.object({ at: z.number(), message: z.string() }))
+
 /** Garmin link (`/api/garmin/*`): status of the personal API key. The key itself never comes back. */
 export const garminStatusSchema = z.object({
   configured: z.boolean(),
   expiresOn: z.nullable(z.string()),
   daysLeft: z.nullable(z.number()),
+  lastSync: z.nullish(z.number()),
+  lastError: lastErrorSchema,
 })
 
 export type GarminStatus = z.infer<typeof garminStatusSchema>

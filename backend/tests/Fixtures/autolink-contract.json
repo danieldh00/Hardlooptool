@@ -624,7 +624,7 @@
         {
           "id": "strava-1",
           "updatedAt": 1,
-          "startedAt": 1796878800000,
+          "startedAt": 1796803200000,
           "movingTime": 1500,
           "elapsedTime": 1600,
           "distance": 5000.4,
@@ -657,7 +657,7 @@
         "id": "auto-strava-1",
         "trainingId": "preset-c25k-w1-t1",
         "name": "Week 1 – Training 1",
-        "startedAt": 1796878800000,
+        "startedAt": 1796803200000,
         "elapsed": 1500,
         "planned": 2040,
         "completed": true,
@@ -722,7 +722,7 @@
           "startedAt": 1796889600000,
           "movingTime": 0,
           "elapsedTime": 90000,
-          "distance": 99,
+          "distance": 0,
           "avgHr": 55,
           "source": "strava"
         }

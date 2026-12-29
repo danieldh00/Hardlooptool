@@ -40,12 +40,12 @@ import { askPassword } from './settings/passwordPrompt'
 /** "API-toegang" (#/settings/api): password, tokens for the dashboard (admin API) and the audit log. */
 const SCOPE_LABEL: Record<string, string> = { read: 'Lezen', write: 'Lezen en schrijven' }
 const ACTION_LABEL: Record<string, string> = {
-  password_set: 'Wachtwoord ingesteld',
-  password_changed: 'Wachtwoord gewijzigd',
-  password_reset: 'Wachtwoord gereset met toegangscode',
+  password_set: 'Beheerderswachtwoord ingesteld',
+  password_changed: 'Beheerderswachtwoord gewijzigd',
+  password_reset: 'Beheerderswachtwoord gereset',
   login: 'Ingelogd',
   login_rejected: 'Inloggen mislukt',
-  password_rejected: 'Onjuist wachtwoord of toegangscode',
+  password_rejected: 'Onjuist wachtwoord',
   unlocked: 'Beheer ontgrendeld',
   token_created: 'Token aangemaakt',
   token_rotated: 'Token geroteerd',
@@ -111,14 +111,14 @@ const onSetup = (accessCode: string, newPassword: string, repeat: string): Promi
     ? undefined
     : act(async () => {
         await setPassword({ accessCode, newPassword })
-        showToast('Wachtwoord ingesteld: je kunt er voortaan mee inloggen')
+        showToast('Beheerderswachtwoord ingesteld')
       })
 
 const onReset = async (accessCode: string, newPassword: string, repeat: string): Promise<void> => {
-  if (mismatch(newPassword, repeat) || !(await ask({ title: 'Wachtwoord resetten?', text: 'Alle API-tokens worden ingetrokken.', yes: 'Resetten', danger: true }))) return
+  if (mismatch(newPassword, repeat) || !(await ask({ title: 'Beheerderswachtwoord resetten?', text: 'Alle API-tokens worden ingetrokken.', yes: 'Resetten', danger: true }))) return
   await act(async () => {
     const result = await resetPassword({ accessCode, newPassword })
-    showToast(`Wachtwoord gereset, ${String(result.revoked ?? 0)} token(s) ingetrokken`)
+    showToast(`Beheerderswachtwoord gereset, ${String(result.revoked ?? 0)} token(s) ingetrokken`)
   })
 }
 
@@ -127,7 +127,7 @@ const onChange = (password: string, newPassword: string, repeat: string): Promis
     ? undefined
     : act(async () => {
         await changePassword({ password, newPassword })
-        showToast('Wachtwoord gewijzigd')
+        showToast('Beheerderswachtwoord gewijzigd')
       })
 
 const onUnlock = (password: string): Promise<void> =>
@@ -190,7 +190,7 @@ async function copyToken(): Promise<void> {
     </HintText>
     <template v-else-if="state === 'login'">
       <p class="muted">
-        Log eerst in met de toegangscode.
+        Log eerst in.
       </p>
       <ActionRow>
         <AppButton

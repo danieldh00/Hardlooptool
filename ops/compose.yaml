@@ -130,6 +130,8 @@ services:
   queue:
     <<: *laravel
     command: ['queue']
+    # Jobs may take up to 85 seconds; killed halfway they end up in failed_jobs and the health check stays red.
+    stop_grace_period: 95s
     # Only the queue worker sends mail, so only it gets the Graph secret.
     secrets: [app_key, db_app_password, graph_client_secret]
     # Replaces x-laravel's environment: keep in sync with it.

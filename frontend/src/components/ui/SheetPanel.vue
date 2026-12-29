@@ -2,25 +2,35 @@
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { onBeforeUnmount, watch } from 'vue'
 
-/** Bottom sheet for filters, choices and confirmations. Closes on the backdrop, the close button and Escape. */
+import { closeOnBack } from '@/composables/backCloses'
+
+/** Bottom sheet for filters, choices and confirmations. Closes on the backdrop, the close button, Escape and the back button. */
 const props = defineProps<{ open: boolean; title: string }>()
 const emit = defineEmits<{ close: [] }>()
 
 function onKey(event: KeyboardEvent): void {
   if (event.key === 'Escape') emit('close')
 }
+let release: (() => void) | null = null
+function letGo(): void {
+  document.removeEventListener('keydown', onKey)
+  release?.()
+  release = null
+}
 
 watch(
   () => props.open,
   (open) => {
-    if (open) document.addEventListener('keydown', onKey)
-    else document.removeEventListener('keydown', onKey)
+    letGo()
+    if (!open) return
+    document.addEventListener('keydown', onKey)
+    release = closeOnBack(() => {
+      emit('close')
+    })
   },
   { immediate: true },
 )
-onBeforeUnmount(() => {
-  document.removeEventListener('keydown', onKey)
-})
+onBeforeUnmount(letGo)
 </script>
 
 <template>

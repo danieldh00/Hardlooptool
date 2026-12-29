@@ -12,10 +12,11 @@ import {
   saveAgendaConfig,
   startAgendaSetup,
   syncAgenda,
+  type AgendaPoll,
   type AgendaSetup,
   type AgendaStatus,
 } from '@/api/agenda'
-import { messageOf } from '@/api/errors'
+import { ApiError, messageOf } from '@/api/errors'
 import ActionRow from '@/components/ui/ActionRow.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppCard from '@/components/ui/AppCard.vue'
@@ -88,10 +89,10 @@ async function sync(): Promise<void> {
 async function disconnect(): Promise<void> {
   if (!(await ask({ title: 'Agenda ontkoppelen?', text: 'Toekomstige trainingsafspraken gaan uit de agenda.', yes: 'Ontkoppelen', danger: true }))) return
   try {
-    await disconnectAgenda()
-    showToast('Agenda ontkoppeld')
-  } catch {
-    showToast('Ontkoppelen lukte niet')
+    const { left = 0 } = await disconnectAgenda()
+    showToast(left === 0 ? 'Agenda ontkoppeld' : `Ontkoppeld, maar ${left === 1 ? '1 afspraak staat' : `${String(left)} afspraken staan`} nog in de agenda`)
+  } catch (error) {
+    showToast(messageOf(error, 'Ontkoppelen lukte niet'))
   }
   await loadStatus()
 }
@@ -109,6 +110,22 @@ async function saveManual(): Promise<void> {
   }
 }
 
+/** One check of the sign-in; null when the request got lost (on a phone you switch to another app to sign in). */
+async function pollOnce(id: string): Promise<AgendaPoll | null> {
+  try {
+    return await pollAgendaSetup(id)
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 0) return null
+    throw error
+  }
+}
+
+function setupDone(organization?: string | null): void {
+  showToast(`Agenda gekoppeld${organization ? ` (${organization})` : ''}`)
+  setup.value = null
+  setupMessage.value = ''
+}
+
 /** Log in with a Microsoft code; the server then creates the app registration, the secret and the permission. */
 async function startSetup(): Promise<void> {
   busy.value = true
@@ -120,20 +137,28 @@ async function startSetup(): Promise<void> {
     setup.value = started
     setupMessage.value = 'Wachten op je inlog bij Microsoft…'
     const deadline = Date.now() + started.expiresIn * 1000
+    let missed = false
     while (Date.now() < deadline) {
       await new Promise((resolve) => setTimeout(resolve, started.interval * 1000))
       if (!alive) {
         await cancelAgendaSetup(id).catch(() => undefined)
         return
       }
-      const result = await pollAgendaSetup(id)
-      if (result.status === 'pending') continue
+      const result = await pollOnce(id)
+      if (result === null) missed = true
+      if (result === null || result.status === 'pending') continue
       if (result.status === 'done') {
-        showToast(`Agenda gekoppeld${result.organization ? ` (${result.organization})` : ''}`)
-        setup.value = null
-        setupMessage.value = ''
+        setupDone(result.organization)
         await loadStatus()
         return
+      }
+      // The answer that got lost may have been the good one: then the calendar is linked and the code is used up.
+      if (result.status === 'expired' && missed) {
+        await loadStatus()
+        if (status.value?.configured) {
+          setupDone()
+          return
+        }
       }
       throw new Error(result.message ?? 'De inlog is niet gelukt.')
     }

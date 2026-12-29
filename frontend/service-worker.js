@@ -5,8 +5,6 @@
  */
 const FILES = __FILES__
 const CACHE = 'app-__VERSION__'
-/** With one bar of signal a request can hang for a minute; the app on the phone is then the better answer. */
-const PATIENCE = 4000
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -21,18 +19,31 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((names) => Promise.all(names.filter((name) => name !== CACHE).map((name) => caches.delete(name))))
+      .then((names) => Promise.all(names.filter((name) => name.startsWith('app-') && name !== CACHE).map((name) => caches.delete(name))))
       .then(() => self.clients.claim()),
   )
 })
 
-/** The page comes from the server whenever that answers, so an update is never held back. */
-async function page(request) {
+/**
+ * The page on the phone goes first: all its files are here too, so it opens at once, whatever the signal. A new version comes in
+ * as a new worker with its own files, and the app then reloads by itself (useFreshBuild.ts).
+ */
+async function page(event) {
   const own = await caches.match('/', { cacheName: CACHE })
-  if (!own) return fetch(request)
-  const answer = fetch(request).catch(() => null)
-  const first = await Promise.race([answer, new Promise((resolve) => setTimeout(resolve, PATIENCE, null))])
-  return first && first.status < 500 ? first : own
+  if (!own) return fetch(event.request)
+  event.waitUntil(renew(event.request, own.clone()).catch(() => undefined))
+  return own
+}
+
+const filesOf = (html) => (html.match(/\/assets\/[\w.-]+/g) ?? []).sort().join()
+
+/** Same files but another page (its headers, or a picture inside it): kept for the next start. */
+async function renew(request, own) {
+  const fresh = await fetch(request)
+  if (fresh.status !== 200) return
+  const copy = fresh.clone()
+  if (filesOf(await fresh.text()) !== filesOf(await own.text())) return
+  await (await caches.open(CACHE)).put('/', copy)
 }
 
 /** Files with a hash in their name never change: once here, they stay good. */
@@ -51,7 +62,7 @@ self.addEventListener('fetch', (event) => {
   const { request } = event
   const url = new URL(request.url)
   if (request.method !== 'GET' || url.origin !== self.location.origin) return
-  if (request.mode === 'navigate' && url.pathname === '/') event.respondWith(page(request))
+  if (request.mode === 'navigate' && url.pathname === '/') event.respondWith(page(event))
   else if (url.pathname.startsWith('/assets/')) event.respondWith(asset(request))
 })
 

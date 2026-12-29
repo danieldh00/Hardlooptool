@@ -26,6 +26,7 @@ import { formatDuration, totalDuration } from '@/domain/workout'
 import { keepOnDevice, keeping, kept, keptId } from '@/views/route/kept'
 import KeptRoutes from '@/views/route/KeptRoutes.vue'
 import RouteMap from '@/views/route/RouteMap.vue'
+import SendToWatch from '@/views/route/SendToWatch.vue'
 import SessionLegs from '@/views/route/SessionLegs.vue'
 import { sessionParts, sessionPins } from '@/views/route/session-lines'
 import WarmMap from '@/views/route/WarmMap.vue'
@@ -112,6 +113,8 @@ const mapHeight = computed(() =>
 )
 const km1 = (meters: number): string => String(Math.round(meters / 100) / 10).replace('.', ',')
 const pct = (value: number): string => `${String(Math.round(value * 100))}%`
+/** What the watch shows in its list. */
+const routeName = computed(() => (session.value && state.session ? state.session.name : `Rondje ${km1(route.value?.stats.distance ?? 0)} km`))
 const session = computed<SessionPlan.SessionRoute | null>(() => (route.value && 'legs' in route.value ? (route.value as SessionPlan.SessionRoute) : null))
 const saved = computed(() => session.value !== null && state.session !== null && Store.sessionRoutes()[state.session.ref]?.savedAt === savedAt.value)
 const savedAt = ref(0)
@@ -678,7 +681,7 @@ async function downloadGpx(share: boolean): Promise<void> {
           v-if="session"
           variant="primary"
           class="wide-btn"
-          :disabled="saved"
+          :disabled="saved || keeping.id !== ''"
           @click="keep"
         >
           {{ saved ? 'Bewaard bij je training' : 'Bewaar bij je training' }}
@@ -694,6 +697,12 @@ async function downloadGpx(share: boolean): Promise<void> {
         <HintText role="status">
           {{ keeping.id ? `Kaart bewaren, ${String(keeping.done)} van ${String(keeping.total)}` : 'Een bewaarde route opent ook zonder internet, met de kaart erbij.' }}
         </HintText>
+        <SendToWatch
+          v-if="route"
+          class="wide-btn"
+          :name="routeName"
+          :points="route.points"
+        />
         <div class="step-main">
           <AppButton @click="downloadGpx(false)">
             <AppIcon name="download" /> GPX

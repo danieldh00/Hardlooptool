@@ -1,20 +1,22 @@
 <script setup lang="ts">
+import { RouterLink } from 'vue-router'
+
 import AppIcon from '@/components/ui/AppIcon.vue'
 import ActionRow from '@/components/ui/ActionRow.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import HintText from '@/components/ui/HintText.vue'
 import SubHeading from '@/components/ui/SubHeading.vue'
 
-/** Settings > "Wachtwoord en API-toegang": links to the two management screens. */
+/** Settings > "Beheer en API-toegang": the admin password and the API screens. The own password is under "Jouw account". */
 </script>
 
 <template>
   <HintText>
-    Stel je eigen wachtwoord in: daarmee log je in op elk toestel (naast de toegangscode) en beheer je de API-toegang.
+    Het beheerderswachtwoord beschermt de API-toegang en het bijwerken van de server. Inloggen doe je met het wachtwoord van je account; dat wijzig je bij <RouterLink to="/settings/inloggen">Jouw account</RouterLink>.
   </HintText>
   <ActionRow>
     <AppButton to="/settings/api">
-      <AppIcon name="lock" /> Wachtwoord instellen of wijzigen
+      <AppIcon name="lock" /> Beheerderswachtwoord
     </AppButton>
   </ActionRow>
   <SubHeading>Koppelingen / API-toegang</SubHeading>

@@ -94,6 +94,9 @@ h3 { font-family: var(--font-display); font-stretch: var(--narrow); font-weight:
 main { max-width: 640px; margin: 0 auto; padding: 0 var(--page-pad); }
 
 .status { background: #78350f; color: #fef3c7; padding: 8px 16px; font-size: .9rem; text-align: center; }
+.status.over { position: fixed; inset: 0 0 auto; z-index: 6; padding-top: calc(8px + env(safe-area-inset-top)); }
+/* The bar lies over the scene, so nothing below moves; what is written at the top of the scene makes room. */
+.status.over:not([hidden]) ~ main { --bar: 36px; }
 .status a { color: #fde68a; }
 
 .tabs {
@@ -110,7 +113,7 @@ main { max-width: 640px; margin: 0 auto; padding: 0 var(--page-pad); }
 .tab-icons { position: absolute; }
 .tabs svg { width: 30px; height: 30px; fill: currentColor; }
 
-.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom) + 12px); background: var(--text); color: var(--bg); padding: 11px 16px; border-radius: var(--radius); font-weight: 500; z-index: 10; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom) + 12px); background: var(--text); color: var(--bg); padding: 11px 16px; border-radius: var(--radius); font-weight: 500; z-index: 70; }
 
 .card { display: block; padding: 22px 0; border-top: 1px solid var(--line); color: var(--text); text-decoration: none; }
 .resume { margin-top: 16px; }
@@ -259,6 +262,7 @@ body.running { padding-bottom: env(safe-area-inset-bottom); }
 .login { margin-top: 24px; display: flex; flex-direction: column; gap: 12px; }
 .login h2 { margin: 0; }
 .error { color: var(--danger); margin: 0; }
+.time-read { margin: -9px 0 16px; }
 
 /* Schema (meerweekse opbouw) */
 .prestart-notes { text-align: left; color: var(--muted); margin: 14px 0 0; }
@@ -287,7 +291,7 @@ body.running { padding-bottom: env(safe-area-inset-bottom); }
 .log-form textarea { width: 100%; font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px; resize: vertical; }
 .log-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .pain-chip { color: var(--heart); }
-.log-note { color: var(--muted); font-style: italic; margin-top: 2px; }
+.log-note { color: var(--muted); font-style: italic; margin-top: 2px; white-space: pre-line; }
 
 /* Weekoverzicht */
 .weeks h3 { margin: 0; }
@@ -387,7 +391,7 @@ a.icon { display: inline-flex; align-items: center; justify-content: center; tex
 .v-slow .an-verdict, .v-slow td:nth-child(3) { color: #f87171; }
 .v-fast .an-verdict, .v-fast td:nth-child(3) { color: #fbbf24; }
 .an-tip { font-size: .9rem; }
-.an-felt { margin: 0 0 10px; overflow-wrap: anywhere; }
+.an-felt { margin: 0 0 10px; overflow-wrap: anywhere; white-space: pre-line; }
 .an-warn { color: var(--straw); }
 .an-good { color: var(--accent); }
 .health-pick { cursor: pointer; }

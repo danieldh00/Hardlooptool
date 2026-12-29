@@ -14,10 +14,12 @@ staat in een servertaak.
 
 | Situatie | Actie |
 |---|---|
-| Account vermoedelijk overgenomen | `dc exec app php artisan auth:revoke-sessions`, wachtwoord wijzigen, `audit_log` nalopen |
-| Apparaat met "Ingelogd blijven" kwijt | alle sessies beëindigen met `dc exec app php artisan auth:revoke-sessions`; bij twijfel ook wachtwoord wijzigen (ADR 0004) |
+| Account vermoedelijk overgenomen | `dc exec app php artisan auth:revoke-sessions <adres>`, wachtwoord wijzigen bij Meer > Jouw account, `audit_log` nalopen |
+| Apparaat met "Ingelogd blijven" kwijt | op een ander toestel Meer > Jouw account > Overal elders uitloggen, of op de server `dc exec app php artisan auth:revoke-sessions <adres>`; bij twijfel ook wachtwoord wijzigen (ADR 0004) |
+| Wachtwoord vergeten | `dc exec queue php artisan auth:reset-password <adres>` vraagt een nieuw wachtwoord en logt het account overal uit; `queue`, omdat die container mag controleren of het wachtwoord gelekt is |
+| Account met een verkeerd adres | `dc exec app php artisan auth:delete-user <adres>`; de gedeelde trainingen blijven staan, een account met eigen trainingen van de Apple Watch wordt geweigerd |
 | Geheim gelekt | zie `docs/beveiliging/SLEUTELBELEID.md` (kolom "Bij lek") |
-| Update maakt de site kapot | servertaak 0002 rolt zelf terug; anders `images.prev.env` → `images.env` en 0002 `--force` |
+| Update maakt de site kapot | servertaak 0002 rolt zelf terug als de start mislukt. Start de nieuwe versie wel maar werkt hij niet goed: `sudo /opt/hardlopen/<stack>/repo/ops/servertaken/0002-stack-bijwerken.sh <stack> --terug`. De timer slaat de kapotte versie daarna over en staat op mislukt tot er een nieuwere release is |
 | Schijf vol | `docker system df`, `docker image prune -a --filter until=168h`, logs (`journalctl --vacuum-time=14d`) |
 | Database kapot of verloren | herstel uit back-up (sectie 3) |
 | Hersteltest of back-up faalt | `journalctl -u hardlopen-backup@<stack>` / `hardlopen-hersteltest@<stack>`; repository bereikbaar? `restic snapshots`. Na het oplossen de taak opnieuw starten (`systemctl start hardlopen-hersteltest@<stack>`) of `systemctl reset-failed …`, anders blijft de gezondheidscheck tot de volgende run `/fail` pingen |
@@ -65,6 +67,8 @@ Een **gelekt** geheim zet je nooit terug uit een back-up (daar staat dezelfde wa
 `docs/beveiliging/SLEUTELBELEID.md`.
 
 Na herstel: `/up` controleren, inloggen, `app_oud` pas na een week verwijderen, logboek bijwerken.
+Open op **beide telefoons** de app terwijl er internet is. Wat na de back-up is vastgelegd staat daar nog op, en de app stuurt
+alles wat de server mist of ouder heeft vanzelf opnieuw. Wis tot die tijd geen app-gegevens op een telefoon.
 Dezelfde rollen- en restorestappen test servertaak 0005 elke week.
 
 ## 4. Achteraf

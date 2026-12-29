@@ -1,6 +1,6 @@
 import { sportOf, type SportKind } from './sport'
 import { combinedWorkouts, dayOf } from './stats'
-import type { Activity, HistoryRecord } from './types'
+import type { Activity, HistoryRecord, Run } from './types'
 
 /** One training of any sport, from the app, Strava or both. */
 export interface Session {
@@ -22,7 +22,13 @@ export interface LoggedSession extends Session {
   climb: number
 }
 
-/** All trainings, oldest first. A training in the app and its Strava activity count once: Strava measures, the app knows how it felt. */
+/** How long a training took: the time in motion when a watch recorded it, otherwise the clock of the app. */
+export const secondsOf = (run: Pick<Run, 'activity' | 'elapsed'>): number => run.activity?.movingTime || run.activity?.elapsedTime || run.elapsed || 0
+
+/**
+ * All trainings, oldest first. A training in the app and its recorded activity count once: the watch measures, the app
+ * knows how it felt. A distance or heart rate filled in by hand wins (`combinedWorkouts`): it was set on purpose.
+ */
 export function sessions(history: HistoryRecord[], activities: Activity[]): LoggedSession[] {
   return combinedWorkouts(history, activities)
     .map((workout) => {
@@ -36,10 +42,10 @@ export function sessions(history: HistoryRecord[], activities: Activity[]): Logg
         at,
         day: dayOf(at),
         sport: sportOf(workout),
-        km: (activity?.distance ?? workout.distance ?? 0) / 1000,
-        minutes: (activity ? activity.movingTime || activity.elapsedTime || 0 : workout.elapsed) / 60,
+        km: (workout.distance ?? 0) / 1000,
+        minutes: secondsOf(workout) / 60,
         rpe: workout.rpe ?? null,
-        avgHr: activity?.avgHr ?? workout.avgHr ?? null,
+        avgHr: workout.avgHr ?? null,
       }
     })
     .sort((a, b) => a.at - b.at)
