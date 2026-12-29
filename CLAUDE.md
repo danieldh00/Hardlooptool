@@ -7,6 +7,7 @@ hardlooptool, nu voor alle sporten. Repo, domein en stacknamen heten nog Hardloo
 |---|---|---|
 | `backend/` | Laravel 13, PHP 8.5, JSON-API, PostgreSQL | `backend/CLAUDE.md` |
 | `frontend/` | Vue 3, TypeScript strict, Vite | `frontend/CLAUDE.md` |
+| `watch/` | app voor de Garmin Fenix (Monkey C), los gebouwd en met de hand geïnstalleerd | `watch/README.md` |
 | `ops/` | Docker en servertaken voor de productie- en teststack | `ops/CLAUDE.md` |
 | `.claude/` | hooks, skills en subagents | `.claude/CLAUDE.md` |
 | `docs/` | werkwijze, architectuur, stand, besluiten (`adr/`) | `docs/WERKWIJZE.md`, `docs/ARCHITECTUUR.md` |
