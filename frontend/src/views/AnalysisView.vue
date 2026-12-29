@@ -28,6 +28,7 @@ import {
   kindInfo,
   ownTrainings,
   presetTrainingId,
+  removeRun,
   speedText,
 } from '@/domain/app-data'
 import AppCard from '@/components/ui/AppCard.vue'
@@ -35,6 +36,7 @@ import ActivityMap from '@/views/route/ActivityMap.vue'
 import HintText from '@/components/ui/HintText.vue'
 import SelectField from '@/components/ui/SelectField.vue'
 import * as Analysis from '@/domain/analysis'
+import { targetOf } from '@/domain/duo'
 import { sourceName } from '@/domain/source'
 import { hasDistance, sportOf, type SportKind } from '@/domain/sport'
 import * as Stats from '@/domain/stats'
@@ -115,8 +117,8 @@ function resolveChoice(value: Choice): { training: Workout.Training; trainingId:
   return { training, trainingId: training.fromPreset ? presetTrainingId(training.fromPreset) : training.id }
 }
 
-function defaultChoice(groups: Group[], day: string): Choice {
-  const pick = Stats.suggestLink({ day, trainings: Store.trainings.all(), history: Store.history.all(), programs: Workout.PROGRAMS, activeProgram: activeProgramId() })
+function defaultChoice(groups: Group[], day: string, startedAt: number): Choice {
+  const pick = Stats.suggestLink({ day, startedAt, trainings: Store.trainings.all(), history: Store.history.all(), programs: Workout.PROGRAMS, activeProgram: activeProgramId() })
   if (pick && 'presetId' in pick) return `p:${pick.presetId}`
   if (pick && 'trainingId' in pick) return `t:${pick.trainingId}`
   return groups.length ? 'none' : null
@@ -141,7 +143,7 @@ async function load(): Promise<void> {
   loading.value = true
   const day = isoDay(new Date(current.startedAt))
   groups.value = isRun.value && !plannedStepsFor(current) ? linkChoices(day) : []
-  choice.value = defaultChoice(groups.value, day)
+  choice.value = defaultChoice(groups.value, day, current.startedAt)
   try {
     const result = await fetchActivityDetail(act.id)
     if (loadedFor !== current.id) return
@@ -165,10 +167,15 @@ const gpsTrack = computed(() => (streams.value?.ll && streams.value.ll.length > 
 /** The flight needs enough of a line to look at. */
 const canFly = computed(() => gpsTrack.value !== null && (activity.value?.distance ?? 0) >= 200)
 const flying = ref(false)
+/** Counts lost drawings: a new number starts the flight on a new canvas. */
+const contexts = ref(0)
 const description = computed(() => detail.value?.activity?.description ?? null)
 const laps = computed(() => detail.value?.activity?.laps ?? null)
 const vdot = currentVdot()
-const targetFor = (step: Analysis.PlanStep): Analysis.PaceTarget | null => (step.target && vdot ? Zones.targetPace(vdot, step.target as Workout.TargetKey) : null)
+const targetFor = (step: Analysis.PlanStep): Analysis.PaceTarget | null => {
+  const target = targetOf(step)
+  return target && vdot ? Zones.targetPace(vdot, target) : null
+}
 
 const plan = computed<Plan | null>(() => {
   if (!isRun.value) return null
@@ -198,7 +205,7 @@ const efforts = computed(() => {
 })
 const sourceText = computed(() => ({ laps: 'rondes van je horloge', app: 'de stappen zoals je ze in de app liep', plan: 'het plan, vanaf de start (geschat)' })[result.value?.source ?? 'plan'])
 /** Laps of exactly a kilometre are the automatic ones of the watch: the table per kilometre already shows those. */
-const autoLaps = computed(() => (laps.value ?? []).slice(0, -1).every((lap) => Math.abs(lap.distance - 1000) <= 20))
+const autoLaps = computed(() => Analysis.isAutoLaps(laps.value ?? []))
 const lapRows = computed(() => (!result.value && laps.value && !(streams.value && autoLaps.value) ? laps.value : null))
 const decoupling = computed(() => (isRun.value && !result.value && streams.value ? Analysis.aerobicDecoupling(streams.value) : null))
 const linkedByHand = computed(() => Boolean(run.value && !run.value.fromStrava && run.value.activityId && !run.value.stepLog))
@@ -253,7 +260,7 @@ async function unlink(): Promise<void> {
   const act = activity.value
   if (!current || !act) return
   if (!(await ask({ title: 'Koppeling weghalen?', text: 'Het loopje van je horloge blijft gewoon staan.', yes: 'Ontkoppelen', danger: true }))) return
-  Store.history.remove(current.id)
+  removeRun(current)
   void syncNow()
   showToast('Ontkoppeld')
   void router.push(`/analyse/${encodeURIComponent(act.id)}`)
@@ -276,8 +283,8 @@ const tiles = computed(() => {
   const current = run.value
   if (!current) return []
   const seconds = act?.movingTime || current.elapsed
-  const meters = act?.distance ?? current.distance ?? 0
-  const hr = act?.avgHr ?? current.avgHr
+  const meters = current.distance ?? act?.distance ?? 0
+  const hr = current.avgHr ?? act?.avgHr
   const list: { value: string; unit?: string; label: string }[] = []
   if (meters) list.push({ value: (meters / 1000).toLocaleString('nl-NL', { maximumFractionDigits: 2 }), unit: 'km', label: 'Afstand' })
   list.push({ value: Workout.formatDuration(Math.round(seconds)), label: 'Tijd' })
@@ -394,10 +401,12 @@ const tiles = computed(() => {
       </AppCard>
       <TrainingFlight
         v-if="flying && streams"
+        :key="contexts"
         :name="run.name"
         :streams="streams"
         :pace-text="paceText"
         @close="flying = false"
+        @lost="contexts += 1"
       />
       <TrainingEffort
         :run="run"

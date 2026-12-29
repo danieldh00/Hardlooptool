@@ -26,7 +26,7 @@ final class WatchWorkoutController
                     if (Sport::of($training) !== Sport::Run) {
                         return new JsonResponse(['error' => 'invalid_workout', 'message' => 'Alleen hardlooptrainingen kunnen naar de Watch.'], 400);
                     }
-                    $plan = WatchPlan::fromTraining($training);
+                    $plan = WatchPlan::forRunners($training, $snapshot['profile'] ?? null);
                     break;
                 }
             }

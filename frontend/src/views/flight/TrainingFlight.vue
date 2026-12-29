@@ -13,7 +13,7 @@ import { reducedMotion, runLoop } from '@/studio/scene'
 
 /** A flight over the training in the order it was done, on aerial photos and real heights. Drag to look around, pinch for the distance. */
 const props = defineProps<{ name: string; streams: Streams; paceText: (pace: number) => string }>()
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: []; lost: [] }>()
 
 const NEAR_KM = 0.85
 const STEPS = 1000
@@ -136,9 +136,8 @@ function wheel(event: WheelEvent): void {
 }
 function lost(event: Event): void {
   event.preventDefault()
-  if (!world) return
-  stop?.()
-  failed.value = true
+  // An iPhone takes the drawing away from an app in the background; a new flight can draw again.
+  if (world) emit('lost')
 }
 
 onMounted(() => {

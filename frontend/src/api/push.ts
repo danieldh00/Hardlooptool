@@ -21,6 +21,7 @@ export type PushConfig = z.infer<typeof pushConfigSchema>
 export type PushPrefs = z.infer<typeof prefsSchema>
 
 const okSchema = z.looseObject({})
+const subscribedSchema = z.looseObject({ devices: z.optional(z.number()) })
 const testSchema = z.looseObject({ sent: z.optional(z.union([z.boolean(), z.number()])) })
 
 export const fetchPushConfig = (client: ApiClient = api): Promise<PushConfig> => client.request('/api/push/config', { schema: pushConfigSchema })
@@ -28,8 +29,8 @@ export const fetchPushConfig = (client: ApiClient = api): Promise<PushConfig> =>
 export const savePushPrefs = (prefs: Partial<PushPrefs>, client: ApiClient = api): Promise<unknown> =>
   client.request('/api/push/prefs', { method: 'POST', body: { prefs }, schema: okSchema })
 
-export const subscribePush = (subscription: unknown, client: ApiClient = api): Promise<unknown> =>
-  client.request('/api/push/subscribe', { method: 'POST', body: { subscription }, schema: okSchema })
+export const subscribePush = (subscription: unknown, client: ApiClient = api): Promise<{ devices?: number | undefined }> =>
+  client.request('/api/push/subscribe', { method: 'POST', body: { subscription }, schema: subscribedSchema })
 
 export const unsubscribePush = (endpoint: string, client: ApiClient = api): Promise<unknown> =>
   client.request('/api/push/unsubscribe', { method: 'POST', body: { endpoint }, schema: okSchema })

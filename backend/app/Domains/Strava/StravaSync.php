@@ -4,6 +4,8 @@ namespace App\Domains\Strava;
 
 use App\Domains\Activities\ActivityWriter;
 use App\Domains\Activities\DuplicateActivities;
+use App\Domains\Activities\HiddenActivities;
+use App\Domains\Integrations\IntegrationHealth;
 use App\Domains\Integrations\IntegrationLog;
 use App\Support\Sync\RecordMeta;
 use Illuminate\Support\Facades\Cache;
@@ -44,6 +46,8 @@ final class StravaSync
         private readonly IntegrationLog $log,
         private readonly AutoLinkService $autoLink,
         private readonly DuplicateActivities $duplicates,
+        private readonly HiddenActivities $hidden,
+        private readonly IntegrationHealth $health,
     ) {}
 
     /**
@@ -53,6 +57,25 @@ final class StravaSync
      * @return array{imported: int, detailed: int, linked: int, lastSync: int, shoes: list<array<mixed, mixed>>}
      */
     public function sync(bool $background = false): array
+    {
+        try {
+            $result = $this->run($background);
+        } catch (StravaException $e) {
+            // Waiting for another action is not a failure of the connection.
+            if ($e->errorCode !== 'busy') {
+                $this->health->failed('strava', $e->getMessage());
+            }
+            throw $e;
+        }
+        $this->health->succeeded('strava');
+
+        return $result;
+    }
+
+    /**
+     * @return array{imported: int, detailed: int, linked: int, lastSync: int, shoes: list<array<mixed, mixed>>}
+     */
+    private function run(bool $background): array
     {
         return $this->exclusive(function () use ($background): array {
             $tokens = $this->client->freshTokens();
@@ -241,6 +264,7 @@ final class StravaSync
         $ids = array_map(static fn (array $a): string => 'strava-'.(is_scalar($a['id'] ?? null) ? (string) $a['id'] : ''), $runs);
         $existing = $this->writer->existing($ids);
         $stored = $this->writer->starts();
+        $hidden = $this->hidden->all();
         $records = [];
         foreach ($runs as $index => $a) {
             $id = $ids[$index];
@@ -266,8 +290,9 @@ final class StravaSync
                     $record += ['laps' => $known['laps'], 'bestEfforts' => $known['bestEfforts'], 'detail' => $known['detail'], 'description' => $known['description'], 'calories' => $known['calories']];
                 }
             }
-            // The Garmin recording of this training is already there and stays.
-            if (($known === null || $known['deleted']) && DuplicateActivities::isHeldBy('garmin', DuplicateActivities::start($record), $stored)) {
+            // The Garmin recording of this training is already there and stays, or the user hid this training.
+            $start = DuplicateActivities::start($record);
+            if (($known === null || $known['deleted']) && (DuplicateActivities::isHidden($start, $hidden) || DuplicateActivities::isHeldBy('garmin', $start, $stored))) {
                 continue;
             }
             $records[] = $record;

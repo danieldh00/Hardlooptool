@@ -27,6 +27,9 @@ op de controles die Playwright vóór een klik doet. Een echte aanraking duurt i
 ## Regels
 
 - Elke route is lazy (`() => import()`); geen barrel-imports en geen globale componentregistratie.
+- Kleine onderdelen die schermen delen, staan samen in twee bestanden: `start` (gebruikt door het startscherm) en `ui` (de
+  bouwstenen uit `components/ui/`). `vite.config.ts` bepaalt dat zelf uit de imports. Elk los verzoek kost op 4G meer tijd dan de
+  code erin.
 - Zware onderdelen alleen via `defineAsyncComponent` op het scherm dat ze gebruikt.
 - Validatie met `zod/mini` (nooit de volledige `zod`). Op het opstartpad (sessie, foutafhandeling) geen schemabibliotheek:
   kleine guards die voldoen aan `Validator<T>` (`src/api/errors.ts`).

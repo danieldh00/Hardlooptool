@@ -1,23 +1,34 @@
 <script setup lang="ts">
-import AppIcon from '@/components/ui/AppIcon.vue'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 import AppButton from '@/components/ui/AppButton.vue'
+import AppIcon from '@/components/ui/AppIcon.vue'
+import { useMapGestures } from '@/composables/useMapGestures'
 import { KEPT_ZOOM, tileKey } from '@/domain/kept-routes'
-import { type LatLon, mapView, panCenter, type Route, type ViewState, zoomCenter } from '@/domain/routeplan'
+import { type LatLon, mapView, type Route, type ViewState } from '@/domain/routeplan'
 
-/** OSM tile map with the route drawn per lighting class, or per step of a training (`parts`, with numbered `pins`), and one `part` of it highlighted; drag, wheel and buttons change the shown view. */
+/** OSM tile map with the route drawn per lighting class, or per step of a training (`parts`, with numbered `pins`), and one `part` of it highlighted; drag, pinch, wheel and buttons change the shown view. */
 const props = defineProps<{ route: Pick<Route, 'points' | 'segments' | 'doubled'>; width: number; height: number; big: boolean; color?: string; mark?: LatLon | null; parts?: { color: string; points: LatLon[]; width?: number }[] | undefined; /** People at one moment, with their name beside the dot. The parts are then their own routes. */ runners?: (LatLon & { color: string; text: string; above: boolean })[]; pins?: (LatLon & { text: string })[] | undefined; kept?: Record<string, string> | null; part?: LatLon[] }>()
 const view = defineModel<ViewState | null>('view', { required: true })
 const emit = defineEmits<{ toggleBig: [] }>()
 
 const COLORS = { yes: '#16a34a', assumed: '#f59e0b', dark: '#ef4444' } as const
 
-const shown = computed(() => mapView(props.route.points, props.width, props.height, view.value))
+/** A kept map ends at KEPT_ZOOM: closer by there is nothing to show without internet. */
+const maxZoom = computed(() => (props.kept ? KEPT_ZOOM : 19))
+const shown = computed(() => {
+  const wanted = mapView(props.route.points, props.width, props.height, view.value)
+  return wanted.zoom <= maxZoom.value ? wanted : mapView(props.route.points, props.width, props.height, { zoom: maxZoom.value, center: wanted.center })
+})
+/** With bad reception the phone still says it is online: a picture that fails tells more. Moving the map tries again. */
+const failed = ref(false)
+watch(view, () => { failed.value = false })
 /** The kept map when it covers the view, or when there is no internet; otherwise OpenStreetMap. Never a mix of the two. */
 const useKept = computed(() => {
   const { kept } = props
-  return Boolean(kept) && (!navigator.onLine || shown.value.tiles.every((tile) => kept?.[tileKey(tile.url)]))
+  if (!kept) return false
+  const has = (tile: { url: string }): boolean => tileKey(tile.url) in kept
+  return !navigator.onLine || shown.value.tiles.every(has) || (failed.value && shown.value.tiles.some(has))
 })
 const tiles = computed(() => (useKept.value ? shown.value.tiles.flatMap((tile) => { const own = props.kept?.[tileKey(tile.url)]; return own ? [{ ...tile, own }] : [] }) : shown.value.tiles.map((tile) => ({ ...tile, own: tile.url }))))
 const strokeWidth = computed(() => (shown.value.zoom >= 15 ? 7 : 5))
@@ -36,56 +47,22 @@ const partLine = computed(() => path(props.part ?? []))
 const marked = computed(() => (props.mark ? shown.value.project(props.mark) : null))
 const first = computed(() => shown.value.project(props.route.points[0] ?? { lat: 0, lon: 0 }))
 
-function zoom(step: number, focus?: { x: number; y: number }): void {
-  if (step === 0) {
-    view.value = null
-    return
-  }
-  const current = shown.value
-  const next = Math.min(props.kept && !navigator.onLine ? KEPT_ZOOM : 19, Math.max(3, current.zoom + step))
-  view.value = {
-    zoom: next,
-    center: zoomCenter(current.center, current.zoom, next, focus?.x ?? props.width / 2, focus?.y ?? props.height / 2, props.width, props.height),
-  }
-}
-
-const drag = ref<{ x: number; y: number; dx: number; dy: number } | null>(null)
-const shift = computed(() => (drag.value ? `translate(${String(drag.value.dx)}px,${String(drag.value.dy)}px)` : undefined))
-
-function down(event: PointerEvent): void {
-  if ((event.target as HTMLElement).closest('button')) return
-  drag.value = { x: event.clientX, y: event.clientY, dx: 0, dy: 0 }
-  ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
-}
-function move(event: PointerEvent): void {
-  if (!drag.value) return
-  drag.value.dx = event.clientX - drag.value.x
-  drag.value.dy = event.clientY - drag.value.y
-}
-function end(): void {
-  const d = drag.value
-  drag.value = null
-  if (!d || Math.abs(d.dx) + Math.abs(d.dy) < 3) return
-  const current = shown.value
-  view.value = { zoom: current.zoom, center: panCenter(current.center, current.zoom, d.dx, d.dy) }
-}
-function wheel(event: WheelEvent): void {
-  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
-  zoom(event.deltaY < 0 ? 1 : -1, { x: event.clientX - rect.left, y: event.clientY - rect.top })
-}
+const { moving, handlers, zoomBy } = useMapGestures({
+  shown: () => shown.value,
+  size: () => ({ width: props.width, height: props.height }),
+  minZoom: 3,
+  maxZoom: () => maxZoom.value,
+  change: (next) => { view.value = next },
+})
 </script>
 
 <template>
   <div
     class="route-map"
     :style="{ touchAction: 'none', cursor: 'grab', position: 'relative', width: `${String(width)}px`, height: `${String(height)}px`, overflow: 'hidden', borderRadius: '12px', background: '#e5e7eb', margin: '10px 0 4px' }"
-    @pointerdown="down"
-    @pointermove="move"
-    @pointerup="end"
-    @pointercancel="end"
-    @wheel.prevent="wheel"
+    v-on="handlers"
   >
-    <div :style="{ position: 'absolute', inset: 0, transform: shift }">
+    <div :style="{ position: 'absolute', inset: 0, ...moving }">
       <img
         v-for="tile in tiles"
         :key="tile.url"
@@ -93,6 +70,7 @@ function wheel(event: WheelEvent): void {
         alt=""
         referrerpolicy="origin"
         :style="{ position: 'absolute', left: `${tile.left.toFixed(1)}px`, top: `${tile.top.toFixed(1)}px`, width: '256px', height: '256px' }"
+        @error="failed = true"
       >
       <svg
         :width="width"
@@ -211,21 +189,21 @@ function wheel(event: WheelEvent): void {
       <AppButton
         size="small"
         aria-label="Inzoomen"
-        @click="zoom(1)"
+        @click="zoomBy(1)"
       >
         ＋
       </AppButton>
       <AppButton
         size="small"
         aria-label="Uitzoomen"
-        @click="zoom(-1)"
+        @click="zoomBy(-1)"
       >
         －
       </AppButton>
       <AppButton
         size="small"
         aria-label="Hele route"
-        @click="zoom(0)"
+        @click="view = null"
       >
         ⤢
       </AppButton>

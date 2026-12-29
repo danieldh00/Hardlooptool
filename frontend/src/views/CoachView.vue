@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ask } from '@/composables/useAsk'
 import { computed, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 
 import ChipTag from '@/components/ui/ChipTag.vue'
 import { fetchStravaStatus, type Shoe } from '@/api/strava'
@@ -15,10 +15,12 @@ import AppCard from '@/components/ui/AppCard.vue'
 import FormField from '@/components/ui/FormField.vue'
 import HintText from '@/components/ui/HintText.vue'
 import SelectField from '@/components/ui/SelectField.vue'
+import TimeField from '@/components/ui/TimeField.vue'
 import SheetPanel from '@/components/ui/SheetPanel.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import StatTile from '@/components/ui/StatTile.vue'
 import { isOnline, showToast, syncNow } from '@/composables/useAppState'
+import { runnerNames, runners, runnerVdot } from '@/composables/useRunners'
 import { useSetting } from '@/composables/useSetting'
 import { estimatedMaxHr } from '@/composables/useAthlete'
 import { currentDay } from '@/composables/useDay'
@@ -26,6 +28,8 @@ import { allRuns, CUSTOM_PROGRAM, currentVdot, daysUntil, formatDay, plansList, 
 import * as Coach from '@/domain/coach'
 import * as Stats from '@/domain/stats'
 import { newId, Store, track } from '@/domain/storage'
+import { readTypedTime } from '@/domain/typed-time'
+import type { ProfileRecord } from '@/domain/types'
 import * as Workout from '@/domain/workout'
 import * as Zones from '@/domain/zones'
 
@@ -69,66 +73,90 @@ const level = reactive<LevelForm>({ raceDistance: '', raceTime: '', raceDate: ''
 const goal = reactive<GoalForm>({ goalName: '', goalDistance: '', goalDate: '', goalTime: '' })
 const plan = reactive<PlanForm>({ goalDistance: '5000', goalDate: '', startDate: tomorrow, days: '2' })
 
-/** Fills the forms from the stored profile (on load and after a save). */
-function fill(): void {
+/** The level as it was when its sheet opened: only what is changed in the sheet is saved. */
+let levelBefore: LevelForm = { ...level }
+let goalBefore: GoalForm = { ...goal }
+const levelErrors = reactive({ raceDistance: '', raceTime: '' })
+const goalError = ref('')
+
+function openLevel(): void {
   const p = profile()
-  level.raceDistance = p.raceDistance ? String(p.raceDistance) : ''
-  level.raceTime = durationText(p.raceTime)
-  level.raceDate = p.raceDate ?? ''
-  level.maxHr = p.maxHr ? String(p.maxHr) : ''
-  level.restHr = p.restHr ? String(p.restHr) : ''
-  goal.goalName = p.goalName ?? ''
-  goal.goalDistance = p.goalDistance ? String(p.goalDistance) : ''
-  goal.goalDate = p.goalDate ?? ''
-  goal.goalTime = durationText(p.goalTime)
+  levelBefore = {
+    raceDistance: p.raceDistance ? String(p.raceDistance) : '',
+    raceTime: durationText(p.raceTime),
+    raceDate: p.raceDate ?? '',
+    maxHr: p.maxHr ? String(p.maxHr) : '',
+    restHr: p.restHr ? String(p.restHr) : '',
+  }
+  Object.assign(level, levelBefore)
+  Object.assign(levelErrors, { raceDistance: '', raceTime: '' })
+  levelSheet.value = true
+}
+
+function openGoal(): void {
+  const p = profile()
+  goalBefore = { goalName: p.goalName ?? '', goalDistance: p.goalDistance ? String(p.goalDistance) : '', goalDate: p.goalDate ?? '', goalTime: durationText(p.goalTime) }
+  Object.assign(goal, goalBefore)
+  goalError.value = ''
+  goalSheet.value = true
+}
+
+function fillPlan(): void {
+  const p = profile()
   plan.goalDistance = String(p.goalDistance && Coach.GOALS[p.goalDistance] ? p.goalDistance : 5000)
   plan.goalDate = p.goalDate && daysUntil(p.goalDate) >= 28 ? p.goalDate : ''
   plan.days = String(p.daysPerWeek === 3 ? 3 : 2)
 }
-fill()
+fillPlan()
 
-function parseTime(text: string, message: string): number | null | undefined {
+/** The typed time in seconds, null when empty, undefined when it cannot be used. */
+function parseTime(text: string): number | null | undefined {
   if (!text.trim()) return null
-  const seconds = Workout.parseDuration(text)
+  const seconds = readTypedTime(text)
   // The server refuses a profile with a time outside these limits (ProfileCleaner).
-  if (!(seconds >= 60 && seconds <= 24 * 3600)) {
-    showToast(message)
-    return undefined
-  }
-  return seconds
+  return seconds >= 60 && seconds <= 24 * 3600 ? seconds : undefined
+}
+const TIME_ERROR = 'Vul de tijd in als 27:30 of 1:05:00'
+
+/** Leaves out what was not touched, so a value that came in from another device meanwhile stays. A number field gives a number. */
+function changed<Form extends object>(form: Form, before: Form, values: Record<keyof Form, unknown>): Partial<ProfileRecord> {
+  return Object.fromEntries((Object.keys(before) as (keyof Form)[]).filter((key) => String(form[key]) !== String(before[key])).map((key) => [key, values[key]]))
 }
 
 function saveLevel(): void {
-  const raceTime = parseTime(level.raceTime, 'Tijd als mm:ss of u:mm:ss')
-  if (raceTime === undefined) return
-  saveProfile({
+  const raceTime = parseTime(level.raceTime)
+  levelErrors.raceTime = raceTime === undefined ? TIME_ERROR : ''
+  levelErrors.raceDistance = raceTime && !level.raceDistance ? 'Kies de afstand die bij deze tijd hoort' : ''
+  if (levelErrors.raceTime || levelErrors.raceDistance) return
+  saveProfile(changed(level, levelBefore, {
     raceDistance: level.raceDistance ? Number(level.raceDistance) : null,
     raceTime,
     raceDate: level.raceDate || null,
     maxHr: level.maxHr ? Number(level.maxHr) : null,
     restHr: level.restHr ? Number(level.restHr) : null,
-  })
+  }))
   levelSheet.value = false
   saved()
 }
 
 function saveGoal(): void {
-  const goalTime = parseTime(goal.goalTime, 'Streeftijd als mm:ss of u:mm:ss')
-  if (goalTime === undefined) return
-  saveProfile({
+  const goalTime = parseTime(goal.goalTime)
+  goalError.value = goalTime === undefined ? TIME_ERROR : ''
+  if (goalError.value) return
+  saveProfile(changed(goal, goalBefore, {
     goalName: goal.goalName.trim() || null,
     goalDistance: goal.goalDistance ? Number(goal.goalDistance) : null,
     goalDate: goal.goalDate || null,
     goalTime,
-  })
+  }))
   goalSheet.value = false
   saved()
+  fillPlan()
 }
 
 function saved(): void {
   void syncNow()
   showToast('Opgeslagen')
-  fill()
 }
 
 const goalNeeds = computed(() => {
@@ -160,6 +188,7 @@ function planOptions(): Coach.PlanOptions {
     startDate: plan.startDate,
     daysPerWeek: Number(plan.days),
     vdot: currentVdot(),
+    steadyVdot: runners.value ? runnerVdot('steady') : null,
     goalTime: athlete.goalDistance === distance ? (athlete.goalTime ?? null) : null,
     planId: `plan-${newId().slice(0, 12)}`,
   }
@@ -213,11 +242,11 @@ async function removePlan(id: string): Promise<void> {
     <div class="plan-open">
       <AppButton
         variant="primary"
-        @click="levelSheet = true"
+        @click="openLevel"
       >
         Niveau aanpassen
       </AppButton>
-      <AppButton @click="goalSheet = true">
+      <AppButton @click="openGoal">
         Wedstrijddoel
       </AppButton>
     </div>
@@ -237,11 +266,18 @@ async function removePlan(id: string): Promise<void> {
       <HintText>
         Vul een recente wedstrijd of tijdrit in (voluit gelopen, liefst 5 of 10 km). Daaruit volgen je tempo's voor de Souplessemethode (Klaas Lok).
       </HintText>
+      <HintText v-if="runners">
+        Jullie lopen samen, dus vul hier de tijd van {{ runners.fast ?? 'de snelste' }} in. De tijd van {{ runnerNames.steady }} staat bij
+        <RouterLink to="/settings/samen">
+          Samen lopen
+        </RouterLink>.
+      </HintText>
       <SelectField
         v-model="level.raceDistance"
         label="Afstand"
         name="raceDistance"
         :options="raceOptions"
+        :error="levelErrors.raceDistance"
       >
         <template #before>
           <option value="">
@@ -249,13 +285,11 @@ async function removePlan(id: string): Promise<void> {
           </option>
         </template>
       </SelectField>
-      <FormField
+      <TimeField
         v-model="level.raceTime"
         label="Tijd"
         name="raceTime"
-        type="text"
-        inputmode="numeric"
-        placeholder="u:mm:ss of mm:ss"
+        :error="levelErrors.raceTime"
       />
       <FormField
         v-model="level.raceDate"
@@ -388,13 +422,11 @@ async function removePlan(id: string): Promise<void> {
         type="date"
         :min="today"
       />
-      <FormField
+      <TimeField
         v-model="goal.goalTime"
         label="Streeftijd (optioneel)"
         name="goalTime"
-        type="text"
-        inputmode="numeric"
-        placeholder="u:mm:ss of mm:ss"
+        :error="goalError"
       />
       <HintText v-if="goalNeeds">
         Daarvoor heb je VDOT {{ vdotText(goalNeeds) }} nodig<template v-if="data.vdot">; nu {{ vdotText(data.vdot) }}</template>.

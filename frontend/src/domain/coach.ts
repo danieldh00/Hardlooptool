@@ -1,3 +1,4 @@
+import { RACE_LABEL } from './duo'
 import { sportOf } from './sport'
 import * as Stats from './stats'
 import * as Workout from './workout'
@@ -84,11 +85,15 @@ function warnings({ history = [], trainings = [], today, timeZone }: { history?:
 
   // Geplande looptijd komende 7 dagen vs. gemiddelde van de vorige 3 weken.
   const past = runs.filter((h) => h.day >= Stats.addDays(day, -21) && h.day < day).reduce((s, h) => s + (h.elapsed || 0), 0) / 3;
-  const ahead = trainings
+  // Schema's wisselen een lichte met een zware week af. Is de week erna ook
+  // gepland, dan telt daarom het gemiddelde van die twee.
+  const plannedBetween = (from: number, to: number): number => trainings
     .filter((t) => !t.deleted && sportOf(t) === 'run') // de geschiedenis hier bevat alleen loopjes
-    .reduce((s, t) => s + (t.plannedDates || []).filter((d) => d >= day && d <= Stats.addDays(day, 6)).length * Workout.totalDuration(t), 0);
+    .reduce((s, t) => s + (t.plannedDates || []).filter((d) => d >= Stats.addDays(day, from) && d <= Stats.addDays(day, to)).length * Workout.totalDuration(t), 0);
+  const [first, second] = [plannedBetween(0, 6), plannedBetween(7, 13)];
+  const ahead = second > 0 ? (first + second) / 2 : first;
   if (past >= 30 * 60 && ahead > past * 1.3) {
-    out.push({ code: 'planned', level: 'opletten', text: `De komende 7 dagen staat ${Math.round(ahead / 60)} min gepland, ${Math.round((ahead / past - 1) * 100)}% meer dan je gemiddelde week. Meer dan 10-30% erbij per week is riskant.` });
+    out.push({ code: 'planned', level: 'opletten', text: `${second > 0 ? `De komende twee weken staat gemiddeld ${Math.round(ahead / 60)} min per week gepland` : `De komende 7 dagen staat ${Math.round(ahead / 60)} min gepland`}, ${Math.round((ahead / past - 1) * 100)}% meer dan je gemiddelde week. Meer dan 10-30% erbij per week is riskant.` });
   }
   return out;
 }
@@ -126,11 +131,18 @@ interface Built {
   items: Item[]
 }
 
-function raceSession(goal: number, raceSeconds: number): Built {
+// Het blok moet lang genoeg zijn voor wie er langer over doet dan gedacht,
+// ook voor de rustigste loper: anders zegt de telefoon voor de finish al
+// 'Uitwandelen'. Wie eerder klaar is tikt door, en die tijd telt niet mee.
+const RACE_MARGIN = 1.2;
+
+function raceSession(goal: number, raceSeconds: number, slowestSeconds: number): Built {
+  const block = Math.min(Workout.LIMITS.maxStep, Math.ceil((Math.max(raceSeconds, slowestSeconds) * RACE_MARGIN) / 60) * 60);
+
   return {
     name: `Wedstrijd: ${GOALS[goal]?.label ?? ''}`,
     notes: 'Wedstrijddag! Rustig inlopen met een paar versnellingen, start beheerst en versnel in de tweede helft. De app loopt op tijd: tik op ⏭ als je over de finish bent.',
-    items: [warmup(10), repeat(3, [step('fast', 15, 'Versnelling', 'repetition'), step('walk', 45, 'Wandelen')]), step('run', raceSeconds, 'Wedstrijd'), step('cooldown', min(10), 'Uitwandelen')],
+    items: [warmup(10), repeat(3, [step('fast', 15, 'Versnelling', 'repetition'), step('walk', 45, 'Wandelen')]), step('run', block, RACE_LABEL), step('cooldown', min(10), 'Uitwandelen')],
   };
 }
 
@@ -206,10 +218,12 @@ interface PlanOptions {
   vdot?: number | null
   goalTime?: number | null
   planId?: string
+  /** Niveau van de rustigste loper, als er twee lopen. */
+  steadyVdot?: number | null
 }
 
 // Bouwt een schema van startDate tot de wedstrijd op goalDate.
-function generatePlan({ goalDistance, goalDate, startDate, daysPerWeek = 2, weekdays, vdot = null, goalTime = null, planId }: PlanOptions): PlanWeek[] {
+function generatePlan({ goalDistance, goalDate, startDate, daysPerWeek = 2, weekdays, vdot = null, goalTime = null, planId, steadyVdot = null }: PlanOptions): PlanWeek[] {
   const goal = Number(goalDistance);
   const g = GOALS[goal];
   const sp = SOUPLESSE[goal];
@@ -236,7 +250,9 @@ function generatePlan({ goalDistance, goalDate, startDate, daysPerWeek = 2, week
     const progress = buildWeeks > 1 ? Math.min(1, w / (buildWeeks - 1)) : 1;
     const scale = isTaper ? 0.6 : recovery ? 0.7 : 1;
     const reps = (range: [number, number]): number => Math.max(3, Math.round(lerp(range, progress) * scale));
-    const odd = w % 2 === 0;
+    // Lichte en zware weken wisselen elkaar af. De herstelweek is altijd licht en
+    // telt niet mee in die afwisseling.
+    const odd = recovery || (w - Math.floor(w / 4)) % 2 === 0;
 
     const short200 = (): Built => spIntervals(reps(sp.r200), 200, vdot);
     const short400 = (): Built => spIntervals(reps(sp.r400), 400, vdot);
@@ -255,7 +271,7 @@ function generatePlan({ goalDistance, goalDate, startDate, daysPerWeek = 2, week
       if (date >= Stats.addDays(goalDate, -1)) return;
       sessions.push({ date, type: 'souplesse', ...build() });
     });
-    if (isRaceWeek) sessions.push({ date: goalDate, type: 'race', ...raceSession(goal, raceSeconds) });
+    if (isRaceWeek) sessions.push({ date: goalDate, type: 'race', ...raceSession(goal, raceSeconds, (steadyVdot ? Zones.predictTime(steadyVdot, goal) : null) ?? 0) });
 
     out.push({
       week: w + 1,

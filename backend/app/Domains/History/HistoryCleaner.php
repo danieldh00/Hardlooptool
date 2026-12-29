@@ -118,7 +118,7 @@ final class HistoryCleaner
         } elseif ($painLevel === null) {
             $painLevel = 1;
         }
-        $note = JsCompat::truthy($input['note'] ?? null) ? JsCompat::text($input['note'], self::NOTE_LENGTH) : '';
+        $note = JsCompat::truthy($input['note'] ?? null) ? JsCompat::multiline($input['note'], self::NOTE_LENGTH) : '';
 
         return ['rpe' => $rpe, 'note' => $note === '' ? null : $note, 'painArea' => $painArea, 'painLevel' => $painLevel];
     }

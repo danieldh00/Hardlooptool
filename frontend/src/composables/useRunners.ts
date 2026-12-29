@@ -36,9 +36,10 @@ export function runnerVdot(role: DuoRole): number | null {
 export const runnerLines = (training: Pick<Training, 'items'>): { role: DuoRole; name: string; does: string; then: string }[] =>
   (['fast', 'steady'] as const).map((role) => ({ role, name: runnerNames.value[role], ...lineFor(training, role, runnerVdot(role)) }))
 
-export function saveRunners(steady: string, steadyTime: number | null): void {
+/** `other`: who is the fastest, when that is known. */
+export function saveRunners(steady: string, steadyTime: number | null, other: string | null = null): void {
   const own = session.user?.name ?? null
   // Filled in by the steadier runner: keep the name of the other.
-  const fast = own !== null && roleOf(own, { fast: null, steady, steadyTime }) === 'fast' ? own : (runners.value?.fast ?? null)
+  const fast = other ?? (own !== null && roleOf(own, { fast: null, steady, steadyTime }) === 'fast' ? own : (runners.value?.fast ?? null))
   saveProfile({ runners: { fast, steady, steadyTime } })
 }

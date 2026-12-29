@@ -8,6 +8,8 @@ const limit = ref(PAGE)
 </script>
 
 <script setup lang="ts">
+import { fetchHiddenActivities, hideActivity, restoreActivity, type HiddenActivity } from '@/api/activities'
+import { messageOf } from '@/api/errors'
 import { ask } from '@/composables/useAsk'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { computed, ref, watch } from 'vue'
@@ -20,14 +22,14 @@ import SportFilter from '@/components/SportFilter.vue'
 import WeekOverview from '@/components/WeekOverview.vue'
 import WorkoutRow from '@/components/WorkoutRow.vue'
 import { calories, caloriesText } from '@/composables/useCalories'
-import { syncNow } from '@/composables/useAppState'
+import { showToast, syncNow } from '@/composables/useAppState'
 import { exportExcel } from '@/composables/useExport'
-import { allWorkouts, companionRuns, formatDate, formatTime } from '@/domain/app-data'
+import { allWorkouts, companionRuns, formatDate, formatTime, removeRun } from '@/domain/app-data'
 import { findWorkouts } from '@/domain/find-workouts'
 import { sourceName } from '@/domain/source'
 import { SPORT_NAMES, SPORTS, sportOf, type SportKind } from '@/domain/sport'
 import { isCompanion } from '@/domain/stats'
-import { Store, track } from '@/domain/storage'
+import { track } from '@/domain/storage'
 import type { Run } from '@/domain/types'
 import { formatDuration } from '@/domain/workout'
 
@@ -77,12 +79,43 @@ const months = computed(() => {
 })
 const menu = ref<Run | null>(null)
 
-async function remove(id: string): Promise<void> {
+async function remove(run: Run): Promise<void> {
+  menu.value = null
+  if (!(await ask({ title: 'Training verwijderen?', text: `${run.name} gaat uit je trainingen.`, yes: 'Verwijderen', danger: true }))) return
+  removeRun(run)
+  void syncNow()
+}
+
+/** A training of the watch would come back with the next import, so it is hidden instead of removed. */
+async function hide(id: string): Promise<void> {
   const name = menu.value?.name ?? 'Deze training'
   menu.value = null
-  if (!(await ask({ title: 'Training verwijderen?', text: `${name} gaat uit je trainingen.`, yes: 'Verwijderen', danger: true }))) return
-  Store.history.remove(id)
-  void syncNow()
+  if (!(await ask({ title: 'Training verbergen?', text: `${name} telt dan nergens meer mee. Onder aan deze lijst zet je hem terug.`, yes: 'Verbergen', danger: true }))) return
+  try {
+    await hideActivity(id)
+    await syncNow()
+    showToast('Training verborgen')
+  } catch (error) {
+    showToast(messageOf(error, 'Verbergen lukte niet'))
+  }
+}
+const hidden = ref<HiddenActivity[] | null>(null)
+async function showHidden(): Promise<void> {
+  try {
+    hidden.value = await fetchHiddenActivities()
+  } catch (error) {
+    showToast(messageOf(error, 'Ophalen lukte niet'))
+  }
+}
+async function restore(id: string): Promise<void> {
+  try {
+    await restoreActivity(id)
+    hidden.value = hidden.value?.filter((item) => item.id !== id) ?? null
+    await syncNow()
+    showToast('Training teruggezet')
+  } catch (error) {
+    showToast(messageOf(error, 'Terugzetten lukte niet'))
+  }
 }
 </script>
 
@@ -188,7 +221,41 @@ async function remove(id: string): Promise<void> {
       >
         Alles naar Excel
       </button>
+      <button
+        type="button"
+        class="quiet"
+        @click="showHidden"
+      >
+        Verborgen trainingen
+      </button>
     </div>
+    <SheetPanel
+      :open="hidden !== null"
+      title="Verborgen trainingen"
+      @close="hidden = null"
+    >
+      <p
+        v-if="hidden?.length === 0"
+        class="muted"
+      >
+        Je hebt geen trainingen verborgen.
+      </p>
+      <ul class="hidden-list">
+        <li
+          v-for="item in hidden"
+          :key="item.id"
+        >
+          <span>{{ item.name }}<small class="muted">{{ formatDate(item.startedAt) }}, {{ formatDuration(item.elapsed) }}</small></span>
+          <AppButton
+            size="small"
+            :aria-label="`Zet ${item.name} terug`"
+            @click="restore(item.id)"
+          >
+            Terugzetten
+          </AppButton>
+        </li>
+      </ul>
+    </SheetPanel>
     <SheetPanel
       :open="menu !== null"
       :title="menu?.name ?? ''"
@@ -219,13 +286,20 @@ async function remove(id: string): Promise<void> {
           >
             <AppIcon name="link" /> Aan training koppelen
           </AppButton>
+          <AppButton
+            v-if="menu.fromStrava"
+            class="danger-item"
+            @click="hide(menu.id)"
+          >
+            <AppIcon name="trash" /> Verbergen
+          </AppButton>
           <template v-if="!menu.fromStrava">
             <AppButton :to="`/log/${menu.id}`">
               <AppIcon name="edit" /> Gevoel en notitie
             </AppButton>
             <AppButton
               class="danger-item"
-              @click="remove(menu.id)"
+              @click="remove(menu)"
             >
               <AppIcon name="trash" /> Verwijderen
             </AppButton>
@@ -235,3 +309,9 @@ async function remove(id: string): Promise<void> {
     </SheetPanel>
   </section>
 </template>
+
+<style scoped>
+.hidden-list { margin: 0; padding: 0; list-style: none; }
+.hidden-list li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.hidden-list small { display: block; font-size: .92rem; }
+</style>

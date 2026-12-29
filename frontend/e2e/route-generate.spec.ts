@@ -173,3 +173,20 @@ test('saves a route with its map and opens it without internet', async ({ page, 
   await page.getByRole('dialog').getByRole('button', { name: 'Verwijderen' }).click()
   await expect(saved).toBeHidden()
 })
+
+test('sends the route to a linked watch', async ({ page }) => {
+  await mockWorld(page, () => ({ status: 200, json: { ways: grid(), cachedAt: Date.now() } }))
+  await page.route('**/api/watch-app/status', (route) => route.fulfill({ json: { pairedAt: 1 } }))
+  let sent: { name: string; points: [number, number][] } | undefined
+  await page.route('**/api/watch-app/routes', (route) => {
+    sent = route.request().postDataJSON() as typeof sent
+    return route.fulfill({ json: { pairedAt: 1 } })
+  })
+  await makeRoutes(page, '5')
+  await page.getByRole('button', { name: 'Naar horloge' }).click()
+  await expect(page.getByRole('button', { name: 'Klaar voor horloge' })).toBeVisible()
+  expect(sent?.name).toMatch(/^Rondje .* km$/)
+  expect(sent?.points.length).toBeGreaterThan(10)
+  // A map is cut off at its frame on purpose.
+  expect((await findLayoutProblems(page)).filter((problem) => !/warm-map|route-map/.test(problem))).toEqual([])
+})

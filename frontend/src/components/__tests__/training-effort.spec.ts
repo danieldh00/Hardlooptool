@@ -2,7 +2,6 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
-import { toast } from '@/composables/useAppState'
 import type { Streams } from '@/domain/analysis'
 import { profile, saveProfile } from '@/domain/app-data'
 import { sportFromProvider } from '@/domain/sport'
@@ -131,7 +130,7 @@ describe('HeartZones', () => {
     expect(wrapper.find('.hr-zones').text()).toContain('vanaf 177')
     await wrapper.find('section > button').trigger('click')
     await fill(wrapper, [150, 140, 170, 180])
-    expect(toast.text.value).toContain('hoger eindigen')
+    expect(wrapper.text()).toContain('hoger eindigen')
     expect(profile().hrZones ?? null).toBeNull()
     await fill(wrapper, [130, 145, 160, 175])
     expect(profile().hrZones).toEqual([130, 145, 160, 175])

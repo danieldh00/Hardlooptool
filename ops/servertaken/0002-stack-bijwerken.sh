@@ -4,7 +4,9 @@
 #            migraties (service migrate), herstart, healthcheck en functionele check (routes, lib.sh
 #            post_deploy_check). Faalt de start of de check, dan terug naar
 #            de vorige digests.
-# Gebruik:   ops/servertaken/0002-stack-bijwerken.sh <hardlopen-test|hardlopen-prod> [--force]
+# Gebruik:   ops/servertaken/0002-stack-bijwerken.sh <hardlopen-test|hardlopen-prod> [--force|--terug]
+#            --terug zet de vorige versie terug als een release wel start maar niet goed werkt. De timer slaat de
+#            teruggezette versie daarna over tot er nieuwere images zijn.
 #            Draait ook automatisch via hardlopen-update@<stack>.timer (ops/systemd/).
 # Vereist:   0001 uitgevoerd en .env ingevuld; root (de stackmap en .env zijn alleen voor root leesbaar).
 # Idempotent: zonder nieuwe digest of nieuwe ops-commit (kanaal master) gebeurt er niets. Mislukte digests (images.failed.env) worden
@@ -16,7 +18,7 @@ source "$(dirname "$0")/lib.sh"
 
 use_stack "${1:-}"
 FORCE="${2:-}"
-[[ -z "$FORCE" || "$FORCE" == --force ]] || die "onbekende optie: $FORCE (alleen --force)"
+[[ -z "$FORCE" || "$FORCE" == --force || "$FORCE" == --terug ]] || die "onbekende optie: $FORCE (alleen --force of --terug)"
 [ "$(id -u)" = 0 ] || die "draai als root"
 require_cmd docker flock
 [ -f "$STACK_DIR/.env" ] || die "$STACK_DIR/.env ontbreekt; draai eerst 0001"
@@ -30,7 +32,7 @@ IMAGE_CHANNEL="$(env_get IMAGE_CHANNEL "$STACK_DIR/.env")"
 # Stable keeps its pinned repo commit (0003 with a release SHA). Best effort: a failing fetch only warns. After a
 # checkout this script restarts itself once, because bash must not read a file that changed underneath it.
 REPO_CHANGED=
-if [ "$IMAGE_CHANNEL" = master ] && [ -d "$REPO_DIR/.git" ] && [ -z "${HARDLOOPEN_REPO_SYNCED:-}" ]; then
+if [ "$FORCE" != --terug ] && [ "$IMAGE_CHANNEL" = master ] && [ -d "$REPO_DIR/.git" ] && [ -z "${HARDLOOPEN_REPO_SYNCED:-}" ]; then
   if git -C "$REPO_DIR" fetch --quiet origin master 2>/dev/null; then
     repo_new="$(git -C "$REPO_DIR" rev-parse FETCH_HEAD)"
     repo_old="$(git -C "$REPO_DIR" rev-parse HEAD)"
@@ -128,6 +130,18 @@ ensure_tunnel() {
 
 # Heal the shared tunnel first: a failed pull or a pending failed update must not keep it detached.
 ensure_tunnel || log "waarschuwing: tunnelkoppeling mislukt, wordt na de update opnieuw geprobeerd" >&2
+
+# Back to the previous version by hand. Recording the current images as failed keeps the timer from installing them again.
+if [ "$FORCE" = --terug ]; then
+  [ -s "$STACK_DIR/images.prev.env" ] || die "er is geen vorige versie om naar terug te gaan"
+  ! cmp -s "$STACK_DIR/images.env" "$STACK_DIR/images.prev.env" || die "de vorige versie draait al"
+  cp "$STACK_DIR/images.env" "$STACK_DIR/images.failed.env"
+  cp "$STACK_DIR/images.prev.env" "$STACK_DIR/images.env"
+  compose "${PROFILE[@]}" up -d --remove-orphans --wait --wait-timeout 240 && post_deploy_check || die "terugzetten mislukt; controleer de containers"
+  ensure_tunnel || die "vorige versie draait, maar de tunnelkoppeling is mislukt (zie hierboven)"
+  log "vorige versie draait weer; hardlopen-update@$STACK staat op mislukt tot er een nieuwere versie is (--force installeert de overgeslagen versie toch)"
+  exit 0
+fi
 
 # errexit does not apply inside $(...): a failed pull must not fall back to the stale local tag.
 resolve() {

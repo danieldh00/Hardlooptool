@@ -2,6 +2,7 @@
 import PageHeader from '@/components/ui/PageHeader.vue'
 import AppCard from '@/components/ui/AppCard.vue'
 import FormField from '@/components/ui/FormField.vue'
+import TimeField from '@/components/ui/TimeField.vue'
 import HintText from '@/components/ui/HintText.vue'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -15,8 +16,8 @@ import { currentDay } from '@/composables/useDay'
 import { parseHr, parseKm } from '@/domain/app-data'
 import { hasDistance, isSport, SPORT_NAMES, type SportKind } from '@/domain/sport'
 import { Store } from '@/domain/storage'
+import { readTypedTime } from '@/domain/typed-time'
 import type { StrengthSet } from '@/domain/types'
-import { parseDuration } from '@/domain/workout'
 import SportPicker from '@/studio/SportPicker.vue'
 
 /** "Training toevoegen": any sport, done without the app. */
@@ -32,19 +33,17 @@ const usualName = computed(() => (sport.value === 'run' ? 'Loopje' : SPORT_NAMES
 const day = ref(today.value)
 const time = ref(`${String(now.getHours()).padStart(2, '0')}:00`)
 const elapsedText = ref('')
+const timeError = ref('')
 const distance = ref('')
 const avgHr = ref('')
 const rpe = ref(0)
 const sets = ref<StrengthSet[]>([])
 
 function submit(): void {
-  const elapsed = elapsedText.value.trim() ? parseDuration(elapsedText.value) : null
-  if (!elapsed) {
-    showToast('Vul de tijd in, bijv. 27:30')
-    return
-  }
-  if (elapsed > MAX_ELAPSED) {
-    showToast('Een training duurt maximaal 24 uur')
+  const elapsed = readTypedTime(elapsedText.value)
+  timeError.value = !(elapsed > 0) ? 'Vul de tijd in als 27:30 of 1:05:00' : elapsed > MAX_ELAPSED ? 'Een training duurt maximaal 24 uur' : ''
+  if (timeError.value) {
+    showToast(timeError.value)
     return
   }
   const meters = hasDistance(sport.value) ? parseKm(distance.value) : null
@@ -131,13 +130,11 @@ function submit(): void {
           required
         />
       </div>
-      <FormField
+      <TimeField
         v-model="elapsedText"
         label="Tijd"
         name="elapsed"
-        type="text"
-        inputmode="numeric"
-        placeholder="u:mm:ss of mm:ss"
+        :error="timeError"
       />
       <SetEditor
         v-if="sport === 'strength'"

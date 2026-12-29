@@ -111,6 +111,8 @@ const title = computed(() => {
 /** Both routes are there: the map shows the two of them. */
 const both = computed(() => (people.value?.every(hasRoute) ? people.value : null))
 const flying = ref(false)
+/** Counts lost drawings: a new number starts the flight on a new canvas. */
+const contexts = ref(0)
 const paceText = (pace: number): string => speedText(workout.value?.sport ?? 'run', 1000 / pace)
 
 function saveGpx(): void {
@@ -208,10 +210,12 @@ async function remove(): Promise<void> {
         </ActionRow>
         <TrainingFlight
           v-if="flying"
+          :key="contexts"
           :name="title"
           :streams="workout.streams"
           :pace-text="paceText"
           @close="flying = false"
+          @lost="contexts += 1"
         />
       </template>
       <template v-if="people">
