@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { GarminDays } from '@/api/garmin'
-import { average, buildSeries, daysBetween, latest } from '@/domain/garmin'
+import { average, buildSeries, daysBetween, latest, stressWord } from '@/domain/garmin'
 
 const data: GarminDays = {
   from: '2026-12-01',
@@ -66,5 +66,11 @@ describe('garmin series', () => {
     expect(average(s.restingHr)).toBe(49)
     expect(latest(s.hrv)).toBe(71)
     expect(average(s.batteryLow.slice(1))).toBeNull()
+  })
+})
+
+describe('stress in words', () => {
+  it('follows the limits of Garmin', () => {
+    expect([25, 26, 51, 76].map(stressWord)).toEqual(['rustig', 'laag', 'gemiddeld', 'hoog'])
   })
 })
