@@ -47,6 +47,7 @@ export async function mockApi(page: Page, visitor: Visitor = 'owner'): Promise<M
     route.fulfill({ json: { current: { temperature_2m: -2.2, apparent_temperature: -5.4, weather_code: 73, wind_speed_10m: 12, snow_depth: 0.04 } } }),
   )
   await page.route('**/api/garmin/status', (route) => route.fulfill({ json: { configured: true, expiresOn: null, daysLeft: null } }))
+  await page.route('**/api/watch-app/status', (route) => route.fulfill({ json: { pairedAt: null } }))
   await page.route('**/api/garmin/days*', (route) => {
     const to = new Date()
     const day = (back: number): string => new Date(to.getTime() - back * 86_400_000).toISOString().slice(0, 10)

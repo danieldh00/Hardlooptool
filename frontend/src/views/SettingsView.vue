@@ -74,7 +74,7 @@ const pages = computed<Record<string, Page>>(() => ({
   signalen: { title: 'Signalen en geluid', group: 'Instellingen', hint: 'piepjes, spraak, trillen', component: SignalsSettings },
   weer: { title: 'Weer', group: 'Instellingen', hint: weatherPlace.value ? weatherPlace.value.name : 'kies een plaats', component: WeatherSettings },
   strava: { title: 'Strava', group: 'Koppelingen', hint: 'trainingen ophalen', component: StravaSettings },
-  garmin: { title: 'Garmin-sleutel', group: 'Koppelingen', hint: 'horloge koppelen', component: GarminSettings },
+  garmin: { title: 'Garmin', group: 'Koppelingen', hint: 'sleutel en horloge-app', component: GarminSettings },
   watch: { title: 'Apple Watch', group: 'Koppelingen', hint: 'trainingen ontvangen, delen', component: WatchSettings },
   health: { title: 'Apple Health', group: 'Koppelingen', hint: 'oude trainingen inlezen', component: HealthSettings },
   meldingen: { title: 'Meldingen', group: 'Planning', hint: 'op dit toestel', component: PushSettings },
