@@ -19,6 +19,18 @@ final class WatchPlan
     }
 
     /**
+     * The plan as the watch should run it, given who run together.
+     *
+     * @param  array<mixed>  $training
+     * @param  mixed  $profiles  the profile records of a sync snapshot
+     * @return array<string, mixed>
+     */
+    public static function forRunners(array $training, mixed $profiles): array
+    {
+        return self::fromTraining($training, self::isDuo($training) && self::hasRunners($profiles));
+    }
+
+    /**
      * @param  array<mixed>  $training
      * @param  bool  $byTime  leave the distances out: the phones of two runners go by the time, so the Watch has to as well
      * @return array<string, mixed>
@@ -60,5 +72,17 @@ final class WatchPlan
     private static function goal(array $step, bool $byTime): array
     {
         return ! $byTime && ! empty($step['distance']) ? ['meters' => $step['distance']] : ['seconds' => $step['duration'] ?? 0];
+    }
+
+    /** True when the shared profile says who run together. */
+    private static function hasRunners(mixed $profiles): bool
+    {
+        foreach (is_array($profiles) ? $profiles : [] as $profile) {
+            if (is_array($profile) && ($profile['id'] ?? null) === 'athlete' && empty($profile['deleted'])) {
+                return ! empty($profile['runners']);
+            }
+        }
+
+        return false;
     }
 }

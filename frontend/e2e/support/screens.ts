@@ -24,6 +24,7 @@ export const screens: Screen[] = [
   { name: 'settings-atleet', path: '/#/settings/atleet', view: 'src/views/settings/AthleteSettings.vue' },
   { name: 'settings-signalen', path: '/#/settings/signalen', view: 'src/views/settings/SignalsSettings.vue' },
   { name: 'settings-strava', path: '/#/settings/strava', view: 'src/views/settings/StravaSettings.vue' },
+  { name: 'settings-garmin', path: '/#/settings/garmin', view: 'src/views/settings/GarminSettings.vue' },
   { name: 'settings-watch', path: '/#/settings/watch', view: 'src/views/settings/WatchSettings.vue' },
   { name: 'settings-meldingen', path: '/#/settings/meldingen', view: 'src/views/settings/PushSettings.vue' },
   { name: 'settings-agenda', path: '/#/settings/agenda', view: 'src/views/settings/AgendaSettings.vue' },

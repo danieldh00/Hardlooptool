@@ -11,6 +11,7 @@ import FormField from '@/components/ui/FormField.vue'
 import HintText from '@/components/ui/HintText.vue'
 import { showToast } from '@/composables/useAppState'
 import { session } from '@/session'
+import WatchAppLink from '@/views/settings/WatchAppLink.vue'
 
 /** Settings > "Garmin": the personal API key (read only), stored encrypted on the server. */
 const status = ref<GarminStatus | null>(null)
@@ -120,6 +121,7 @@ async function remove(): Promise<void> {
           </AppButton>
         </ActionRow>
       </form>
+      <WatchAppLink />
     </template>
   </div>
 </template>
