@@ -48,6 +48,16 @@ describe('progress', () => {
     expect(marathon([run('short', 41200, 14000, 14000)])).toBeUndefined()
   })
 
+  it('predicts from the fastest stretch of an interval training, not from its average with the recoveries', () => {
+    const intervals = { id: 'i', name: '6 x 400 m', startedAt: now - dayMs, elapsed: 2310, distance: 6225, avgHr: 171, activity: { movingTime: 2301, elapsedTime: 2310, bestEfforts: { 400: 113, 1000: 310, 5000: 1766 } } } as unknown as RunInput
+    const whole = { ...intervals, activity: { movingTime: 2301, elapsedTime: 2310, bestEfforts: null } } as unknown as RunInput
+    expect(progress.prediction([whole], { now })?.time).toBe(1826)
+    expect(progress.prediction([intervals], { now })).toMatchObject({ time: 1766, run: { meters: 5000, seconds: 1766, stretch: true } })
+    expect(progress.vdotTrend([intervals], { now, months: 1 })[0]?.vdot).toBe(31.5)
+    const jump = { ...intervals, activity: { movingTime: 2301, elapsedTime: 2310, bestEfforts: { 3000: 300 } } } as unknown as RunInput
+    expect(progress.prediction([jump], { now })?.time).toBe(1826)
+  })
+
   it('matches the legacy steady-run filter', () => {
     const trainings = [
       { id: 't1', updatedAt: 1, name: 'T1', items: [{ type: 'step', kind: 'run', duration: 3600 }] },

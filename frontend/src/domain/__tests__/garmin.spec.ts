@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import type { GarminDays } from '@/api/garmin'
-import { average, buildSeries, daysBetween, latest, stressWord } from '@/domain/garmin'
+import type { Run } from '@/domain/types'
+import { average, buildSeries, daysBetween, latest, stressWord, vo2maxText } from '@/domain/garmin'
 
 const data: GarminDays = {
   from: '2026-12-01',
@@ -59,6 +60,23 @@ describe('garmin series', () => {
     expect(s.vo2max.map((point) => point.value)).toEqual([47, 47, 47])
     expect(s.sleepNeed.map((point) => point.value)).toEqual([null, 8, null])
     expect(s.breathing[1]?.value).toBe(14)
+  })
+
+  it('keeps the sleep stages exact and says so when there was no REM', () => {
+    const sleep = { '2026-12-02': { deepSleepSeconds: 3660, remSleepSeconds: 120, lightSleepSeconds: 15_900 }, '2026-12-03': { deepSleepSeconds: 3600 } }
+    const { stages } = buildSeries({ ...data, kinds: { ...data.kinds, sleep } })
+    expect(Math.round((stages[0]?.deep ?? 0) * 60)).toBe(61)
+    expect(Math.round((stages[0]?.rem ?? 0) * 60)).toBe(2)
+    expect(stages[1]?.rem).toBe(0)
+  })
+
+  it('says what a VO2max is worth', () => {
+    const runs = (count: number): Run[] => Array.from({ length: count }, (_, i) => ({ id: String(i), name: 'Loop', startedAt: i, elapsed: 1800, activity: { source: 'garmin' } }) as unknown as Run)
+    expect(vo2maxText(46.7, runs(1), 1766)).toBe('Je horloge schat je VO2max op 46,7, maar kent je nog maar van 1 training. Bij 46,7 hoort een 5 km in 21:08, en dat past niet bij je trainingen.')
+    expect(vo2maxText(34, runs(2), 1766)).toBe('Je horloge schat je VO2max op 34, maar kent je nog maar van 2 trainingen.')
+    expect(vo2maxText(46.7, runs(8), 1766)).toContain('Controleer je maximale hartslag')
+    expect(vo2maxText(34, runs(8), 1766)).toBe('VO2max volgens je horloge: 34.')
+    expect(vo2maxText(34, runs(8), null)).toBe('VO2max volgens je horloge: 34.')
   })
 
   it('averages and picks the latest existing value', () => {

@@ -1,4 +1,7 @@
 import type { GarminDays } from '@/api/garmin'
+import type { Run } from './types'
+import { formatDuration } from './workout'
+import { predictTime } from './zones'
 
 /** One value per day for a chart; null when Garmin gave nothing for that day. */
 export interface DayPoint {
@@ -31,6 +34,7 @@ export interface GarminSeries {
   breathing: DayPoint[]
   /** Only measured on training days: a day without keeps the last value. */
   vo2max: DayPoint[]
+  /** Hours, to the second. Some nights Garmin recognises no REM at all: then `rem` is 0. */
   stages: { day: string; deep: number; rem: number; light: number; awake: number }[]
 }
 
@@ -63,6 +67,21 @@ function carried(points: DayPoint[]): DayPoint[] {
     last = value ?? last
     return { day, value: last }
   })
+}
+
+/** Garmin says itself that the first estimates can be off: the watch has to learn how you run. */
+const LEARNING_RUNS = 5
+
+/** VO2max in words, with what it is worth: a new watch is still guessing, and a wrong maximum heart rate keeps it too high. */
+export function vo2maxText(value: number, runs: Run[], fiveKm: number | null): string {
+  const shown = String(Math.round(value * 10) / 10).replace('.', ',')
+  const fits = predictTime(value, 5000)
+  // A training is no race, so some difference is normal.
+  const tooHigh = fits !== null && fiveKm !== null && fits < fiveKm * 0.85
+  const why = tooHigh ? ` Bij ${shown} hoort een 5 km in ${formatDuration(fits)}, en dat past niet bij je trainingen.` : ''
+  const measured = runs.filter((run) => run.activity?.source === 'garmin' || run.activity?.metrics).length
+  if (measured < LEARNING_RUNS) return `Je horloge schat je VO2max op ${shown}, maar kent je nog maar van ${String(measured)} ${measured === 1 ? 'training' : 'trainingen'}.${why}`
+  return `VO2max volgens je horloge: ${shown}.${why}${tooHigh ? ' Controleer je maximale hartslag in Garmin Connect.' : ''}`
 }
 
 /** Garmin's own limits: up to 25 is rest, up to 50 low, up to 75 medium. */
@@ -111,11 +130,15 @@ export function buildSeries(data: GarminDays): GarminSeries {
     batteryLow: points((day) => field(summary[day], 'bodyBattery', 'minValue')),
     stages: days.flatMap((day) => {
       const record = sleep[day]
-      const deep = hours(field(record, 'deepSleepSeconds'))
-      const rem = hours(field(record, 'remSleepSeconds'))
-      const light = hours(field(record, 'lightSleepSeconds'))
+      const part = (name: string): number | null => {
+        const seconds = num(field(record, name))
+        return seconds === null ? null : seconds / 3600
+      }
+      const deep = part('deepSleepSeconds')
+      const rem = part('remSleepSeconds')
+      const light = part('lightSleepSeconds')
       if (deep === null && rem === null && light === null) return []
-      return [{ day, deep: deep ?? 0, rem: rem ?? 0, light: light ?? 0, awake: hours(field(record, 'awakeSleepSeconds')) ?? 0 }]
+      return [{ day, deep: deep ?? 0, rem: rem ?? 0, light: light ?? 0, awake: part('awakeSleepSeconds') ?? 0 }]
     }),
   }
 }

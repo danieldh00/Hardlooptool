@@ -11,7 +11,10 @@ import HintText from '@/components/ui/HintText.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import StatTile from '@/components/ui/StatTile.vue'
 import { showToast, syncNow } from '@/composables/useAppState'
-import { average, buildSeries, latest } from '@/domain/garmin'
+import { allRuns, profile } from '@/domain/app-data'
+import { average, buildSeries, latest, vo2maxText } from '@/domain/garmin'
+import { prediction } from '@/domain/progress'
+import { track } from '@/domain/storage'
 
 /** "Garmin": sleep, HRV, resting heart rate, stress and Body Battery per day, from the Garmin Personal API. */
 const status = ref<GarminStatus | null>(null)
@@ -62,6 +65,12 @@ const series = computed(() => (data.value ? buildSeries(data.value) : null))
 const hasData = computed(() => {
   const s = series.value
   return s !== null && [s.restingHr, s.hrv, s.sleepHours, s.stress, s.batteryHigh].some((points) => points.some((point) => point.value !== null))
+})
+const vo2max = computed(() => {
+  track()
+  const value = series.value ? latest(series.value.vo2max) : null
+  const runs = allRuns()
+  return value === null ? '' : vo2maxText(value, runs, prediction(runs, { profile: profile() })?.time ?? null)
 })
 const stageMax = computed(() => Math.max(1, ...(series.value?.stages.map((stage) => stage.deep + stage.rem + stage.light + stage.awake) ?? [1])))
 const fmt = (value: number | null, unit = ''): string => (value === null ? '–' : `${String(value).replace('.', ',')}${unit}`)
@@ -151,7 +160,7 @@ const fmt = (value: number | null, unit = ''): string => (value === null ? '–'
           <StatTile
             v-if="latest(series.vo2max) !== null"
             :value="fmt(latest(series.vo2max))"
-            label="VO2max"
+            label="VO2max, schatting"
           />
         </div>
         <AppCard>
@@ -238,7 +247,7 @@ const fmt = (value: number | null, unit = ''): string => (value === null ? '–'
             :lines="[{ label: 'VO2max', points: series.vo2max }]"
             label="VO2max per dag"
           />
-          <HintText>Schatting van je horloge na een training buiten. Hoger is fitter; kijk naar maanden, niet naar dagen.</HintText>
+          <HintText>{{ vo2max }} Hoger is fitter; kijk naar maanden, niet naar dagen.</HintText>
         </AppCard>
         <AppCard>
           <h3>Stress</h3>

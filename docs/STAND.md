@@ -1,6 +1,6 @@
 # Stand van zaken
 
-Bijgewerkt: 2026-12-29.
+Bijgewerkt: 2026-12-30.
 
 ## Omzetting naar Laravel en Vue (ADR 0002)
 
@@ -107,6 +107,7 @@ Het analysescherm toont de GPS-lijn (`ll` in de streams) en de beschrijving uit 
 | Loop van het horloge bij de juiste schematraining, ook samen, en niet dubbel met de telefoon | klaar, nog niet getest met een echt horloge |
 | Stress en Body Battery op het Dashboard; belasting, trainingseffect, vermogen en looptechniek per training; VO2max, slaapbehoefte en ademhaling | klaar, velden nog niet met het echte horloge bevestigd |
 | Horloge-app (`watch/`, ADR 0034): training van vandaag en routes ophalen en starten | proef: server en app klaar, horloge-app gebouwd maar nog niet op een horloge gedraaid |
+| VO2max met uitleg wat de schatting waard is; 5 km-voorspelling uit het snelste stuk van een training | klaar |
 | Trainingen via Garmin zelf naar het horloge sturen | wacht op toegang tot de Training API van Garmin |
 
 ## Prestatie
