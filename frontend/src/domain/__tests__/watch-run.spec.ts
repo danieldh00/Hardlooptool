@@ -17,6 +17,16 @@ describe('a run that only the watch recorded', () => {
   })
 })
 
+describe('a run on a day with another planning than the followed schema', () => {
+  const coach = { id: 'coach', updatedAt: 1, name: '6 × 400 m', items: [], plannedDates: ['2026-12-30'] }
+  const pick = (day: string) => suggestLink({ day, trainings: [coach], history: [partner], programs: PROGRAMS, activeProgram: 'souplesse5k' })
+
+  it('is the planned training; without one the schema goes on', () => {
+    expect(pick('2026-12-30')).toEqual({ trainingId: 'coach' })
+    expect(pick('2026-12-31')).toEqual({ presetId: 'sp5k2-w1-t2' })
+  })
+})
+
 describe('removing a run', () => {
   beforeEach(() => { localStorage.clear() })
   const activity = { id: 'garmin-1', updatedAt: 1, name: 'Loop', startedAt: at, distance: 5000, movingTime: 1800, elapsedTime: 1800 }

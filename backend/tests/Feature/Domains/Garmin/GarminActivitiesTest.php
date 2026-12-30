@@ -307,6 +307,27 @@ final class GarminActivitiesTest extends TestCase
         $this->assertSame('garmin-700', $linked->first()?->activity_ref);
     }
 
+    public function test_run_linked_to_the_wrong_training_moves_to_the_planned_one(): void
+    {
+        $user = User::factory()->create();
+        $day = now('Europe/Amsterdam')->setTimestamp(intdiv($this->start, 1000))->format('Y-m-d');
+        $this->actingAs($user)->postJson('/api/sync', ['profile' => [['id' => 'athlete', 'updatedAt' => $this->start, 'activeProgram' => 'souplesse5k']]])->assertOk();
+        $this->garmin = [$this->garminRun()];
+        app(GarminActivities::class)->sync(3);
+        $this->assertSame('preset-sp5k2-w1-t1', app(HistoryCollection::class)->find('auto-garmin-700')['trainingId'] ?? null);
+
+        // The planning was made before the run, on a phone that was offline until now.
+        $this->actingAs($user)->postJson('/api/sync', ['trainings' => [[
+            'id' => 'coach-1', 'updatedAt' => $this->start - 86_400_000, 'name' => '5 km wk 2: 6 × 400 m', 'plannedDates' => [$day], 'planId' => 'plan-1',
+            'items' => [['type' => 'step', 'id' => 'step-1', 'kind' => 'run', 'duration' => 1800]],
+        ]]])->assertOk();
+        app(GarminActivities::class)->sync(3);
+
+        $record = app(HistoryCollection::class)->find('auto-garmin-700');
+        $this->assertSame(['coach-1', '5 km wk 2: 6 × 400 m', 'garmin-700'], array_map(static fn (string $key): mixed => $record[$key] ?? null, ['trainingId', 'name', 'activityId']));
+        $this->assertSame(1, DB::table('history')->where('deleted', false)->count());
+    }
+
     public function test_run_of_the_phone_that_arrives_after_the_watch_is_counted_once(): void
     {
         $user = User::factory()->create();

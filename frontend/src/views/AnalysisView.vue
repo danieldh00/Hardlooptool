@@ -37,7 +37,7 @@ import ActivityMap from '@/views/route/ActivityMap.vue'
 import HintText from '@/components/ui/HintText.vue'
 import SelectField from '@/components/ui/SelectField.vue'
 import * as Analysis from '@/domain/analysis'
-import { targetOf } from '@/domain/duo'
+import { paceTargetFor, plannedStepsFor, type Plan } from '@/domain/planned-steps'
 import { sourceName } from '@/domain/source'
 import { hasDistance, sportOf, type SportKind } from '@/domain/sport'
 import * as Stats from '@/domain/stats'
@@ -66,25 +66,9 @@ const isRun = computed(() => sport.value === 'run')
 const paceText = (pace: number): string => speedText(sport.value, 1000 / pace)
 
 type Choice = string | null
-interface Plan {
-  steps: Analysis.PlanStep[]
-  label: string
-  stepLog?: Run['stepLog']
-}
 interface Group {
   label: string
   items: { value: string; label: string }[]
-}
-
-/** Planned steps of the run: the log from the app, else its training, else nothing (a watch-only run). */
-function plannedStepsFor(candidate: Run): Plan | null {
-  if (candidate.stepLog?.steps.length) return { steps: candidate.stepLog.steps, label: candidate.name, stepLog: candidate.stepLog }
-  const trainingId = candidate.trainingId
-  if (trainingId) {
-    const training = trainingId.startsWith('preset-') ? Workout.findPreset(trainingId.slice(7)) : Store.trainings.get(trainingId)
-    if (training) return { steps: Workout.flatten(training), label: training.name }
-  }
-  return null
 }
 
 const trainingsPlannedOn = (day: string) => Store.trainings.all().filter((training) => sportOf(training) === 'run' && (training.plannedDates ?? []).includes(day))
@@ -173,10 +157,7 @@ const contexts = ref(0)
 const description = computed(() => detail.value?.activity?.description ?? null)
 const laps = computed(() => detail.value?.activity?.laps ?? null)
 const vdot = currentVdot()
-const targetFor = (step: Analysis.PlanStep): Analysis.PaceTarget | null => {
-  const target = targetOf(step)
-  return target && vdot ? Zones.targetPace(vdot, target) : null
-}
+const targetFor = (step: Analysis.PlanStep): Analysis.PaceTarget | null => paceTargetFor(step, vdot)
 
 const plan = computed<Plan | null>(() => {
   if (!isRun.value) return null

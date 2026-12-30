@@ -104,9 +104,10 @@ Het analysescherm toont de GPS-lijn (`ll` in de streams) en de beschrijving uit 
 |---|---|
 | Sleutel, slaap, HRV, stress en Body Battery met grafieken | klaar (PR 122, PR 123); token ophalen gaat zoals in Garmins eigen client, met een echte sleutel nog te bevestigen |
 | Trainingen ophalen, details uit het FIT-bestand, geen dubbele met Strava (ADR 0029) | klaar, nog niet getest met een echt horloge |
-| Loop van het horloge bij de juiste schematraining, ook samen, en niet dubbel met de telefoon | klaar, nog niet getest met een echt horloge |
+| Loop van het horloge bij de juiste training (wat die dag gepland staat gaat voor het schema), ook samen, en niet dubbel met de telefoon | klaar; bijgesteld na een echte loop |
+| Vandaag toont na de training van vandaag hoe het ging, met tijd per herhaling en nieuwe records | klaar |
 | Stress en Body Battery op het Dashboard; belasting, trainingseffect, vermogen en looptechniek per training; VO2max, slaapbehoefte en ademhaling | klaar, velden nog niet met het echte horloge bevestigd |
-| Horloge-app (`watch/`, ADR 0034): training van vandaag en routes ophalen en starten | proef: server en app klaar, horloge-app gebouwd maar nog niet op een horloge gedraaid |
+| Horloge-app (`watch/`, ADR 0034): training van vandaag en routes ophalen en starten | proef: server en app klaar; de horloge-app opent trainingen op de Fenix; een route sturen is nog niet bevestigd |
 | Trainingen via Garmin zelf naar het horloge sturen | wacht op toegang tot de Training API van Garmin |
 
 ## Prestatie
