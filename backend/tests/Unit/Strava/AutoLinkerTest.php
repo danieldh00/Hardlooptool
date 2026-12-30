@@ -124,4 +124,47 @@ final class AutoLinkerTest extends TestCase
             $this->assertSame([], AutoLinker::replaced([$auto, $other + $own]));
         }
     }
+
+    /**
+     * @param  array<string, mixed>  $more
+     * @return array<string, mixed>
+     */
+    private static function planned(string $id, array $more = []): array
+    {
+        $day = CarbonImmutable::createFromTimestampMs(self::START, 'Europe/Amsterdam')->format('Y-m-d');
+
+        return $more + ['id' => $id, 'updatedAt' => self::START - 86_400_000, 'name' => '5 km wk 2: 6 × 400 m souplesse', 'plannedDates' => [$day], 'planId' => 'plan', 'items' => [['type' => 'step', 'kind' => 'run', 'duration' => 2340]]];
+    }
+
+    public function test_what_was_planned_that_day_goes_before_the_next_of_the_schedule(): void
+    {
+        $snapshot = ['trainings' => [self::planned('coach')], 'history' => [self::record('old', 'sp5k2-w1-t1', ['startedAt' => self::START - 5 * 86_400_000])], 'profile' => [['id' => 'athlete', 'activeProgram' => 'souplesse5k']]];
+        $link = static fn (array $activities): array => array_column(AutoLinker::plan([...$snapshot, 'activities' => $activities], self::NOW, 'Europe/Amsterdam'), 'trainingId', 'activityId');
+
+        $this->assertSame(['garmin-1' => 'coach'], $link([self::watchRun('garmin-1', self::START)]));
+        // A second run that day is an extra one, not the next of the schedule.
+        $this->assertSame(['garmin-1' => 'coach'], $link([self::watchRun('garmin-1', self::START), self::watchRun('garmin-2', self::START + 2_400_000)]));
+        // On a day without a planning the schedule goes on.
+        $this->assertSame(['garmin-1' => 'preset-sp5k2-w1-t2'], $link([self::watchRun('garmin-1', self::START - 86_400_000)]));
+    }
+
+    public function test_an_automatic_link_to_the_wrong_training_moves_to_the_planned_one(): void
+    {
+        $auto = self::record('auto-garmin-1', 'sp5k2-w1-t2', ['activityId' => 'garmin-1', 'rpe' => 7]);
+        $correct = static fn (array $history, array $training): array => AutoLinker::corrected(['history' => $history, 'trainings' => [$training]], self::NOW, 'Europe/Amsterdam');
+
+        $fixed = ['trainingId' => 'coach', 'name' => '5 km wk 2: 6 × 400 m souplesse', 'planned' => 2340, 'updatedAt' => 6] + $auto;
+        $this->assertEquals([$fixed], $correct([$auto], self::planned('coach')));
+        $this->assertSame([], $correct([$fixed], self::planned('coach')));
+
+        // Linked or logged by hand, longer ago, or planned after the run: stays as it is.
+        $this->assertSame([], $correct([['id' => 'mine'] + $auto], self::planned('coach')));
+        $this->assertSame([], $correct([$auto], self::planned('coach', ['updatedAt' => self::START + 1])));
+        $this->assertSame([], AutoLinker::corrected(['history' => [$auto], 'trainings' => [self::planned('coach')]], self::NOW + 4 * 86_400_000, 'Europe/Amsterdam'));
+        // The planned one was done in another run, or this is the planned one under the id of its example.
+        $this->assertSame([], $correct([$auto, ['trainingId' => 'coach'] + self::record('mine', 'x', ['startedAt' => self::START - 7_200_000])], self::planned('coach')));
+        $this->assertSame([], $correct([$auto], self::planned('copy', ['fromPreset' => 'sp5k2-w1-t2'])));
+        // Together with the second runner: the training of that phone decides.
+        $this->assertSame([], $correct([$auto, self::record('hers', 'sp5k2-w1-t2', ['duo' => 'steady'])], self::planned('coach')));
+    }
 }

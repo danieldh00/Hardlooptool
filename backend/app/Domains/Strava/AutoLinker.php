@@ -10,8 +10,9 @@ use Carbon\CarbonImmutable;
  * Which new Strava runs become a run of a training in the history, ported 1-to-1 from planAutoLinks (autoLink.js)
  * with suggestLink and matchActivities (stats.js). Only runs of the last 3 days without a match; the fixed id
  * `auto-<activity>` means the tombstone after unlinking blocks a new link. Different from the original: a false start
- * is not linked, a second run on a day does not take the next training of the schedule, and a run next to the second
- * runner of a duo training is that same training. Pure: no I/O.
+ * is not linked, a second run on a day does not take the next training of the schedule, a run next to the second
+ * runner of a duo training is that same training, and what was planned that day goes before the next of the schedule.
+ * Pure: no I/O.
  */
 final class AutoLinker
 {
@@ -149,9 +150,75 @@ final class AutoLinker
     }
 
     /**
+     * An automatic record points at a training that was not planned that day, while one that was planned is still open:
+     * the run was the planned one. Only the server writes these records (linking by hand makes another one), so this
+     * never undoes a choice of the user. A training that was planned or changed after the start is left out: that can
+     * be a second one for the evening. Returns only the changed records, one step newer like in replaced().
+     *
+     * @param  array<string, mixed>  $snapshot  trainings and history (sync shape)
+     * @return list<array<string, mixed>>
+     */
+    public static function corrected(array $snapshot, int $now, string $timeZone): array
+    {
+        $trainings = self::records($snapshot['trainings'] ?? null);
+        $history = [];
+        foreach (self::records($snapshot['history'] ?? null) as $h) {
+            if (($h['deleted'] ?? false) !== true) {
+                $history[self::s($h['id'] ?? null)] = $h;
+            }
+        }
+        $out = [];
+        foreach ($history as $id => $record) {
+            $start = self::i($record['startedAt'] ?? null);
+            if (! str_starts_with((string) $id, self::PREFIX) || ! RunSports::isRun($record) || $now - $start > self::RECENT_MS || self::companion($start, $history) !== null) {
+                continue;
+            }
+            $day = self::dayOf($start, $timeZone);
+            $planned = array_values(array_filter($trainings, static fn (array $t): bool => self::isPlannedRun($t, $day)));
+            foreach ($planned as $t) {
+                if (in_array($record['trainingId'] ?? null, self::trainingIds($t), true)) {
+                    continue 2;
+                }
+            }
+            $before = array_values(array_filter($planned, static fn (array $t): bool => self::i($t['updatedAt'] ?? null) < $start));
+            $others = array_values(array_filter($history, static fn (array $h): bool => ($h['id'] ?? null) !== ($record['id'] ?? null)));
+            $pick = $before === [] ? null : self::suggest($day, $before, $others, null, $timeZone);
+            $training = $pick === null ? null : self::resolve($pick, $before);
+            if ($training === null) {
+                continue;
+            }
+            $history[$id] = [...$record, 'trainingId' => $training['trainingId'], 'name' => $training['name'], 'planned' => $training['duration'], 'updatedAt' => self::i($record['updatedAt'] ?? null) + 1];
+            $out[] = $history[$id];
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param  array<string, mixed>  $training
+     */
+    private static function isPlannedRun(array $training, string $day): bool
+    {
+        return ($training['deleted'] ?? false) !== true && RunSports::isRun($training) && is_array($training['plannedDates'] ?? null) && in_array($day, $training['plannedDates'], true);
+    }
+
+    /**
+     * The ids under which a training is stored in the history: a copy of an example counts as the example.
+     *
+     * @param  array<string, mixed>  $training
+     * @return list<string>
+     */
+    private static function trainingIds(array $training): array
+    {
+        $from = self::s($training['fromPreset'] ?? null);
+
+        return [self::s($training['id'] ?? null), ...($from === '' ? [] : ['preset-'.$from])];
+    }
+
+    /**
      * The training of the second runner when both ran together and only that phone recorded it.
      *
-     * @param  list<array<string, mixed>>  $history  live records
+     * @param  array<array<string, mixed>>  $history  live records
      * @return array{trainingId: string, name: string, duration: int}|null
      */
     private static function companion(int $startedAt, array $history): ?array
@@ -239,9 +306,9 @@ final class AutoLinker
     }
 
     /**
-     * Which training belongs to a loose run on $day: first a planned copy of the followed schedule, then the next
-     * not yet done training of that schedule (unless one of the schedule was done that day), then a training planned
-     * that day and not done.
+     * Which training belongs to a loose run on $day: first a planned copy of the followed schedule, then another
+     * training planned that day and not done, then the next not yet done training of the schedule (unless one of the
+     * schedule or of the planning was done that day).
      *
      * @param  list<array<string, mixed>>  $trainings
      * @param  list<array<string, mixed>>  $history
@@ -264,27 +331,26 @@ final class AutoLinker
                 $doneThatDay[$trainingId] = true;
             }
         }
-        $plannedThatDay = array_values(array_filter($trainings, static fn (array $t): bool => ($t['deleted'] ?? false) !== true && RunSports::isRun($t) && is_array($t['plannedDates'] ?? null) && in_array($day, $t['plannedDates'], true)));
-        $program = $activeProgram !== null ? (self::presets()['programs'][$activeProgram] ?? null) : null;
-        if ($program !== null) {
-            foreach ($plannedThatDay as $t) {
-                $from = $t['fromPreset'] ?? null;
-                if (is_string($from) && $from !== '' && in_array($from, $program, true) && ! isset($done["preset-{$from}"])) {
-                    return ['presetId' => $from];
-                }
-            }
-            $doneFromProgram = array_filter($program, static fn (string $presetId): bool => isset($doneThatDay["preset-{$presetId}"], $done["preset-{$presetId}"]));
-            foreach ($doneFromProgram === [] ? $program : [] as $presetId) {
-                if (! isset($done["preset-{$presetId}"])) {
-                    return ['presetId' => $presetId];
-                }
+        $plannedThatDay = array_values(array_filter($trainings, static fn (array $t): bool => self::isPlannedRun($t, $day)));
+        $program = $activeProgram !== null ? (self::presets()['programs'][$activeProgram] ?? []) : [];
+        foreach ($plannedThatDay as $t) {
+            $from = $t['fromPreset'] ?? null;
+            if (is_string($from) && in_array($from, $program, true) && ! isset($done["preset-{$from}"])) {
+                return ['presetId' => $from];
             }
         }
         foreach ($plannedThatDay as $t) {
-            $id = $t['id'] ?? null;
-            $from = $t['fromPreset'] ?? null;
-            if (is_string($id) && ! isset($doneThatDay[$id]) && ! (is_string($from) && $from !== '' && isset($doneThatDay["preset-{$from}"]))) {
-                return ['trainingId' => $id];
+            if (is_string($t['id'] ?? null) && array_intersect(self::trainingIds($t), array_keys($doneThatDay)) === []) {
+                return ['trainingId' => $t['id']];
+            }
+        }
+        if ($plannedThatDay !== []) {
+            return null;
+        }
+        $doneFromProgram = array_filter($program, static fn (string $presetId): bool => isset($doneThatDay["preset-{$presetId}"], $done["preset-{$presetId}"]));
+        foreach ($doneFromProgram === [] ? $program : [] as $presetId) {
+            if (! isset($done["preset-{$presetId}"])) {
+                return ['presetId' => $presetId];
             }
         }
 

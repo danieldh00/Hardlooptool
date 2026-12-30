@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, defineAsyncComponent } from 'vue'
 
 import AppButton from '@/components/ui/AppButton.vue'
 import DayStrip from '@/components/ui/DayStrip.vue'
@@ -13,6 +13,7 @@ import TrainingCard from '@/components/TrainingCard.vue'
 import { activeProgramId, allRuns, CUSTOM_PROGRAM, isoDay, isSchemaCopy, ownTrainings, plansList, profile } from '@/domain/app-data'
 import { showToast } from '@/composables/useAppState'
 import { useSetting } from '@/composables/useSetting'
+import { resultOfToday } from '@/composables/useToday'
 import { minutesText, thisWeek } from '@/composables/useWeek'
 import * as Coach from '@/domain/coach'
 import { prediction } from '@/domain/progress'
@@ -20,6 +21,8 @@ import { formatDuration } from '@/domain/workout'
 import * as Stats from '@/domain/stats'
 import { track } from '@/domain/storage'
 import { PRESETS, PROGRAMS } from '@/domain/workout'
+
+const ResultNotes = defineAsyncComponent(() => import('@/components/ResultNotes.vue'))
 
 /** "Vandaag": the scene with the training of today, the week, the goal, the followed schema and the own trainings. */
 const trainings = computed(() => ownTrainings().filter((training) => !isSchemaCopy(training)).sort((a, b) => a.name.localeCompare(b.name, 'nl')))
@@ -29,6 +32,7 @@ const showCustomOther = computed(() => plansList().length > 0 && followed.value 
 const others = computed(() => PROGRAMS.filter((program) => program.id !== followed.value))
 const otherCount = computed(() => others.value.length + (showCustomOther.value ? 1 : 0))
 
+const ranToday = computed(() => resultOfToday('run'))
 const week = computed(() => thisWeek())
 /** Desktop dashboard tiles: predicted 5 km, VDOT, load status, runs in the last 4 weeks. */
 const tiles = computed(() => {
@@ -59,6 +63,10 @@ function hide(which: 'showSchemas' | 'showTrainings'): void {
 
 <template>
   <TodayStage />
+  <ResultNotes
+    v-if="ranToday"
+    :run="ranToday"
+  />
   <section class="home-week">
     <h2>{{ week.count ? `${minutesText(week.minutes)} deze week` : 'Nog niets gedaan deze week' }}</h2>
     <DayStrip :days="week.days" />

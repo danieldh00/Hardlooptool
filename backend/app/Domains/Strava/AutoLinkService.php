@@ -45,6 +45,14 @@ final class AutoLinkService
         }
         $this->writer->write($this->history, $replaced);
         $snapshot['history'] = array_values($history);
+        $corrected = [];
+        foreach (AutoLinker::corrected($snapshot, $now, self::TIME_ZONE) as $record) {
+            $record = $this->history->clean($record);
+            $history[is_string($record['id'] ?? null) ? $record['id'] : ''] = $record;
+            $corrected[] = $record;
+        }
+        $this->writer->write($this->history, $corrected);
+        $snapshot['history'] = array_values($history);
         $records = [];
         foreach (AutoLinker::plan($snapshot, $now, self::TIME_ZONE, $existing) as $record) {
             try {

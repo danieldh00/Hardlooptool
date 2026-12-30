@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import RunnerLines from '@/components/RunnerLines.vue'
-import { choicesFor, sportOfToday } from '@/composables/useToday'
+import { choicesFor, resultOfToday, sportOfToday } from '@/composables/useToday'
 import { nameParts } from '@/domain/app-data'
 import { isDuo } from '@/domain/duo'
 import type { SportKind } from '@/domain/sport'
@@ -14,12 +14,14 @@ import { SPORTS } from '@/studio/engine.js'
 import SceneStage from '@/studio/SceneStage.vue'
 import SportPicker from '@/studio/SportPicker.vue'
 
-/** The opening of the app: the athlete in the landscape of the chosen sport, the training for today and one start button. */
+const TodayResult = defineAsyncComponent(() => import('@/components/TodayResult.vue'))
+
+/**
+ * The opening of the app: the athlete in the landscape of the chosen sport, the training for today and one start button.
+ * After the training of today that place shows how it went; what comes next is one tap away.
+ */
 const sport = ref<SportKind>(sportOfToday())
 const turn = ref(0)
-watch(sport, () => {
-  turn.value = 0
-})
 const active = computed(() => {
   track()
   const run = Store.activeRun()
@@ -27,7 +29,15 @@ const active = computed(() => {
 })
 const title = computed(() => SPORTS.find((item) => item.id === sport.value)?.name ?? 'Hardlopen')
 const choices = computed(() => choicesFor(sport.value))
-const choice = computed(() => choices.value[turn.value % Math.max(1, choices.value.length)])
+const done = computed(() => resultOfToday(sport.value))
+// A training that arrives from the watch while this screen is open is shown right away.
+watch([sport, () => done.value?.id], () => {
+  turn.value = 0
+})
+/** The result is the first of the row, before the trainings to start. */
+const place = computed(() => turn.value % Math.max(1, choices.value.length + (done.value ? 1 : 0)))
+const result = computed(() => (active.value || place.value > 0 ? null : done.value))
+const choice = computed(() => choices.value[place.value - (done.value ? 1 : 0)] ?? choices.value[0])
 const steps = computed(() => (choice.value ? flatten(choice.value.training) : []))
 const heading = computed(() => {
   const name = choice.value?.training.name ?? ''
@@ -42,10 +52,16 @@ const heading = computed(() => {
     class="today"
     :sport="sport"
     :title="title"
+    :walking="Boolean(result)"
   >
     <SportPicker v-model="sport" />
+    <TodayResult
+      v-if="result"
+      :run="result"
+      @next="turn += 1"
+    />
     <div
-      v-if="choice"
+      v-else-if="choice"
       class="today-plan"
     >
       <span class="today-label">{{ heading.above }}</span>
@@ -53,7 +69,7 @@ const heading = computed(() => {
       <p>
         {{ formatDuration(totalDuration(choice.training)) }}
         <button
-          v-if="choices.length > 1"
+          v-if="choices.length > 1 || done"
           type="button"
           @click="turn += 1"
         >
@@ -79,7 +95,7 @@ const heading = computed(() => {
       Verder met {{ active.name }}
     </RouterLink>
     <RouterLink
-      v-else-if="choice"
+      v-else-if="choice && !result"
       class="today-go"
       :to="`/run/${encodeURIComponent(choice.ref)}`"
       :aria-label="`Start ${choice.training.name}`"

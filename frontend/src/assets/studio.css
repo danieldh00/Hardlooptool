@@ -36,6 +36,19 @@ main.stage-top, body.running main { padding-top: 0; }
 .today-plan p { margin: 0 0 var(--sp-3); display: flex; align-items: center; gap: var(--sp-3); font-size: 1.05rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .today-plan p button { min-height: 44px; margin: -8px 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 500; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 .scene.today .effort-bars { --bar-off: rgba(255, 255, 255, .42); }
+.result-top { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+.result-top button { min-height: 44px; margin: -10px 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: .95rem; font-weight: 500; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.result-numbers { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 var(--sp-3); padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+.result-numbers b { font-family: var(--font-display); font-stretch: var(--narrow); font-weight: 640; font-size: 1.55rem; line-height: 1; }
+.result-numbers small { font-size: .85rem; }
+.result-title { display: block; font-size: 1.1rem; font-weight: 640; }
+.result-line { display: block; line-height: 1.35; }
+.result-bars { display: flex; gap: 3px; height: 74px; margin: var(--sp-2) 0 0; padding: 0; list-style: none; }
+.result-bars li { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; }
+.result-bars span { font-stretch: var(--narrow); font-size: .85rem; font-weight: 600; text-align: center; line-height: 20px; font-variant-numeric: tabular-nums; }
+.result-bars i { flex: 0 1 auto; transform-origin: bottom; background: var(--c); animation: bar-in .5s cubic-bezier(.2, .8, .3, 1) backwards; }
+.result-notes ul { margin: 0; padding: 0; list-style: none; }
+.result-notes li { padding: 12px 0; border-top: 1px solid var(--line); line-height: 1.4; }
 .today-go {
   margin: var(--sp-4) var(--page-pad) var(--sp-2); min-height: 56px; display: grid; place-items: center; border-radius: var(--radius);
   background: var(--accent); color: var(--accent-text); font-stretch: 88%; font-weight: 660; font-size: 1.25rem; text-decoration: none;
@@ -104,7 +117,7 @@ body.running .topbar { display: none; }
   .live-bottom .controls { justify-content: center; gap: 26px; }
   .athlete-choice { grid-template: 1fr / 1fr 1fr; }
 }
-@media (prefers-reduced-motion: reduce) { .effort-bars i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { :is(.effort-bars, .result-bars) i { animation: none; } }
 
 /* Pas */
 .stride-scene { position: relative; height: 54vh; height: 54svh; min-height: 380px; margin: 0 calc(-1 * var(--page-pad)); overflow: hidden; background: #0b1d3f; color: #fff; }
