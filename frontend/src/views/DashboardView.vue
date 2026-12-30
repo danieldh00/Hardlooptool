@@ -11,7 +11,7 @@ import { allRuns, profile } from '@/domain/app-data'
 import { moodOf, moodText, outfitFor, skyOf } from '@/domain/athlete-mood'
 import { fitnessChange, formCurve, freshness, muscleLoad, ZONES, type Zone } from '@/domain/condition'
 import { goalProgress } from '@/domain/insight'
-import { average, buildSeries, latest, stressWord, type DayPoint } from '@/domain/garmin'
+import { average, buildSeries, latest, stressWord, vo2maxText, type DayPoint } from '@/domain/garmin'
 import { prediction } from '@/domain/progress'
 import { sessions, type LoggedSession } from '@/domain/sessions'
 import { SPORT_COLORS as COLORS, SPORT_NAMES as NAMES, type SportKind } from '@/domain/sport'
@@ -65,7 +65,6 @@ const batteryText = computed(() => {
   const range = `tussen ${String(s.low)} en ${String(s.high)}`
   return s.battery === null || s.day !== today.value ? `Body Battery ${range}.` : `Body Battery ${String(s.battery)}, vandaag ${range}.`
 })
-const vo2max = computed(() => (watchData.value ? latest(watchData.value.vo2max) : null))
 
 /** Hours slept last night and what is usual; with only a few nights known, seven hours. */
 const sleep = computed(() => {
@@ -159,7 +158,15 @@ const form = computed(() => {
 })
 const fiveKm = computed(() => {
   track()
-  return prediction(allRuns(), { profile: profile() })?.time ?? null
+  const found = prediction(allRuns(), { profile: profile() })
+  if (!found?.time) return null
+  // A training is no race: you can run at least this fast.
+  return { time: found.time, text: `Voorspelling 5 km: ${formatDuration(found.time)}${found.source === 'run' ? ' of sneller' : ''}.` }
+})
+const vo2max = computed(() => {
+  track()
+  const value = watchData.value ? latest(watchData.value.vo2max) : null
+  return value === null ? null : vo2maxText(value, allRuns(), fiveKm.value?.time ?? null)
 })
 
 const goalHint = computed(() => {
@@ -176,6 +183,8 @@ const STAGES = [
   { key: 'light', name: 'Licht', color: '#c9d3d4' },
   { key: 'awake', name: 'Wakker', color: '#ee8d5b' },
 ] as const
+/** Without the stages of zero minutes: they would still get a sliver in the bar. */
+const nightStages = computed(() => STAGES.filter((stage) => night.value?.[stage.key]))
 const STRESS = [
   { key: 'rest', name: 'Rust', color: '#4d7bb5' },
   { key: 'low', name: 'Laag', color: '#8bb9cf' },
@@ -258,19 +267,22 @@ const hours = (value: number): string => `${Math.floor(Math.round(value * 60) / 
           aria-hidden="true"
         >
           <i
-            v-for="stage in STAGES"
+            v-for="stage in nightStages"
             :key="stage.key"
             :style="{ flexGrow: night[stage.key], background: stage.color }"
           />
         </div>
         <ul class="dash-keys">
           <li
-            v-for="stage in STAGES"
+            v-for="stage in nightStages"
             :key="stage.key"
           >
             <i :style="{ background: stage.color }" />{{ stage.name }} {{ hours(night[stage.key]) }}
           </li>
         </ul>
+        <p v-if="night.rem === 0">
+          Je horloge herkende geen remslaap.
+        </p>
         <p v-if="sleepNeed !== null">
           Volgens Garmin had je {{ hours(sleepNeed) }} uur nodig.
         </p>
@@ -331,10 +343,10 @@ const hours = (value: number): string => `${Math.floor(Math.round(value * 60) / 
           <li><i class="tired" />Vermoeidheid</li>
         </ul>
         <p v-if="fiveKm">
-          Voorspelling 5 km: {{ formatDuration(fiveKm) }}.
+          {{ fiveKm.text }}
         </p>
-        <p v-if="vo2max !== null">
-          VO2max volgens je horloge: {{ String(Math.round(vo2max * 10) / 10).replace('.', ',') }}.
+        <p v-if="vo2max">
+          {{ vo2max }}
         </p>
       </section>
 

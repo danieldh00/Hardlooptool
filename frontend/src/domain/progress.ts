@@ -30,6 +30,8 @@ export interface Metrics {
   seconds: number
   pace: number
   avgHr: number | null
+  /** The fastest stretch within the run instead of the whole run. */
+  stretch?: true
 }
 
 interface RecordRun {
@@ -235,6 +237,22 @@ function runVdot(m: Metrics | null): number | null {
   return m && m.meters >= 1500 ? Zones.vdotFromRace(m.meters, m.seconds) : null;
 }
 
+/** The whole run, or its fastest stretch when that says more: the average of an interval training includes every recovery. */
+function bestPart(run: RunInput): { vdot: number; part: Metrics } | null {
+  const whole = metrics(run);
+  if (!whole) return null;
+  const stretches = Object.entries(run.activity?.bestEfforts ?? {})
+    .map(([meters, seconds]): Metrics => ({ ...whole, meters: Number(meters), seconds, pace: (seconds / Number(meters)) * 1000, stretch: true }))
+    // Faster than 2:30 per km is a GPS jump, as in `metrics`.
+    .filter((stretch) => stretch.pace >= 150);
+  let best: { vdot: number; part: Metrics } | null = null;
+  for (const part of [whole, ...stretches]) {
+    const vdot = runVdot(part);
+    if (vdot && (!best || vdot > best.vdot)) best = { vdot, part };
+  }
+  return best;
+}
+
 // Voorspelde 5 km-tijd (en andere afstanden) uit de beste prestatie van
 // de laatste 12 weken: een loopje met afstand, of de wedstrijdtijd uit het
 // profiel als die recent genoeg is (zonder datum telt hij altijd mee).
@@ -249,10 +267,9 @@ function prediction(runs: RunInput[] = [], { profile = {}, now = Date.now(), met
   const since = now - PREDICTION_WEEKS * 7 * 86400000;
   let best: BestSource | null = null;
   for (const run of runs) {
-    const m = metrics(run);
-    if (!m || m.startedAt < since) continue;
-    const vdot = runVdot(m);
-    if (vdot && (!best || vdot > best.vdot)) best = { vdot, source: 'run', run: m };
+    if (run.startedAt < since) continue;
+    const own = bestPart(run);
+    if (own && (!best || own.vdot > best.vdot)) best = { vdot: own.vdot, source: 'run', run: own.part };
   }
   if (profile.raceDistance && profile.raceTime) {
     const raceMs = profile.raceDate ? Date.parse(`${profile.raceDate}T12:00:00Z`) : null;
@@ -260,7 +277,9 @@ function prediction(runs: RunInput[] = [], { profile = {}, now = Date.now(), met
     if (vdot && (!raceMs || raceMs >= since) && (!best || vdot > best.vdot)) best = { vdot, source: 'profile', race: { meters: profile.raceDistance, seconds: profile.raceTime, date: profile.raceDate || null } };
   }
   if (!best) return null;
-  return { ...best, meters, time: Zones.predictTime(best.vdot, meters) };
+  // A stretch of exactly this distance is a measured time; VDOT is rounded, so it would come out a few seconds off.
+  const measured = best.source === 'run' && best.run.stretch && best.run.meters === meters ? best.run.seconds : null;
+  return { ...best, meters, time: measured ?? Zones.predictTime(best.vdot, meters) };
 }
 
 // Beste VDOT per maand: laat zien of je fitter wordt.
@@ -274,10 +293,10 @@ function vdotTrend(runs: RunInput[] = [], { months = 6, now = Date.now(), timeZo
   const keys = lastMonths(months, now, timeZone);
   const best = new Map<string, number | null>(keys.map((key) => [key, null]));
   for (const run of runs) {
-    const m = metrics(run);
-    const vdot = runVdot(m);
-    if (!m || !vdot) continue;
-    const key = monthOf(m.startedAt, timeZone);
+    const own = bestPart(run);
+    if (!own) continue;
+    const { vdot } = own;
+    const key = monthOf(run.startedAt, timeZone);
     const current = best.get(key);
     if (current !== undefined && (current === null || vdot > current)) best.set(key, vdot);
   }

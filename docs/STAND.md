@@ -1,6 +1,6 @@
 # Stand van zaken
 
-Bijgewerkt: 2026-12-29.
+Bijgewerkt: 2026-12-30.
 
 ## Omzetting naar Laravel en Vue (ADR 0002)
 
@@ -108,6 +108,7 @@ Het analysescherm toont de GPS-lijn (`ll` in de streams) en de beschrijving uit 
 | Vandaag toont na de training van vandaag hoe het ging, met tijd per herhaling en nieuwe records | klaar |
 | Stress en Body Battery op het Dashboard; belasting, trainingseffect, vermogen en looptechniek per training; VO2max, slaapbehoefte en ademhaling | klaar, velden nog niet met het echte horloge bevestigd |
 | Horloge-app (`watch/`, ADR 0034): training van vandaag en routes ophalen en starten | proef: server en app klaar; de horloge-app opent trainingen op de Fenix; een route sturen is nog niet bevestigd |
+| VO2max met uitleg wat de schatting waard is; 5 km-voorspelling uit het snelste stuk van een training | klaar |
 | Trainingen via Garmin zelf naar het horloge sturen | wacht op toegang tot de Training API van Garmin |
 
 ## Prestatie

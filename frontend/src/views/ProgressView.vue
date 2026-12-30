@@ -54,7 +54,7 @@ const sourceText = computed(() => {
     return `op basis van je wedstrijdtijd uit je profiel (${formatDistance(prediction.race.meters)} in ${formatDuration(prediction.race.seconds)})`
   }
   const run = prediction.run
-  return `op basis van ${run.name} op ${formatDate(run.startedAt)} (${formatDistance(Math.round(run.meters))} in ${formatDuration(run.seconds)})`
+  return `op basis van ${run.stretch ? 'het snelste stuk van ' : ''}${run.name} op ${formatDate(run.startedAt)} (${formatDistance(Math.round(run.meters))} in ${formatDuration(run.seconds)})`
 })
 </script>
 
