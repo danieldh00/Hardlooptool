@@ -135,7 +135,9 @@ describe('stats', () => {
       expect(stats.isoWeek(today)).toBe(oldStats.isoWeek(today))
       expect(stats.weekStart(today)).toBe(oldStats.weekStart(today))
     }
-    expect(stats.suggestLink({ day: '2026-12-10', trainings, history, programs: workout.PROGRAMS, activeProgram: 'c25k' })).toEqual(oldStats.suggestLink({ day: '2026-12-10', trainings, history, programs: workout.PROGRAMS, activeProgram: 'c25k' }))
+// Deliberately different: a training planned that day goes before the next of the schema. Without a planning nothing changed.
+    expect(stats.suggestLink({ day: '2026-12-10', trainings, history, programs: workout.PROGRAMS, activeProgram: 'c25k' })).toEqual({ trainingId: 't1' })
+    expect(stats.suggestLink({ day: '2026-12-10', history, programs: workout.PROGRAMS, activeProgram: 'c25k' })).toEqual(oldStats.suggestLink({ day: '2026-12-10', history, programs: workout.PROGRAMS, activeProgram: 'c25k' }))
     expect(stats.suggestLink({ day: '2026-12-10', trainings, history })).toEqual(oldStats.suggestLink({ day: '2026-12-10', trainings, history }))
     for (const [m, s] of [[5000, 1500], [0, 10], [1000, 0], [null, 5]] as const) expect(stats.paceOf(m, s)).toBe(oldStats.paceOf(m, s))
     for (const input of [{ rpe: 5 }, { rpe: 11 }, { rpe: '' }, { painArea: 'knie' }, { painArea: 'x' }, { painArea: 'knie', painLevel: 4, note: ' hoi ' }, { painLevel: 3 }]) {

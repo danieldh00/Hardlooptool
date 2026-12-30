@@ -206,9 +206,9 @@ function join(allHistory: HistoryRecord[], activities: Activity[]): Run[] {
 
 // Welke training hoort bij een los loopje op `day` ('JJJJ-MM-DD')? Zelfde
 // regel voor het voorstel in het analysescherm en het automatisch
-// koppelen (sinds 0.12): eerst een ingeplande kopie van het gevolgde
-// schema, dan de eerstvolgende niet-gedane training van dat schema, dan
-// een training die die dag gepland stond en nog niet gedaan is.
+// koppelen: eerst een ingeplande kopie van het gevolgde schema, dan een
+// andere training die die dag gepland stond en nog niet gedaan is, dan de
+// eerstvolgende niet-gedane training van het schema.
 // Liep de tweede loper van een duotraining toen al mee (`startedAt`), dan
 // is het diezelfde training. Geeft { presetId } of { trainingId } of null.
 interface SuggestInput {
@@ -236,11 +236,11 @@ function suggestLink({ day, startedAt, trainings = [], history = [], programs = 
     const inProgram = new Set(program.trainings.map((t) => t.presetId));
     const copy = plannedThatDay.find((t) => t.fromPreset && inProgram.has(t.fromPreset) && !done.has(`preset-${t.fromPreset}`));
     if (copy?.fromPreset) return { presetId: copy.fromPreset };
-    const next = program.trainings.find((t) => !done.has(`preset-${t.presetId}`));
-    if (next) return { presetId: next.presetId };
   }
   const planned = plannedThatDay.find((t) => !doneThatDay.has(t.id) && !(t.fromPreset && doneThatDay.has(`preset-${t.fromPreset}`)));
-  return planned ? { trainingId: planned.id } : null;
+  if (planned) return { trainingId: planned.id };
+  const next = program?.trainings.find((t) => !done.has(`preset-${t.presetId}`));
+  return next ? { presetId: next.presetId } : null;
 }
 
 // Tempo in s/km uit afstand (m) en tijd (s).
