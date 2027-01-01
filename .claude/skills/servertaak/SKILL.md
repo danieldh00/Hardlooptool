@@ -5,8 +5,8 @@ description: Leg serverwerk vast als versiebeheerde servertaak met afvinklijst, 
 
 # Servertaak
 
-Claude voert nooit zelf commando's uit op een server (vangrail `server-commands`). Serverwerk wordt een
-servertaak die Daniël op de server draait vanaf een vaste commit-SHA.
+Claude voert nooit losse commando's uit op een server (vangrail `server-commands`). Serverwerk is een script dat draait vanaf
+een vaste commit-SHA. Claude start het via de poort op de Proxmox-host (connector Servertaken), of Daniël doet dat (ADR 0035).
 
 1. Maak `ops/servertaken/NNNN-<omschrijving>.sh` (volgend vrij nummer).
 2. Opbouw van het script:
@@ -17,7 +17,10 @@ servertaak die Daniël op de server draait vanaf een vaste commit-SHA.
    - logt elke stap leesbaar
 3. **Geen hostnamen, IP-adressen, gebruikersnamen of geheimen** in het script: de repo is publiek.
    Lees ze uit de serveromgeving (`/etc/...`-bestand of omgevingsvariabelen) en documenteer welke.
-4. Voeg de taak toe aan de afvinklijst in `ops/README.md` met:
-   nummer, doel, commit-SHA om te draaien, en de controle achteraf.
-5. Geef Daniël in de PR de exacte aanroep, bijvoorbeeld:
-   `git -C /opt/<project> fetch && git -C /opt/<project> checkout <sha> && ops/servertaken/NNNN-....sh`
+4. Zet de taak in `ops/servertaken.sh`: een id `NNN-<omschrijving>` in `TASKS`, `open_<id>` die op de server kijkt en niets
+   verandert (0 = open, 1 = gedaan), en `run_<id>` die het script aanroept. Een gewijzigd bestand in `ops/` heeft geen eigen taak
+   nodig: `001-ops-bijwerken` merkt dat zelf.
+5. Alleen als de taak niets wist en terug te draaien is: een regel met de reden in `ops/zonder-akkoord.txt`. Anders wacht ze op
+   een ja van Daniël.
+6. Breid `ops/servertaken/tests/servertaken.test.sh` uit, en de tabellen in `ops/README.md`.
+7. Na de merge: vraag de poort wat openstaat, leg Daniël in gewone taal voor wat zijn ja nodig heeft, start het en meld de afloop.

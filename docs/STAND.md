@@ -1,6 +1,6 @@
 # Stand van zaken
 
-Bijgewerkt: 2026-12-30.
+Bijgewerkt: 2027-01-01.
 
 ## Omzetting naar Laravel en Vue (ADR 0002)
 
@@ -114,6 +114,12 @@ Het analysescherm toont de GPS-lijn (`ll` in de streams) en de beschrijving uit 
 ## Prestatie
 
 Budget en meting: `docs/PRESTATIE.md` (CI-job `Perf`). Hoofdbundel 49,0 KB gzip; eerste lading niet trager dan 1,2x de oude app.
+
+## Servertaken
+
+| Onderdeel | Stand |
+|---|---|
+| Claude start servertaken via de poort op de Proxmox-host (ADR 0035): `ops/servertaken.sh` zegt wat er openstaat | klaar, nog niet op de echte server getest |
 
 ## Open punten
 

@@ -99,7 +99,8 @@ De plugin bijwerken: nieuwe commit-SHA van `anthropics/claude-plugins-official` 
 
 Nooit losse commando's op de server vanuit de chat. Serverwerk is een servertaak in
 `ops/servertaken/` (skill `/servertaak`), op een vaste commit-SHA, met een afvinklijst.
-Daniël voert die uit.
+Claude start die via de poort op de Proxmox-host, of Daniël voert die uit. Wat openstaat bepaalt `ops/servertaken.sh`; wat
+niet in `ops/zonder-akkoord.txt` staat, wacht op een ja van Daniël (ADR 0035).
 
 ## Audits
 
