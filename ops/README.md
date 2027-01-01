@@ -104,6 +104,19 @@ een lege plaatshouder. Afvinklijst om mail aan te zetten (eenmalig per tenant, d
 - [ ] Controle: `sudo docker compose -p <stack> exec queue php artisan mail:test <jouw adres>`; komt er niets, dan
       `sudo docker compose -p <stack> exec queue php artisan queue:failed`.
 
+## Servertaken via de poort (ADR 0035)
+
+Claude kan zien wat er openstaat en het starten, via de poort op de Proxmox-host. Die draait `ops/servertaken.sh` op apps01,
+op een commit van `master` met beide Claude-reviews groen.
+
+| Taak | Staat open als | Doet | Eerst akkoord |
+|---|---|---|---|
+| `001-ops-bijwerken` | een stack een oudere `ops/` gebruikt | servertaak 0003 per stack die achterloopt: nieuwste images, migraties, herstart, controle | ja |
+| `002-bijwerken-vanuit-de-app` | de timer van "Nu bijwerken" staat uit | zet hem aan (servertaak 0011) | nee |
+
+- Met de hand, als root op apps01: `TASKS_REF=<sha> bash ops/servertaken.sh status` (alleen lezen), of `openstaand-check` en `openstaand-run`.
+- De poort heeft nodig: script `ops/servertaken.sh`, lijst `ops/zonder-akkoord.txt`, map `/opt/hardlopen` als `BASE_DIR`.
+
 ## Servertaken
 
 | Taak | Doel |
