@@ -31,4 +31,6 @@ een project één script dat kan zeggen wat er openstaat. Deze repo had alleen l
 
 - Nieuw serverwerk krijgt naast zijn script een taak in `ops/servertaken.sh`, anders ziet de poort het niet.
 - De vangrail `server-commands` blijft: Claude gebruikt geen ssh of andere losse servercommando's.
+- De checks `review` en `security` worden rood bij een blokkerende bevinding en als de review geen uitkomst geeft. De poort ziet
+  alleen de kleur van de check.
 - De poort zelf staat niet in deze repo. Daniël installeert hem en bepaalt welke projecten mogen.

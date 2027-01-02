@@ -120,6 +120,7 @@ Budget en meting: `docs/PRESTATIE.md` (CI-job `Perf`). Hoofdbundel 49,0 KB gzip;
 | Onderdeel | Stand |
 |---|---|
 | Claude start servertaken via de poort op de Proxmox-host (ADR 0035): `ops/servertaken.sh` zegt wat er openstaat | klaar, nog niet op de echte server getest |
+| De Claude-reviews worden rood bij een blokkerende bevinding of zonder uitkomst (ADR 0035) | klaar, werkt vanaf de eerste PR na de merge |
 
 ## Open punten
 
